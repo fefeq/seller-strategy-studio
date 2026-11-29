@@ -12,6 +12,17 @@ export const DEMO_USER_ID = "00000000-0000-4000-8000-00000000d001";
 export const DEMO_ORG_ID = "00000000-0000-4000-8000-00000000d0a1";
 export const DEMO_ORG_NAME = "Demo GTM";
 
+/**
+ * «De Cero a Acción en 15 Minutos»: the one-click sample for /onboarding in demo mode. The goal leaves the region
+ * open on purpose so the 1×1 interview shows one real question; the answer is pre-filled with a coherent value.
+ * The Tier 1 accounts come from the Demo GTM dataset below (1:1 ABM and tier A first).
+ */
+export const DEMO_FAST_ONBOARDING = {
+  url: "demo-gtm.example",
+  goal: "conseguir 10 demos con CTOs de fintech",
+  answers: { region: "España" },
+} as const;
+
 /** True only on the dev server: the button and the bypass never exist in a production build. */
 export const demoAvailable = (): boolean => import.meta.env.DEV === true;
 

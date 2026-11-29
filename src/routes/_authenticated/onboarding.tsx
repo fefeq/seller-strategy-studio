@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { OnboardingViews } from "@/components/onboarding/views";
+import { Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IconText } from "@/components/icon-text";
 import { Page } from "@/components/page";
 import { useMe } from "@/hooks/use-me";
 import { useOnboarding, asJson } from "@/hooks/use-onboarding";
@@ -10,6 +14,7 @@ import { ReadingStep } from "@/components/onboarding/reading";
 import { parseSourceStatuses } from "@/lib/onboarding-source-refs";
 import { BlocksStep } from "@/components/onboarding/blocks";
 import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
+import { FastPath } from "@/components/onboarding/fast-path";
 import { GuestOnboarding } from "@/components/onboarding/guest";
 import type { SetupProposal } from "@/lib/setup-extraction";
 import type { Diagnosis, DiagnosisInput } from "@/lib/gtm-diagnosis";
@@ -56,6 +61,7 @@ export const Route = createFileRoute("/_authenticated/onboarding")({
 
 function Onboarding() {
   const { data: me } = useMe();
+  const [fast, setFast] = useState(false);
   const leader = !!me?.roles.some((r) => r === "owner" || r === "sales_leader");
   const pre = useOnboarding();
   const step = (pre.data?.step as Step) ?? "depth";
@@ -104,6 +110,18 @@ function Onboarding() {
   return (
     <Page eyebrow="Onboarding" title="Tu estrategia GTM, a tu ritmo">
       {leader && <OnboardingViews />}
+      {leader && fast && <FastPath onClose={() => setFast(false)} />}
+      {leader && !fast && step === "depth" && (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border border-hairline p-4">
+          <p className="text-sm">
+            <span className="font-semibold">¿Poco tiempo?</span> En 15 minutos tienes hipótesis, un
+            diagnóstico y tus primeros borradores.
+          </p>
+          <Button size="sm" onClick={() => setFast(true)}>
+            <IconText icon={Zap}>Ruta rápida de 15 min</IconText>
+          </Button>
+        </div>
+      )}
       <ol className="mb-8 flex flex-wrap gap-x-6 gap-y-2 border-b border-hairline pb-3 text-sm">
         {STEP_IDS.map((id, n) => (
           <li key={id}>
