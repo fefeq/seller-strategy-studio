@@ -70,6 +70,21 @@ Una misma persona puede tener cualquier nivel de conocimiento de GTM:
   GTM (battlecard, ICP, ABM, Tier) tiene qué es, un ejemplo ya completo y un botón «armar la mía»,
   reutilizando `field-help-data.ts`. Desde el onboarding se enlaza el término cuando aparece.
 
+- **D11. Tiempos honestos (prioridad 1, sale del informe de Postin).** La lectura «A fondo» tarda unos 78 s, no
+  «30 min o más». La pantalla de profundidad deja de prometer minutos de máquina y habla del tiempo de revisión de la
+  persona. Los estimados de `reading-progress.ts` se ajustan a los tiempos medidos (`informe-postin.md`).
+- **D12. La lectura propone líneas de negocio (prioridad 1, P2).** Con las fuentes, la IA propone hasta cuatro líneas
+  (nombre, modelo, ticket anual, adopción y etapa), marcadas como propuestas y con su fuente. El paso 4 las muestra
+  precargadas para confirmar, editar o descartar, en lugar de empezar vacío. El ticket nunca viene precargado con un
+  número por defecto: o sale de la fuente o queda vacío (P7).
+- **D13. Cada segmento cae en su línea (prioridad 1, P3).** La propuesta de segmentos asigna cada segmento a la línea de
+  negocio que le corresponde por modelo y ticket. Si no hay a cuál asignarlo, queda «sin línea» y se ve así; no se
+  asigna en silencio a la principal.
+- **D14. Las cuentas de ejemplo son ejemplos (prioridad 1, P4 y P5).** Los perfiles de cuenta que propone el bloque ICP
+  se guardan como ejemplos del ICP, no como cuentas en Cuentas, y nunca se vinculan a un dominio real. Pasan a ser
+  cuentas sólo con una búsqueda real o un alta explícita de la persona. La guía de Inicio marca «Lanza tu primera
+  búsqueda» sólo cuando hubo una búsqueda.
+
 ## 4. Criterios de aceptación
 
 - **CA1.** Un usuario nuevo ve las tres preguntas núcleo antes que cualquier otra pregunta de estrategia.
@@ -91,6 +106,16 @@ Una misma persona puede tener cualquier nivel de conocimiento de GTM:
 - **CA10.** La empresa Postin queda creada por el onboarding real, con un informe de rendimiento: qué leyó, qué
   propuso, qué estuvo mal y cuánto tardó cada paso.
 - **CA11.** La demo pública no contiene nombres, cifras ni clientes reales de Postin.
+
+- **CA12.** La pantalla de profundidad no muestra duraciones de máquina mayores que las medidas. Durante la lectura,
+  el tiempo restante estimado de una lectura «A fondo» con web no supera los 3 minutos.
+- **CA13.** Con la web de Postin, el paso 4 llega con al menos dos líneas propuestas (individual y agencia/empresa),
+  cada una con su fuente. La persona puede confirmarlas o editarlas sin escribirlas de cero. Sin fuentes, el paso
+  arranca vacío y el campo de ticket no trae ningún número.
+- **CA14.** Después de aprobar segmentos, ninguno queda en una línea cuyo ticket no contenga su ACV. Los que no encajan
+  en ninguna aparecen como «sin línea».
+- **CA15.** Aprobar el bloque ICP no crea filas en Cuentas ni dominios. La guía de Inicio no marca «Lanza tu primera
+  búsqueda» hasta que se corre una búsqueda.
 
 ## 5. Bug: «creo una empresa y después no la encuentro»
 
@@ -146,6 +171,9 @@ select pg_get_functiondef('public.create_organization(text,text)'::regprocedure)
 | H4 | Los mensajes de error de OpenRouter le hablan al operador, no al usuario. | abierto (entra en D6) |
 | H5 | **Bug de empresas reproducido (2026-12-05):** con «Postin v4» + `postinapp.com` aparece «Ya tienes «Postin». ¿Es la misma?»; «Entrar en ella» no crea nada. El SQL confirma que no hay empresas posteriores al 27/11: la causa es el aviso de gemela, no la base. | abierto: aclarar el aviso |
 | H6 | En Railway (`demo/railway`) toda server function falla: falta `SUPABASE_SERVICE_ROLE_KEY` (y las claves de IA). El usuario sólo ve «Algo ha fallado…». Railway sirve para recorrer pantallas, no para onboarding, IA ni trabajos en segundo plano. | aceptado (las pruebas con IA van en nokko.ai) |
+| P1 | La búsqueda de «Mercado y competidores» trae fuentes irrelevantes (MailerFind, Appinio, Pinterest, SendX). Gasta en «A fondo» sin aportar. | abierto (fuera de este lote) |
+| P2–P5, P7, P8 | Líneas no propuestas, segmentos en otra línea, cuentas de ejemplo con dominios reales, «búsqueda hecha» falsa, ticket precargado y «30 min» falso (`informe-postin.md`). | en curso: D11–D14 |
+| P6 | Un C-Level nombra una firma real que no está en las fuentes (posible invención). | abierto |
 
 ## 7. Abierto, para decidir con Fede
 
