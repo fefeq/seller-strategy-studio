@@ -98,3 +98,62 @@ describe("0110 ICP example accounts (D14, CA15)", () => {
     ).rejects.toThrow(/icp_profiles_example_accounts_array/);
   });
 });
+
+describe("0111 products → business line (D7, CA9)", () => {
+  beforeEach(async () => {
+    // business_lines as 0095 creates it, and products with the columns and company policies it has.
+    await migrate(db, ["0095_business_lines_integrity.sql"]);
+    await db.exec(`
+      create table public.products (id uuid primary key default gen_random_uuid(), org_id uuid not null default public.current_org(),
+        name text not null, price numeric not null default 0, cost numeric, billing text not null default 'annual',
+        active boolean not null default true, created_at timestamptz not null default now());
+      alter table public.products enable row level security;
+      grant select, insert, update, delete on public.products to authenticated;
+      create policy "org all" on public.products for all to authenticated
+        using (public.is_org_member(org_id)) with check (public.is_org_member(org_id));`);
+    await migrate(db, ["0111_products_business_line.sql"]);
+  });
+
+  const line = (user: string) =>
+    as(
+      db,
+      user,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            "insert into business_lines(model,acv,friction,stage,name) values('b2b',2380,'committee','early','Agencias') returning id",
+          )
+        ).rows[0]!.id,
+    );
+
+  it("links a product to a line of its company; deleting the line leaves the product without one", async () => {
+    const l = await line(U.ownerA);
+    const p = await as(
+      db,
+      U.ownerA,
+      async () =>
+        (
+          await db.query<{ id: string }>(
+            "insert into products(name, price, business_line_id) values('Plan Agencia', 199, $1) returning id",
+            [l],
+          )
+        ).rows[0]!.id,
+    );
+    expect(
+      (await rows("select business_line_id from products where id = $1", [p]))[0]!.business_line_id,
+    ).toBe(l);
+    await db.query("delete from business_lines where id = $1", [l]);
+    const [after] = await rows("select business_line_id, org_id from products where id = $1", [p]);
+    expect(after!.business_line_id).toBeNull();
+    expect(after!.org_id).toBe(A);
+  });
+
+  it("never links a product to another company's line", async () => {
+    const other = await line(U.ownerB);
+    await expect(
+      as(db, U.ownerA, () =>
+        db.query("insert into products(name, business_line_id) values('Plan', $1)", [other]),
+      ),
+    ).rejects.toThrow(/products_business_line_same_org/);
+  });
+});
