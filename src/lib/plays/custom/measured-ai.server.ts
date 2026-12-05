@@ -1,7 +1,8 @@
 // Single measured OpenRouter call, no fallback/retry. Existing calls/model routing are unchanged.
 import { z } from "zod";
 import { OPENROUTER_BASE, openrouterModels } from "@/lib/gemini";
-import { ProviderError, openrouterErrorMessage } from "@/lib/ai-gateway";
+import { ProviderError, openrouterErrorMessage, resolveAiRoute } from "@/lib/ai-gateway";
+import { companyAiErrorMessage } from "@/lib/ai-key";
 import type { TaggedItem } from "./engine";
 export type PlayCost = {
   provider: string;
@@ -21,7 +22,11 @@ export async function selectSignals(
   fetcher: typeof fetch = fetch,
   rules = "",
 ): Promise<{ selected: number[]; cost: PlayCost }> {
-  const key = env.OPENROUTER_API_KEY;
+  // onboarding-v3 D5: with the real environment the call uses the company's own key (resolved from the AI scope);
+  // an injected env (tests) keeps its own key.
+  const company = env === process.env ? (await resolveAiRoute()).company : null;
+  const key = company ? company.key : env.OPENROUTER_API_KEY;
+  const errorMessage = company ? companyAiErrorMessage : openrouterErrorMessage;
   const model = openrouterModels(env)[0];
   if (!key || !model)
     throw new Error("La IA no está configurada. Revisa la conexión de OpenRouter.");
@@ -60,8 +65,7 @@ export async function selectSignals(
     }),
   });
   const body = await res.text();
-  if (!res.ok)
-    throw new ProviderError(openrouterErrorMessage(res.status), res.status, body, "openrouter");
+  if (!res.ok) throw new ProviderError(errorMessage(res.status), res.status, body, "openrouter");
   const raw = z
     .object({
       model: z.string().optional(),
@@ -91,12 +95,7 @@ export async function selectSignals(
     })
     .parse(JSON.parse(body));
   if (raw.error)
-    throw new ProviderError(
-      openrouterErrorMessage(raw.error.code),
-      raw.error.code,
-      "",
-      "openrouter",
-    );
+    throw new ProviderError(errorMessage(raw.error.code), raw.error.code, "", "openrouter");
   const choice = raw.choices?.[0];
   const usage = raw.usage;
   const measured =

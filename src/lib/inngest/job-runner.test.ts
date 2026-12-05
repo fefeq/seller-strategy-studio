@@ -49,7 +49,10 @@ vi.mock("@/lib/google-drive", () => ({
   listChildren: vi.fn(async () => []),
   listFiles: vi.fn(async () => []),
 }));
-vi.mock("@/lib/ai-gateway", () => ({ ask: m.ask }));
+vi.mock("@/lib/ai-gateway", () => ({
+  ask: m.ask,
+  inCompanyAi: (_org: string, fn: () => Promise<unknown>) => fn(),
+}));
 
 import { runBackgroundJob } from "@/lib/inngest/job-runner.server";
 

@@ -76,7 +76,9 @@ export async function runBackgroundJob(db: Admin, jobId: string, opts: { final?:
   const input = (job.input ?? {}) as Record<string, unknown>;
   const now = new Date();
   try {
-    const result = await runKind(db, job, input, scope, step, now);
+    // onboarding-v3 D5: the whole job (onboarding_read, autopilot, research…) uses only the company's own AI key.
+    const { inCompanyAi } = await import("@/lib/ai-gateway");
+    const result = await inCompanyAi(job.org_id, () => runKind(db, job, input, scope, step, now));
     await step("Terminando");
     await db
       .from("background_jobs")

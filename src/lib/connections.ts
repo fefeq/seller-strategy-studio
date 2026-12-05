@@ -18,16 +18,20 @@ export type Service = {
   /** Shared NOKKO credential (env var) or per-company account. */
   source:
     | { kind: "shared"; env: string; gateway: string | null }
-    | { kind: "company"; table: "stripe_connections" | "posthog_connections" | "mailbox_links" };
+    | {
+        kind: "company";
+        table: "stripe_connections" | "posthog_connections" | "mailbox_links" | "org_ai_keys";
+      };
 };
 
 export const SERVICES: Service[] = [
   {
     id: "openrouter",
     name: "IA (OpenRouter)",
-    what: "Agente, redacción y clasificación.",
+    what: "Agente, lectura del onboarding, redacción y clasificación. La paga tu empresa con su clave.",
     usage: ["ai", "openrouter"],
-    source: { kind: "shared", env: "OPENROUTER_API_KEY", gateway: null },
+    // onboarding-v3 D5: the company's own key (org_ai_keys), never a shared NOKKO key.
+    source: { kind: "company", table: "org_ai_keys" },
   },
   {
     id: "apollo",

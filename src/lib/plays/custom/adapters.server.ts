@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { inCompanyAi } from "@/lib/ai-gateway";
 import type { Db } from "@/lib/org-data";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import { executeCustomPlay, type ExecutionInput, type ExecutionPorts } from "./execution";
@@ -526,7 +527,12 @@ export function createExecutionPorts(db: Db, token: string): ExecutionPorts {
   return ports;
 }
 /** One bounded hourly batch. It neither activates a play nor sends anything. */
-export async function runActiveCustomPlays(db: Db, orgId: string, now = new Date()) {
+/** onboarding-v3 D5: every AI call of this run uses only the company's own key (orgId is the second argument). */
+export function runActiveCustomPlays(...a: Parameters<typeof runActiveCustomPlaysInScope>) {
+  return inCompanyAi(a[1], () => runActiveCustomPlaysInScope(...a));
+}
+
+async function runActiveCustomPlaysInScope(db: Db, orgId: string, now = new Date()) {
   const pause = checked(
     await db
       .from("job_locks")

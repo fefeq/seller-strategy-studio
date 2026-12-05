@@ -80,6 +80,11 @@ vi.mock("@/lib/memory.server", () => ({
   rememberDecision: async () => undefined,
 }));
 vi.mock("@/lib/after-response.server", () => ({ afterResponse: () => undefined }));
+vi.mock("@/lib/ai-key.server", () => ({
+  withCompanyAi: (_org: string, fn: () => Promise<unknown>) => fn(),
+  aiCredential: async () => ({ kind: "platform" }),
+  markCompanyKey: async () => undefined,
+}));
 
 import { runAgent } from "@/lib/agent/agent.server";
 

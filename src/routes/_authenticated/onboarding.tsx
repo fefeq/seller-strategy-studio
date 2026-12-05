@@ -11,6 +11,8 @@ import { parseSourceStatuses } from "@/lib/onboarding-source-refs";
 import { BlocksStep } from "@/components/onboarding/blocks";
 import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
 import { BasicsStep } from "@/components/onboarding/basics-step";
+import { AiKeyCard, useAiKey } from "@/components/ai-key-card";
+import { aiReadiness } from "@/lib/ai-key";
 import { GuestOnboarding } from "@/components/onboarding/guest";
 import type { SetupProposal } from "@/lib/setup-extraction";
 import { proposedLines } from "@/lib/proposed-lines";
@@ -68,6 +70,9 @@ export const Route = createFileRoute("/_authenticated/onboarding")({
 
 function Onboarding() {
   const { data: me } = useMe();
+  // D5: the company's own AI key. While its state loads nothing is offered or blocked with a message.
+  const aiKey = useAiKey();
+  const ai = aiKey.isPending ? { ok: false, reason: null } : aiReadiness(aiKey.data);
   const leader = !!me?.roles.some((r) => r === "owner" || r === "sales_leader");
   const pre = useOnboarding();
   const saved = (pre.data?.step as Step) ?? "basics";
@@ -160,7 +165,7 @@ function Onboarding() {
           key={orgId ?? "none"}
           initial={basics}
           website={me?.currentOrg?.website ?? ""}
-          ai={{ ok: true, reason: null }}
+          ai={ai}
           onSave={saveBasics}
           onNext={(b) => save({ basics: asJson(b), step: "depth" })}
           onDocsFirst={(b) => save({ basics: asJson(b), depth: "standard", step: "sources" })}
@@ -177,6 +182,8 @@ function Onboarding() {
           depth={depth}
           notes={basicsNotes(basics)}
           hint={maturityView(basics.maturity).sourcesHint}
+          ai={ai}
+          aiKeyStep={<AiKeyCard variant="onboarding" />}
           onStarted={(jobId, src) =>
             save({ step: "reading", read_job_id: jobId, sources: asJson(src) })
           }

@@ -13,6 +13,16 @@ const BROKEN = "La conexión tiene un error: revísala en su tarjeta.";
 /** Free checks still hit shared credentials: one per user and service every 15 s (per server instance). */
 const lastTest = new Map<string, number>();
 
+type AiKeyStatusRpc = {
+  rpc(
+    f: "org_ai_key_status",
+    a: { _org: string },
+  ): PromiseLike<{
+    data: { status: string; set_by: string | null; set_at: string }[] | null;
+    error: unknown;
+  }>;
+};
+
 export type ConnectionRow = {
   id: string;
   present: boolean;
@@ -29,7 +39,7 @@ export const connectionsStatus = createServerFn({ method: "GET" })
     const db = context.supabase;
     const now = new Date();
     const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-    const [usage, stripe, posthog, mailbox] = await Promise.all([
+    const [usage, stripe, posthog, mailbox, aiKey] = await Promise.all([
       fetchAll<{ service: string; cost: number | null; currency: string; created_at: string }>(
         (a, b) =>
           db
@@ -55,6 +65,9 @@ export const connectionsStatus = createServerFn({ method: "GET" })
         .select("user_id,linked_at,status")
         .eq("org_id", c.orgId)
         .maybeSingle(),
+      // onboarding-v3 D5: state only, never the key. Narrow cast: the RPC (migration 0112) is not in the generated
+      // types yet; before the migration is applied it fails and the card says «Sin conectar».
+      (db as unknown as AiKeyStatusRpc).rpc("org_ai_key_status", { _org: c.orgId }),
     ]);
     for (const r of [stripe, posthog, mailbox]) if (r.error) throw new Error(errorText(r.error));
     const rows = usage.rows;
@@ -76,6 +89,14 @@ export const connectionsStatus = createServerFn({ method: "GET" })
             at: posthog.data.created_at,
             err: posthog.data.status !== "error" && !posthog.data.last_error ? null : BROKEN,
             ok: posthog.data.status !== "disconnected",
+          }
+        : null,
+      org_ai_keys: aiKey.data?.[0]
+        ? {
+            by: aiKey.data[0].set_by,
+            at: aiKey.data[0].set_at,
+            err: aiKey.data[0].status === "ok" ? null : BROKEN,
+            ok: true,
           }
         : null,
       mailbox_links: mailbox.data
@@ -160,15 +181,6 @@ export const testConnection = createServerFn({ method: "POST" })
               : "Conectada y verificada.",
           at,
         };
-      }
-      if (s.id === "openrouter") {
-        const r = await fetch("https://openrouter.ai/api/v1/key", {
-          headers: { Authorization: `Bearer ${key}` },
-          signal: AbortSignal.timeout(10_000),
-        });
-        return r.ok
-          ? { ok: true, detail: "Conectada y verificada.", at }
-          : { ok: false, detail: `La comprobación respondió ${r.status}.`, at };
       }
       return {
         ok: true,

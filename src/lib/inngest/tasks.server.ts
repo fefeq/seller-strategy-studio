@@ -2,6 +2,7 @@
 // admin client and always filter by the company; who may start them is checked where the event is sent.
 // Lead enrichment/follow-ups live in lead-tasks.server.ts and the background-job runner in job-runner.server.ts;
 // they are re-exported here so callers keep one entry point.
+import { inCompanyAi } from "@/lib/ai-gateway";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
@@ -64,7 +65,12 @@ export async function maintainPosthog(db: Admin, orgId: string, now = new Date()
 }
 
 /** News for a few of the company's ABM target accounts (each at most weekly). */
-export async function maintainSignals(db: Admin, orgId: string, now = new Date(), max = 3) {
+/** onboarding-v3 D5: every AI call of this run uses only the company's own key (orgId is the second argument). */
+export function maintainSignals(...a: Parameters<typeof maintainSignalsInScope>) {
+  return inCompanyAi(a[1], () => maintainSignalsInScope(...a));
+}
+
+async function maintainSignalsInScope(db: Admin, orgId: string, now = new Date(), max = 3) {
   if (!process.env["FIRECRAWL_API_KEY"]) return { skipped: true };
   const { accountsToRefresh } = await import("@/lib/web-research");
   const { refreshSignalsCore } = await import("@/lib/web-research-core");

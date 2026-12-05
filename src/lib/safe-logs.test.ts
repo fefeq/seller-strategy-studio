@@ -12,6 +12,12 @@ vi.mock("@/lib/ai-gateway", async (orig) => ({
   ...(await orig<typeof import("@/lib/ai-gateway")>()),
   ask: () => (h.askImpl ? h.askImpl() : Promise.reject(new Error("no ask impl"))),
 }));
+// onboarding-v3 D5: these cases exercise the platform chain (work marked as having no company).
+vi.mock("@/lib/ai-key.server", () => ({
+  aiCredential: async () => ({ kind: "platform" }),
+  withCompanyAi: (_org: string, fn: () => Promise<unknown>) => fn(),
+  markCompanyKey: async () => undefined,
+}));
 vi.mock("@/lib/gemini", async (orig) => ({
   ...(await orig<typeof import("@/lib/gemini")>()),
   aiProviders: () => ["lovable"],

@@ -157,3 +157,52 @@ describe("0111 products → business line (D7, CA9)", () => {
     ).rejects.toThrow(/products_business_line_same_org/);
   });
 });
+
+describe("0112 company AI key (D5, CA7)", () => {
+  beforeEach(async () => {
+    await migrate(db, ["0112_org_ai_keys.sql"]);
+    await db.query(
+      "insert into org_ai_keys (org_id, key_sealed, set_by) values ($1, 'v1:aXY=:Y3Q=', $2)",
+      [A, U.ownerA],
+    );
+  });
+
+  it("nobody signed in can read or write the sealed key, not even the Owner", async () => {
+    for (const u of [U.ownerA, U.aeA, U.ownerB])
+      await expect(as(db, u, () => db.query("select key_sealed from org_ai_keys"))).rejects.toThrow(
+        /permission denied/,
+      );
+    await expect(
+      as(db, U.ownerA, () =>
+        db.query("update org_ai_keys set key_sealed = 'v1:x:y' where org_id = $1", [A]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as(db, U.ownerB, () =>
+        db.query("insert into org_ai_keys (org_id, key_sealed) values ($1, 'v1:x:y')", [B]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("members see only whether there is a key and its state; other companies see nothing", async () => {
+    const mine = await as(db, U.aeA, () => rows("select * from org_ai_key_status($1)", [A]));
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ provider: "openrouter", status: "ok", set_by: U.ownerA });
+    expect(Object.keys(mine[0]!)).not.toContain("key_sealed");
+    expect(await as(db, U.ownerB, () => rows("select * from org_ai_key_status($1)", [A]))).toEqual(
+      [],
+    );
+    expect(await as(db, U.ownerB, () => rows("select * from org_ai_key_status($1)", [B]))).toEqual(
+      [],
+    );
+  });
+
+  it("the service role keeps one sealed key per company and only known states", async () => {
+    await expect(
+      db.query("insert into org_ai_keys (org_id, key_sealed) values ($1, 'sk-or-v1-plain')", [B]),
+    ).rejects.toThrow(/org_ai_keys_key_sealed_check/);
+    await expect(
+      db.query("update org_ai_keys set status = 'raro' where org_id = $1", [A]),
+    ).rejects.toThrow(/org_ai_keys_status_check/);
+  });
+});

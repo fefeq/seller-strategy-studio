@@ -2,6 +2,7 @@
 // Per ICP (up to 3): companies that fit (Apollo → Clay, judged by the AI) and contacts with the ICP's titles,
 // first in its target accounts with an empty power map, then in the best companies just found. Competitors: web search + AI reading. Everything goes through the budget (automatic work
 // pauses at 100 %), every find is unique per company, and a dismissed one never returns.
+import { inCompanyAi } from "@/lib/ai-gateway";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { noteErrorText } from "@/lib/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -43,7 +44,12 @@ export type DiscoveryRun = {
   notes: string[];
 };
 
-export async function discoverForOrg(
+/** onboarding-v3 D5: every AI call of this run uses only the company's own key (orgId is the second argument). */
+export function discoverForOrg(...a: Parameters<typeof discoverForOrgInScope>) {
+  return inCompanyAi(a[1], () => discoverForOrgInScope(...a));
+}
+
+async function discoverForOrgInScope(
   db: Admin,
   orgId: string,
   now = new Date(),

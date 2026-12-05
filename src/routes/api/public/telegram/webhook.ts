@@ -91,7 +91,11 @@ async function handle(db: Admin, update: TelegramUpdate, t: Tg) {
     const { decidePending, decideSuggestionCore } = await import("@/lib/agent.functions");
     try {
       if (kind === "a") {
-        const r = await decidePending(ctx, id, decision === "c" ? "confirm" : "cancel");
+        // onboarding-v3 D5: a confirmed action that asks the AI uses only this company's own key.
+        const { inCompanyAi } = await import("@/lib/ai-gateway");
+        const r = await inCompanyAi(ctx.orgId, () =>
+          decidePending(ctx, id, decision === "c" ? "confirm" : "cancel"),
+        );
         return t.sendText(
           chatId,
           r.status === "confirmed"
@@ -122,7 +126,8 @@ async function handle(db: Admin, update: TelegramUpdate, t: Tg) {
         kind === "s" &&
         (decision === "approve" || decision === "dismiss" || decision === "snooze")
       ) {
-        const r = await decideSuggestionCore(ctx, id, decision);
+        const { inCompanyAi } = await import("@/lib/ai-gateway");
+        const r = await inCompanyAi(ctx.orgId, () => decideSuggestionCore(ctx, id, decision));
         return t.sendText(chatId, r.message);
       }
     } catch (e) {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useMe } from "@/hooks/use-me";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -29,6 +29,8 @@ export function SourcesStep({
   depth,
   notes = "",
   hint,
+  ai = { ok: true, reason: null },
+  aiKeyStep,
   onStarted,
   onSkip,
 }: {
@@ -37,6 +39,10 @@ export function SourcesStep({
   notes?: string;
   /** One line that changes with the declared maturity (D3). */
   hint?: string;
+  /** Whether the company's own AI key is usable (D5): without it the reading is blocked, the rest goes on. */
+  ai?: { ok: boolean; reason: string | null };
+  /** The key step (AiKeyCard), shown above the sources while the key is not usable. */
+  aiKeyStep?: ReactNode;
   onStarted: (jobId: string, sources: string[]) => void;
   onSkip?: () => void;
 }) {
@@ -193,6 +199,7 @@ export function SourcesStep({
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_18rem]">
       <div className="space-y-6">
+        {!ai.ok && ai.reason && aiKeyStep}
         {hint && <p className="text-sm text-ink-mid">{hint}</p>}
         <div>
           <label htmlFor="ob-url" className="smallcaps text-ink-mid">
@@ -324,9 +331,18 @@ export function SourcesStep({
           {cost > 0 ? `${cost.toFixed(2)} en fuentes de pago` : "sin coste en fuentes de pago"}
           {depth === "deep" ? ", más el debate de los C-Levels" : ""}.
         </p>
-        <Button className="mt-4 w-full" disabled={empty || busy || uploading} onClick={go}>
+        <Button
+          className="mt-4 w-full"
+          disabled={empty || busy || uploading || !ai.ok}
+          onClick={go}
+        >
           {busy ? "Lanzando…" : uploading ? "Subiendo documentos…" : "Que Nokko lo lea"}
         </Button>
+        {!ai.ok && ai.reason && (
+          <p role="status" className="mt-2 text-xs text-destructive">
+            {ai.reason}
+          </p>
+        )}
         <p className="mt-2 text-xs text-ink-mid">
           Corre en segundo plano: puedes salir y te aviso al terminar.
         </p>

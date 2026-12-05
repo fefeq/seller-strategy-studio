@@ -1,4 +1,5 @@
 // Lead flow run by Inngest: enrichment (account, key people, qualification) and the follow-up sequence. Admin client, always filtered by company.
+import { inCompanyAi } from "@/lib/ai-gateway";
 import { cleanDomain } from "@/lib/leads";
 import type { Json } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -29,7 +30,12 @@ export async function leadsToEnrich(db: Admin, orgId: string, now = new Date(), 
  * for approval in Sugerencias. Each step is recorded in leads.flow; a failing step never stops the next one.
  * Runs once per lead (enriched_at) unless a person repeats it (force).
  */
-export async function enrichLead(
+/** onboarding-v3 D5: every AI call of this run uses only the company's own key (orgId is the second argument). */
+export function enrichLead(...a: Parameters<typeof enrichLeadInScope>) {
+  return inCompanyAi(a[1], () => enrichLeadInScope(...a));
+}
+
+async function enrichLeadInScope(
   db: Admin,
   orgId: string,
   leadId: string,
@@ -351,7 +357,12 @@ export async function enrichLead(
 // ---------------- Follow-up sequence with waits ----------------
 
 /** The suggestion for one follow-up step if the lead still waits in Contactado; null when the sequence must stop. */
-export async function followupStep(db: Admin, orgId: string, leadId: string, now = new Date()) {
+/** onboarding-v3 D5: every AI call of this run uses only the company's own key (orgId is the second argument). */
+export function followupStep(...a: Parameters<typeof followupStepInScope>) {
+  return inCompanyAi(a[1], () => followupStepInScope(...a));
+}
+
+async function followupStepInScope(db: Admin, orgId: string, leadId: string, now = new Date()) {
   const { loadSnapshot } = await import("@/lib/org-data");
   const { followupSequence } = await import("@/lib/proactive/detectors/followup-sequence");
   const snap = await loadSnapshot(db, orgId, now, { fitKey: false });

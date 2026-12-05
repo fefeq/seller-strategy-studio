@@ -2,6 +2,7 @@
 // meetings of the next 36 hours and reviews accounts that are cooling down. Bounded per run (AUTOPILOT_LIMITS),
 // each item marked so it is done once; web research goes through the orchestrator budget (automatic work pauses
 // at 100 %). Nokko only writes empty fields and suggestions: nothing is sent or overwritten.
+import { inCompanyAi } from "@/lib/ai-gateway";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { accountsToResearch, coolingAccounts, meetingsToPrep, weekKey } from "@/lib/autopilot";
@@ -16,7 +17,12 @@ import type { Json } from "@/integrations/supabase/types";
 type Admin = SupabaseClient<Database>;
 const DAY = 86_400_000;
 
-export async function autopilotForOrg(db: Admin, orgId: string, now = new Date()) {
+/** onboarding-v3 D5: every AI call of this run uses only the company's own key (orgId is the second argument). */
+export function autopilotForOrg(...a: Parameters<typeof autopilotForOrgInScope>) {
+  return inCompanyAi(a[1], () => autopilotForOrgInScope(...a));
+}
+
+async function autopilotForOrgInScope(db: Admin, orgId: string, now = new Date()) {
   const out = { researched: 0, prepped: 0, cooling: 0, notes: [] as string[] };
   const actor =
     (

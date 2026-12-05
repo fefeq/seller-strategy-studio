@@ -383,7 +383,12 @@ export async function runSignalRefresh(db: Db, now: Date, maxPerRun = 12, perOrg
     failed = 0;
   for (const a of queue) {
     try {
-      added += (await refreshSignalsCore(db, a.id, { orgId: a.org_id, userId: "" })).added.length;
+      // onboarding-v3 D5: each company's accounts are refreshed with that company's own AI key.
+      const { inCompanyAi } = await import("@/lib/ai-gateway");
+      const r = await inCompanyAi(a.org_id, () =>
+        refreshSignalsCore(db, a.id, { orgId: a.org_id, userId: "" }),
+      );
+      added += r.added.length;
     } catch (e) {
       failed++;
       console.error("signal refresh failed", a.id, safeErrorLog(e));

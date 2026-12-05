@@ -12,6 +12,7 @@ import { errorText } from "@/lib/errors";
 import { confirmed } from "@/lib/save";
 import { StripeConnect } from "@/components/stripe-panel";
 import { PosthogConnect } from "@/components/posthog-panel";
+import { AiKeyCard } from "@/components/ai-key-card";
 import { BudgetPanel } from "@/components/orchestrator";
 import { ConnectionsStatusPanel } from "@/components/connections/status-panel";
 import { DriveCompanyCard } from "@/components/connections/drive-company-card";
@@ -156,6 +157,9 @@ function Integrations() {
         </p>
         <div className="mt-4">
           <ConnectionsStatusPanel />
+        </div>
+        <div className="mt-4">
+          <AiKeyCard variant="connections" />
         </div>
         <div className="mt-4">
           <DriveCompanyCard />

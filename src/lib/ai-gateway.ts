@@ -1,6 +1,8 @@
 // Raw-HTTP text helper shared by server functions and the agent. Server-only (reads secrets inside the call).
-// Walks aiProviders(): OpenRouter (the company's own Gemini, Claude and GPT keys), then Gemini directly; the Lovable
-// AI Gateway only when no OpenRouter key is set (its errors are terminal, never retried here).
+// onboarding-v3 D5: a call made for a company (every call today) uses only that company's OpenRouter key, resolved by
+// ai-key.server.ts; there is no fall back to the platform keys. Only work marked withPlatformAi (no company at all)
+// walks aiProviders(): OpenRouter, then Gemini directly; the Lovable AI Gateway only when no OpenRouter key is set.
+import { companyAiErrorMessage, statusFromCall } from "@/lib/ai-key";
 import {
   aiProviders,
   buildGenerateRequest,
@@ -43,10 +45,36 @@ export function providerErrorBody(e: ProviderError): string {
 export type TrackedAskOpts = AskOpts & {
   onCost?: (cost: number | null, provider: string) => Promise<void>;
 };
+/** The company's key for this call (never logged, never returned to a caller outside the server). */
+export type CompanyAi = { orgId: string; key: string };
+
+/**
+ * Which providers this call may walk: a company call gets only OpenRouter with its own key; platform work (explicitly
+ * marked, no company) gets the platform chain. Throws AiKeyError (Spanish, actionable) when the call may not run.
+ * Imported lazily so the request-scope module (node:async_hooks) never reaches a client bundle.
+ */
+export async function resolveAiRoute(): Promise<{
+  chain: AiProvider[];
+  company: CompanyAi | null;
+}> {
+  const { aiCredential } = await import("@/lib/ai-key.server");
+  const c = await aiCredential();
+  return c.kind === "company"
+    ? { chain: ["openrouter"], company: { orgId: c.orgId, key: c.key } }
+    : { chain: aiProviders(process.env), company: null };
+}
+
+/** Runs fn with this company's own AI key for every AI call inside it (jobs, Inngest, cron loops). */
+export async function inCompanyAi<T>(orgId: string, fn: () => Promise<T>): Promise<T> {
+  const { withCompanyAi } = await import("@/lib/ai-key.server");
+  return withCompanyAi(orgId, fn);
+}
+
 export async function ask(system: string, user: string, opts: TrackedAskOpts = {}) {
-  return withFallback(aiProviders(process.env), (p) =>
+  const route = await resolveAiRoute();
+  return withFallback(route.chain, (p) =>
     p === "openrouter"
-      ? askOpenRouter(system, user, opts)
+      ? askOpenRouter(system, user, opts, route.company)
       : (async () => {
           const text =
             p === "lovable"
@@ -64,8 +92,11 @@ export async function askOwn(
   system: string,
   user: string,
   opts: AskOpts = {},
+  company: CompanyAi | null = null,
 ) {
-  return provider === "gemini" ? askGemini(system, user, opts) : askOpenRouter(system, user, opts);
+  return provider === "gemini"
+    ? askGemini(system, user, opts)
+    : askOpenRouter(system, user, opts, company);
 }
 
 /** Runs `fn` for each provider in order; moves on only when an own-key provider fails with a fall-back status. */
@@ -116,7 +147,37 @@ async function askGemini(system: string, user: string, opts: AskOpts) {
   return extractText(await res.json());
 }
 
-async function askOpenRouter(system: string, user: string, opts: TrackedAskOpts) {
+async function askOpenRouter(
+  system: string,
+  user: string,
+  opts: TrackedAskOpts,
+  company: CompanyAi | null = null,
+) {
+  try {
+    return await callOpenRouter(system, user, opts, company);
+  } catch (e) {
+    if (!company || !(e instanceof ProviderError)) throw e;
+    // D6: the person reads what to do with THEIR key; a bad key or no credit is stored for the screens.
+    const status = statusFromCall(e.status);
+    if (status) {
+      const { markCompanyKey } = await import("@/lib/ai-key.server");
+      await markCompanyKey(company.orgId, status);
+    }
+    throw new ProviderError(
+      companyAiErrorMessage(e.status),
+      e.status,
+      providerErrorBody(e),
+      "openrouter",
+    );
+  }
+}
+
+async function callOpenRouter(
+  system: string,
+  user: string,
+  opts: TrackedAskOpts,
+  company: CompanyAi | null,
+) {
   const content = opts.files?.length
     ? [
         { type: "text", text: user },
@@ -131,7 +192,7 @@ async function askOpenRouter(system: string, user: string, opts: TrackedAskOpts)
     res = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${process.env["OPENROUTER_API_KEY"] ?? ""}`,
+        Authorization: `Bearer ${company ? company.key : (process.env["OPENROUTER_API_KEY"] ?? "")}`,
         "Content-Type": "application/json",
         "X-Title": "Nokko",
       },
@@ -205,10 +266,10 @@ async function askOpenRouter(system: string, user: string, opts: TrackedAskOpts)
 export function openrouterErrorMessage(status: number) {
   if (status === 402) return "Sin saldo en OpenRouter. Recarga créditos en openrouter.ai.";
   if (status === 401 || status === 403)
-    return "La clave de OpenRouter no es válida. Revisa el secreto OPENROUTER_API_KEY.";
+    return "La clave de OpenRouter no es válida o fue revocada. Revisa la clave en Conexiones → IA.";
   if (status === 429) return "OpenRouter tiene demasiadas peticiones; inténtalo en un momento.";
   if (status === 404)
-    return "Ningún modelo de OpenRouter está disponible (revisa OPENROUTER_MODEL y que tus claves estén añadidas en OpenRouter).";
+    return "Ningún modelo de OpenRouter está disponible. Revisa en openrouter.ai que la cuenta tenga acceso a los modelos.";
   return status >= 500
     ? "OpenRouter no respondió; vuelve a intentarlo en un momento."
     : "OpenRouter rechazó la petición.";
