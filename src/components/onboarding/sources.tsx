@@ -27,10 +27,16 @@ type Item = SourceRef & { state: "uploading" | "ready" | "error"; removing?: boo
 /** «Dale tus fuentes»: web, documents, pasted text, Drive and a way into the CRM import. Reading runs in the background. */
 export function SourcesStep({
   depth,
+  notes = "",
+  hint,
   onStarted,
   onSkip,
 }: {
   depth: Depth;
+  /** The three core answers as notes for the reading (onboarding-v3 D2); empty when not answered. */
+  notes?: string;
+  /** One line that changes with the declared maturity (D3). */
+  hint?: string;
   onStarted: (jobId: string, sources: string[]) => void;
   onSkip?: () => void;
 }) {
@@ -154,11 +160,16 @@ export function SourcesStep({
         url && `Web · ${url}`,
         ...ready.map((x) => x.name),
         text.trim() ? "Texto pegado" : "",
+        notes ? "Tus respuestas" : "",
       ].filter(Boolean) as string[];
       const refs = ready.map(({ kind, ref, name }) => ({ kind, ref, name }));
-      const r = await start({
-        data: { kind: "onboarding_read", input: { depth, url, text, sources: refs } },
-      });
+      const input = {
+        depth,
+        url,
+        text: [notes, text].filter((t) => t.trim()).join("\n\n"),
+        sources: refs,
+      };
+      const r = await start({ data: { kind: "onboarding_read", input } });
       onStarted(r.jobId, sources);
     } catch (e) {
       toast.error(errorText(e));
@@ -178,10 +189,11 @@ export function SourcesStep({
     />
   );
   const cost = readingCost(depth, !!url.trim());
-  const empty = !url.trim() && !text.trim() && !ready.length;
+  const empty = !url.trim() && !text.trim() && !ready.length && !notes;
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_18rem]">
       <div className="space-y-6">
+        {hint && <p className="text-sm text-ink-mid">{hint}</p>}
         <div>
           <label htmlFor="ob-url" className="smallcaps text-ink-mid">
             Web, blog o LinkedIn de la empresa
@@ -293,6 +305,11 @@ export function SourcesStep({
               {quit(() => setText(""))}
             </li>
           )}
+          {notes && (
+            <li className="flex flex-wrap items-center gap-2">
+              Tus respuestas <span className="text-ink-faint">pendiente</span>
+            </li>
+          )}
           {empty && <li className="text-ink-faint">Aún nada. Con la web basta para empezar.</li>}
         </ul>
         {items.length > 0 && (
@@ -316,11 +333,11 @@ export function SourcesStep({
         {onSkip && (
           <div className="mt-6 border-t border-hairline pt-4">
             <Button variant="outline" className="w-full" disabled={busy} onClick={onSkip}>
-              Hacer solo el diagnóstico
+              Seguir sin lectura
             </Button>
             <p className="mt-2 text-xs text-ink-mid">
-              Sin fuentes, Nokko no te propone ICP ni posicionamiento: los completas después en
-              Estrategia.
+              Con tus tres respuestas te propongo un ICP para aprobar; segmentos, mensajes y
+              objetivos los completas después en Estrategia.
             </p>
           </div>
         )}

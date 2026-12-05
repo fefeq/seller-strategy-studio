@@ -16,7 +16,11 @@ vi.mock("@/hooks/use-me", () => ({
   useCurrency: () => ({ money: (n: number) => String(n), symbol: "EUR" }),
 }));
 vi.mock("@/hooks/use-onboarding", () => ({
-  useOnboarding: () => ({ data: state.session, save: state.save }),
+  useOnboarding: () => ({
+    data: state.session,
+    save: state.save,
+    basics: state.session?.basics ?? null,
+  }),
   asJson: (v: unknown) => v,
 }));
 // Authorized by Fede (2026-11-14, NK-0167 SDD 2 U-2): the step is now «Líneas de negocio»; one fictitious primary line.
@@ -59,6 +63,9 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 
 import { Route } from "./onboarding";
 
+// onboarding-v3: the three core answers come first (CA1); these sessions already answered them.
+const basics = { maturity: "sensing", sells: "Software de agenda", buyer: "Clínicas", how: "Demo" };
+
 const Onboarding = Route.options.component as () => React.JSX.Element;
 
 beforeEach(() => {
@@ -68,37 +75,59 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
-  it("«4. Líneas de negocio» is enabled, saves the step and starts no reading", () => {
+  it("«5. Líneas de negocio» is enabled, saves the step and starts no reading", () => {
     state.session = {
       step: "sources",
       depth: "express",
       proposal: null,
       read_job_id: null,
       diagnosis: null,
+      basics,
     };
     render(<Onboarding />);
-    const bar = screen.getByRole("button", { name: "4. Líneas de negocio" }) as HTMLButtonElement;
+    const bar = screen.getByRole("button", { name: "5. Líneas de negocio" }) as HTMLButtonElement;
     expect(bar.disabled).toBe(false);
     fireEvent.click(bar);
     expect(state.save).toHaveBeenCalledWith({ step: "diagnosis" });
     expect(state.start).not.toHaveBeenCalled();
   });
 
-  it("«5. Aprobar» stays disabled without a proposal", () => {
+  it("«6. Aprobar» stays disabled without a proposal", () => {
     state.session = {
       step: "sources",
       depth: "express",
       proposal: null,
       read_job_id: null,
       diagnosis: null,
+      basics,
     };
     render(<Onboarding />);
-    expect((screen.getByRole("button", { name: "5. Aprobar" }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole("button", { name: "6. Aprobar" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
   });
 
-  it("«Hacer solo el diagnóstico» in «Tus fuentes» saves step diagnosis and starts no reading", () => {
+  it("«Seguir sin lectura» in «Tus fuentes» saves step diagnosis, a proposal from the answers and starts no reading", () => {
+    state.session = {
+      step: "sources",
+      depth: "express",
+      proposal: null,
+      read_job_id: null,
+      diagnosis: null,
+      basics,
+    };
+    render(<Onboarding />);
+    fireEvent.click(screen.getByRole("button", { name: "Seguir sin lectura" }));
+    const patch = state.save.mock.calls[0]![0] as {
+      step: string;
+      proposal: { icps: { name: string }[] };
+    };
+    expect(patch.step).toBe("diagnosis");
+    expect(patch.proposal.icps[0]!.name).toBe("Clínicas");
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("CA1: without the three answers a session on «Tus fuentes» shows the core questions first", () => {
     state.session = {
       step: "sources",
       depth: "express",
@@ -107,9 +136,10 @@ describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
       diagnosis: null,
     };
     render(<Onboarding />);
-    fireEvent.click(screen.getByRole("button", { name: "Hacer solo el diagnóstico" }));
-    expect(state.save).toHaveBeenCalledWith({ step: "diagnosis" });
-    expect(state.start).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("1. ¿Qué vendes?")).toBeInTheDocument();
+    expect(
+      (screen.getByRole("button", { name: "3. Tus fuentes" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it("using the diagnosis without a proposal saves {input, result} and step roadmap (CA-5)", () => {

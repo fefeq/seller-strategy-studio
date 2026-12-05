@@ -213,6 +213,13 @@ select pg_get_functiondef('public.create_organization(text,text)'::regprocedure)
 7. Cómo venden hoy: canales, quién vende y ciclo de venta.
 8. Exportación de CRM o leads, si la tienen.
 
+## 8b. Estado de implementación (rama `feat/onboarding-v3`, 2026-12-05)
+
+| Bloque | Qué entró | CA y cómo se verifica |
+|---|---|---|
+| 1. D11 + P8 | Rangos de `reading-progress.ts` ajustados a lo medido (web 5–20 s, mercado 5–20 s, estrategia 30–75 s, debate 15–45 s; documentos 15–90 s, sin medir). La tarjeta de profundidad dice «Nokko lee en menos de N min · Tu revisión: …». | CA12: test (`reading-progress.test.ts`, A fondo con web ≤ 3 min y cada rango contiene lo medido). |
+| 2. D1 + D2 + D3 | Paso nuevo «Lo básico» primero: madurez (Empiezo / Intuyo / Documentado) y las tres preguntas con ejemplo; precarga con IA desde la web (automática si hay web) o desde material pegado (Documentado). La ruta rápida de 15 min se borró: Exprés es «la ruta rápida» dentro del mismo flujo. Las respuestas van a la lectura como «Tus respuestas» y, sin lectura, se convierten en una propuesta (ICP + posicionamiento, nada inventado) que se aprueba por bloques con `applySetupItems`. Migración `0109_onboarding_basics` (columna `basics`, paso por defecto `basics`). | CA1, CA3, CA4: test (`basics-step.test.tsx`, `-onboarding.test.tsx`, `onboarding.test.ts`). CA2: test con la server function simulada; **prueba manual** de la precarga real en nokko.ai (necesita clave, ver D5). |
+
 ## 9. Fuera de alcance
 
 Facturación de Nokko, nuevos conectores de CRM y el contenido completo del glosario (va en `specs/conocimiento/`).

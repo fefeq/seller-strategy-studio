@@ -107,8 +107,20 @@ export type SetupProposal = {
   }[];
   pillars: { title: string; pain: string | null; message: string | null; proof: string | null }[];
   target_accounts: { name: string; domain: string | null; why: string | null }[];
+  /** Up to four business lines read from the sources (D12); older proposals have none. */
+  business_lines?: ProposedLine[];
   questions: string[];
   basis?: { block: string; level: "confirmed" | "inferred" | "assumed"; source: string | null }[];
+};
+
+/** A business line the reading proposes: the ticket only when a source gives it (never a default number, P7). */
+export type ProposedLine = {
+  name: string;
+  model: "b2b" | "b2c" | "marketplace";
+  acv: number | null;
+  friction: "self_serve" | "committee";
+  stage: "idea" | "early" | "scale";
+  source: string | null;
 };
 
 export type ProposalItem = {
