@@ -41,6 +41,17 @@ describe("createAccount", () => {
     expect(stale(qc, ["setup-guide", "snoozes", "org-1"])).toBe(true);
   });
 
+  it("H1 (specs/onboarding-v3): a new account is found right away in the list, the pickers and ⌘K", async () => {
+    const qc = seeded();
+    qc.setQueryData(["accounts", "org-1"], []);
+    qc.setQueryData(["account-options"], []);
+    qc.setQueryData(["palette", "org-1", "acme"], []);
+    await createAccount(db(null).supabase, qc, { name: "Acme", domain: "acme.com" });
+    expect(stale(qc, ["accounts", "org-1"])).toBe(true);
+    expect(stale(qc, ["account-options"])).toBe(true);
+    expect(stale(qc, ["palette", "org-1", "acme"])).toBe(true);
+  });
+
   it("CA-1: on error returns it, creates no plan and refreshes nothing", async () => {
     const qc = seeded();
     const err = { message: "boom" };

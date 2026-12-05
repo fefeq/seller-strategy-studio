@@ -62,7 +62,11 @@ export function CommandPalette({
     queryFn: async (): Promise<Hit[]> => {
       const like = `%${term.replace(/[%_]/g, "")}%`;
       const [a, l, p, d] = await Promise.all([
-        supabase.from("accounts").select("id,name,domain").ilike("name", like).limit(5),
+        supabase
+          .from("accounts")
+          .select("id,name,domain")
+          .or(`name.ilike.${like},domain.ilike.${like}`)
+          .limit(5),
         supabase
           .from("leads")
           .select("id,company,contact_name")

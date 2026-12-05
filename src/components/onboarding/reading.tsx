@@ -9,6 +9,7 @@ import { FieldActions } from "@/components/field-actions";
 import { useMe } from "@/hooks/use-me";
 import { confirmedText } from "@/lib/field-actions";
 import type { Finding } from "@/lib/onboarding";
+import { progressText, readingPlan, readingProgress } from "@/lib/reading-progress";
 import {
   canRestore,
   confirmFinding,
@@ -58,7 +59,7 @@ export function ReadingStep({
       return (
         await supabase
           .from("background_jobs")
-          .select("status,step,error")
+          .select("status,step,error,input")
           .eq("id", jobId)
           .maybeSingle()
       ).data;
@@ -86,6 +87,9 @@ export function ReadingStep({
           : /^(leyendo|leí)/i.test(step.trim())
             ? "Estoy leyendo"
             : `Estoy leyendo · ${step}`;
+  // D4 (specs/onboarding-v3): «Paso N de M · faltan X min» while the job runs; nothing when the step is unknown.
+  const running = !!job && !done && !failed;
+  const progress = running ? readingProgress(readingPlan(job.input), step) : null;
   const uid = useId();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (s: string) =>
@@ -157,6 +161,28 @@ export function ReadingStep({
         <p data-testid="reading-headline" className="smallcaps text-ink-mid">
           {headline}
         </p>
+        {progress && (
+          <div className="mt-2 space-y-1.5">
+            <p data-testid="reading-progress" className="text-xs text-ink-mid">
+              {progressText(progress)}
+            </p>
+            <div
+              role="progressbar"
+              aria-label="Avance de la lectura"
+              aria-valuemin={0}
+              aria-valuemax={progress.total}
+              aria-valuenow={progress.current}
+              className="h-1.5 w-full overflow-hidden rounded-sm bg-paper-sunk"
+            >
+              <div
+                className="h-full bg-primary transition-[width] duration-500"
+                style={{
+                  width: `${(Math.max(progress.current - 0.5, 0) / progress.total) * 100}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
         {done && <ReadingGuide />}
         {done && (
           <p className="mt-2 text-xs text-ink-mid">

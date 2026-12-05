@@ -140,9 +140,9 @@ select pg_get_functiondef('public.create_organization(text,text)'::regprocedure)
 
 | ID | Hallazgo | Estado |
 |---|---|---|
-| H1 | Al crear una cuenta de cliente no se actualizan el selector de cuentas (60 s) ni el buscador ⌘K (30 s), así que la cuenta nueva no aparece al buscarla enseguida (`create-account.ts`). | abierto |
+| H1 | Al crear una cuenta de cliente no se actualizan el selector de cuentas (60 s) ni el buscador ⌘K (30 s), así que la cuenta nueva no aparece al buscarla enseguida (`create-account.ts`). | en curso: `fix/avance-y-buscador` (además busca por nombre o web, sin acentos) |
 | H2 | El aviso de empresa gemela se puede saltear y quedan duplicados («Anton» ×2). | abierto |
-| H3 | La barra de subida de archivos es falsa: queda fija al 50% (`sources.tsx:281`). | abierto (entra en D4) |
+| H3 | La barra de subida de archivos es falsa: queda fija al 50% (`sources.tsx:281`). | abierto (D4 lectura hecho en `fix/avance-y-buscador`; la barra de subida sigue) |
 | H4 | Los mensajes de error de OpenRouter le hablan al operador, no al usuario. | abierto (entra en D6) |
 
 ## 7. Abierto, para decidir con Fede
