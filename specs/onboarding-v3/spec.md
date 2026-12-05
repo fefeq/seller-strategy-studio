@@ -1,0 +1,171 @@
+# Onboarding v3: entrada clara para cualquier nivel
+
+**Carril:** Mediano (toca la entrada del producto, secretos de IA y datos de una empresa real).
+**Pide:** Marcelo (PM) · **Aprueba:** Marcelo; Fede en lo que cambia el producto (ver «Abierto»).
+**Fecha:** 2026-12-05 · **Estado:** borrador para iterar.
+**Origen:** feedback de testers del 2026-12-05 (7 puntos) y el relevamiento del código de esa misma fecha.
+
+## 1. Problema
+
+Los testers entran y no entienden qué tienen que contestar ni por qué tarda tanto. Además se topan con conceptos
+que la app da por sabidos. El código lo confirma:
+
+- **No pregunta lo básico.** Ninguna pantalla pregunta «qué vendes, a quién y cómo». El diagnóstico pide modelo,
+  ticket, adopción y etapa (`src/components/onboarding/steps.tsx:88-170`), y el resto lo infiere la IA leyendo
+  la web o los documentos. Sin fuentes, no propone ICP (`sources.tsx`, cerca de la línea 322).
+- **Hay dos onboardings que se pisan.** El de 6 pasos (`routes/_authenticated/onboarding.tsx`) y la ruta rápida
+  de 15 minutos (`fast-path.tsx`, `onboarding-fast.ts`).
+- **La espera es opaca.** La pantalla muestra «Estoy leyendo · {paso}», pero sin «paso N de M» ni tiempo
+  restante. La barra de subida de archivos es falsa: queda fija al 50% (`sources.tsx:281`).
+- **Tres conceptos se confunden.** *Línea de negocio* (`business_lines`) es la forma de ganar plata, con su
+  propio motor de venta. *Producto* (`products`) es el catálogo de precios para los deals. Y el producto del
+  posicionamiento es un texto libre. Productos e ICP no están vinculados, y la IA de estrategia no ve los
+  productos (`ai.functions.ts:75-100`).
+- **La ayuda está escondida.** Hay unas 151 entradas de ayuda por campo (`field-help-data.ts`) y un popover de
+  jerga (`jargon-term.tsx`), pero no hay glosario ni plantillas. Las battlecards sólo salen de reseñas de G2.
+- **La demo con datos de ejemplo sólo existe en desarrollo** (`demo-mode.ts:27`, `import.meta.env.DEV`).
+- **La IA la paga la plataforma.** Las claves son globales, guardadas en Lovable Cloud (`gemini.ts:44-58`).
+
+## 2. Usuarios y madurez
+
+Una misma persona puede tener cualquier nivel de conocimiento de GTM:
+
+| Nivel | Cómo se reconoce | Qué necesita |
+|---|---|---|
+| **Empiezo** | «No sé qué es un ICP» | Explicación con un ejemplo y una propuesta que sólo tenga que validar |
+| **Intuyo** | Sabe a quién vende, pero no lo tiene escrito | Una propuesta que pueda corregir |
+| **Documentado** | Tiene deck, ICP y precios | Subir o pegar el material y que Nokko lo lea |
+
+## 3. Decisiones
+
+- **D1. Una sola entrada.** El onboarding de 6 pasos y la ruta rápida se unifican en un único flujo. La
+  profundidad (Exprés, Estándar o A fondo) se convierte en una opción dentro de ese flujo, no en otro camino.
+- **D2. Tres preguntas núcleo, siempre y primero:** «¿Qué vendes?», «¿A quién se lo vendes?» y «¿Cómo lo vendes
+  hoy?». Van en lenguaje llano y cada una trae un ejemplo. Si el usuario da su web, vienen precargadas por la IA
+  y él las confirma o las corrige. Las respuestas alimentan las líneas de negocio y el ICP.
+- **D3. Madurez declarada.** Una pregunta («¿Cuánto tienes definido de tu estrategia comercial?») elige el
+  nivel de la tabla de la sección 2. El nivel cambia sólo el tono, las explicaciones y si se piden documentos.
+  No cambia el guardado ni las reglas de aprobación: la aprobación por bloques se reutiliza.
+- **D4. Avance real.** La lectura muestra «Paso N de M», el nombre del paso y el tiempo estimado restante. Los
+  pasos salen de los que ya existen en `onboarding.server.ts` según la profundidad. El estimado sale de las
+  duraciones medidas; mientras no haya datos, se muestran rangos fijos por paso. Se mantiene «Puedes salir, te
+  avisamos». La barra de subida muestra el porcentaje real o desaparece.
+- **D5. BYOK obligatorio.** La IA corre sólo con la clave del usuario (OpenRouter: una clave cubre todos los
+  modelos). La clave se pide en el onboarding, antes de la lectura, en un paso que explica qué es, dónde se
+  saca (con enlace), cuánto cuesta aproximadamente una lectura y que la guardamos cifrada. Se guarda por empresa
+  con el patrón cifrado que ya usan Stripe y PostHog (`connection-key-crypto.server.ts`). Sólo la leen las
+  funciones de servidor y los trabajos en segundo plano. Se valida al guardarla. Sin clave válida no hay
+  respaldo de la plataforma.
+- **D6. Errores de IA dirigidos al usuario.** Los mensajes dejan de mencionar «el secreto OPENROUTER_API_KEY» y
+  pasan a decir cosas como «Tu clave no tiene saldo: recárgala en OpenRouter» (`ai-gateway.ts:205-216`).
+- **D7. Línea de negocio, producto e ICP.** La línea de negocio es «qué vendes y a quién». El producto es «con
+  qué precio lo cobras». Cada producto se vincula con una línea de negocio y cada línea con sus segmentos o
+  ICP. La pantalla de Productos dice para qué sirve. Los productos entran al contexto de la IA de estrategia.
+- **D8. Empresa sembrada con Postin.** Para medir de punta a punta cómo rinde Nokko, la documentación real de
+  Postin se carga **por el onboarding real**, no con un script. Así se mide qué lee, qué infiere, qué ICP propone
+  y cuánto tarda. Sólo tienen acceso Fede y Marcelo.
+- **D9. Demo para usuarios nuevos.** Sale de D8, pero **anonimizada**: ningún dato real de Postin queda visible
+  para terceros sin su consentimiento.
+- **D10. Plantillas de conocimiento** (en otra spec, `specs/conocimiento/`, después de esta). Cada término de
+  GTM (battlecard, ICP, ABM, Tier) tiene qué es, un ejemplo ya completo y un botón «armar la mía»,
+  reutilizando `field-help-data.ts`. Desde el onboarding se enlaza el término cuando aparece.
+
+## 4. Criterios de aceptación
+
+- **CA1.** Un usuario nuevo ve las tres preguntas núcleo antes que cualquier otra pregunta de estrategia.
+- **CA2.** Con web, las tres respuestas aparecen precargadas y editables. Sin web, el usuario puede
+  contestarlas a mano y seguir.
+- **CA3.** Con el nivel «Empiezo», cada pregunta muestra un ejemplo y una explicación de una línea. Con
+  «Documentado», se ofrece subir documentos antes de preguntar.
+- **CA4.** Desde la ruta rápida y desde el onboarding completo se llega al mismo flujo. No quedan dos pantallas
+  de entrada distintas.
+- **CA5.** Durante la lectura siempre se ve «Paso N de M», el nombre del paso y un tiempo restante (o rango). Al
+  fallar, se ve el error y qué hacer.
+- **CA6.** Sin clave de IA válida, la lectura no arranca y el usuario ve cómo conseguirla. Ninguna llamada de IA
+  de esa empresa usa claves de la plataforma.
+- **CA7.** La clave nunca llega al navegador después de guardada, ni aparece en logs, en el historial de Inngest
+  ni en respuestas MCP. Sólo el Owner la cambia o la borra.
+- **CA8.** Una clave sin saldo o inválida muestra un mensaje en español con la acción a seguir, nunca un error
+  crudo.
+- **CA9.** Un producto se puede vincular con una línea de negocio, y la IA de estrategia lo recibe.
+- **CA10.** La empresa Postin queda creada por el onboarding real, con un informe de rendimiento: qué leyó, qué
+  propuso, qué estuvo mal y cuánto tardó cada paso.
+- **CA11.** La demo pública no contiene nombres, cifras ni clientes reales de Postin.
+
+## 5. Bug: «creo una empresa y después no la encuentro»
+
+**Reporte:** Fede, con su usuario, crea empresas nuevas y no aparecen en «Tus empresas». En la captura del
+2026-12-05 aparecen Postin, Empresa de prueba Nokko, Anton, Anton y Postin v3.
+
+**Qué dice el código:**
+
+- El alta (`src/components/org-create.tsx:63-78`) llama a `create_organization_full`. Ante un error, muestra un
+  aviso.
+- El selector lista lo que viene de `org_members` sin archivar (`use-me.ts:59-76`).
+- La versión viva de `create_organization` **no está en el repo**: se aplicó antes del historial de migraciones
+  (lo dicen `0071` y `0028`, que sólo tienen copias comentadas). No se puede leer desde acá.
+
+**Hipótesis, de más a menos probable:**
+
+1. **La «gemela» desvía el alta.** Si el nombre o la web se parecen a una empresa que ya tenés (por ejemplo
+   «Postin v4» con la misma web que «Postin»), el botón Crear queda bloqueado y aparece «Ya tienes «Postin».
+   ¿Es la misma?». Con «Entrar en ella», la app entra en la existente y no crea nada, pero el usuario cree que
+   la creó (`org-create.tsx:47-62`, `org-match.ts`). El «Anton» duplicado muestra que el mensaje aparece y que
+   se puede saltear con «Es otra».
+2. **La empresa se crea, pero Fede no queda como miembro.** La migración `0076` hace que el trigger de
+   superadmins **saltee al creador**, porque supone que `create_organization` ya lo inserta como Owner. Si la
+   versión viva no lo inserta, el creador superadmin (Fede) queda afuera y la empresa no aparece.
+3. **Se creó archivada o quedó en otra cuenta o entorno.** Por ejemplo, el link de Railway del fork contra la app
+   de Lovable de Fede.
+
+**Para confirmar** (Fede, en el SQL de Lovable Cloud; son consultas de sólo lectura):
+
+```sql
+-- ¿Se crearon? ¿Quién las creó? ¿Fede es miembro? ¿Están archivadas?
+select o.name, o.created_at, o.archived_at, p.email as creada_por,
+       exists (select 1 from org_members m where m.org_id = o.id and m.user_id = o.created_by) as creador_es_miembro
+from organizations o left join profiles p on p.id = o.created_by
+order by o.created_at desc limit 15;
+
+-- ¿Qué hace hoy la función viva?
+select pg_get_functiondef('public.create_organization(text,text)'::regprocedure);
+```
+
+- Si no aparecen en la primera consulta, es la hipótesis 1 (o un error que conviene reproducir).
+- Si aparecen con `creador_es_miembro = false`, es la hipótesis 2. El arreglo es una migración que inserte al
+  creador y repare las membresías que faltan. Eso lo aprueba Fede, porque es su base.
+- Si aparecen con `archived_at`, es la hipótesis 3.
+
+## 6. Hallazgos que aparecieron en el camino
+
+| ID | Hallazgo | Estado |
+|---|---|---|
+| H1 | Al crear una cuenta de cliente no se actualizan el selector de cuentas (60 s) ni el buscador ⌘K (30 s), así que la cuenta nueva no aparece al buscarla enseguida (`create-account.ts`). | abierto |
+| H2 | El aviso de empresa gemela se puede saltear y quedan duplicados («Anton» ×2). | abierto |
+| H3 | La barra de subida de archivos es falsa: queda fija al 50% (`sources.tsx:281`). | abierto (entra en D4) |
+| H4 | Los mensajes de error de OpenRouter le hablan al operador, no al usuario. | abierto (entra en D6) |
+
+## 7. Abierto, para decidir con Fede
+
+- **Conflicto con un SDD aprobado.** `docs/sdd/SDD-20261025-connections-bring-your-own-account.md` (aprobado
+  por Fede el 2026-10-26) define cuentas propias **con la cuenta de NOKKO como respaldo** si no hay crédito. D5
+  lo contradice para la IA. Hay que decidir si D5 aplica sólo en el fork o en el producto de Fede.
+- **Otros proveedores pagos.** Apify (battlecards), Apollo, Parallel, Clay y Perplexity también corren hoy con
+  cuentas de la plataforma. ¿El «sin costos para nosotros» también los cubre? Si es así, esas funciones quedan
+  apagadas sin cuenta propia.
+- **Consentimiento de Postin** para usar sus datos en la demo anonimizada.
+
+## 8. Documentación de Postin que se necesita (D8)
+
+1. Posicionamiento y propuesta de valor (pitch o deck).
+2. Planes y precios, y cuál vende más.
+3. ICP actual: a quién le venden de verdad y a quién quisieran venderle.
+4. Clientes y casos: 5 a 10 ejemplos, aunque sea anonimizados.
+5. Competidores directos.
+6. Embudo y métricas: registros, activación, paso a pago, churn (aproximadas sirven).
+7. Cómo venden hoy: canales, quién vende y ciclo de venta.
+8. Exportación de CRM o leads, si la tienen.
+
+## 9. Fuera de alcance
+
+Facturación de Nokko, nuevos conectores de CRM y el contenido completo del glosario (va en `specs/conocimiento/`).
