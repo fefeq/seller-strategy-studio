@@ -16,6 +16,7 @@ import {
 } from "@/lib/onboarding-source-refs";
 import { MAX_SOURCES } from "@/lib/onboarding-files-limit";
 import { errorText } from "@/lib/errors";
+import { ONLY_SOURCED_NAMES } from "@/lib/market-relevance";
 
 type Ctx = ToolCtx & { orgName: string };
 type Input = {
@@ -163,14 +164,25 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
           return "";
         }
       })() || c.orgName;
-    const items = await searchBoth(
-      { query: `${brand} competidores alternativas`, limit: 8, sources: ["web"] },
-      { queries: [`${brand} competitors`, `${brand} alternatives market`], maxResults: 5 },
+    // P1: search with what the company does and keep only results that share its own words or name the brand.
+    const { companyTerms, marketQuery, relevantMarketResults } =
+      await import("@/lib/market-relevance");
+    const terms = companyTerms({ brand, site, notes: text });
+    const q = marketQuery(terms) || brand;
+    const found = await searchBoth(
+      { query: `${q} competidores alternativas`, limit: 8, sources: ["web"] },
+      { queries: [`${q} competitors`, `${q} alternatives`], maxResults: 5 },
       10,
     ).catch(async (e) => {
       await note(`No he podido buscar mercado y competidores: ${(e as Error).message}`, null);
       return [];
     });
+    const { kept: items, dropped } = relevantMarketResults(found, terms);
+    if (dropped)
+      await note(
+        `Descarto ${dropped} ${dropped === 1 ? "fuente de mercado que no tiene" : "fuentes de mercado que no tienen"} que ver con tu empresa`,
+        null,
+      );
     for (const it of items.slice(0, 6))
       await note(`Fuente de mercado: ${it.title}`, it.url ?? null);
     extra = items
@@ -281,7 +293,7 @@ async function cLevelOpinions(c: Ctx, p: SetupProposal): Promise<Opinion[]> {
     .map((id) => getPersona(id))
     .filter((x): x is NonNullable<typeof x> => !!x);
   const raw = await ask(
-    `Eres la mesa de C-Levels de Nokko: ${people.map((x) => `${x.name} (${x.title}; foco: ${x.focus})`).join("; ")}. Para cada bloque de esta propuesta de estrategia GTM (${BLOCKS.map((b) => `${b.id} = ${b.label}`).join(", ")}), el C-Level más indicado da su opinión en máximo 40 palabras: qué ajustaría o qué riesgo ve. persona = su nombre. Español neutro, de tú, sin exclamaciones ni emoji.`,
+    `Eres la mesa de C-Levels de Nokko: ${people.map((x) => `${x.name} (${x.title}; foco: ${x.focus})`).join("; ")}. Para cada bloque de esta propuesta de estrategia GTM (${BLOCKS.map((b) => `${b.id} = ${b.label}`).join(", ")}), el C-Level más indicado da su opinión en máximo 40 palabras: qué ajustaría o qué riesgo ve. persona = su nombre. ${ONLY_SOURCED_NAMES} Español neutro, de tú, sin exclamaciones ni emoji.`,
     JSON.stringify({ empresa: c.orgName, moneda: c.currency, propuesta: p }),
     { effort: "low", schema: { name: "c_level_opinions", schema: OPINIONS_SCHEMA } },
   );
