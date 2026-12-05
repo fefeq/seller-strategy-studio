@@ -85,6 +85,23 @@ Una misma persona puede tener cualquier nivel de conocimiento de GTM:
   cuentas sólo con una búsqueda real o un alta explícita de la persona. La guía de Inicio marca «Lanza tu primera
   búsqueda» sólo cuando hubo una búsqueda.
 
+### Respuestas del PM (2026-12-05) que cierran el alcance de este lote
+
+- **Entrega:** ramas y un PR abierto en el fork (`marceloburgueno/seller-strategy-studio`), sin merge a `main`. Las
+  migraciones se escriben y se prueban en local (PGlite), nunca se aplican a producción. Nada va al repo de Fede.
+- **BYOK (D5) cubre sólo la IA** (clave OpenRouter de la empresa). Apify, Apollo, Parallel, Clay y Perplexity siguen
+  como hoy; van en otra spec.
+- **BYOK aplica a todas las empresas**, también las que ya existen y las de superadmin: sin clave propia no hay IA, con
+  un aviso que explica cómo cargarla.
+- **Sin clave, el onboarding sigue sin IA:** se pueden contestar las 3 preguntas, la madurez y las líneas a mano; sólo
+  la lectura queda bloqueada, mostrando el paso para cargar la clave.
+- **D1 entra:** un solo flujo; la ruta rápida de 15 min pasa a ser la opción Exprés dentro de él.
+- **D7 entra completo:** producto → línea (migración), selector en Productos, texto de para qué sirve y productos en el
+  contexto de la IA de estrategia.
+- **D9 (demo anonimizada) queda para después.** D10 sigue en su propia spec.
+- **P1 y P6 entran:** filtro de relevancia en la búsqueda de mercado y regla en el debate de los C-Levels de nombrar
+  sólo empresas presentes en las fuentes.
+
 ## 4. Criterios de aceptación
 
 - **CA1.** Un usuario nuevo ve las tres preguntas núcleo antes que cualquier otra pregunta de estrategia.
@@ -171,9 +188,9 @@ select pg_get_functiondef('public.create_organization(text,text)'::regprocedure)
 | H4 | Los mensajes de error de OpenRouter le hablan al operador, no al usuario. | abierto (entra en D6) |
 | H5 | **Bug de empresas reproducido (2026-12-05):** con «Postin v4» + `postinapp.com` aparece «Ya tienes «Postin». ¿Es la misma?»; «Entrar en ella» no crea nada. El SQL confirma que no hay empresas posteriores al 27/11: la causa es el aviso de gemela, no la base. | abierto: aclarar el aviso |
 | H6 | En Railway (`demo/railway`) toda server function falla: falta `SUPABASE_SERVICE_ROLE_KEY` (y las claves de IA). El usuario sólo ve «Algo ha fallado…». Railway sirve para recorrer pantallas, no para onboarding, IA ni trabajos en segundo plano. | aceptado (las pruebas con IA van en nokko.ai) |
-| P1 | La búsqueda de «Mercado y competidores» trae fuentes irrelevantes (MailerFind, Appinio, Pinterest, SendX). Gasta en «A fondo» sin aportar. | abierto (fuera de este lote) |
+| P1 | La búsqueda de «Mercado y competidores» trae fuentes irrelevantes (MailerFind, Appinio, Pinterest, SendX). Gasta en «A fondo» sin aportar. | en curso (este lote) |
 | P2–P5, P7, P8 | Líneas no propuestas, segmentos en otra línea, cuentas de ejemplo con dominios reales, «búsqueda hecha» falsa, ticket precargado y «30 min» falso (`informe-postin.md`). | en curso: D11–D14 |
-| P6 | Un C-Level nombra una firma real que no está en las fuentes (posible invención). | abierto |
+| P6 | Un C-Level nombra una firma real que no está en las fuentes (posible invención). | en curso (este lote) |
 
 ## 7. Abierto, para decidir con Fede
 
