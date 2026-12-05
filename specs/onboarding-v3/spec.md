@@ -144,6 +144,8 @@ select pg_get_functiondef('public.create_organization(text,text)'::regprocedure)
 | H2 | El aviso de empresa gemela se puede saltear y quedan duplicados («Anton» ×2). | abierto |
 | H3 | La barra de subida de archivos es falsa: queda fija al 50% (`sources.tsx:281`). | abierto (D4 lectura hecho en `fix/avance-y-buscador`; la barra de subida sigue) |
 | H4 | Los mensajes de error de OpenRouter le hablan al operador, no al usuario. | abierto (entra en D6) |
+| H5 | **Bug de empresas reproducido (2026-12-05):** con «Postin v4» + `postinapp.com` aparece «Ya tienes «Postin». ¿Es la misma?»; «Entrar en ella» no crea nada. El SQL confirma que no hay empresas posteriores al 27/11: la causa es el aviso de gemela, no la base. | abierto: aclarar el aviso |
+| H6 | En Railway (`demo/railway`) toda server function falla: falta `SUPABASE_SERVICE_ROLE_KEY` (y las claves de IA). El usuario sólo ve «Algo ha fallado…». Railway sirve para recorrer pantallas, no para onboarding, IA ni trabajos en segundo plano. | aceptado (las pruebas con IA van en nokko.ai) |
 
 ## 7. Abierto, para decidir con Fede
 
