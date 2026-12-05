@@ -6,7 +6,8 @@ import { quarterOf } from "@/lib/metrics";
 import { loadFunnelDiagnosis } from "@/lib/funnel-diagnosis-data";
 import { ACQUISITION_MOTIONS } from "@/lib/acquisition-motion";
 import { normalizeIcpFields } from "@/lib/field-normalize";
-import type { TablesUpdate } from "@/integrations/supabase/types";
+import type { Json, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
+import { icpExamples } from "@/lib/icp-examples";
 import type { AgentTool } from "../tool-kit";
 
 export const STRATEGY_TOOLS: AgentTool[] = [
@@ -157,18 +158,25 @@ export const STRATEGY_TOOLS: AgentTool[] = [
       seniorities: z
         .array(z.enum(["founder", "c_suite", "vp", "head", "director", "manager"]))
         .optional(),
+      example_accounts: z
+        .array(z.object({ name: z.string().min(1), why: z.string().nullable().optional() }))
+        .max(10)
+        .optional()
+        .describe("ejemplos de cuenta del ICP (no se crean como cuentas, sin dominio)"),
     }),
     summarize: (a) => `Crear el ICP «${a.name}»`,
     run: async (c, a) => {
-      const { row, invalid } = normalizeIcpFields(a);
+      const { example_accounts, ...fields } = a;
+      const { row, invalid } = normalizeIcpFields(fields);
       if (invalid.length) throw new Error(invalid.join(" "));
-      return ok(
-        await c.db
-          .from("icp_profiles")
-          .insert({ ...row, org_id: c.orgId })
-          .select("id")
-          .single(),
-      );
+      const examples = icpExamples(example_accounts);
+      // Narrow cast: example_accounts is migration 0110 and types.ts lists it once Lovable regenerates it.
+      const insert = {
+        ...row,
+        org_id: c.orgId,
+        ...(examples.length ? { example_accounts: examples as unknown as Json } : {}),
+      } as TablesInsert<"icp_profiles">;
+      return ok(await c.db.from("icp_profiles").insert(insert).select("id").single());
     },
   }),
   def({

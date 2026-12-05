@@ -61,3 +61,40 @@ describe("0109 onboarding basics", () => {
     expect(B).toBeTruthy();
   });
 });
+
+describe("0110 ICP example accounts (D14, CA15)", () => {
+  beforeEach(async () => {
+    await migrate(db, ["0110_icp_example_accounts.sql"]);
+  });
+
+  it("an ICP keeps its examples as a list and no account row is created", async () => {
+    await as(db, U.ownerA, () =>
+      db.query(
+        `insert into icp_profiles (name, example_accounts) values ('Agencias', '[{"name":"Agencia B2B","why":"Publica a diario"}]')`,
+      ),
+    );
+    const [icp] = await rows("select example_accounts from icp_profiles");
+    expect(icp!.example_accounts).toEqual([{ name: "Agencia B2B", why: "Publica a diario" }]);
+    expect(await rows("select id from accounts")).toHaveLength(0);
+    // existing and new ICPs without examples get an empty list
+    await as(db, U.ownerA, () => db.query("insert into icp_profiles (name) values ('Otro')"));
+    expect(
+      (await rows("select example_accounts from icp_profiles where name = 'Otro'"))[0]!
+        .example_accounts,
+    ).toEqual([]);
+  });
+
+  it("rejects anything that is not a short list", async () => {
+    await expect(
+      as(db, U.ownerA, () =>
+        db.query(`insert into icp_profiles (name, example_accounts) values ('X', '{"name":"a"}')`),
+      ),
+    ).rejects.toThrow(/icp_profiles_example_accounts_array/);
+    const eleven = JSON.stringify(Array.from({ length: 11 }, (_, i) => ({ name: `E${i}` })));
+    await expect(
+      as(db, U.ownerA, () =>
+        db.query("insert into icp_profiles (name, example_accounts) values ('Y', $1)", [eleven]),
+      ),
+    ).rejects.toThrow(/icp_profiles_example_accounts_array/);
+  });
+});

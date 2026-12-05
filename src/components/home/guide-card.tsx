@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { OrgCreateForm } from "@/components/org-create";
 import {
   SEARCH_JOB_KINDS,
+  searchedFromJobs,
   currentStep,
   guideKey,
   guideSteps,
@@ -155,15 +156,15 @@ export function GuideCard() {
   const { data: searched = false } = useQuery({
     queryKey: ["guide-searched", orgId],
     enabled: !!orgId,
+    // onboarding-v3 P5: only a search someone launched in THIS company counts. Automatic weekly discoveries and the
+    // ICP example accounts are not a search, and a person in several companies must not see another one's jobs.
     queryFn: async () => {
-      const [jobs, found] = await Promise.all([
-        supabase
-          .from("background_jobs")
-          .select("id", { count: "exact", head: true })
-          .in("kind", SEARCH_JOB_KINDS),
-        supabase.from("discoveries").select("id", { count: "exact", head: true }),
-      ]);
-      return (jobs.count ?? 0) + (found.count ?? 0) > 0;
+      const jobs = await supabase
+        .from("background_jobs")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", orgId!)
+        .in("kind", SEARCH_JOB_KINDS);
+      return searchedFromJobs(jobs.count);
     },
   });
 

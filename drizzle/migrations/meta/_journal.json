@@ -764,6 +764,13 @@
       "when": 1794990000000,
       "tag": "0109_onboarding_basics",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1794990100000,
+      "tag": "0110_icp_example_accounts",
+      "breakpoints": true
     }
   ]
 }

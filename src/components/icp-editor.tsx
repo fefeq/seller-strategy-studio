@@ -33,6 +33,7 @@ import { DeleteElement } from "@/components/delete-element";
 import { FieldActions } from "@/components/field-actions";
 import { ConfirmBar } from "@/components/confirm-field";
 import { confirmSources } from "@/lib/provenance";
+import { readIcpExamples } from "@/lib/icp-examples";
 import { useMe } from "@/hooks/use-me";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 
@@ -437,6 +438,24 @@ export function IcpEditor() {
               ))}
             </ul>
           </section>
+
+          {readIcpExamples(sel.example_accounts as Json | undefined).length > 0 && (
+            <section aria-label="Ejemplos de cuenta" className="text-sm">
+              <p className="eyebrow">Ejemplos de este ICP</p>
+              <p className="mt-1 text-muted-foreground">
+                Sirven para entender a quién apuntas: no son cuentas de tu lista. Para trabajar una
+                empresa, búscala o añádela en Cuentas.
+              </p>
+              <ul className="mt-2 space-y-1">
+                {readIcpExamples(sel.example_accounts as Json | undefined).map((x) => (
+                  <li key={x.name}>
+                    {x.name}
+                    {x.why && <span className="text-muted-foreground"> · {x.why}</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={save}>Guardar ICP</Button>

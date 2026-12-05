@@ -11,8 +11,16 @@ export type GuideInput = {
 };
 export type GuideStep = { id: GuideStepId; title: string; body: string; done: boolean };
 
-/** Search jobs that count as «lanzar una búsqueda» (people, ICP companies, weekly discoveries). */
+/** Search jobs that count as «lanzar una búsqueda» (people, ICP companies, a discovery run launched by hand). */
 export const SEARCH_JOB_KINDS = ["icp_companies", "key_people", "discover"];
+
+/**
+ * onboarding-v3 P5/CA15: the step is done only when this company has at least one search job someone launched. Accounts,
+ * ICP examples or automatic discoveries never count; an unknown count (failed read) is «not done», never a guess.
+ */
+export function searchedFromJobs(count: number | null | undefined): boolean {
+  return typeof count === "number" && count > 0;
+}
 
 export function guideSteps(i: GuideInput): GuideStep[] {
   return [

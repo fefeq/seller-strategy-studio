@@ -1,5 +1,6 @@
 // Strict JSON schema the AI must follow when proposing a GTM setup, and the pure
 // mapping from that proposal to agent tool calls (so applying it reuses the registry).
+import { icpExamples } from "@/lib/icp-examples";
 
 const str = { type: ["string", "null"] };
 const num = { type: ["number", "null"] };
@@ -239,8 +240,13 @@ export function proposalItems(
       args,
     });
   });
+  // onboarding-v3 D14: the proposed account profiles are examples of the (first) ICP, never accounts or real domains.
+  const examples = icpExamples(p.target_accounts);
   p.icps.forEach((c, i) => {
-    const args = clean(c);
+    const args: Record<string, unknown> = {
+      ...clean(c),
+      ...(i === 0 && examples.length ? { example_accounts: examples } : {}),
+    };
     items.push({
       key: `icp${i}`,
       group: "ICP",
@@ -261,16 +267,6 @@ export function proposalItems(
       args,
     });
   });
-  p.target_accounts.forEach((a, i) =>
-    items.push({
-      key: `acc${i}`,
-      group: "Cuentas objetivo",
-      label: a.name,
-      detail: a.why ?? a.domain ?? "",
-      tool: "create_account",
-      args: clean({ name: a.name, domain: a.domain, is_target: true }),
-    }),
-  );
   return items;
 }
 
@@ -305,15 +301,20 @@ export function itemDetail(tool: string, a: Record<string, unknown>): string | n
       );
       return `${v("priority") != null ? `Prioridad ${v("priority")} · ` : ""}ACV ${v("acv_min") ?? "?"}–${v("acv_max") ?? "?"} · ${v("motion") ?? "?"}${v("win_rate_target") != null ? ` · win rate ${v("win_rate_target")}%` : ""}${v("ae_quota") != null ? ` · cuota AE ${v("ae_quota")}` : ""}${v("notes") ? `\nNota: ${v("notes")}` : ""}${flat ? `\n${flat}` : ""}`;
     }
-    case "create_icp":
+    case "create_icp": {
+      const ex = Array.isArray(a.example_accounts)
+        ? (a.example_accounts as { name: string }[]).map((x) => x.name)
+        : [];
       return [
         v("industries"),
         v("company_size"),
         v("why_fit") && `Encaje: ${v("why_fit")}`,
         v("anti_icp") && `Anti-ICP: ${v("anti_icp")}`,
+        ex.length && `Ejemplos (no se crean como cuentas): ${ex.join(", ")}`,
       ]
         .filter(Boolean)
         .join(" · ");
+    }
     case "create_pillar":
       return [v("pain"), v("message"), v("proof") && `Prueba: ${v("proof")}`]
         .filter(Boolean)

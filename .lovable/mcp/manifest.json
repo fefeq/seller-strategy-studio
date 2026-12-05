@@ -1228,6 +1228,29 @@
                   "manager"
                 ]
               }
+            },
+            "example_accounts": {
+              "description": "ejemplos de cuenta del ICP (no se crean como cuentas, sin dominio)",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "why": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
             }
           },
           "required": [
