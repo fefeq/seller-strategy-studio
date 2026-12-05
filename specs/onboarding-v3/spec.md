@@ -112,7 +112,7 @@ Una misma persona puede tener cualquier nivel de conocimiento de GTM:
    ¿Es la misma?». Con «Entrar en ella», la app entra en la existente y no crea nada, pero el usuario cree que
    la creó (`org-create.tsx:47-62`, `org-match.ts`). El «Anton» duplicado muestra que el mensaje aparece y que
    se puede saltear con «Es otra».
-2. **La empresa se crea, pero Fede no queda como miembro.** La migración `0076` hace que el trigger de
+2. ~~**La empresa se crea, pero Fede no queda como miembro.**~~ **Descartada (2026-12-05):** la función viva sí inserta al creador como Owner (`pg_get_functiondef`). La migración `0076` hace que el trigger de
    superadmins **saltee al creador**, porque supone que `create_organization` ya lo inserta como Owner. Si la
    versión viva no lo inserta, el creador superadmin (Fede) queda afuera y la empresa no aparece.
 3. **Se creó archivada o quedó en otra cuenta o entorno.** Por ejemplo, el link de Railway del fork contra la app
