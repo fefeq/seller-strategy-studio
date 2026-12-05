@@ -1,22 +1,23 @@
 // Onboarding reading progress (pure; tested): which steps the `onboarding_read` job will run for its input, where it is
 // now and a time range for what is left. Mirrors the order and conditions of runOnboardingRead
-// (src/lib/onboarding.server.ts); the ranges are fixed estimates until real step durations are measured
-// (specs/onboarding-v3/spec.md, D4).
+// (src/lib/onboarding.server.ts). The ranges come from the real «A fondo» reading of Postin measured on 2026-12-05
+// (specs/onboarding-v3/informe-postin.md: web ~5 s, market ~6 s, strategy ~35 s, debate ~21 s, ~78 s in total) with
+// margin; documents were not measured (PDFs are transcribed by AI), so their range stays wide (D4, D11).
 import { jsonObject } from "@/lib/json";
 import type { Json } from "@/integrations/supabase/types";
 
 export type PlannedStep = { key: string; label: string; minS: number; maxS: number };
 
-const WEB: PlannedStep = { key: "web", label: "Leer tu web", minS: 20, maxS: 60 };
-const DOCS: PlannedStep = { key: "docs", label: "Leer tus documentos", minS: 30, maxS: 120 };
-const MARKET: PlannedStep = { key: "market", label: "Mercado y competidores", minS: 60, maxS: 180 };
+const WEB: PlannedStep = { key: "web", label: "Leer tu web", minS: 5, maxS: 20 };
+const DOCS: PlannedStep = { key: "docs", label: "Leer tus documentos", minS: 15, maxS: 90 };
+const MARKET: PlannedStep = { key: "market", label: "Mercado y competidores", minS: 5, maxS: 20 };
 const STRATEGY: PlannedStep = {
   key: "strategy",
   label: "Proponer tu estrategia",
-  minS: 45,
-  maxS: 120,
+  minS: 30,
+  maxS: 75,
 };
-const DEBATE: PlannedStep = { key: "debate", label: "Debate de los C-Levels", minS: 30, maxS: 90 };
+const DEBATE: PlannedStep = { key: "debate", label: "Debate de los C-Levels", minS: 15, maxS: 45 };
 
 /** The steps the job will run for this input, in order. */
 export function readingPlan(input: Json | null | undefined): PlannedStep[] {
@@ -78,4 +79,21 @@ export function progressText(p: ReadingProgress): string {
   return p.current
     ? `Paso ${p.current} de ${p.total} · ${left}`
     : `Esperando turno · ${p.total} ${p.total === 1 ? "paso" : "pasos"} · ${left}`;
+}
+
+/** Upper bound, in whole minutes, of the machine reading of a depth with the company web (no documents). */
+export function readingMinutes(depth: string): number {
+  const max = readingPlan({ depth, url: "web" }).reduce((a, p) => a + p.maxS, 0);
+  return Math.max(1, Math.ceil(max / 60));
+}
+
+/** Depth card copy: how long Nokko reads (measured) and how long the person reviews (the real time of the onboarding, D11). */
+export const DEPTH_REVIEW: Record<"express" | "standard" | "deep", string> = {
+  express: "Tu revisión: unos 10 min",
+  standard: "Tu revisión: unos 20 min",
+  deep: "Tu revisión: 30 min o más",
+};
+export function depthTimeText(depth: "express" | "standard" | "deep"): string {
+  const m = readingMinutes(depth);
+  return `Nokko lee en ${m === 1 ? "menos de 1 min" : `menos de ${m} min`} · ${DEPTH_REVIEW[depth]}`;
 }

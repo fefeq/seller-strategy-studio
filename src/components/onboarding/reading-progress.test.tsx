@@ -47,7 +47,7 @@ describe("ReadingStep: real progress", () => {
   it("running: step N of M, time left and a progress bar", async () => {
     show("running", "Leyendo tu web");
     expect(await screen.findByTestId("reading-progress")).toHaveTextContent(
-      /^Paso 1 de 2 · faltan 1–3 min$/,
+      /^Paso 1 de 2 · faltan 1–2 min$/,
     );
     expect(screen.getByRole("progressbar", { name: "Avance de la lectura" })).toHaveAttribute(
       "aria-valuenow",

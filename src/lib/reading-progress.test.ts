@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { progressText, readingPlan, readingProgress } from "./reading-progress";
+import {
+  depthTimeText,
+  progressText,
+  readingMinutes,
+  readingPlan,
+  readingProgress,
+} from "./reading-progress";
 
 const keys = (input: Parameters<typeof readingPlan>[0]) => readingPlan(input).map((p) => p.key);
 
@@ -36,7 +42,7 @@ describe("readingProgress", () => {
     const a = readingProgress(plan, "Leyendo tu web")!;
     const b = readingProgress(plan, "Proponiendo tu estrategia")!;
     expect(b.leftMaxS).toBeLessThan(a.leftMaxS);
-    expect(b.leftMinS).toBe(45 + 30);
+    expect(b.leftMinS).toBe(30 + 15);
   });
   it("waiting for its turn: position 0 and the whole plan left", () => {
     expect(readingProgress(plan, null)).toMatchObject({ current: 0, total: 5 });
@@ -60,5 +66,25 @@ describe("progressText", () => {
     expect(progressText({ current: 0, total: 1, leftMinS: 45, leftMaxS: 120 })).toBe(
       "Esperando turno · 1 paso · faltan 1–2 min",
     );
+  });
+});
+
+describe("measured times (D11, CA12)", () => {
+  it("a deep reading with web never estimates more than 3 minutes", () => {
+    const plan = readingPlan({ depth: "deep", url: "postinapp.com" });
+    expect(readingProgress(plan, null)!.leftMaxS).toBeLessThanOrEqual(180);
+    expect(readingMinutes("deep")).toBeLessThanOrEqual(3);
+  });
+  it("each step range contains the time measured on Postin (web 5 s, market 6 s, strategy 35 s, debate 21 s)", () => {
+    const plan = readingPlan({ depth: "deep", url: "postinapp.com" });
+    const measured: Record<string, number> = { web: 5, market: 6, strategy: 35, debate: 21 };
+    for (const p of plan) {
+      expect(p.minS).toBeLessThanOrEqual(measured[p.key]!);
+      expect(p.maxS).toBeGreaterThanOrEqual(measured[p.key]!);
+    }
+  });
+  it("the depth card speaks of the person's review, never of a machine time over the measured one", () => {
+    expect(depthTimeText("deep")).toBe("Nokko lee en menos de 3 min · Tu revisión: 30 min o más");
+    expect(depthTimeText("express")).toMatch(/^Nokko lee en menos de 2 min · /);
   });
 });
