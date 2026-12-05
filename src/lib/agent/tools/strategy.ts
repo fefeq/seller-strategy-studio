@@ -1,6 +1,6 @@
 // Strategy: list_segments (read) and the writes for positioning, segments, ICP, pillars, currency, quotas. Part of the single registry in ../tools.ts (order there is the order the model sees).
 import { z } from "zod";
-import { def, mustBeMember, ok } from "../tool-kit";
+import { def, mustBeMember, mustFind, ok } from "../tool-kit";
 import { POSITIONING_FIELDS } from "@/lib/setup-schema";
 import { quarterOf } from "@/lib/metrics";
 import { loadFunnelDiagnosis } from "@/lib/funnel-diagnosis-data";
@@ -86,7 +86,7 @@ export const STRATEGY_TOOLS: AgentTool[] = [
     kind: "write",
     roles: ["owner", "sales_leader"],
     description:
-      "Crea o actualiza (si se pasa segment_id) un segmento con rango de ACV, motion (modelo de venta por ACV), acquisition_motion (cómo adquiere clientes: plg, slg, marketing o partner; null = sin definir), win rate objetivo (%), cuota anual AE, prioridad (1 = el primero) y una nota. El nombre es solo el nombre: la prioridad y las notas van en sus campos.",
+      "Crea o actualiza (si se pasa segment_id) un segmento con rango de ACV, motion (modelo de venta por ACV), acquisition_motion (cómo adquiere clientes: plg, slg, marketing o partner; null = sin definir), win rate objetivo (%), cuota anual AE, prioridad (1 = el primero), una nota y su línea de negocio (business_line_id; null = sin línea). El nombre es solo el nombre: la prioridad y las notas van en sus campos.",
     input: z.object({
       segment_id: z.string().uuid().optional(),
       name: z.string().min(1),
@@ -99,10 +99,19 @@ export const STRATEGY_TOOLS: AgentTool[] = [
       gross_margin_pct: z.number().min(0).max(100).optional(),
       priority: z.number().int().min(1).optional(),
       notes: z.string().optional(),
+      business_line_id: z
+        .string()
+        .uuid()
+        .nullable()
+        .optional()
+        .describe("Línea de negocio del segmento; null = sin línea"),
     }),
     summarize: (a) => `${a.segment_id ? "Actualizar" : "Crear"} el segmento «${a.name}»`,
     run: async (c, a) => {
       const { segment_id, ...rest } = a;
+      // onboarding-v3 D13: a line of another company is never linked (the privileged paths have no RLS).
+      if (rest.business_line_id)
+        await mustFind(c, "business_lines", rest.business_line_id, "La línea de negocio");
       if (segment_id)
         return ok(
           await c.db

@@ -13,10 +13,12 @@ import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
 import { BasicsStep } from "@/components/onboarding/basics-step";
 import { GuestOnboarding } from "@/components/onboarding/guest";
 import type { SetupProposal } from "@/lib/setup-extraction";
+import { proposedLines } from "@/lib/proposed-lines";
 import type { Diagnosis, DiagnosisInput } from "@/lib/gtm-diagnosis";
 import {
   basicsComplete,
   basicsNotes,
+  lineNameFromBasics,
   maturityView,
   parseBasics,
   proposalFromBasics,
@@ -204,6 +206,17 @@ function Onboarding() {
           orgId={orgId ?? null}
           roles={me?.roles ?? []}
           initial={initialDiag}
+          proposed={proposedLines(proposal)}
+          suggestedName={lineNameFromBasics(basics)}
+          onDiscardProposed={(name) =>
+            proposal &&
+            save({
+              proposal: asJson({
+                ...proposal,
+                business_lines: (proposal.business_lines ?? []).filter((l) => l.name !== name),
+              }),
+            })
+          }
           saveDiagnosis={async (d) => {
             if (!(await save({ diagnosis: asJson(d) })))
               throw new Error("No se pudo guardar tu diagnóstico personal. Reintenta.");

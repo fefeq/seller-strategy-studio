@@ -176,9 +176,14 @@ export function proposalFindings(p: SetupProposal): { text: string; source: stri
       text: `Encontrado: ${n(p.pillars.length, "pilar de mensaje", "pilares de mensaje")}`,
       source: src("messages"),
     });
+  if (p.business_lines?.length)
+    out.push({
+      text: `Líneas de negocio propuestas: ${p.business_lines.map((l) => l.name).join(", ")}`,
+      source: p.business_lines.find((l) => l.source)?.source ?? null,
+    });
   if (p.target_accounts.length)
     out.push({
-      text: `Cuentas de ejemplo: ${p.target_accounts.map((a) => a.name).join(", ")}`,
+      text: `Ejemplos de cuenta del ICP: ${p.target_accounts.map((a) => a.name).join(", ")}`,
       source: src("icp"),
     });
   if (p.quarter_quota)

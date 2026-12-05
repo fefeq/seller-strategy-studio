@@ -65,6 +65,18 @@ export const SETUP_EXTRACTION_SCHEMA = obj({
     type: "array",
     items: obj({ name: { type: "string" }, domain: str, why: str }),
   },
+  // onboarding-v3 D12: up to four business lines read from the sources; acv null when no source gives it.
+  business_lines: {
+    type: "array",
+    items: obj({
+      name: { type: "string" },
+      model: { type: "string", enum: ["b2b", "b2c", "marketplace"] },
+      acv: num,
+      friction: { type: "string", enum: ["self_serve", "committee"] },
+      stage: { type: "string", enum: ["idea", "early", "scale"] },
+      source: str,
+    }),
+  },
   questions: { type: "array", items: { type: "string" } },
   // Where each strategy block comes from and how sure the AI is (shown on the onboarding block review).
   basis: {
