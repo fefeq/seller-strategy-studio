@@ -475,7 +475,7 @@ export async function decideSuggestionCore(
       org_id: ctx.orgId,
       user_id: ctx.userId,
       tool: action.tool,
-      args: action.args as unknown as Json,
+      args: action.args as unknown as NonNullable<Json>,
       summary,
     });
     if (error) {

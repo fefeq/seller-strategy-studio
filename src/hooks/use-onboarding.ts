@@ -56,4 +56,5 @@ export function useOnboarding(opts: { poll?: boolean } = {}) {
   return { ...q, save, orgId, userId, basics };
 }
 
-export const asJson = (v: unknown) => v as Json;
+// Non-null jsonb columns are typed NonNullable<Json>; callers never pass null.
+export const asJson = (v: unknown) => v as NonNullable<Json>;

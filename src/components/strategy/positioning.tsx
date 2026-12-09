@@ -95,7 +95,7 @@ export function Positioning() {
     const field_sources = confirmSources(marks, fields, me.user.id, new Date().toISOString());
     const { error } = await supabase
       .from("positioning")
-      .update({ field_sources: field_sources as unknown as Json })
+      .update({ field_sources: field_sources as unknown as NonNullable<Json> })
       .eq("id", row.id);
     if (error) return void toast.error(errorText(error));
     qc.invalidateQueries({ queryKey: ["positioning"] });
@@ -348,7 +348,7 @@ export function Pillars() {
     const field_sources = confirmSources(marks, fields, me.user.id, new Date().toISOString());
     const { error } = await supabase
       .from("messaging_pillars")
-      .update({ field_sources: field_sources as unknown as Json })
+      .update({ field_sources: field_sources as unknown as NonNullable<Json> })
       .eq("id", id);
     if (error) return void toast.error(errorText(error));
     qc.invalidateQueries({ queryKey: ["pillars"] });

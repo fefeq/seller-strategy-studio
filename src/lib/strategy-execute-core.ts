@@ -85,8 +85,8 @@ export async function proposeChange(ctx: Ctx, s: { id: string; strategy: unknown
       op: p ? p.op : "manual",
       target_table: p?.table ?? null,
       target_id: p?.id ?? null,
-      values: (p?.values ?? {}) as unknown as Json,
-      base: (p ? baseOf(p, row) : {}) as unknown as Json,
+      values: (p?.values ?? {}) as unknown as NonNullable<Json>,
+      base: (p ? baseOf(p, row) : {}) as unknown as NonNullable<Json>,
       created_by: ctx.userId,
     })
     .select("id")
@@ -130,7 +130,7 @@ export async function applyChange(
       undo_until: undoUntil(now),
       decided_by: ctx.userId,
       decided_at: at,
-      previous: plan.previous as unknown as Json,
+      previous: plan.previous as unknown as NonNullable<Json>,
     })
     .eq("id", id)
     .eq("org_id", ctx.orgId)

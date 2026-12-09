@@ -179,7 +179,7 @@ export const CUSTOM_PLAY_TOOLS: AgentTool[] = [
           test: p.test,
           origin: "a_medida",
           created_by: c.userId,
-        } as unknown as Json,
+        } as unknown as NonNullable<Json>,
       });
       if (error) throw new Error(error.message);
       // The proposal's AI cost is not measured yet: stored as 0 with provider «ai:sin_dato», never estimated.

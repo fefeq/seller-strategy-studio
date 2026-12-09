@@ -69,7 +69,7 @@ export async function quarantine(
       org_id: s.org_id,
       batch_id: batch.id,
       line: r.line,
-      raw: r.raw as Json,
+      raw: r.raw as NonNullable<Json>,
       summary: r.summary.slice(0, 300),
       action: r.action,
       reason: r.reason,

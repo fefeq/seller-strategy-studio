@@ -65,11 +65,11 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
   await c.db
     .from("onboarding_sessions")
     .update({
-      findings: [] as unknown as Json,
+      findings: [] as unknown as NonNullable<Json>,
       proposal: null,
       opinions: null,
-      block_status: {} as unknown as Json,
-      source_status: [] as unknown as Json,
+      block_status: {} as unknown as NonNullable<Json>,
+      source_status: [] as unknown as NonNullable<Json>,
     })
     .eq("org_id", c.orgId)
     .eq("user_id", c.userId);
@@ -78,7 +78,7 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
     findings.push({ at: new Date().toISOString(), text: t.slice(0, 300), source });
     await c.db
       .from("onboarding_sessions")
-      .update({ findings: findings as unknown as Json, updated_at: new Date().toISOString() })
+      .update({ findings: findings as unknown as NonNullable<Json>, updated_at: new Date().toISOString() })
       .eq("org_id", c.orgId)
       .eq("user_id", c.userId);
   };
@@ -144,7 +144,7 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
     for (const st of statuses) await note(`${st.name}: ${statusLabel(st)}`.slice(0, 300), null);
     await c.db
       .from("onboarding_sessions")
-      .update({ source_status: statuses as unknown as Json })
+      .update({ source_status: statuses as unknown as NonNullable<Json> })
       .eq("org_id", c.orgId)
       .eq("user_id", c.userId);
   }
@@ -238,8 +238,8 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
   await c.db
     .from("onboarding_sessions")
     .update({
-      proposal: proposal as unknown as Json,
-      opinions: opinions as unknown as Json,
+      proposal: proposal as unknown as NonNullable<Json>,
+      opinions: opinions as unknown as NonNullable<Json>,
       updated_at: new Date().toISOString(),
     })
     .eq("org_id", c.orgId)

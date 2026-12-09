@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.agent_tool_calls IS 'Diagnostic trace of agent and MCP tool calls: tool, kind, outcome and duration only, never arguments or results.';

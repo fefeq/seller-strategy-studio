@@ -2936,6 +2936,7 @@ export type Database = {
           countries: string[]
           created_at: string
           created_by: string | null
+          example_accounts: NonNullable<Json>
           field_sources: NonNullable<Json>
           funding_signals: string | null
           geography: string | null
@@ -2966,6 +2967,7 @@ export type Database = {
           countries?: string[]
           created_at?: string
           created_by?: string | null
+          example_accounts?: NonNullable<Json>
           field_sources?: NonNullable<Json>
           funding_signals?: string | null
           geography?: string | null
@@ -2995,6 +2997,7 @@ export type Database = {
           countries?: string[]
           created_at?: string
           created_by?: string | null
+          example_accounts?: NonNullable<Json>
           field_sources?: NonNullable<Json>
           funding_signals?: string | null
           geography?: string | null
@@ -4294,6 +4297,7 @@ export type Database = {
       }
       onboarding_sessions: {
         Row: {
+          basics: Json | null
           block_status: NonNullable<Json>
           completed_at: string | null
           created_at: string
@@ -4313,6 +4317,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          basics?: Json | null
           block_status?: NonNullable<Json>
           completed_at?: string | null
           created_at?: string
@@ -4331,6 +4336,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          basics?: Json | null
           block_status?: NonNullable<Json>
           completed_at?: string | null
           created_at?: string
@@ -5034,6 +5040,7 @@ export type Database = {
         Row: {
           active: boolean
           billing: string
+          business_line_id: string | null
           cost: number | null
           created_at: string
           created_by: string | null
@@ -5050,6 +5057,7 @@ export type Database = {
         Insert: {
           active?: boolean
           billing?: string
+          business_line_id?: string | null
           cost?: number | null
           created_at?: string
           created_by?: string | null
@@ -5065,6 +5073,7 @@ export type Database = {
         Update: {
           active?: boolean
           billing?: string
+          business_line_id?: string | null
           cost?: number | null
           created_at?: string
           created_by?: string | null
@@ -5078,6 +5087,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "products_business_line_same_org"
+            columns: ["business_line_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "business_lines"
+            referencedColumns: ["id", "org_id"]
+          },
           {
             foreignKeyName: "products_org_id_fkey"
             columns: ["org_id"]

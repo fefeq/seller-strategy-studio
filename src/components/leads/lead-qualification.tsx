@@ -194,7 +194,7 @@ export function QualSettingsDialog({
     const { error } = await supabase.from("lead_settings").upsert(
       {
         org_id: orgId,
-        qualification: clean as unknown as Json,
+        qualification: clean as unknown as NonNullable<Json>,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "org_id" },

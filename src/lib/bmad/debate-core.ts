@@ -184,8 +184,8 @@ export async function runDebateCore(
       subject_type: data.subjectType,
       subject_id: data.subjectId,
       participants: ids,
-      turns: turns as unknown as Json,
-      synthesis: synthesis as unknown as Json,
+      turns: turns as unknown as NonNullable<Json>,
+      synthesis: synthesis as unknown as NonNullable<Json>,
     })
     .select("id")
     .single();

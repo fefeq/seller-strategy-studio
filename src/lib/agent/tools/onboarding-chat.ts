@@ -73,7 +73,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
         .from("background_jobs")
         .insert({
           kind: "onboarding_read",
-          input: input as unknown as Json,
+          input: input as unknown as NonNullable<Json>,
           label: "Nokko lee tus fuentes",
           org_id: c.orgId,
           user_id: c.userId,
@@ -89,7 +89,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
           depth: a.depth,
           step: "reading",
           read_job_id: jobId,
-          sources: [`Web · ${a.url}`] as unknown as Json,
+          sources: [`Web · ${a.url}`] as unknown as NonNullable<Json>,
         },
         { onConflict: "org_id,user_id" },
       );
@@ -173,7 +173,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
       };
       const { error } = await c.db
         .from("onboarding_sessions")
-        .update({ block_status: next as unknown as Json })
+        .update({ block_status: next as unknown as NonNullable<Json> })
         .eq("org_id", c.orgId)
         .eq("user_id", c.userId);
       if (error) throw new Error(error.message);

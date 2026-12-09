@@ -243,7 +243,7 @@ async function runWith(
         user_id: ctx.userId,
         conversation_id: opts.conversationId,
         tool: t.name,
-        args: args as unknown as Json,
+        args: args as unknown as NonNullable<Json>,
         summary,
       })
       .select("id")

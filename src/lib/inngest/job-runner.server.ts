@@ -82,7 +82,7 @@ export async function runBackgroundJob(db: Admin, jobId: string, opts: { final?:
       .from("background_jobs")
       .update({
         status: "done",
-        result: result as unknown as Json,
+        result: result as unknown as NonNullable<Json>,
         step: null,
         finished_at: new Date().toISOString(),
         error: null,
@@ -554,7 +554,7 @@ async function runKind(
                 filename: f.filename,
                 dataUrl: "",
               })),
-            } as unknown as Json,
+            } as unknown as NonNullable<Json>,
           })
           .eq("id", job.id);
       return r;

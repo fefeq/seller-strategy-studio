@@ -316,7 +316,7 @@ export const FIELD_ACTION_TOOLS: AgentTool[] = [
       ok(
         await c.db
           .from(table)
-          .update({ field_sources: field_sources as unknown as Json })
+          .update({ field_sources: field_sources as unknown as NonNullable<Json> })
           .eq("org_id", c.orgId)
           .eq("id", String(row["id"]))
           .select("id")

@@ -66,7 +66,7 @@ export function FitFields({
     );
     const { error } = await supabase
       .from("accounts")
-      .update({ linkedin_url: url, field_sources: field_sources as unknown as Json })
+      .update({ linkedin_url: url, field_sources: field_sources as unknown as NonNullable<Json> })
       .eq("id", account.id);
     if (error) return toast.error(errorText(error));
     setLinkedin(url ?? "");
@@ -82,7 +82,7 @@ export function FitFields({
     );
     const { error } = await supabase
       .from("accounts")
-      .update({ country, field_sources: field_sources as unknown as Json })
+      .update({ country, field_sources: field_sources as unknown as NonNullable<Json> })
       .eq("id", account.id);
     if (error) return toast.error(errorText(error));
     onSaved();
@@ -112,7 +112,7 @@ export function FitFields({
         segment_id: next.segment_id || null,
         industry: next.industry || null,
         size: size || null,
-        field_sources: field_sources as unknown as Json,
+        field_sources: field_sources as unknown as NonNullable<Json>,
       })
       .eq("id", account.id);
     if (error) return toast.error(errorText(error));
@@ -139,7 +139,7 @@ export function FitFields({
     );
     const { error } = await supabase
       .from("accounts")
-      .update({ field_sources: field_sources as unknown as Json })
+      .update({ field_sources: field_sources as unknown as NonNullable<Json> })
       .eq("id", account.id);
     if (error) return toast.error(errorText(error));
     onSaved();

@@ -145,7 +145,7 @@ export async function companyLinkedin(_db: Db, acc: Acc): Promise<string | null>
           [{ field: "linkedin_url", source: "web" }],
           new Date().toISOString(),
         ),
-      ) as unknown as Json, // jsonb write: the typed Json cannot express the mark records
+      ) as unknown as NonNullable<Json>, // jsonb write: the typed Json cannot express the mark records
     })
     .eq("org_id", acc.org_id)
     .eq("id", acc.id)

@@ -82,7 +82,7 @@ export async function executeReview(
     mode: opts.mode,
     depth: opts.depth,
     input_fingerprint: res.fingerprint!,
-    suggestions: shown as unknown as Json,
+    suggestions: shown as unknown as NonNullable<Json>,
     cost: res.cost,
     created_by: ctx.userId,
   });

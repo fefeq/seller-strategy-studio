@@ -163,7 +163,7 @@ export function IcpEditor() {
     );
     const { error } = await supabase
       .from("icp_profiles")
-      .update({ field_sources: field_sources as unknown as Json })
+      .update({ field_sources: field_sources as unknown as NonNullable<Json> })
       .eq("id", savedRow.id);
     if (error) return void toast.error(errorText(error));
     qc.invalidateQueries({ queryKey: ["icp"] });
@@ -214,7 +214,7 @@ export function IcpEditor() {
           .update({
             ...norm.row,
             segment_id: rest.segment_id || null,
-            ...(field_sources ? { field_sources: field_sources as unknown as Json } : {}),
+            ...(field_sources ? { field_sources: field_sources as unknown as NonNullable<Json> } : {}),
           })
           .eq("id", id)
           .select("id"),
@@ -439,7 +439,7 @@ export function IcpEditor() {
             </ul>
           </section>
 
-          {readIcpExamples(sel.example_accounts as Json | undefined).length > 0 && (
+          {readIcpExamples(sel.example_accounts as NonNullable<Json> | undefined).length > 0 && (
             <section aria-label="Ejemplos de cuenta" className="text-sm">
               <p className="eyebrow">Ejemplos de este ICP</p>
               <p className="mt-1 text-muted-foreground">
@@ -447,7 +447,7 @@ export function IcpEditor() {
                 empresa, búscala o añádela en Cuentas.
               </p>
               <ul className="mt-2 space-y-1">
-                {readIcpExamples(sel.example_accounts as Json | undefined).map((x) => (
+                {readIcpExamples(sel.example_accounts as NonNullable<Json> | undefined).map((x) => (
                   <li key={x.name}>
                     {x.name}
                     {x.why && <span className="text-muted-foreground"> · {x.why}</span>}

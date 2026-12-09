@@ -59,7 +59,7 @@ export async function autopilotForOrg(db: Admin, orgId: string, now = new Date()
             org_id: orgId,
             user_id: userId,
             tool,
-            args: { ...args, autopilot_key: key } as Json,
+            args: { ...args, autopilot_key: key } as NonNullable<Json>,
             source: "autopilot",
             summary: withEstimate(`Piloto automático · ${label}`, tool, line).slice(0, 500),
           })
