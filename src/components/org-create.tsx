@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pick } from "@/components/fields";
 import { CURRENCIES } from "@/lib/money";
-import { similarOrg } from "@/lib/org-match";
+import { similarOrg, twinNotice } from "@/lib/org-match";
 import { errorText } from "@/lib/errors";
 import { track } from "@/lib/analytics";
 import type { Membership } from "@/hooks/use-me";
@@ -41,6 +41,7 @@ export function OrgCreateForm({
   const [busy, setBusy] = useState(false);
   const [forced, setForced] = useState(false);
   const twin = similarOrg({ name, website }, orgs);
+  const notice = twin && !forced ? twinNotice({ name, website }, twin) : null;
 
   async function enter(orgId: string) {
     const user = await validatedUser();
@@ -57,11 +58,14 @@ export function OrgCreateForm({
       .update({ current_org_id: orgId })
       .eq("id", user.id);
     if (error) return toast.error(errorText(error));
+    // H5: entering the existing company creates nothing; say so, or it looks like a creation that vanished.
+    if (notice) toast.success(notice.enteredToast);
     onDone?.();
     await qc.resetQueries();
   }
-  async function create() {
-    if (twin && !forced) return;
+  async function create(anyway = false) {
+    if (twin && !forced && !anyway) return;
+    if (anyway) setForced(true);
     setBusy(true);
     const { error } = await supabase.rpc("create_organization_full", {
       _name: name.trim(),
@@ -115,28 +119,28 @@ export function OrgCreateForm({
           onChange={(v) => setSegments(v as SegmentTemplate)}
         />
       </label>
-      {twin && !forced && (
-        <div className="border-t border-signal pt-2">
-          <p>
-            Ya tienes «{twin.org.name}»{twin.org.archived ? " (archivada)" : ""}. ¿Es la misma?
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => enter(twin.org.org_id)}>
-              {twin.org.archived ? "Recuperarla y entrar" : "Entrar en ella"}
+      {twin && notice ? (
+        <div role="status" className="space-y-2 border-t border-signal pt-2">
+          <p>{notice.text}</p>
+          <div className="flex flex-col gap-2">
+            <Button className="w-full" disabled={!name.trim() || busy} onClick={() => create(true)}>
+              {busy ? "Creando…" : notice.createLabel}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setForced(true)}>
-              Es otra, crearla
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={busy}
+              onClick={() => enter(twin.org.org_id)}
+            >
+              {notice.enterLabel}
             </Button>
           </div>
         </div>
+      ) : (
+        <Button className="w-full" disabled={!name.trim() || busy} onClick={() => create()}>
+          {busy ? "Creando…" : "Crear y empezar el Onboarding"}
+        </Button>
       )}
-      <Button
-        className="w-full"
-        disabled={!name.trim() || busy || (!!twin && !forced)}
-        onClick={create}
-      >
-        {busy ? "Creando…" : "Crear y empezar el Onboarding"}
-      </Button>
       {website.trim() && (
         <p className="text-xs text-muted-foreground">El Onboarding empezará leyendo esa web.</p>
       )}

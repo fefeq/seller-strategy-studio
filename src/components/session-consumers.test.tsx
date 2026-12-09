@@ -117,7 +117,7 @@ describe("OrgCreateForm.enter", () => {
     fireEvent.change(screen.getByPlaceholderText("Nombre de la empresa"), {
       target: { value: "Empresa Ficticia" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Entrar en ella" }));
+    fireEvent.click(screen.getByRole("button", { name: "No crear: ir a «Empresa Ficticia»" }));
   };
 
   it("writes current_org_id for the validated user", async () => {
