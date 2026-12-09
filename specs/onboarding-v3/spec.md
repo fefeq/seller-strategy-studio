@@ -50,6 +50,7 @@ Una misma persona puede tener cualquier nivel de conocimiento de GTM:
   pasos salen de los que ya existen en `onboarding.server.ts` según la profundidad. El estimado sale de las
   duraciones medidas; mientras no haya datos, se muestran rangos fijos por paso. Se mantiene «Puedes salir, te
   avisamos». La barra de subida muestra el porcentaje real o desaparece.
+- **D5 y D6: descartadas (2026-12-09).** Fede asume el costo de los tokens y después se lo cobra al usuario: no hay BYOK. La implementación quedó en el PR #1 del fork (commit `e1f91bf7`) y se revirtió para la entrega a Fede.
 - **D5. BYOK obligatorio.** La IA corre sólo con la clave del usuario (OpenRouter: una clave cubre todos los
   modelos). La clave se pide en el onboarding, antes de la lectura, en un paso que explica qué es, dónde se
   saca (con enlace), cuánto cuesta aproximadamente una lectura y que la guardamos cifrada. Se guarda por empresa
