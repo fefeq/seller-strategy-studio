@@ -10,9 +10,20 @@ import { ReadingStep } from "@/components/onboarding/reading";
 import { parseSourceStatuses } from "@/lib/onboarding-source-refs";
 import { BlocksStep } from "@/components/onboarding/blocks";
 import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
+import { BasicsStep } from "@/components/onboarding/basics-step";
 import { GuestOnboarding } from "@/components/onboarding/guest";
 import type { SetupProposal } from "@/lib/setup-extraction";
+import { proposedLines } from "@/lib/proposed-lines";
 import type { Diagnosis, DiagnosisInput } from "@/lib/gtm-diagnosis";
+import {
+  basicsComplete,
+  basicsNotes,
+  lineNameFromBasics,
+  maturityView,
+  parseBasics,
+  proposalFromBasics,
+  type Basics,
+} from "@/lib/onboarding-basics";
 import {
   nextStepAfterDiagnosis,
   stepReachable,
@@ -26,6 +37,7 @@ import {
 } from "@/lib/onboarding";
 
 const LABELS: Record<Step, string> = {
+  basics: "Lo básico",
   depth: "Profundidad",
   sources: "Tus fuentes",
   reading: "Nokko lee",
@@ -58,8 +70,16 @@ function Onboarding() {
   const { data: me } = useMe();
   const leader = !!me?.roles.some((r) => r === "owner" || r === "sales_leader");
   const pre = useOnboarding();
-  const step = (pre.data?.step as Step) ?? "depth";
-  const { data: session, save, orgId } = useOnboarding({ poll: step === "reading" });
+  const saved = (pre.data?.step as Step) ?? "basics";
+  const {
+    data: session,
+    save,
+    orgId,
+    basics: rawBasics,
+  } = useOnboarding({
+    poll: saved === "reading",
+  });
+  const basics = parseBasics(rawBasics);
 
   if (me && !leader)
     return (
@@ -87,10 +107,11 @@ function Onboarding() {
   >;
   const depth = (session?.depth as Depth) ?? "express";
 
+  // P7: the ticket is never prefilled with a number the person did not give (no segment ACV as a default).
   const seg = proposal?.segments?.find((s) => s.acv_min != null);
   const initialDiag: DiagnosisInput = diag?.input ?? {
     model: "b2b",
-    acv: Number(seg?.acv_min ?? 0) || 0,
+    acv: 0,
     friction: seg && ["field", "strategic"].includes(seg.motion) ? "committee" : "self_serve",
     stage: "early",
   };
@@ -99,7 +120,18 @@ function Onboarding() {
       readJobId: session?.read_job_id ?? null,
       hasProposal: !!proposal,
       hasDiagnosis: !!diag,
+      hasBasics: basicsComplete(basics),
+      docsFirst: maturityView(basics.maturity).docsFirst,
     });
+  // A step that cannot be opened yet (e.g. a new session on the old default «depth») shows the core questions (CA1).
+  const step: Step = canOpen(saved) ? saved : "basics";
+  const saveBasics = (b: Basics) => save({ basics: asJson(b) });
+
+  // Without a reading, the core answers still become a proposal to approve by blocks (never overwrites a real one).
+  function skipReading() {
+    const fromBasics = proposal ? null : proposalFromBasics(basics);
+    return save({ step: "diagnosis", ...(fromBasics && { proposal: asJson(fromBasics) }) });
+  }
 
   return (
     <Page eyebrow="Onboarding" title="Tu estrategia GTM, a tu ritmo">
@@ -123,6 +155,17 @@ function Onboarding() {
           </li>
         ))}
       </ol>
+      {step === "basics" && (
+        <BasicsStep
+          key={orgId ?? "none"}
+          initial={basics}
+          website={me?.currentOrg?.website ?? ""}
+          ai={{ ok: true, reason: null }}
+          onSave={saveBasics}
+          onNext={(b) => save({ basics: asJson(b), step: "depth" })}
+          onDocsFirst={(b) => save({ basics: asJson(b), depth: "standard", step: "sources" })}
+        />
+      )}
       {step === "depth" && (
         <DepthStep
           value={(session?.depth as Depth) ?? null}
@@ -132,10 +175,12 @@ function Onboarding() {
       {step === "sources" && (
         <SourcesStep
           depth={depth}
+          notes={basicsNotes(basics)}
+          hint={maturityView(basics.maturity).sourcesHint}
           onStarted={(jobId, src) =>
             save({ step: "reading", read_job_id: jobId, sources: asJson(src) })
           }
-          onSkip={() => save({ step: "diagnosis" })}
+          onSkip={() => skipReading()}
         />
       )}
       {step === "reading" && (
@@ -146,7 +191,7 @@ function Onboarding() {
           statuses={parseSourceStatuses(session?.source_status)}
           onNext={() => save({ step: "diagnosis" })}
           onBack={() => save({ step: "sources" })}
-          onSkip={() => save({ step: "diagnosis" })}
+          onSkip={() => skipReading()}
           onChange={(p) =>
             save({
               ...(p.sources && { sources: asJson(p.sources) }),
@@ -161,6 +206,17 @@ function Onboarding() {
           orgId={orgId ?? null}
           roles={me?.roles ?? []}
           initial={initialDiag}
+          proposed={proposedLines(proposal)}
+          suggestedName={lineNameFromBasics(basics)}
+          onDiscardProposed={(name) =>
+            proposal &&
+            save({
+              proposal: asJson({
+                ...proposal,
+                business_lines: (proposal.business_lines ?? []).filter((l) => l.name !== name),
+              }),
+            })
+          }
           saveDiagnosis={async (d) => {
             if (!(await save({ diagnosis: asJson(d) })))
               throw new Error("No se pudo guardar tu diagnóstico personal. Reintenta.");

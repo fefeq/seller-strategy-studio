@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { duplicateOf } from "@/lib/match";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency, useMe } from "@/hooks/use-me";
@@ -22,6 +22,7 @@ import {
   type Product,
 } from "@/lib/deal-lines";
 import { askConfirm } from "@/components/confirm-dialog";
+import { lineOptions, PRODUCT_LINE_HELP } from "@/lib/product-lines";
 
 export const Route = createFileRoute("/_authenticated/products")({
   head: () => ({
@@ -55,6 +56,25 @@ function Products() {
   const [busy, setBusy] = useState(false);
   // Bumped when a save fails, so the fields go back to what the server has.
   const [rev, setRev] = useState(0);
+  // onboarding-v3 D7: each product's business line, read apart so the catalogue (and deals) keep working on a database
+  // without migration 0111; a failed read only hides the picker. Narrow cast: the column is not in types.ts yet.
+  const { data: lineLinks } = useQuery({
+    queryKey: ["products", "lines", me?.currentOrg?.org_id],
+    queryFn: async () => {
+      const [links, lines] = await Promise.all([
+        supabase.from("products").select("*"),
+        supabase.from("business_lines").select("id,name,position").order("position"),
+      ]);
+      if (links.error || lines.error) return null;
+      const byProduct = new Map(
+        (links.data as unknown as { id: string; business_line_id: string | null }[]).map((r) => [
+          r.id,
+          r.business_line_id,
+        ]),
+      );
+      return { byProduct, lines: lines.data ?? [] };
+    },
+  });
 
   async function save(fn: () => Promise<unknown>, ok?: string) {
     setBusy(true);
@@ -109,7 +129,9 @@ function Products() {
 
   async function update(
     p: Product,
-    patch: Partial<Record<"name" | "price" | "cost" | "billing" | "active", unknown>>,
+    patch: Partial<
+      Record<"name" | "price" | "cost" | "billing" | "active" | "business_line_id", unknown>
+    >,
   ) {
     if (
       !(await save(() =>
@@ -151,6 +173,7 @@ function Products() {
         aparte y no cuentan en el ACV ni en el margen. El margen de los deals ganados con líneas
         alimenta el payback de Métricas.
       </p>
+      <p className="mb-6 max-w-2xl text-sm text-muted-foreground">{PRODUCT_LINE_HELP}</p>
 
       {canEdit && (
         <div className="mb-8 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] sm:items-end">
@@ -261,6 +284,26 @@ function Products() {
                 />
               ) : (
                 <span>{BILLING_LABELS[p.billing as Billing]}</span>
+              )}
+              {lineLinks && lineLinks.lines.length > 0 && (
+                <span className="sm:col-span-full">
+                  {canEdit ? (
+                    <Pick
+                      aria-label={`Línea de negocio de ${p.name}`}
+                      value={lineLinks.byProduct.get(p.id) ?? ""}
+                      options={lineOptions(lineLinks.lines)}
+                      onChange={async (v) => {
+                        await update(p, { business_line_id: v === "" ? null : v });
+                        await qc.invalidateQueries({ queryKey: ["products", "lines"] });
+                      }}
+                    />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      {lineOptions(lineLinks.lines)[lineLinks.byProduct.get(p.id) ?? ""] ??
+                        "Sin línea"}
+                    </span>
+                  )}
+                </span>
               )}
               <span className="flex items-center justify-between gap-2 sm:justify-end">
                 <span className="font-mono text-xs text-muted-foreground">

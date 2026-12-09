@@ -31,6 +31,7 @@ import { duplicateOf } from "@/lib/match";
 import { EnrichTableButton } from "@/components/parallel";
 import { fetchAll } from "@/lib/fetch-all";
 import { askConfirm } from "@/components/confirm-dialog";
+import { foldText } from "@/lib/text-search";
 import { accountsQuery, accountsScoreContextQuery, settle } from "@/hooks/screen-queries";
 
 export const Route = createFileRoute("/_authenticated/accounts/")({
@@ -115,7 +116,11 @@ function Accounts() {
     if (error) return toast.error(errorText(error));
     navigate({ to: "/accounts/$id", params: { id } });
   }
-  const filtered = data.filter((a) => a.name.toLowerCase().includes(q.toLowerCase()));
+  // Name or web, ignoring accents and case: «telefonica» finds «Telefónica» and «acme.com» finds Acme.
+  const fq = foldText(q).trim();
+  const filtered = fq
+    ? data.filter((a) => foldText(a.name).includes(fq) || foldText(a.domain).includes(fq))
+    : data;
   const list = byName ? filtered : [...filtered].sort(byScore((a) => scores.get(a.id)!));
   const pick = useSelection(list.map((a) => a.id));
   return (

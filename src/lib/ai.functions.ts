@@ -19,6 +19,7 @@ import {
 } from "@/lib/advisor";
 import type { Stage } from "@/lib/stages";
 import { primaryLine } from "@/lib/business-lines";
+import { productsForStrategy } from "@/lib/product-lines";
 import type { Json } from "@/integrations/supabase/types";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 
@@ -73,7 +74,7 @@ export const structureIcp = createServerFn({ method: "POST" })
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the caller passes the request-scoped client; its table chain is read untyped here (pre-existing)
 async function strategyContext(supabase: any) {
-  const [pos, pillars, icp, segments, lines] = await Promise.all([
+  const [pos, pillars, icp, segments, lines, products] = await Promise.all([
     supabase
       .from("positioning")
       .select(
@@ -88,6 +89,8 @@ async function strategyContext(supabase: any) {
       .from("business_lines")
       .select("id,model,acv,friction,stage,name,is_primary,position")
       .order("position"),
+    // onboarding-v3 D7: «*» so a database without business_line_id (migration 0111) still answers.
+    supabase.from("products").select("*").eq("active", true).order("name").limit(20),
   ]);
   const primary = primaryLine(lines.data ?? []);
   return {
@@ -95,6 +98,8 @@ async function strategyContext(supabase: any) {
     pilares: pillars.data,
     icp: icp.data,
     segmentos: segments.data,
+    // What each line charges: the strategy AI sees the price list, never a deal (D7, CA9).
+    productos: productsForStrategy(products.data ?? [], lines.data ?? []),
     // The archetype comes from the primary business line, never the old per-person diagnosis.
     linea_principal: primary
       ? {

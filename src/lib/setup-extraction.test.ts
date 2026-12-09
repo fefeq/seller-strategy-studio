@@ -62,6 +62,8 @@ describe("setup proposal", () => {
       properties: { segments: { items: { required: string[] } } };
     };
     expect(s.required).toContain("quarter_quota");
+    // onboarding-v3 D12: the reading proposes business lines
+    expect(s.required).toContain("business_lines");
     expect(s.properties.segments.items.required).toContain("gross_margin_pct");
   });
 });

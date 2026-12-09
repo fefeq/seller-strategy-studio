@@ -310,7 +310,7 @@ export function Motions() {
         <section className="rounded-lg border bg-card p-6">
           <p className="eyebrow">Segmentos por línea de negocio</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sin línea, un segmento usa la principal
+            Un segmento sin línea se ve como «Sin línea»: para los cálculos usa la principal
             {primary ? ` (${primary.label}, arquetipo ${primary.result.archetype})` : ""}.
             {!canEditMotion && " Solo Owner y Sales Leader los asignan."}
           </p>
@@ -325,7 +325,7 @@ export function Motions() {
                     disabled={!canEditMotion}
                     value={own?.id ?? ""}
                     options={{
-                      "": "Principal (por defecto)",
+                      "": "Sin línea",
                       ...Object.fromEntries(
                         lines.map((l) => [l.id, l.name || `Línea ${l.position + 1}`]),
                       ),

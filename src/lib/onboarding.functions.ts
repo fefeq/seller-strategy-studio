@@ -48,3 +48,46 @@ export const redoOnboardingBlock = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return merged;
   });
+
+/**
+ * onboarding-v3 D2/CA2: the three core answers prefilled by the AI from the company web or pasted material. Proposes
+ * only: nothing is saved here, the person confirms or corrects them on screen. Leadership only, like the onboarding.
+ */
+export const prefillBasics = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    const r = z
+      .object({
+        url: z.string().trim().max(500).default(""),
+        text: z.string().max(40_000).default(""),
+      })
+      .safeParse(d ?? {});
+    if (!r.success) throw new Error("La web o el texto no son válidos.");
+    if (!r.data.url && !r.data.text.trim())
+      throw new Error(
+        "Escribe la web de tu empresa o pega tu material para precargar las respuestas.",
+      );
+    return r.data;
+  })
+  .handler(async ({ data, context }) => {
+    const ctx = await userCtx(context.supabase as Db, context.userId);
+    if (!ctx.roles.some((r) => r === "owner" || r === "sales_leader"))
+      throw new Error("Solo el Owner o el Sales Leader pueden preparar la estrategia.");
+    const { readSite } = await import("@/lib/setup-extract.server");
+    const { ask } = await import("@/lib/ai-gateway");
+    const { PREFILL_SCHEMA, PREFILL_SYSTEM, parsePrefill } =
+      await import("@/lib/onboarding-basics");
+    const site = data.url ? await readSite(data.url).catch(() => "") : "";
+    if (!site && !data.text.trim())
+      throw new Error("No he podido leer esa web. Escribe las respuestas o pega tu material.");
+    const raw = await ask(
+      PREFILL_SYSTEM,
+      JSON.stringify({
+        empresa: ctx.orgName,
+        web: site ? site.slice(0, 15_000) : null,
+        material: data.text.trim() ? data.text.slice(0, 20_000) : null,
+      }),
+      { effort: "low", schema: { name: "onboarding_basics", schema: PREFILL_SCHEMA } },
+    );
+    return parsePrefill(raw);
+  });

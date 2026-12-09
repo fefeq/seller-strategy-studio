@@ -1,5 +1,6 @@
 // Strict JSON schema the AI must follow when proposing a GTM setup, and the pure
 // mapping from that proposal to agent tool calls (so applying it reuses the registry).
+import { icpExamples } from "@/lib/icp-examples";
 
 const str = { type: ["string", "null"] };
 const num = { type: ["number", "null"] };
@@ -65,6 +66,18 @@ export const SETUP_EXTRACTION_SCHEMA = obj({
     type: "array",
     items: obj({ name: { type: "string" }, domain: str, why: str }),
   },
+  // onboarding-v3 D12: up to four business lines read from the sources; acv null when no source gives it.
+  business_lines: {
+    type: "array",
+    items: obj({
+      name: { type: "string" },
+      model: { type: "string", enum: ["b2b", "b2c", "marketplace"] },
+      acv: num,
+      friction: { type: "string", enum: ["self_serve", "committee"] },
+      stage: { type: "string", enum: ["idea", "early", "scale"] },
+      source: str,
+    }),
+  },
   questions: { type: "array", items: { type: "string" } },
   // Where each strategy block comes from and how sure the AI is (shown on the onboarding block review).
   basis: {
@@ -107,8 +120,20 @@ export type SetupProposal = {
   }[];
   pillars: { title: string; pain: string | null; message: string | null; proof: string | null }[];
   target_accounts: { name: string; domain: string | null; why: string | null }[];
+  /** Up to four business lines read from the sources (D12); older proposals have none. */
+  business_lines?: ProposedLine[];
   questions: string[];
   basis?: { block: string; level: "confirmed" | "inferred" | "assumed"; source: string | null }[];
+};
+
+/** A business line the reading proposes: the ticket only when a source gives it (never a default number, P7). */
+export type ProposedLine = {
+  name: string;
+  model: "b2b" | "b2c" | "marketplace";
+  acv: number | null;
+  friction: "self_serve" | "committee";
+  stage: "idea" | "early" | "scale";
+  source: string | null;
 };
 
 export type ProposalItem = {
@@ -215,8 +240,13 @@ export function proposalItems(
       args,
     });
   });
+  // onboarding-v3 D14: the proposed account profiles are examples of the (first) ICP, never accounts or real domains.
+  const examples = icpExamples(p.target_accounts);
   p.icps.forEach((c, i) => {
-    const args = clean(c);
+    const args: Record<string, unknown> = {
+      ...clean(c),
+      ...(i === 0 && examples.length ? { example_accounts: examples } : {}),
+    };
     items.push({
       key: `icp${i}`,
       group: "ICP",
@@ -237,16 +267,6 @@ export function proposalItems(
       args,
     });
   });
-  p.target_accounts.forEach((a, i) =>
-    items.push({
-      key: `acc${i}`,
-      group: "Cuentas objetivo",
-      label: a.name,
-      detail: a.why ?? a.domain ?? "",
-      tool: "create_account",
-      args: clean({ name: a.name, domain: a.domain, is_target: true }),
-    }),
-  );
   return items;
 }
 
@@ -281,15 +301,20 @@ export function itemDetail(tool: string, a: Record<string, unknown>): string | n
       );
       return `${v("priority") != null ? `Prioridad ${v("priority")} · ` : ""}ACV ${v("acv_min") ?? "?"}–${v("acv_max") ?? "?"} · ${v("motion") ?? "?"}${v("win_rate_target") != null ? ` · win rate ${v("win_rate_target")}%` : ""}${v("ae_quota") != null ? ` · cuota AE ${v("ae_quota")}` : ""}${v("notes") ? `\nNota: ${v("notes")}` : ""}${flat ? `\n${flat}` : ""}`;
     }
-    case "create_icp":
+    case "create_icp": {
+      const ex = Array.isArray(a.example_accounts)
+        ? (a.example_accounts as { name: string }[]).map((x) => x.name)
+        : [];
       return [
         v("industries"),
         v("company_size"),
         v("why_fit") && `Encaje: ${v("why_fit")}`,
         v("anti_icp") && `Anti-ICP: ${v("anti_icp")}`,
+        ex.length && `Ejemplos (no se crean como cuentas): ${ex.join(", ")}`,
       ]
         .filter(Boolean)
         .join(" · ");
+    }
     case "create_pillar":
       return [v("pain"), v("message"), v("proof") && `Prueba: ${v("proof")}`]
         .filter(Boolean)

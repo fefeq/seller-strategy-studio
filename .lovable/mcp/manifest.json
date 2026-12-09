@@ -1048,7 +1048,7 @@
       {
         "name": "upsert_segment",
         "title": "Crear o actualizar segmento",
-        "description": "Crea o actualiza (si se pasa segment_id) un segmento con rango de ACV, motion (modelo de venta por ACV), acquisition_motion (cómo adquiere clientes: plg, slg, marketing o partner; null = sin definir), win rate objetivo (%), cuota anual AE, prioridad (1 = el primero) y una nota. El nombre es solo el nombre: la prioridad y las notas van en sus campos. (Queda pendiente: el usuario la confirma en Nokko.)",
+        "description": "Crea o actualiza (si se pasa segment_id) un segmento con rango de ACV, motion (modelo de venta por ACV), acquisition_motion (cómo adquiere clientes: plg, slg, marketing o partner; null = sin definir), win rate objetivo (%), cuota anual AE, prioridad (1 = el primero), una nota y su línea de negocio (business_line_id; null = sin línea). El nombre es solo el nombre: la prioridad y las notas van en sus campos. (Queda pendiente: el usuario la confirma en Nokko.)",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1119,6 +1119,19 @@
             },
             "notes": {
               "type": "string"
+            },
+            "business_line_id": {
+              "description": "Línea de negocio del segmento; null = sin línea",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -1213,6 +1226,29 @@
                   "head",
                   "director",
                   "manager"
+                ]
+              }
+            },
+            "example_accounts": {
+              "description": "ejemplos de cuenta del ICP (no se crean como cuentas, sin dominio)",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "why": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
                 ]
               }
             }

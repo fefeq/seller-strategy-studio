@@ -502,11 +502,11 @@ describe("setup proposal mapping", () => {
       [{ id: "11111111-1111-1111-1111-111111111111", name: "SMB" }],
       "EUR",
     );
+    // onboarding-v3 D14: proposed accounts are ICP examples, never create_account items
     expect(items.map((i) => i.tool)).toEqual([
       "set_currency",
       "update_positioning",
       "upsert_segment",
-      "create_account",
     ]);
     expect(items[1].args).toEqual({ fields: { one_liner: "X" } });
     expect(items[2].args).toMatchObject({ segment_id: "11111111-1111-1111-1111-111111111111" });

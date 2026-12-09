@@ -31,6 +31,7 @@ import {
 } from "@/lib/onboarding";
 import type { Archetype } from "@/lib/gtm-diagnosis";
 import { errorText } from "@/lib/errors";
+import { segmentLineLabel, withSegmentLines } from "@/lib/proposed-lines";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 
 type Status = Partial<Record<BlockId, BlockState>>;
@@ -63,14 +64,23 @@ export function BlocksStep({
     queryFn: async () => (await supabase.from("segments").select("id,name")).data ?? [],
   });
   const segs = useMemo(() => segsQ.data ?? [], [segsQ.data]);
+  // onboarding-v3 D13: each proposed segment goes to the line whose ticket its ACV range holds, or stays «sin línea».
+  const linesQ = useQuery({
+    queryKey: ["business-lines-min", me?.currentOrg?.org_id],
+    queryFn: async () =>
+      (await supabase.from("business_lines").select("id,name,acv,model,friction,position")).data ??
+      [],
+  });
+  const lines = useMemo(() => linesQ.data ?? [], [linesQ.data]);
   // What the company had written when this review opened: approving a block must not hide its own items.
   const baseline = useRef<typeof setup>(undefined);
   if (setup && !baseline.current) baseline.current = setup;
   const base = baseline.current;
   const { items, kept } = useMemo(() => {
     const all = proposalItems(proposal, segs, me?.currentOrg?.currency ?? null);
-    return base ? protectManual(all, base.data) : { items: all, kept: [] as string[] };
-  }, [proposal, segs, me, base]);
+    const r = base ? protectManual(all, base.data) : { items: all, kept: [] as string[] };
+    return { items: withSegmentLines(r.items, lines), kept: r.kept };
+  }, [proposal, segs, me, base, lines]);
   const [edits, setEdits] = useState<Record<string, Record<string, unknown>>>({});
   const [off, setOff] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
@@ -162,7 +172,8 @@ export function BlocksStep({
     }
   }
 
-  if (!setup || !segsQ.data || !me) return <p className="text-ink-mid">Preparando tu propuesta…</p>;
+  if (!setup || !segsQ.data || !linesQ.data || !me)
+    return <p className="text-ink-mid">Preparando tu propuesta…</p>;
   return (
     <div className="space-y-10">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -213,6 +224,11 @@ export function BlocksStep({
                         <p className="mt-1 whitespace-pre-line text-sm text-ink-mid">
                           {itemDetail(i.tool, i.args) ?? i.detail}
                         </p>
+                        {i.tool === "upsert_segment" && lines.length > 0 && (
+                          <p className="mt-1 text-sm">
+                            {segmentLineLabel(i.args.business_line_id, lines)}
+                          </p>
+                        )}
                       </div>
                       {!st && (
                         <div className="flex shrink-0 gap-1">
@@ -252,7 +268,9 @@ export function BlocksStep({
                                   onChange={(x) => setArg(i, [k, k2], x)}
                                 />
                               ))
-                            : k === "segment_id" || typeof v === "boolean"
+                            : k === "segment_id" ||
+                                k === "business_line_id" ||
+                                typeof v === "boolean"
                               ? []
                               : [
                                   <Field

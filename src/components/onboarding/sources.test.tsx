@@ -124,13 +124,13 @@ describe("SourcesStep: adding files keeps the ones already listed (CA-12)", () =
   });
 });
 
-describe("SourcesStep: «Hacer solo el diagnóstico» (NK-0009 CA-4)", () => {
+describe("SourcesStep: «Seguir sin lectura» (NK-0009 CA-4, onboarding-v3)", () => {
   it("calls onSkip and never starts a reading", () => {
     const onSkip = vi.fn();
     const onStarted = vi.fn();
     vi.mocked(startBackgroundJob).mockClear();
     render(<SourcesStep depth="express" onStarted={onStarted} onSkip={onSkip} />);
-    fireEvent.click(screen.getByRole("button", { name: "Hacer solo el diagnóstico" }));
+    fireEvent.click(screen.getByRole("button", { name: "Seguir sin lectura" }));
     expect(onSkip).toHaveBeenCalledTimes(1);
     expect(startBackgroundJob).not.toHaveBeenCalled();
     expect(onStarted).not.toHaveBeenCalled();
@@ -139,12 +139,11 @@ describe("SourcesStep: «Hacer solo el diagnóstico» (NK-0009 CA-4)", () => {
   it("is enabled with no sources and explains what is left for later", () => {
     render(<SourcesStep depth="express" onStarted={() => {}} onSkip={() => {}} />);
     expect(
-      (screen.getByRole("button", { name: "Hacer solo el diagnóstico" }) as HTMLButtonElement)
-        .disabled,
+      (screen.getByRole("button", { name: "Seguir sin lectura" }) as HTMLButtonElement).disabled,
     ).toBe(false);
     expect(
       screen.getByText(
-        "Sin fuentes, Nokko no te propone ICP ni posicionamiento: los completas después en Estrategia.",
+        "Con tus tres respuestas te propongo un ICP para aprobar; segmentos, mensajes y objetivos los completas después en Estrategia.",
       ),
     ).toBeTruthy();
   });

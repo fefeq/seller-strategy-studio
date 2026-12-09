@@ -12,6 +12,8 @@ import {
   type LineEdit,
 } from "@/lib/business-lines-editor";
 import { readLineInput } from "@/lib/business-lines";
+import { MAX_LINES, pendingLines } from "@/lib/proposed-lines";
+import type { ProposedLine } from "@/lib/setup-extraction";
 import { errorText } from "@/lib/errors";
 import {
   diagnose,
@@ -77,12 +79,20 @@ export function BusinessLinesStep({
   orgId,
   roles,
   initial,
+  proposed = [],
+  suggestedName = "",
+  onDiscardProposed,
   saveDiagnosis,
   onNext,
 }: {
   orgId: string | null;
   roles: readonly string[];
   initial: DiagnosisInput;
+  /** Lines the reading proposed (onboarding-v3 D12): shown to confirm, edit or discard instead of starting empty. */
+  proposed?: ProposedLine[];
+  /** Name for a first line typed by hand, from «¿Qué vendes?» (D2). */
+  suggestedName?: string;
+  onDiscardProposed?: (name: string) => void;
   saveDiagnosis: (p: { input: DiagnosisInput; result: Diagnosis }) => Promise<void>;
   onNext: (primary: { input: DiagnosisInput; result: Diagnosis }) => void;
 }) {
@@ -95,6 +105,15 @@ export function BusinessLinesStep({
   const isOwner = roles.includes("owner");
   const list = lines ?? [];
   const primary = list.filter((l) => l.is_primary);
+  const pending = pendingLines(proposed, list, []);
+  const fromProposal = (p: ProposedLine): Draft => ({
+    model: p.model,
+    // P7: no number the source did not give; the person types it
+    acv: p.acv ?? 0,
+    friction: p.friction,
+    stage: p.stage,
+    name: p.name,
+  });
 
   async function run(action: LineEdit | "sync") {
     if (lock.current) return; // double-submit guard
@@ -127,7 +146,7 @@ export function BusinessLinesStep({
         ...(list.length
           ? { model: "b2b", acv: 0, friction: "self_serve", stage: "early" }
           : initial),
-        name: "",
+        name: list.length ? "" : suggestedName,
       },
     });
   const startEdit = (l: EditableLine) => {
@@ -166,6 +185,62 @@ export function BusinessLinesStep({
         ticket. Nokko calcula un diagnóstico GTM por línea; la principal guía tu estrategia. Hasta
         cuatro líneas.
       </p>
+
+      {pending.length > 0 && !editing && (
+        <section aria-label="Líneas propuestas" className="space-y-3">
+          <p className="smallcaps text-signal">Propuestas por Nokko a partir de tus fuentes</p>
+          <ul className="grid gap-4 md:grid-cols-2">
+            {pending.map((p) => (
+              <li key={p.name} className="border-t-2 border-dashed border-hairline-firm pt-3">
+                <span className="font-display text-xl">{p.name}</span>
+                <p className="mt-1 text-sm text-ink-mid">
+                  {label(MODELS, p.model)} ·{" "}
+                  {p.acv ? (
+                    <span className="tabular-nums">{money(p.acv)}/año</span>
+                  ) : (
+                    "ticket sin dato: complétalo"
+                  )}{" "}
+                  · {label(FRICTIONS, p.friction)} · {label(STAGES, p.stage)}
+                </p>
+                <p className="mt-1 text-xs text-ink-faint">
+                  Fuente: {p.source ?? "Supuesto de Nokko"}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    disabled={busy || list.length >= MAX_LINES}
+                    onClick={() =>
+                      p.acv
+                        ? void run({ kind: "save", input: fromProposal(p), name: p.name })
+                        : setEditing({ draft: fromProposal(p) })
+                    }
+                  >
+                    {p.acv ? "Confirmar" : "Completar ticket"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || list.length >= MAX_LINES}
+                    onClick={() => setEditing({ draft: fromProposal(p) })}
+                  >
+                    Editar
+                  </Button>
+                  {onDiscardProposed && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => onDiscardProposed(p.name)}
+                    >
+                      Descartar
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {list.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2">

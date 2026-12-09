@@ -176,9 +176,14 @@ export function proposalFindings(p: SetupProposal): { text: string; source: stri
       text: `Encontrado: ${n(p.pillars.length, "pilar de mensaje", "pilares de mensaje")}`,
       source: src("messages"),
     });
+  if (p.business_lines?.length)
+    out.push({
+      text: `Líneas de negocio propuestas: ${p.business_lines.map((l) => l.name).join(", ")}`,
+      source: p.business_lines.find((l) => l.source)?.source ?? null,
+    });
   if (p.target_accounts.length)
     out.push({
-      text: `Cuentas de ejemplo: ${p.target_accounts.map((a) => a.name).join(", ")}`,
+      text: `Ejemplos de cuenta del ICP: ${p.target_accounts.map((a) => a.name).join(", ")}`,
       source: src("icp"),
     });
   if (p.quarter_quota)
@@ -221,8 +226,19 @@ export function blocksDecided(
   return order.filter((b) => present.has(b)).every((b) => !!status[b]);
 }
 
-/** The six steps of the walkthrough, in order; the labels live in the route. */
-export const STEP_IDS = ["depth", "sources", "reading", "diagnosis", "blocks", "roadmap"] as const;
+/**
+ * The steps of the one onboarding flow (D1), in order; the labels live in the route. «basics» (the three core questions
+ * and the maturity, D2–D3) always comes first; the old fast path is the «express» depth.
+ */
+export const STEP_IDS = [
+  "basics",
+  "depth",
+  "sources",
+  "reading",
+  "diagnosis",
+  "blocks",
+  "roadmap",
+] as const;
 export type Step = (typeof STEP_IDS)[number];
 
 /** The one definition of «onboarding finished» per person: they reached the roadmap. `completed_at` only means «card hidden». */
@@ -230,11 +246,25 @@ export function onboardingDone(s: { step: string | null } | null | undefined): b
   return s?.step === "roadmap";
 }
 
-/** Which steps the person can open. The diagnosis never needs a proposal (no sources, or a failed reading). */
+/**
+ * Which steps the person can open. The diagnosis never needs a proposal (no sources, or a failed reading). Depth and
+ * sources wait for the three core answers (CA1), except for «Documentado», who is offered to bring the material first
+ * (CA3), and for sessions that already went further before v3 (`hasBasics` absent means a pre-v3 caller).
+ */
 export function stepReachable(
   step: Step,
-  i: { readJobId: string | null; hasProposal: boolean; hasDiagnosis: boolean },
+  i: {
+    readJobId: string | null;
+    hasProposal: boolean;
+    hasDiagnosis: boolean;
+    hasBasics?: boolean;
+    docsFirst?: boolean;
+  },
 ): boolean {
+  if (step === "depth" || step === "sources")
+    return (
+      i.hasBasics !== false || !!i.docsFirst || !!i.readJobId || i.hasProposal || i.hasDiagnosis
+    );
   if (step === "reading") return !!i.readJobId;
   if (step === "blocks") return i.hasProposal;
   if (step === "roadmap") return i.hasDiagnosis;

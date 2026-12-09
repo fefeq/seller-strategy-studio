@@ -1,23 +1,23 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useCurrency, useMe } from "@/hooks/use-me";
 import { useSetup } from "@/hooks/use-setup";
-import { useAgent } from "@/components/agent";
-import { RoadmapCard } from "@/components/onboarding/home-card";
-import { GuideCard } from "@/components/home/guide-card";
+import { NowCard } from "@/components/home/guide-card";
 import { TodayInbox } from "@/components/home/today-inbox";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { useSuggestions } from "@/components/suggestions";
-import { SuggestionDeck } from "@/components/suggestion-deck";
+import { NewDealButton } from "@/components/new-deal";
 import { showRoadmapCard } from "@/lib/onboarding";
 import { Button } from "@/components/ui/button";
-import { Page, HealthDot, Kpi, Panel } from "@/components/page";
-import { ROLES, type Role } from "@/lib/roles";
-import { stageLabel } from "@/lib/stages";
-import { useStages } from "@/components/stage-settings";
+import { Empty, Kpi } from "@/components/page";
+import { ROLES, canDecideApprovals, type Role } from "@/lib/roles";
 import { homeHeadline } from "@/lib/headlines";
+import { homeScope } from "@/lib/today-inbox";
 import { homeQuery, settle } from "@/hooks/screen-queries";
+import { storageGet, storageSet } from "@/lib/safe-storage";
+import { DEMO_EXCLUDED_DOMAINS, isDemoMode } from "@/lib/demo-mode";
+import { TIME_BUDGETS, budgetKey, parseBudget, type TimeBudget } from "@/lib/daily-queue";
 
 export const Route = createFileRoute("/_authenticated/home")({
   head: () => ({
@@ -35,145 +35,163 @@ export const Route = createFileRoute("/_authenticated/home")({
 });
 
 function HomePage() {
-  const { stages } = useStages();
   const { data: me } = useMe();
   const { money: fmt } = useCurrency();
   const { data: setup } = useSetup();
   const { data: onboarding } = useOnboarding();
   const { data: suggestions = [] } = useSuggestions();
-  // The strategy card already shows what is missing; don't repeat it in the deck.
-  const hideSetup =
-    !!me?.roles.some((r) => r === "owner" || r === "sales_leader") &&
-    !!setup &&
-    showRoadmapCard(onboarding, setup.status.pct);
-  const nextSteps = (
-    hideSetup
-      ? suggestions.filter((x) => !x.dedupe_key?.startsWith("setup_incomplete:"))
-      : suggestions
-  ).slice(0, 5);
-  const { open: openAgent } = useAgent();
   const { data } = useQuery(homeQuery);
-  const role = (me?.roles[0] ?? "ae") as Role;
-  const open = (data?.deals ?? []).filter((d) => d.stage !== "won" && d.stage !== "lost");
-  const pipeline = open.reduce((s, d) => s + Number(d.amount ?? 0), 0);
-  const weighted = open.reduce(
-    (s, d) => s + (Number(d.amount ?? 0) * (d.probability ?? 0)) / 100,
-    0,
-  );
-  const risk = open.filter((d) => d.health === "red");
-  const mine = open.filter((d) => d.owner_id === me?.user.id);
-  const leader = role === "sales_leader" || role === "owner";
-  const scope = leader ? open : mine;
-  const scopeRisk = scope.filter((d) => d.health === "red");
+  const orgId = me?.currentOrg?.org_id;
+  const [budget, setBudget] = useState<TimeBudget>(parseBudget(null));
+  const [excluded, setExcluded] = useState<number | null>(null);
+  // Browser storage is read after hydration so server and client render the same first frame.
+  useEffect(() => {
+    if (orgId) setBudget(parseBudget(storageGet("local", budgetKey(orgId))));
+  }, [orgId]);
+  useEffect(() => {
+    setExcluded(isDemoMode() ? DEMO_EXCLUDED_DOMAINS.length : null);
+  }, []);
+  function pickBudget(b: TimeBudget) {
+    setBudget(b);
+    if (orgId) storageSet("local", budgetKey(orgId), b);
+  }
+  const roles = me?.roles ?? [];
+  const role = (roles[0] ?? "ae") as Role;
+  const leader = roles.some((r) => r === "owner" || r === "sales_leader");
+  // The strategy card already shows what is missing; the deck does not repeat it.
+  const strategyPending = leader && !!setup && showRoadmapCard(onboarding, setup.status.pct);
+  const best =
+    (strategyPending
+      ? suggestions.filter((x) => !x.dedupe_key?.startsWith("setup_incomplete:"))
+      : suggestions)[0] ?? null;
+  // One scope for the headline and the strip: a leader sees the company, everyone else their own deals.
+  const scope = homeScope(data?.deals ?? [], { leader, userId: me?.user.id });
   const today = new Date().toISOString().slice(0, 10);
+  const meetings = data?.meetings ?? [];
   const firstName = me?.profile?.full_name?.split(" ")[0] ?? "";
+  const hello = firstName ? `Hola, ${firstName}` : "Inicio";
   const headline = homeHeadline({
-    riskDeals: scopeRisk.length,
-    riskAmount: scopeRisk.reduce((s, d) => s + Number(d.amount ?? 0), 0),
-    pendingApprovals: leader ? (data?.approvals.length ?? 0) : 0,
-    meetingsToday: (data?.meetings ?? []).filter((m) => m.scheduled_at?.slice(0, 10) === today)
-      .length,
-    openDeals: scope.length,
-    openAmount: scope.reduce((s, d) => s + Number(d.amount ?? 0), 0),
+    ...scope,
+    pendingApprovals: canDecideApprovals(roles) ? (data?.approvals.length ?? 0) : 0,
+    meetingsToday: meetings.filter((m) => m.scheduled_at?.slice(0, 10) === today).length,
     money: fmt,
-    fallback: `Hola, ${firstName}`,
+    fallback: hello,
   });
 
-  const meetingsToday = (data?.meetings ?? []).filter(
-    (m) => m.scheduled_at?.slice(0, 10) === today,
-  );
-
-  // B3 (PLAN-UX-20261115): Hoy simplificado — titular, un siguiente mejor paso, tres KPI, reuniones de hoy,
-  // respuestas y la bandeja única. El resto vive en Métricas, Pipeline y Cuentas.
+  // Ronda 2B: titular, una tarjeta «Ahora», una franja de tres cifras y una sola lista «Hoy».
+  // Sin FlowStrip: Inicio no es un paso del flujo, es el punto de partida.
   return (
-    <Page
-      eyebrow={firstName ? `Hola, ${firstName} · ${ROLES[role]?.label ?? ""}` : ROLES[role]?.label}
-      title={data ? headline : `Hola, ${firstName}`}
-    >
-      <p className="-mt-4 mb-6 text-sm text-muted-foreground">Tu foco: {ROLES[role]?.focus}.</p>
-      <GuideCard />
-      {leader && <RoadmapCard />}
-      <section className="mb-8">
-        <p className="eyebrow mb-3">Tu siguiente mejor paso</p>
-        <SuggestionDeck items={nextSteps.slice(0, 1)} keyboard={false} />
-      </section>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Kpi size="hero" label="Pipeline abierto" value={fmt(pipeline)} />
-        <Kpi
-          size="hero"
-          label="Deals en riesgo"
-          value={String(risk.length)}
-          tone={risk.length ? "signal" : undefined}
-        />
-        <Kpi
-          size="hero"
-          label="Aprobaciones pendientes"
-          value={String(data?.approvals.length ?? 0)}
-        />
-      </div>
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <TodayInbox />
-        <div className="space-y-6">
-          <Panel
-            title="Reuniones de hoy"
-            action={
-              <Link to="/accounts" className="shrink-0 py-2 text-xs text-signal md:py-0">
-                Ver cuentas →
-              </Link>
+    <div className="mx-auto max-w-5xl px-4 pb-28 pt-6 sm:px-5 md:px-10 md:py-10">
+      <header className="mb-6 md:mb-8">
+        <p className="kicker">{[hello, ROLES[role]?.label].filter(Boolean).join(" · ")}</p>
+        <h1 className="page-title mt-1 max-w-[48ch] text-balance break-words [overflow-wrap:anywhere]">
+          {data ? headline : hello}
+        </h1>
+        <TrustLine excluded={excluded} />
+      </header>
+      <div className="space-y-8">
+        <NowCard strategyPending={strategyPending} suggestion={best} />
+        {data && scope.openDeals === 0 ? (
+          <Empty
+            title={leader ? "Todavía no hay deals abiertos" : "Todavía no tienes deals abiertos"}
+            action={<NewDealButton />}
+            secondaryAction={
+              <Button variant="outline" asChild>
+                <Link to="/integrations">Importar desde tu CRM</Link>
+              </Button>
             }
           >
-            {meetingsToday.length === 0 && (
-              <p className="text-sm text-muted-foreground">Hoy no tienes reuniones.</p>
-            )}
-            {meetingsToday.map((m) => (
-              <Link
-                key={m.id}
-                to="/accounts/$id"
-                params={{ id: m.account_id ?? "" }}
-                className="flex justify-between gap-3 border-b py-2.5 text-sm last:border-0 hover:text-signal"
-              >
-                <span className="min-w-0 truncate">{m.title}</span>
-                <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                  {m.scheduled_at
-                    ? new Date(m.scheduled_at).toLocaleTimeString("es-ES", { timeStyle: "short" })
-                    : ""}
-                </span>
-              </Link>
-            ))}
-          </Panel>
-          <RepliesPanel />
-        </div>
+            Crea tu primer deal o tráelo de tu CRM para ver aquí tu pipeline y lo que está en
+            riesgo.
+          </Empty>
+        ) : (
+          <div
+            aria-label={leader ? "Cifras de la empresa" : "Tus cifras"}
+            role="group"
+            className="grid grid-cols-3 divide-x divide-hairline rounded-lg border bg-card [&>*]:px-4 [&>*]:py-3"
+          >
+            <Kpi
+              size="inline"
+              label="Pipeline abierto"
+              value={data ? fmt(scope.openAmount) : "—"}
+              hint={
+                data ? `${scope.openDeals} ${scope.openDeals === 1 ? "deal" : "deals"}` : undefined
+              }
+            />
+            <Kpi
+              size="inline"
+              label="Ponderado"
+              value={data ? fmt(scope.weighted) : "—"}
+              hint="por probabilidad"
+            />
+            <Kpi
+              size="inline"
+              label="Deals en riesgo"
+              value={data ? String(scope.riskDeals) : "—"}
+              tone={scope.riskDeals ? "alarm" : undefined}
+              hint={scope.riskDeals ? fmt(scope.riskAmount) : undefined}
+              hintTone={scope.riskDeals ? "alarm" : undefined}
+            />
+          </div>
+        )}
+        <TodayInbox
+          meetings={meetings}
+          excludeSuggestionId={best?.id}
+          budget={budget}
+          controls={<BudgetPicker value={budget} onChange={pickBudget} />}
+        />
       </div>
-    </Page>
+    </div>
   );
 }
 
-function RepliesPanel() {
-  const { data: count = 0 } = useQuery({
-    queryKey: ["home-replies"],
-    queryFn: async () => {
-      const since = new Date(Date.now() - 7 * 864e5).toISOString();
-      const { count } = await supabase
-        .from("inbox_replies")
-        .select("id", { count: "exact", head: true })
-        .gte("received_at", since);
-      return count ?? 0;
-    },
-  });
+/**
+ * V2 trust line: nothing leaves without the person's permission. The excluded-domains count only appears when
+ * there is a real list behind it (the demo today), never an invented number.
+ */
+function TrustLine({ excluded }: { excluded: number | null }) {
   return (
-    <Panel
-      title="Respuestas"
-      action={
-        <Link to="/replies" className="shrink-0 py-2 text-xs text-signal md:py-0">
-          Abrir →
-        </Link>
-      }
+    <p className="mt-2 flex items-center gap-2 text-xs text-ink-mid">
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-state-ok" />
+      <span className="min-w-0 break-words">
+        Nada sale sin tu permiso
+        {excluded ? ` · ${excluded} dominios excluidos (clientes e inversores)` : ""}
+      </span>
+    </p>
+  );
+}
+
+/** «¿Cuánto tiempo tienes?»: 15 min · 30 min · 1 h. «Hoy» shows only what fits; the rest waits, paused. */
+function BudgetPicker({
+  value,
+  onChange,
+}: {
+  value: TimeBudget;
+  onChange: (b: TimeBudget) => void;
+}) {
+  const hint = TIME_BUDGETS.find((b) => b.id === value)?.hint;
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Tiempo disponible hoy"
+      className="flex items-center gap-1"
+      title={hint}
     >
-      <p className="text-sm">
-        {count === 0
-          ? "Sin respuestas nuevas en los últimos 7 días."
-          : `${count} ${count === 1 ? "respuesta" : "respuestas"} en los últimos 7 días.`}
-      </p>
-    </Panel>
+      {TIME_BUDGETS.map((b) => {
+        const on = b.id === value;
+        return (
+          <button
+            key={b.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(b.id)}
+            className={`min-h-9 rounded-full border px-3 text-xs md:min-h-7 ${on ? "border-ink bg-ink text-ink-reverse" : "border-hairline text-ink-mid hover:text-ink"}`}
+          >
+            {b.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

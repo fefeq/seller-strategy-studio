@@ -14,24 +14,26 @@ import {
 } from "@/lib/gtm-diagnosis";
 
 import type { Depth } from "@/lib/onboarding";
+import { depthTimeText } from "@/lib/reading-progress";
 export type { Depth };
+/** D11: the card speaks of the person's review time; the machine reading is the measured one (reading-progress.ts). */
 export const DEPTHS: { id: Depth; label: string; time: string; what: string }[] = [
   {
     id: "express",
     label: "Exprés",
-    time: "5 min",
-    what: "Con la web, una estrategia base con los supuestos marcados.",
+    time: depthTimeText("express"),
+    what: "La ruta rápida: con tu web y tus respuestas, una estrategia base con los supuestos marcados.",
   },
   {
     id: "standard",
     label: "Estándar",
-    time: "15 min",
-    what: "Web y documentos, y unas cinco preguntas.",
+    time: depthTimeText("standard"),
+    what: "Web y documentos: una propuesta más fina para revisar bloque a bloque.",
   },
   {
     id: "deep",
     label: "A fondo",
-    time: "30 min o más",
+    time: depthTimeText("deep"),
     what: "Todas tus fuentes, mercado y competidores, y el debate de los C-Levels.",
   },
 ];

@@ -207,6 +207,7 @@ describe("stepReachable truth table (NK-0009 CA-3)", () => {
       }
   it.each(cases)("%s with job=%s proposal=%s diagnosis=%s", (step, job, prop, diag) => {
     const expected =
+      step === "basics" ||
       step === "depth" ||
       step === "sources" ||
       step === "diagnosis" ||
@@ -217,8 +218,9 @@ describe("stepReachable truth table (NK-0009 CA-3)", () => {
       stepReachable(step, { readJobId: job ? "j1" : null, hasProposal: prop, hasDiagnosis: diag }),
     ).toBe(expected);
   });
-  it("the six steps keep their order", () => {
+  it("the seven steps keep their order: the three core questions first (D1, CA1)", () => {
     expect([...STEP_IDS]).toEqual([
+      "basics",
       "depth",
       "sources",
       "reading",
@@ -232,6 +234,21 @@ describe("stepReachable truth table (NK-0009 CA-3)", () => {
       "const reachable =",
     );
     expect(readFileSync("src/lib/guide.ts", "utf8")).not.toContain('=== "roadmap"');
+  });
+});
+
+describe("stepReachable with the core questions (onboarding-v3 CA1, CA3)", () => {
+  const none = { readJobId: null, hasProposal: false, hasDiagnosis: false };
+  it("depth and sources wait for the three answers", () => {
+    expect(stepReachable("depth", { ...none, hasBasics: false })).toBe(false);
+    expect(stepReachable("sources", { ...none, hasBasics: false })).toBe(false);
+    expect(stepReachable("depth", { ...none, hasBasics: true })).toBe(true);
+    expect(stepReachable("basics", { ...none, hasBasics: false })).toBe(true);
+  });
+  it("«Documentado» may bring its material first, and a session that already went further is never locked out", () => {
+    expect(stepReachable("sources", { ...none, hasBasics: false, docsFirst: true })).toBe(true);
+    expect(stepReachable("sources", { ...none, readJobId: "j", hasBasics: false })).toBe(true);
+    expect(stepReachable("depth", { ...none, hasDiagnosis: true, hasBasics: false })).toBe(true);
   });
 });
 

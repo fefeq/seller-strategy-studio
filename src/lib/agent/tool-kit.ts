@@ -88,7 +88,8 @@ type OrgTable =
   | "approvals"
   | "icp_profiles"
   | "messaging_pillars"
-  | "positioning";
+  | "positioning"
+  | "business_lines";
 
 /** The row with this id in the caller's company (selected columns), or a clear error naming what was missing. */
 export async function mustFind<T = Record<string, unknown>>(

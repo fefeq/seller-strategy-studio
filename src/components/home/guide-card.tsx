@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { OrgCreateForm } from "@/components/org-create";
 import {
   SEARCH_JOB_KINDS,
+  searchedFromJobs,
   currentStep,
   guideKey,
   guideSteps,
@@ -16,8 +17,127 @@ import {
   type GuideStepId,
 } from "@/lib/guide";
 import { storageGet, storageSet } from "@/lib/safe-storage";
+import { useAgent } from "@/components/agent";
+import { useSuggestions } from "@/components/suggestions";
+import { SuggestionDeck } from "@/components/suggestion-deck";
+import { RoadmapCard } from "@/components/onboarding/home-card";
+import { Empty } from "@/components/page";
+import { homeFocus } from "@/lib/today-inbox";
 
-/** «Primeros pasos» in Inicio: create company → onboarding → first search → Métricas. */
+type Suggestion = NonNullable<ReturnType<typeof useSuggestions>["data"]>[number];
+
+/**
+ * Ronda 2B: the one protagonist card in Inicio («Ahora»), in priority order (homeFocus, tested): unfinished
+ * onboarding (create the company, then the onboarding) → incomplete strategy (leaders, RoadmapCard) → the best
+ * suggestion of the deck with its buttons → an actionable empty state.
+ */
+export function NowCard({
+  strategyPending,
+  suggestion,
+}: {
+  strategyPending: boolean;
+  suggestion: Suggestion | null;
+}) {
+  const { data: me } = useMe();
+  const orgId = me?.currentOrg?.org_id;
+  const { data: onboarding } = useOnboarding();
+  const { open: openAgent } = useAgent();
+  const [hidden, setHidden] = useState(false);
+  const [creating, setCreating] = useState(false);
+  // Same per-company «Ocultar» as the old guide, read after hydration.
+  useEffect(() => {
+    setHidden(!!orgId && storageGet("local", guideKey(orgId, "hidden")) === "1");
+  }, [orgId]);
+
+  const steps = guideSteps({
+    hasCompany: !!orgId,
+    onboardingStep: onboarding?.step,
+    searched: true,
+    metricsSeen: true,
+  });
+  const cur = currentStep(steps);
+  const onboardingPending =
+    !!me && !!cur && (cur.id === "company" || (cur.id === "onboarding" && !hidden));
+  const focus = homeFocus({ onboardingPending, strategyPending, hasSuggestion: !!suggestion });
+
+  if (focus === "onboarding" && cur) {
+    return (
+      <section className="rounded-2xl border bg-card p-6 shadow-xs" aria-labelledby="now-title">
+        <p className="eyebrow">Ahora · Primeros pasos</p>
+        <h2 id="now-title" className="section-title mt-1">
+          {cur.title}
+        </h2>
+        <p className="mt-1 measure-body text-sm text-ink-mid">{cur.body}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {cur.id === "company" ? (
+            <Button onClick={() => setCreating(true)}>Crear empresa</Button>
+          ) : (
+            <>
+              <Button asChild>
+                <Link to="/onboarding">
+                  {onboarding ? "Seguir el onboarding" : "Empezar el onboarding"}
+                </Link>
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  if (orgId) storageSet("local", guideKey(orgId, "hidden"), "1");
+                  setHidden(true);
+                }}
+              >
+                Ahora no
+              </Button>
+            </>
+          )}
+        </div>
+        <Dialog open={creating} onOpenChange={setCreating}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Nueva empresa</DialogTitle>
+            </DialogHeader>
+            <OrgCreateForm
+              orgs={[...(me?.memberships ?? []), ...(me?.archived ?? [])]}
+              location="guide"
+              onDone={() => setCreating(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      </section>
+    );
+  }
+  if (focus === "strategy") return <RoadmapCard />;
+  if (focus === "suggestion" && suggestion)
+    return (
+      <section aria-label="Ahora: tu siguiente mejor paso">
+        <p className="eyebrow mb-2">Ahora · Tu siguiente mejor paso</p>
+        <SuggestionDeck items={[suggestion]} keyboard={false} />
+      </section>
+    );
+  return (
+    <Empty
+      title="Nada urgente ahora"
+      action={
+        <Button asChild>
+          <Link to="/discoveries">Buscar empresas de tu ICP</Link>
+        </Button>
+      }
+      secondaryAction={
+        <Button
+          variant="outline"
+          onClick={() =>
+            openAgent({ prompt: "¿Qué debería hacer hoy para avanzar mi pipeline?", fresh: true })
+          }
+        >
+          Preguntar al agente
+        </Button>
+      }
+    >
+      Has decidido todo lo pendiente. Buen momento para abrir cuentas nuevas.
+    </Empty>
+  );
+}
+
+/** «Primeros pasos» (full four-step guide; Inicio now shows NowCard): create company → onboarding → first search → Métricas. */
 export function GuideCard() {
   const { data: me } = useMe();
   const orgId = me?.currentOrg?.org_id;
@@ -36,15 +156,15 @@ export function GuideCard() {
   const { data: searched = false } = useQuery({
     queryKey: ["guide-searched", orgId],
     enabled: !!orgId,
+    // onboarding-v3 P5: only a search someone launched in THIS company counts. Automatic weekly discoveries and the
+    // ICP example accounts are not a search, and a person in several companies must not see another one's jobs.
     queryFn: async () => {
-      const [jobs, found] = await Promise.all([
-        supabase
-          .from("background_jobs")
-          .select("id", { count: "exact", head: true })
-          .in("kind", SEARCH_JOB_KINDS),
-        supabase.from("discoveries").select("id", { count: "exact", head: true }),
-      ]);
-      return (jobs.count ?? 0) + (found.count ?? 0) > 0;
+      const jobs = await supabase
+        .from("background_jobs")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", orgId!)
+        .in("kind", SEARCH_JOB_KINDS);
+      return searchedFromJobs(jobs.count);
     },
   });
 
