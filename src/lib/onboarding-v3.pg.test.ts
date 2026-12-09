@@ -35,7 +35,7 @@ describe("0109 onboarding basics", () => {
       create policy "Own onboarding in my company" on public.onboarding_sessions for all to authenticated
         using (user_id = auth.uid() and exists (select 1 from public.org_members m where m.org_id = onboarding_sessions.org_id and m.user_id = auth.uid()))
         with check (user_id = auth.uid() and exists (select 1 from public.org_members m where m.org_id = onboarding_sessions.org_id and m.user_id = auth.uid()));`);
-    await migrate(db, ["0109_onboarding_basics.sql"]);
+    await migrate(db, ["0110_onboarding_basics.sql"]);
   });
 
   it("a new session starts at the core questions and keeps its answers; each person only sees their own", async () => {
@@ -64,7 +64,7 @@ describe("0109 onboarding basics", () => {
 
 describe("0110 ICP example accounts (D14, CA15)", () => {
   beforeEach(async () => {
-    await migrate(db, ["0110_icp_example_accounts.sql"]);
+    await migrate(db, ["0111_icp_example_accounts.sql"]);
   });
 
   it("an ICP keeps its examples as a list and no account row is created", async () => {
@@ -111,7 +111,7 @@ describe("0111 products → business line (D7, CA9)", () => {
       grant select, insert, update, delete on public.products to authenticated;
       create policy "org all" on public.products for all to authenticated
         using (public.is_org_member(org_id)) with check (public.is_org_member(org_id));`);
-    await migrate(db, ["0111_products_business_line.sql"]);
+    await migrate(db, ["0112_products_business_line.sql"]);
   });
 
   const line = (user: string) =>
