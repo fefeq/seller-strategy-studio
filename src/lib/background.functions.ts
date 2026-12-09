@@ -161,13 +161,7 @@ export const startBackgroundJob = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => JobIn.parse(d))
   .handler(async ({ data, context }) => {
     const { enqueue } = await import("@/lib/background-jobs.server");
-    const ctx = await userCtx(context.supabase as Db, context.userId);
-    // onboarding-v3 D5, CA6: without a usable company AI key the reading does not start (nothing is spent).
-    if (data.kind === "onboarding_read") {
-      const { assertCompanyAiReady } = await import("@/lib/ai-key.server");
-      await assertCompanyAiReady(ctx.orgId);
-    }
-    return enqueue(ctx, data);
+    return enqueue(await userCtx(context.supabase as Db, context.userId), data);
   });
 
 /** «Cancelar»: a queued job never starts; a running one stops at its next step (what it already did stays). */

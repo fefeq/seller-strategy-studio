@@ -1,14 +1,14 @@
 // Jev (TypeSafe System One) through the Lovable AI Gateway: typed judgments, buffered JSON, no generated text.
 // Server-only (reads LOVABLE_API_KEY inside the call). Errors come back in Spanish with what to do.
 
-import { jevAnswerSchema, jevPrompt, JEV_SYSTEM, normalizeJevAnswers } from "@/lib/gemini";
 import {
-  askOwn,
-  ProviderError,
-  resolveAiRoute,
-  withFallback,
-  type CompanyAi,
-} from "@/lib/ai-gateway";
+  aiProviders,
+  jevAnswerSchema,
+  jevPrompt,
+  JEV_SYSTEM,
+  normalizeJevAnswers,
+} from "@/lib/gemini";
+import { askOwn, ProviderError, withFallback } from "@/lib/ai-gateway";
 
 export class JevError extends Error {
   constructor(
@@ -24,12 +24,10 @@ export async function askJev(request: {
   state: unknown;
   questions: Record<string, unknown>;
 }): Promise<unknown> {
-  // A company call uses only its own OpenRouter key (onboarding-v3 D5). Platform work: own keys first (Gemini,
-  // OpenRouter) with structured output; Jev on the Lovable AI Gateway as last resort.
+  // Own keys first (Gemini, OpenRouter) with structured output; Jev on the Lovable AI Gateway as last resort.
   try {
-    const route = await resolveAiRoute();
-    return await withFallback(route.chain, (p) =>
-      p === "lovable" ? askLovableJev(request) : askOwnJudgments(p, request, route.company),
+    return await withFallback(aiProviders(process.env), (p) =>
+      p === "lovable" ? askLovableJev(request) : askOwnJudgments(p, request),
     );
   } catch (e) {
     if (e instanceof ProviderError) throw new JevError(e.message, e.status || 502);
@@ -91,18 +89,11 @@ async function askLovableJev(request: {
 async function askOwnJudgments(
   provider: "gemini" | "openrouter",
   request: { state: unknown; questions: Record<string, unknown> },
-  company: CompanyAi | null,
 ): Promise<unknown> {
-  const text = await askOwn(
-    provider,
-    JEV_SYSTEM,
-    jevPrompt(request),
-    {
-      effort: "low",
-      schema: { name: "qualification", schema: jevAnswerSchema(request.questions) },
-    },
-    company,
-  );
+  const text = await askOwn(provider, JEV_SYSTEM, jevPrompt(request), {
+    effort: "low",
+    schema: { name: "qualification", schema: jevAnswerSchema(request.questions) },
+  });
   try {
     return normalizeJevAnswers(text, request.questions);
   } catch (e) {

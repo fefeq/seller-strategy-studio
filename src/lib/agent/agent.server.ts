@@ -4,6 +4,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { jsonSchema, stepCountIs, streamText, tool, type ModelMessage } from "ai";
 import { z } from "zod";
 import {
+  aiProviders,
   fixGeminiStream,
   geminiAgentModel,
   GEMINI_OPENAI_BASE,
@@ -16,9 +17,7 @@ import {
   withThoughtSignatures,
   type AiProvider,
 } from "@/lib/gemini";
-import { openrouterErrorMessage, resolveAiRoute, type CompanyAi } from "@/lib/ai-gateway";
-import { companyAiErrorMessage, statusFromCall } from "@/lib/ai-key";
-import { markCompanyKey, withCompanyAi } from "@/lib/ai-key.server";
+import { openrouterErrorMessage } from "@/lib/ai-gateway";
 import { createLovableAiGatewayRunIdFetch } from "./run-id";
 import { chatLearnText } from "./learn-text";
 import { safeErrorLog } from "./safe-error-log";
@@ -88,28 +87,23 @@ MODO ENTREVISTA DE CONFIGURACIÓN: tu objetivo es completar la estrategia GTM de
 }
 
 /** Runs one agent turn. Write tools create pending actions instead of executing. */
-type RunAgentOpts = {
-  conversationId: string;
-  text: string;
-  channel: AgentChannel;
-  mode: AgentMode;
-  orgName: string;
-  signal?: AbortSignal;
-  personaId?: string | null;
-  workflowId?: string | null;
-};
-
-/** The agent (app, Telegram, MCP) runs inside its company's AI scope: the model and every tool that asks the AI use
- *  only that company's own key (onboarding-v3 D5). */
-export function runAgent(ctx: ToolCtx, opts: RunAgentOpts) {
-  return withCompanyAi(ctx.orgId, () => runAgentInScope(ctx, opts));
-}
-
-async function runAgentInScope(ctx: ToolCtx, opts: RunAgentOpts) {
+export async function runAgent(
+  ctx: ToolCtx,
+  opts: {
+    conversationId: string;
+    text: string;
+    channel: AgentChannel;
+    mode: AgentMode;
+    orgName: string;
+    signal?: AbortSignal;
+    personaId?: string | null;
+    workflowId?: string | null;
+  },
+) {
   // E3: a message that looks like a secret is never stored nor sent to the model.
   const { looksLikeSecret, SECRET_REFUSAL } = await import("./secret-guard");
   if (looksLikeSecret(opts.text)) return { text: SECRET_REFUSAL, pending: [] as PendingAction[] };
-  const { chain, company } = await resolveAiRoute();
+  const chain = aiProviders(process.env);
   if (chain.length === 1 && chain[0] === "lovable" && !process.env["LOVABLE_API_KEY"])
     throw new Error("La IA no está configurada");
 
@@ -163,7 +157,7 @@ async function runAgentInScope(ctx: ToolCtx, opts: RunAgentOpts) {
         ),
       );
     try {
-      text = await runWith(kind, ctx, opts, system, messages, pending, trace, company);
+      text = await runWith(kind, ctx, opts, system, messages, pending, trace);
       keepTrace();
       break;
     } catch (e) {
@@ -181,14 +175,6 @@ async function runAgentInScope(ctx: ToolCtx, opts: RunAgentOpts) {
         continue;
       }
       console.error("Agent error", safeErrorLog(e));
-      if (company) {
-        // D6: the person reads what to do with THEIR key; a bad key or no credit is stored for the screens.
-        const stored = statusFromCall(status);
-        if (stored) await markCompanyKey(company.orgId, stored);
-        throw new Error(
-          status ? companyAiErrorMessage(status) : agentErrorMessage(kind, status, body),
-        );
-      }
       throw new Error(agentErrorMessage(kind, status, body));
     }
   }
@@ -234,7 +220,6 @@ async function runWith(
   messages: ModelMessage[],
   pending: PendingAction[],
   trace: ToolTraceRow[],
-  company: CompanyAi | null = null,
 ) {
   const gemini = kind === "gemini";
   /** Reads run at once; writes only leave a pending action for the person to confirm. */
@@ -315,7 +300,7 @@ async function runWith(
     const routing = openrouterRouting(process.env);
     const provider = createOpenAI({
       baseURL: OPENROUTER_BASE,
-      apiKey: company ? company.key : process.env["OPENROUTER_API_KEY"],
+      apiKey: process.env["OPENROUTER_API_KEY"],
       headers: { "X-Title": "Nokko" },
       fetch: (async (url: RequestInfo | URL, init?: RequestInit) => {
         if (typeof init?.body !== "string") return fetch(url, init);

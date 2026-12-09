@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from "vitest";
 import { ask } from "@/lib/ai-gateway";
-import { withPlatformAi } from "@/lib/ai-key.server";
 import { autopilotForOrg } from "@/lib/autopilot.server";
 import type { Db } from "@/lib/org-data";
 it("a completed paid response with failed ledger persistence never calls a fallback provider", async () => {
@@ -20,13 +19,11 @@ it("a completed paid response with failed ledger persistence never calls a fallb
   vi.stubGlobal("fetch", fetcher);
   try {
     await expect(
-      withPlatformAi(() =>
-        ask("synthetic", "example.com", {
-          onCost: async () => {
-            throw new Error("Synthetic ledger failure");
-          },
-        }),
-      ),
+      ask("synthetic", "example.com", {
+        onCost: async () => {
+          throw new Error("Synthetic ledger failure");
+        },
+      }),
     ).rejects.toThrow("Synthetic ledger failure");
     expect(fetcher).toHaveBeenCalledOnce();
   } finally {

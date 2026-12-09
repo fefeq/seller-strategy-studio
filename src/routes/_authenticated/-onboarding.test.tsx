@@ -9,11 +9,6 @@ const state = vi.hoisted(() => ({
   session: null as Record<string, unknown> | null,
 }));
 
-// onboarding-v3 D5: the company has a usable AI key here; the key step has its own test (ai-key-step.test.tsx).
-vi.mock("@/components/ai-key-card", () => ({
-  AiKeyCard: () => null,
-  useAiKey: () => ({ isPending: false, data: { configured: true, status: "ok", checkedAt: null } }),
-}));
 vi.mock("@/hooks/use-me", () => ({
   useMe: () => ({
     data: { roles: ["owner"], user: { id: "user-ana" }, currentOrg: { website: "" } },
