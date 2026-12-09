@@ -187,11 +187,24 @@ select pg_get_functiondef('public.create_organization(text,text)'::regprocedure)
 | H2 | El aviso de empresa gemela se puede saltear y quedan duplicados («Anton» ×2). | abierto |
 | H3 | La barra de subida de archivos es falsa: queda fija al 50% (`sources.tsx:281`). | abierto (D4 lectura hecho en `fix/avance-y-buscador`; la barra de subida sigue) |
 | H4 | Los mensajes de error de OpenRouter le hablan al operador, no al usuario. | abierto (entra en D6) |
-| H5 | **Bug de empresas reproducido (2026-12-05):** con «Postin v4» + `postinapp.com` aparece «Ya tienes «Postin». ¿Es la misma?»; «Entrar en ella» no crea nada. El SQL confirma que no hay empresas posteriores al 27/11: la causa es el aviso de gemela, no la base. | abierto: aclarar el aviso |
+| H5 | **Bug de empresas reproducido (2026-12-05):** con «Postin v4» + `postinapp.com` aparece «Ya tienes «Postin». ¿Es la misma?»; «Entrar en ella» no crea nada. El SQL confirma que no hay empresas posteriores al 27/11: la causa es el aviso de gemela, no la base. | en curso: arreglado en fefeq#175 (aviso con motivo, botones explícitos, aviso de «no se creó») |
 | H6 | En Railway (`demo/railway`) toda server function falla: falta `SUPABASE_SERVICE_ROLE_KEY` (y las claves de IA). El usuario sólo ve «Algo ha fallado…». Railway sirve para recorrer pantallas, no para onboarding, IA ni trabajos en segundo plano. | aceptado (las pruebas con IA van en nokko.ai) |
 | P1 | La búsqueda de «Mercado y competidores» trae fuentes irrelevantes (MailerFind, Appinio, Pinterest, SendX). Gasta en «A fondo» sin aportar. | cerrado en `feat/onboarding-v3` (falta prueba manual) |
 | P2–P5, P7, P8 | Líneas no propuestas, segmentos en otra línea, cuentas de ejemplo con dominios reales, «búsqueda hecha» falsa, ticket precargado y «30 min» falso (`informe-postin.md`). | cerrados en `feat/onboarding-v3` (falta la prueba manual en nokko.ai) |
 | P6 | Un C-Level nombra una firma real que no está en las fuentes (posible invención). | cerrado en `feat/onboarding-v3` con regla de prompt (falta prueba manual) |
+
+## 6b. Entrega a Fede (2026-12-09)
+
+- **fefeq#174** (rama `release/nokko-v2`): todo el fork (rediseño, prototipos V2, onboarding-v3) **sin BYOK** (revert de
+  `e1f91bf7`), con los 8 commits de Fede del 26–27/11 mergeados. Migraciones renumeradas a `0110_onboarding_basics` →
+  `0111_icp_example_accounts` → `0112_products_business_line` (Fede ya usa `0109`). Sin aplicar.
+- **El `main` de Fede venía roto:** `22651c60` borró `syncStrategySuggestions`, `isStrategySuggestion`,
+  `STRATEGY_DETECTOR_LIKE` y `decideStrategy`. Restauradas en `src/lib/strategy-suggestions-sync.ts` y reexportadas
+  desde `strategy-core.ts`.
+- **fefeq#175** (rama `fix/aviso-empresa-gemela`, sale del `main` de Fede): aviso de empresa gemela (H5).
+- El PR #1 del fork (con BYOK) quedó cerrado. La rama `feat/onboarding-v3` se conserva como referencia del BYOK.
+- Queda pendiente de Fede: aplicar las migraciones, mergear, regenerar `types.ts`, decidir qué pasa con los datos
+  ficticios de NubeOps, renumerar sus cuatro `0109` y cerrar el hueco del tope EUR contra la IA en USD.
 
 ## 7. Abierto, para decidir con Fede
 
