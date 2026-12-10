@@ -14,7 +14,8 @@ import {
 import { effectiveEmailStatus } from "@/lib/email-verification";
 import { loadEmailVerifications } from "@/lib/email-verification-read";
 import { buildStepPayload, type StepPayload } from "./step-output";
-import { budgetState, planFor } from "@/lib/orchestrator/planner";
+import { planFor } from "@/lib/orchestrator/planner";
+import { monthBudget } from "@/lib/orchestrator/runner";
 import { runtimeServices, readStepSource } from "./sources.server";
 import { selectSignals, type PlayCost } from "./measured-ai.server";
 import type { TaggedItem, Target } from "./engine";
@@ -63,29 +64,8 @@ const checked = <T>(r: { data: T; error: unknown }): T => {
     throw new Error("No se pudo guardar o leer la ejecución. Revisa el play antes de repetir.");
   return r.data;
 };
-async function budgetFor(c: ToolCtx) {
-  const start = new Date();
-  start.setUTCDate(1);
-  start.setUTCHours(0, 0, 0, 0);
-  const limit = checked(
-    await c.db.from("org_budgets").select("monthly_limit").eq("org_id", c.orgId).maybeSingle(),
-  );
-  const usage = await fetchAll((a, b) =>
-    c.db
-      .from("integration_usage")
-      .select("cost")
-      .eq("org_id", c.orgId)
-      .gte("created_at", start.toISOString())
-      .order("id")
-      .range(a, b),
-  );
-  if (usage.truncated)
-    throw new Error("No se pudo comprobar el presupuesto completo. Revisa Conexiones.");
-  return budgetState(
-    usage.rows.reduce((s, r) => s + Number(r.cost), 0),
-    limit?.monthly_limit == null ? null : Number(limit.monthly_limit),
-  );
-}
+/** The single spend calculation (G-006): only real EUR counts and a failed read answers «paused». */
+export const budgetFor = (c: ToolCtx) => monthBudget(c);
 const parsePayload = (v: Json): StepPayload => {
   // Only server-owned committed payloads are read; validate their container before narrowing.
   const p = jsonObject(v);
