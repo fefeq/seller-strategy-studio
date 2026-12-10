@@ -105,7 +105,7 @@ de código), Paul (flujos). Base: `fefeq/main` en `d47170e7`. ✔ = verificado p
 
 ## Resumen
 
-Abiertos: 🔴 4 (O-001 en curso) · 🟡 50 · 🔵 35 — 2026-12-10.
+Abiertos: 🔴 3 (O-001 cerrado) · 🟡 50 · 🔵 35 — 2026-12-10.
 
 ## Notas para el seguimiento
 
