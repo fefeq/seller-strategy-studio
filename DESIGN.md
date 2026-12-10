@@ -146,7 +146,7 @@ uno lleva ID (X1…) para que la revisión lo mida y lo cierre.
   derecha con «Por qué ahora» y acciones con atajo visible (↵ hecha, H más tarde, E descartar) · /inbox`
 `P10 · Estado = punto de color + palabra; rojo/ámbar/verde sólo significan estado · page.tsx HealthDot · listas y cuentas`
 `P11 · Dinero en la moneda de la empresa (useCurrency), cifras tabulares; cambiar moneda reetiqueta, no convierte · AGENTS.md`
-`P12 · Cabecera: acciones a la derecha del título, la primaria al final y única; el resto outline · Page · todas`
+`P12 · Cabecera: como máximo 1 primaria (al final) + 1 outline; el resto en «Más acciones» (DropdownMenu outline) · Page · todas (D8, Marcelo 2026-12-10)`
 `P13 · Origen visible de la IA: «Del agente» en lo que propuso el agente; «Nada sale sin tu permiso» · Inicio · todo lo del agente`
 `P14 · Formulario sobre un registro: mergeServerEdits conserva lo no guardado; nombres de entidad con EntityCombobox · AGENTS.md`
 
