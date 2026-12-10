@@ -61,7 +61,7 @@ export async function executeReview(
     mode: opts.mode,
     depth: opts.depth,
     last,
-    budget: { limit: budget.limit, spent: budget.spent },
+    budget: { limit: budget.limit, spent: budget.spent, readFailed: budget.readFailed },
     ask,
   });
   if (res.status !== "fresh") return { ...res, created_at: last?.created_at ?? null };

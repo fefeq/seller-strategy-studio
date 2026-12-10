@@ -28,6 +28,8 @@ import { DEFAULT_LEVELS, levelsFor, nextCursor, revealCost, type Cursor } from "
 import { missingKey } from "@/lib/fit-key";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { logUsage, type Trigger, type Used } from "./usage";
+import { fetchAll } from "@/lib/fetch-all";
+import { spendTotals, type CostKind } from "@/lib/spend";
 
 export type { Trigger, Used } from "./usage";
 export { logUsage } from "./usage";
@@ -46,51 +48,99 @@ export function connectedServices(): Service[] {
   return (Object.keys(ENV) as Service[]).filter((s) => ENV[s]!.every((k) => !!process.env[k]));
 }
 
+/** Safety ceiling of one month of spend rows: past it the total is not trusted and the brake closes. */
+const MAX_SPEND_ROWS = 200_000;
+
+/**
+ * The single calculation of the month's spend (screens, agent, jobs and custom plays). Every row is read in
+ * pages, and any failed or incomplete read answers «paused» (`readFailed`): the brake fails closed.
+ */
 export async function monthBudget(c: ToolCtx) {
   const start = new Date();
   start.setUTCDate(1);
   start.setUTCHours(0, 0, 0, 0);
-  const [{ data: b }, { data: rows }, { data: receipts }] = await Promise.all([
-    c.db.from("org_budgets").select("monthly_limit").eq("org_id", c.orgId).maybeSingle(),
-    c.db
-      .from("integration_usage")
-      .select("cost,currency,cost_kind")
-      .eq("org_id", c.orgId)
-      .gte("created_at", start.toISOString()),
-    // Email classification charges (NK-0174) live in their own receipts, measured in USD.
-    c.db
-      .from("inbox_reply_receipts")
-      .select("cost_usd")
-      .eq("org_id", c.orgId)
-      .gte("created_at", start.toISOString()),
-  ]);
-  const { spendTotals } = await import("@/lib/spend");
-  const t = spendTotals([
-    ...(rows ?? []).map((r) => ({
-      cost: r.cost == null ? null : Number(r.cost),
-      currency: r.currency,
-      cost_kind: r.cost_kind as "measured" | "estimate" | "unknown",
-    })),
-    ...(receipts ?? []).map((r) => ({
-      cost: r.cost_usd == null ? null : Number(r.cost_usd),
-      currency: "USD",
-      cost_kind: (r.cost_usd == null ? "unknown" : "measured") as "measured" | "unknown",
-    })),
-  ]);
-  // The limit is in EUR. Without a verified exchange rate, other currencies are never converted: they are shown
-  // as their own subtotal and the consumption is marked incomplete (decision of Fede, SDD pieza B.5).
-  const spent = t.totals["EUR"] ?? 0;
-  const otherCurrencies = Object.fromEntries(Object.entries(t.totals).filter(([k]) => k !== "EUR"));
-  const complete = t.complete && Object.keys(otherCurrencies).length === 0;
-  const limit = b?.monthly_limit == null ? null : Number(b.monthly_limit);
-  return {
-    spent,
-    limit,
-    otherCurrencies,
-    unknown: t.unknown,
-    complete,
-    ...budgetState(spent, limit),
-  };
+  try {
+    const [limitRead, usage, receipts] = await Promise.all([
+      c.db.from("org_budgets").select("monthly_limit").eq("org_id", c.orgId).maybeSingle(),
+      fetchAll(
+        (from, to) =>
+          c.db
+            .from("integration_usage")
+            .select("service,trigger,cost,currency,cost_kind")
+            .eq("org_id", c.orgId)
+            .gte("created_at", start.toISOString())
+            .order("id")
+            .range(from, to),
+        MAX_SPEND_ROWS,
+      ),
+      // Email classification charges (NK-0174) live in their own receipts, measured in USD.
+      fetchAll(
+        (from, to) =>
+          c.db
+            .from("inbox_reply_receipts")
+            .select("cost_usd")
+            .eq("org_id", c.orgId)
+            .gte("created_at", start.toISOString())
+            .order("id")
+            .range(from, to),
+        MAX_SPEND_ROWS,
+      ),
+    ]);
+    if (limitRead.error) throw new Error(limitRead.error.message);
+    if (usage.truncated || receipts.truncated) throw new Error("spend rows truncated");
+    const t = spendTotals([
+      ...usage.rows.map((r) => ({
+        cost: r.cost == null ? null : Number(r.cost),
+        currency: r.currency,
+        cost_kind: r.cost_kind as CostKind,
+      })),
+      ...receipts.rows.map((r) => ({
+        cost: r.cost_usd == null ? null : Number(r.cost_usd),
+        currency: "USD",
+        cost_kind: (r.cost_usd == null ? "unknown" : "measured") as CostKind,
+      })),
+    ]);
+    // The limit is in EUR. Without a verified exchange rate, other currencies are never converted: they are shown
+    // as their own subtotal and the consumption is marked incomplete (decision of Fede, SDD pieza B.5).
+    const spent = t.totals["EUR"] ?? 0;
+    const otherCurrencies = Object.fromEntries(
+      Object.entries(t.totals).filter(([k]) => k !== "EUR"),
+    );
+    const complete = t.complete && Object.keys(otherCurrencies).length === 0;
+    const row = limitRead.data;
+    const limit = row?.monthly_limit == null ? null : Number(row.monthly_limit);
+    return {
+      spent,
+      limit,
+      otherCurrencies,
+      unknown: t.unknown,
+      complete,
+      readFailed: false,
+      rows: usage.rows,
+      ...budgetState(spent, limit),
+    };
+  } catch (e) {
+    console.error("month budget read failed", safeErrorLog(e));
+    return {
+      spent: 0,
+      limit: null,
+      otherCurrencies: {} as Record<string, number>,
+      unknown: 0,
+      complete: false,
+      readFailed: true,
+      rows: [] as {
+        service: string;
+        trigger: string;
+        cost: number | null;
+        currency: string;
+        cost_kind: string;
+      }[],
+      remaining: 0,
+      warn: false,
+      paused: true,
+      pct: 0,
+    };
+  }
 }
 
 async function planNeed(
@@ -104,7 +154,12 @@ async function planNeed(
     need,
     connected: connectedServices(),
     depth,
-    budget: { remaining: b.remaining, automatic: trigger === "automatic", paused: b.paused },
+    budget: {
+      remaining: b.remaining,
+      automatic: trigger === "automatic",
+      paused: b.paused,
+      readFailed: b.readFailed,
+    },
   });
 }
 

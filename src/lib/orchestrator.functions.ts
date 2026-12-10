@@ -31,18 +31,13 @@ export const orchestratorStatus = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const c = await userCtx(context.supabase as Db, context.userId);
     const b = await monthBudget(c);
-    const start = new Date();
-    start.setUTCDate(1);
-    start.setUTCHours(0, 0, 0, 0);
-    const { data } = await c.db
-      .from("integration_usage")
-      .select("service,cost,trigger,currency")
-      .eq("org_id", c.orgId)
-      .gte("created_at", start.toISOString());
+    // A failed read is an error the panel shows with «Reintentar», never a month at 0.
+    if (b.readFailed)
+      throw new Error("No se ha podido leer el gasto del mes. Vuelve a intentarlo en un momento.");
     // Per service only EUR amounts are added; other currencies and unknown costs are counted, never summed in.
     const byService: Record<string, { calls: number; cost: number; unknown: number }> = {};
     let automatic = 0;
-    for (const r of data ?? []) {
+    for (const r of b.rows) {
       const s = (byService[r.service] ??= { calls: 0, cost: 0, unknown: 0 });
       s.calls++;
       if (r.cost == null || r.currency !== "EUR") {

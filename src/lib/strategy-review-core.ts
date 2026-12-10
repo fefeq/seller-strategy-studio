@@ -37,7 +37,7 @@ export type ReviewDeps = {
   mode: ReviewMode;
   depth: ReviewDepth;
   last: LastReview | null;
-  budget: { limit: number | null; spent: number };
+  budget: { limit: number | null; spent: number; readFailed?: boolean };
   ask: (
     system: string,
     user: string,
@@ -66,6 +66,13 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
       fingerprint,
       notice:
         "Los datos no han cambiado desde la última revisión: te mostramos esa, sin gastar IA.",
+    };
+  if (d.budget.readFailed)
+    return {
+      ...base,
+      status: "budget",
+      notice:
+        "No hemos podido comprobar el presupuesto de este mes. Te mostramos la última revisión; inténtalo de nuevo en un momento.",
     };
   const b = budgetState(d.budget.spent, d.budget.limit);
   if (b.paused)
