@@ -8,6 +8,21 @@ nokko.ai ya corre la versión nueva (bundle `index-K0ZpjfMX.js`; deploy de Lovab
 «Lo básico», «Paso N de M» en la lectura «A fondo» y el aviso de empresa gemela («No crear: ir a…»). Falta probarlo a
 mano en producción.
 
+## En curso (2026-12-10, tarde)
+
+- **Adopción hecha.** Con el #186 entró `CLAUDE.md`, con los límites NUNCA, PREGUNTÁ PRIMERO y SIEMPRE.
+  Construye sólo Claude Code; Lovable publica y aplica migraciones.
+- **Primera auditoría hecha** (#187): `docs/audits/hallazgos.md` tiene 28 hallazgos (🔴 3 · 🟡 18 · 🔵 7).
+  Marcelo priorizó los críticos en este orden: O-001, G-001 y G-002.
+- **O-001** (`specs/o-001-sugerencias-con-accion/`): Sergio está escribiendo el plan técnico, que Marcelo tiene que
+  aprobar. Rama: `fix/o-001-sugerencias-accion`.
+- **Auditoría de flujos, UX y diseño visual** (`specs/auditoria-ux-ui/`):
+  - Se están sacando las capturas de 5 flujos, desde el navegador de Orca con la sesión de Marcelo.
+  - Varo está armando `DESIGN.md`.
+  - Después vienen Paul (los 5 flujos) y, más tarde, Maga y Varo en modo revisión.
+- **Para Marcelo:** fijarse en Lovable, en Cloud → Auth, si está prendido «Confirm email». Si está apagado, O-005
+  pasa a ser crítico.
+
 ## Cómo se trabaja
 
 - Una sola sesión de control (worktree `control-main`) trabaja directo en `fefeq/seller-strategy-studio`; el fork ya
@@ -20,12 +35,12 @@ mano en producción.
 
 ## Merges recientes
 
-| PR | Qué trajo |
-|---|---|
-| #174 | Rediseño, prototipos V2 y onboarding-v3 sin BYOK |
-| #175 | Aviso de empresa gemela |
+| PR                | Qué trajo                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| #174              | Rediseño, prototipos V2 y onboarding-v3 sin BYOK                                                  |
+| #175              | Aviso de empresa gemela                                                                           |
 | `c57d7b01` (Fede) | Migraciones 0110–0112 aplicadas, 0108 re-ejecutable, 0113 (comentario), tipos `NonNullable<Json>` |
-| #176 | `field-coverage` lee `NonNullable<Json>`; catálogo de `products.business_line_id` y `turn_id` |
+| #176              | `field-coverage` lee `NonNullable<Json>`; catálogo de `products.business_line_id` y `turn_id`     |
 
 ## Decisiones vigentes
 
@@ -48,13 +63,13 @@ mano en producción.
 
 ## Pendientes
 
-| Qué | Quién |
-|---|---|
-| Construir el tope de IA en USD (`specs/tope-ia-usd/spec.md`, D1–D8) | Nosotros (worktree aparte, Opus) |
-| Ver qué proveedor de IA usa producción (Lovable Cloud → Secrets: `AI_PROVIDER`, `OPENROUTER_API_KEY`). Sólo OpenRouter informa el costo | Marcelo (Admin) |
-| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`? | Marcelo con Fede |
-| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así) | Nosotros, con OK |
-| El enlace de invitación del proyecto de Lovable deja editar a cualquiera | Marcelo (Admin) |
+| Qué                                                                                                                                     | Quién                            |
+| --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Construir el tope de IA en USD (`specs/tope-ia-usd/spec.md`, D1–D8)                                                                     | Nosotros (worktree aparte, Opus) |
+| Ver qué proveedor de IA usa producción (Lovable Cloud → Secrets: `AI_PROVIDER`, `OPENROUTER_API_KEY`). Sólo OpenRouter informa el costo | Marcelo (Admin)                  |
+| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                                                        | Marcelo con Fede                 |
+| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                                                  | Nosotros, con OK                 |
+| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                                                                | Marcelo (Admin)                  |
 
 ## Cosas útiles
 
