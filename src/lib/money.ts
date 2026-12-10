@@ -22,6 +22,10 @@ export function formatMoney(n: number, currency = "EUR", compact = false) {
   }).format(n);
 }
 
+/** Provider prices of the catalogue (orchestrator/planner.ts) are in euros: labelled as such, with cents. */
+export const providerCost = (n: number) =>
+  new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n);
+
 export function currencySymbol(currency = "EUR") {
   return (
     new Intl.NumberFormat("es-ES", { style: "currency", currency })

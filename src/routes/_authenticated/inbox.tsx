@@ -74,7 +74,7 @@ function Inbox() {
           <ScreenState isPending={isPending} error={error} refetch={refetch}>
             {data.length === 0 ? (
               <Empty
-                title="Bandeja al día"
+                title="Sugerencias al día"
                 action={
                   <Button size="sm" onClick={recheck}>
                     Buscar sugerencias ahora

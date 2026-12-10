@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScreenState } from "@/components/page";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { parseCsv, normEmail } from "@/lib/dedupe";
+import { parseCsv, normEmail, readCsvText } from "@/lib/dedupe";
 import {
   cohort,
   funnelBySegment,
@@ -311,7 +311,7 @@ function ManageTrials({ trials, segments }: { trials: TrialRow[]; segments: Seg[
     let inserted = 0,
       updated = 0,
       skipped = 0;
-    for (const r of parseCsv(await file.text())) {
+    for (const r of parseCsv(await readCsvText(file))) {
       const email = normEmail(r.email || r.correo) ?? "";
       const signed = parseDateCell(r.alta || r.signup || r.signed_up_at || r.registro);
       const segRaw = (r.segmento || r.segment || "").trim().toLowerCase();

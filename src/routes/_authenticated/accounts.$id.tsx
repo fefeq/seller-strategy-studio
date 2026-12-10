@@ -1,8 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { CompanyLogo } from "@/components/company-logo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Page } from "@/components/page";
+import { Page, Empty, ScreenState } from "@/components/page";
+import { toast } from "sonner";
+import { errorText } from "@/lib/errors";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -62,11 +64,11 @@ function AccountPage() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
   const qc = useQueryClient();
-  const { data } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["account", id],
     queryFn: async () => {
       const [a, plan, sh, mt, calls, deals, touches, icps, segs] = await Promise.all([
-        supabase.from("accounts").select("*").eq("id", id).single(),
+        supabase.from("accounts").select("*").eq("id", id).maybeSingle(),
         supabase.from("account_plans").select("*").eq("account_id", id).maybeSingle(),
         supabase.from("stakeholders").select("*").eq("account_id", id).order("created_at"),
         supabase
@@ -88,6 +90,9 @@ function AccountPage() {
           ),
         supabase.from("segments").select("id,name"),
       ]);
+      // A failed read is an error, never an empty tab (D2).
+      const failed = [a, plan, sh, mt, calls, deals, touches, icps, segs].find((r) => r.error);
+      if (failed?.error) throw failed.error;
       return {
         account: a.data,
         plan: plan.data,
@@ -102,10 +107,26 @@ function AccountPage() {
     },
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["account", id] });
-  if (!data?.account)
+  async function setField(patch: { health: string } | { tier: string }) {
+    const { error } = await supabase.from("accounts").update(patch).eq("id", id);
+    if (error) toast.error(errorText(error));
+    refresh();
+  }
+  if (!data)
     return (
-      <Page title="Cargando…">
-        <div />
+      <Page eyebrow="Cuentas" title="Cuenta">
+        <ScreenState isPending={isPending} error={error} refetch={refetch}>
+          {null}
+        </ScreenState>
+      </Page>
+    );
+  if (!data.account)
+    return (
+      <Page eyebrow="Cuentas" title="Cuenta no encontrada">
+        <Empty>Esta cuenta no existe o ya no está en esta empresa.</Empty>
+        <Link to="/accounts" className="mt-4 inline-block text-sm underline underline-offset-4">
+          Volver a Cuentas
+        </Link>
       </Page>
     );
   const a = data.account;
@@ -135,13 +156,7 @@ function AccountPage() {
       titleAside={a.domain ? <CompanyLogo domain={a.domain} size={40} /> : undefined}
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={a.health ?? "green"}
-            onValueChange={async (v) => {
-              await supabase.from("accounts").update({ health: v }).eq("id", id);
-              refresh();
-            }}
-          >
+          <Select value={a.health ?? "green"} onValueChange={(v) => setField({ health: v })}>
             <SelectTrigger className="w-36">
               <SelectValue />
             </SelectTrigger>
@@ -151,13 +166,7 @@ function AccountPage() {
               <SelectItem value="red">En riesgo</SelectItem>
             </SelectContent>
           </Select>
-          <Select
-            value={a.tier ?? "B"}
-            onValueChange={async (v) => {
-              await supabase.from("accounts").update({ tier: v }).eq("id", id);
-              refresh();
-            }}
-          >
+          <Select value={a.tier ?? "B"} onValueChange={(v) => setField({ tier: v })}>
             <SelectTrigger className="w-24">
               <SelectValue />
             </SelectTrigger>

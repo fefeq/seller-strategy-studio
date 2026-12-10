@@ -37,7 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
     collapsible: false,
     items: [
       { to: "/home", label: "Inicio", keywords: "hoy resumen" },
-      { to: "/inbox", label: "Bandeja", keywords: "sugerencias propuestas pendientes" },
+      { to: "/inbox", label: "Sugerencias", keywords: "bandeja propuestas pendientes" },
       { to: "/accounts", label: "Cuentas", keywords: "empresas clientes" },
       { to: "/leads", label: "Leads", keywords: "entrada prospectos" },
       { to: "/deals", label: "Pipeline", keywords: "deals oportunidades" },

@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Pick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { parseCsv } from "@/lib/dedupe";
+import { parseCsv, readCsvText } from "@/lib/dedupe";
 import { errorText } from "@/lib/errors";
 import {
   ACCOUNT_FIELD_LABELS,
@@ -28,7 +28,7 @@ export function AccountImport({ onDone }: { onDone?: (created: number) => void }
   } | null>(null);
 
   async function onFile(f: File) {
-    const parsed = parseCsv(await f.text());
+    const parsed = parseCsv(await readCsvText(f));
     if (!parsed.length) return toast.error("El archivo no tiene filas.");
     setRows(parsed);
     setMapping(accountColumnMapping(Object.keys(parsed[0] ?? {})));

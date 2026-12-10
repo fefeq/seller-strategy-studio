@@ -166,6 +166,9 @@ export function errorText(e: unknown, fallback = GENERIC): string {
   if (invalid) return invalid;
   const field = checkFieldText(code, msg);
   if (field) return field;
+  // Our own Clay texts (clayErrorText) keep their cause: the status rules below speak of the session and of AI credit.
+  if (/^(Clay |Esa búsqueda de Clay )/.test(msg) && looksSpanish(msg) && !/https?:/.test(msg))
+    return msg;
   for (const [test, text] of RULES) if (test(code, msg, status)) return text;
   if (msg && looksSpanish(msg)) return msg;
   return fallback;

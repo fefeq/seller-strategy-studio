@@ -10,7 +10,7 @@ import { createAccount } from "@/lib/create-account";
 import { useCurrency, useMe } from "@/hooks/use-me";
 import { useTeam } from "@/hooks/use-team";
 import { canApproveAssignment } from "@/lib/assignment";
-import { Page, Empty, HealthDot } from "@/components/page";
+import { Page, Empty, HealthDot, ScreenState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,6 +28,8 @@ import { Switch } from "@/components/ui/switch";
 import { AccountImport } from "@/components/account-import";
 import { IcpCompaniesButton } from "@/components/orchestrator";
 import { duplicateOf } from "@/lib/match";
+import { cleanDomain } from "@/lib/leads";
+import { useOnce } from "@/hooks/use-once";
 import { EnrichTableButton } from "@/components/parallel";
 import { fetchAll } from "@/lib/fetch-all";
 import { askConfirm } from "@/components/confirm-dialog";
@@ -62,7 +64,8 @@ function Accounts() {
   const leader = canApproveAssignment(me?.roles ?? []);
   const [q, setQ] = useState("");
   const [byName, setByName] = useState(false);
-  const { data = [] } = useQuery(accountsQuery);
+  const accountsQ = useQuery(accountsQuery);
+  const data = useMemo(() => accountsQ.data ?? [], [accountsQ.data]);
   const { data: ctx } = useQuery(accountsScoreContextQuery);
   const scores = useMemo(() => {
     const now = new Date();
@@ -103,7 +106,11 @@ function Accounts() {
           data.map((a) => ({ id: a.id, name: a.name, domain: a.domain })),
         )
       : null;
-  async function create() {
+  const [domainError, setDomainError] = useState(false);
+  const [create, creating] = useOnce(async () => {
+    if (!name.trim()) return;
+    const clean = cleanDomain(domain);
+    if (domain.trim() && !clean) return setDomainError(true);
     if (
       dup?.kind === "same" &&
       !(await askConfirm(
@@ -112,10 +119,13 @@ function Accounts() {
       ))
     )
       return;
-    const { id, error } = await createAccount(supabase, qc, { name, domain });
-    if (error) return toast.error(errorText(error));
+    const { id, error } = await createAccount(supabase, qc, {
+      name: name.trim(),
+      domain: clean ?? "",
+    });
+    if (error) return void toast.error(errorText(error));
     navigate({ to: "/accounts/$id", params: { id } });
-  }
+  });
   // Name or web, ignoring accents and case: «telefonica» finds «Telefónica» and «acme.com» finds Acme.
   const fq = foldText(q).trim();
   const filtered = fq
@@ -163,28 +173,52 @@ function Accounts() {
               <DialogHeader>
                 <DialogTitle>Nueva cuenta</DialogTitle>
               </DialogHeader>
-              <Input placeholder="Nombre" value={name} onChange={(e) => setName(e.target.value)} />
-              <Input
-                placeholder="Dominio (acme.com)"
-                value={domain}
-                onChange={(e) => setDomain(e.target.value)}
-              />
-              <Button disabled={!name} onClick={create}>
-                Crear
-              </Button>
-              {dup && (
-                <p className="w-full text-xs">
-                  Ya existe{" "}
-                  <Link
-                    to="/accounts/$id"
-                    params={{ id: dup.item.id }}
-                    className="underline underline-offset-4"
-                  >
-                    {dup.item.name}
-                  </Link>
-                  {dup.item.domain ? ` (${dup.item.domain})` : ""}: ábrela en vez de crear otra.
-                </p>
-              )}
+              <form
+                className="space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void create();
+                }}
+              >
+                <label className="block text-sm">
+                  Nombre
+                  <Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} />
+                </label>
+                <label className="block text-sm">
+                  Dominio
+                  <Input
+                    className="mt-1"
+                    placeholder="acme.com"
+                    value={domain}
+                    aria-invalid={domainError || undefined}
+                    onChange={(e) => {
+                      setDomain(e.target.value);
+                      setDomainError(false);
+                    }}
+                  />
+                </label>
+                {domainError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    Ese dominio no se entiende. Escribe algo como acme.com o déjalo vacío.
+                  </p>
+                )}
+                {dup && (
+                  <p className="text-xs">
+                    Ya existe{" "}
+                    <Link
+                      to="/accounts/$id"
+                      params={{ id: dup.item.id }}
+                      className="underline underline-offset-4"
+                    >
+                      {dup.item.name}
+                    </Link>
+                    {dup.item.domain ? ` (${dup.item.domain})` : ""}: ábrela en vez de crear otra.
+                  </p>
+                )}
+                <Button type="submit" className="w-full" disabled={!name.trim() || creating}>
+                  {creating ? "Creando…" : "Crear"}
+                </Button>
+              </form>
             </DialogContent>
           </Dialog>
         </div>
@@ -202,8 +236,20 @@ function Accounts() {
           Por puntuación
         </label>
       </div>
-      {list.length === 0 ? (
-        <Empty>Aún no hay cuentas. Crea la primera para empezar su plan de cuenta.</Empty>
+      {!accountsQ.data ? (
+        <ScreenState
+          isPending={accountsQ.isPending}
+          error={accountsQ.error}
+          refetch={accountsQ.refetch}
+        >
+          {null}
+        </ScreenState>
+      ) : list.length === 0 ? (
+        <Empty>
+          {fq
+            ? `Ninguna cuenta coincide con «${q.trim()}». Prueba con otro nombre o con su web.`
+            : "Aún no hay cuentas. Crea la primera para empezar su plan de cuenta."}
+        </Empty>
       ) : (
         <>
           {/* D1: below md each account is a card (no sideways scroll at 390 px). */}

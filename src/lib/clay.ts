@@ -347,13 +347,16 @@ export function icpToQuery(icp: {
 
 /** Spanish «what happened + what to do» for a Clay error status. */
 export function clayErrorText(status: number, message: string): string {
+  // The provider's own text (English, with URLs) is only read to recognize the cause, never shown.
+  if (status === 402 || /quota|\bcredits?\b|allowance|usage limit|limit exceeded/i.test(message))
+    return "Clay no tiene resultados disponibles: se ha agotado el límite de tu plan. Amplía el plan en Clay o espera a que se renueve.";
   if (status === 401 || status === 403)
     return "Clay ha rechazado la conexión de Nokko. Pide al Owner que la revise en Conexiones.";
   if (status === 404) return "Esa búsqueda de Clay ya no existe. Lanza una búsqueda nueva.";
   if (status === 429)
     return "Clay está frenando las búsquedas ahora mismo. Espera un minuto y vuelve a probar.";
   if (status >= 500) return "Clay no responde ahora mismo. Vuelve a probar en unos minutos.";
-  return `Clay no ha aceptado la búsqueda: ${message.slice(0, 300)}. Revisa los criterios y vuelve a probar.`;
+  return "Clay no ha aceptado la búsqueda. Revisa los criterios y vuelve a probar.";
 }
 
 /** «Te quedan 96 de 100 resultados de Clay hoy» (null when Clay sent no allowance). */
