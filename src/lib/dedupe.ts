@@ -54,9 +54,27 @@ export function dedupePeople(
   return { fresh, skipped };
 }
 
+/** Text of an uploaded CSV: UTF-8, else Windows-1252 (what Excel writes in Spanish). */
+export async function readCsvText(file: Blob): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+/** The separator is the one the header line uses most, outside quotes: Excel in Spanish writes `;`. */
+function delimiterOf(header: string): string {
+  const bare = header.replace(/"[^"]*"/g, "");
+  const count = (d: string) => bare.split(d).length - 1;
+  return [";", "\t"].reduce((best, d) => (count(d) > count(best) ? d : best), ",");
+}
+
 export function parseCsv(text: string): Record<string, string>[] {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
+  const sep = delimiterOf(lines[0]!);
   const split = (l: string) => {
     const out: string[] = [];
     let cur = "";
@@ -68,7 +86,7 @@ export function parseCsv(text: string): Record<string, string>[] {
           cur += '"';
           i++;
         } else q = !q;
-      } else if (c === "," && !q) {
+      } else if (c === sep && !q) {
         out.push(cur);
         cur = "";
       } else cur += c;

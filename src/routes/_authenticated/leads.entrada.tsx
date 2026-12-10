@@ -25,7 +25,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { parseCsv } from "@/lib/dedupe";
+import { parseCsv, readCsvText } from "@/lib/dedupe";
 import { hashLeadKey } from "@/lib/leads-ingest";
 import {
   applyColumnMapping,
@@ -540,7 +540,7 @@ function CsvImport() {
   const [mapping, setMapping] = useState<Record<string, CsvField | null>>({});
   const [progress, setProgress] = useState<number | null>(null);
   async function onFile(file: File) {
-    const parsed = parseCsv(await file.text());
+    const parsed = parseCsv(await readCsvText(file));
     if (!parsed.length) return toast.error("El archivo no tiene filas.");
     setRows(parsed);
     setMapping(columnMapping(Object.keys(parsed[0] ?? {})));
@@ -585,7 +585,7 @@ function CsvImport() {
   const ignored = cols.filter((c) => mapping[c] == null);
   return (
     <section className="rounded-lg border bg-card p-6">
-      <h2 className="text-3xl">Subir CSV o Excel</h2>
+      <h2 className="text-3xl">Subir CSV</h2>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">
         Exporta tus leads a CSV (en Excel: Guardar como → CSV) con columnas como empresa, email,
         etapa, fecha de entrada, fecha de cierre e importe. Antes de importar verás qué campo

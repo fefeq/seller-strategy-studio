@@ -18,7 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { dedupePeople, parseCsv } from "@/lib/dedupe";
+import { dedupePeople, parseCsv, readCsvText } from "@/lib/dedupe";
 import { CAMPAIGN_RESULTS, SOURCES } from "@/lib/roles";
 import { errorText } from "@/lib/errors";
 import { ApolloPhones } from "@/components/apollo";
@@ -504,7 +504,7 @@ function ImportCsv({
   const [source, setSource] = useState("cold_list");
   const [open, setOpen] = useState(false);
   async function onFile(file: File) {
-    const rows = parseCsv(await file.text()).map((r) => ({
+    const rows = parseCsv(await readCsvText(file)).map((r) => ({
       full_name: r.name || r.full_name || r.nombre || "",
       email: r.email || r.correo || "",
       linkedin_url: r.linkedin || r.linkedin_url || "",
