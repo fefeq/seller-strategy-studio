@@ -33,19 +33,29 @@ mano en producción.
 - Postin (de Fede) es el caso real para medir el onboarding: «Postin v4» en nokko.ai
   (`specs/onboarding-v3/informe-postin.md`).
 
+## PRs abiertos (2026-12-10, esperando OK de Marcelo)
+
+| PR | Qué | Orden |
+|---|---|---|
+| #178 | Migración 0114: `agent_turns` y `turn_id` en el repo (re-ejecutable, no cambia la base) | Antes del #181 |
+| #179 | Las cuatro `0109` nunca aplicadas pasan a `drizzle/pending/`: deja en verde `migrations-journal` | Cualquiera |
+| #180 | Prettier: lint con 0 errores | Cualquiera |
+| #181 | Migración 0115: los miembros ya no leen `updated_by` de los avisos legales | Después del #178 |
+| #182 | Plan GTM: NubeOps sólo en modo demo; las empresas reales ven un estado vacío | Cualquiera |
+| #183 | Spec del tope mensual de IA en USD (`specs/tope-ia-usd/spec.md`) | Cualquiera |
+
+Fede tiene que aplicar en la base las migraciones 0114 y 0115 después del merge.
+
 ## Pendientes
 
 | Qué | Quién |
 |---|---|
-| Las cuatro migraciones `0109` sin journal (falla `migrations-journal.test.ts`): registrarlas o renumerarlas | Marcelo decide |
-| `agent_turns` y `turn_id` están en la base sin migración en el repo: falta el SQL | Fede |
-| Cualquier usuario con sesión puede leer la tabla de avisos legales de la plataforma | Decidir con Fede |
-| El tope de gasto está en EUR y la IA se registra en USD: la IA no tiene tope | Decidir con Fede |
-| Datos ficticios de NubeOps en el Plan GTM: mostrarlos o esconderlos | Decidir con Fede |
+| Construir el tope de IA en USD según la spec del #183 | Nosotros, después del merge de la spec |
+| Confirmar el proveedor de IA de producción (sólo OpenRouter informa el costo) | Fede |
+| ¿Activar alguna de las migraciones en `drizzle/pending/`? | Fede |
 | El enlace de invitación del proyecto de Lovable permite editar a cualquiera con el enlace | Fede |
-| Lint: errores de prettier previos (no frena el build) | Nosotros, cuando haya un hueco |
 
 ## Cosas útiles
 
-- Chequeos: `npx tsc --noEmit` · `bun run test` · `bun run build` (`bun run lint` hoy da errores previos de formato).
+- Chequeos: `npx tsc --noEmit` · `bun run test` · `bun run build` · `bun run lint`.
 - La spec vigente es `specs/onboarding-v3/spec.md` (D1–D14, CA1–CA15, entrega en §6b).
