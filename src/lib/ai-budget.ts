@@ -105,9 +105,7 @@ async function readCharges(c: Scope): Promise<SpendRow[]> {
   return [
     ...usage.rows
       .filter(isAiCharge)
-      .map((r) =>
-        charge(r.cost == null || r.cost_kind !== "measured" ? null : Number(r.cost)),
-      ),
+      .map((r) => charge(r.cost == null || r.cost_kind !== "measured" ? null : Number(r.cost))),
     ...receipts.rows.map((r) => charge(r.cost_usd == null ? null : Number(r.cost_usd))),
     // «ai:sin_dato» is the placeholder of a saved proposal, not a call: the chat turn already counted it.
     ...plays.rows
@@ -162,9 +160,11 @@ export async function aiPaused(c: Scope): Promise<AiPauseReason | null> {
 }
 
 /** Called before paying: stops automatic AI only; what a person asks for always runs (D7). */
-export async function assertAiAllowed(
-  a: { db: Db; orgId: string | null; trigger: "manual" | "automatic" },
-) {
+export async function assertAiAllowed(a: {
+  db: Db;
+  orgId: string | null;
+  trigger: "manual" | "automatic";
+}) {
   if (a.trigger !== "automatic") return;
   const reason = await aiPaused({ db: a.db, orgId: a.orgId ?? "" });
   if (reason) throw new AiPausedError(reason);
