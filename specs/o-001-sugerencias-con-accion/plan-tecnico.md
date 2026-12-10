@@ -109,4 +109,15 @@ Telegram (channel-ctx.server.ts:26), cuyo agente ya le ofrece esas herramientas:
 - `refreshSuggestions`: si falla la lectura de los ids visibles, lanza el error en vez de seguir con `touched` vacío.
 - `save_play_plan` filtra además por `detector = plays_diagnosis` al leer y al reabrir.
 - ADR-001 (consecuencias): cualquier miembro dispara «Actualizar sugerencias», sin cooldown (aceptado por ahora).
-- Pendiente de decisión de Marcelo, sin tocar: `WITH CHECK` del insert (`priority`, `user_id`, `detector`, `link`).
+- El `WITH CHECK` del insert quedó para la tercera ronda (D5).
+
+### Tercera ronda (D5, hallazgo O1 de Oli)
+
+- 0118 suma la política «org insert»: membresía, `user_id` propio o vacío, `priority >= 2`, detector `setup_question` o
+  `account_cooling`. Ningún escritor legítimo hubo que moverlo.
+- `link`: `linkTarget` devuelve `null` si no es una ruta interna (`//`, barra invertida, tabulación o salto de línea
+  incluidos); el tablero de equipo ya no asume que hay destino. Telegram no manda `link`: sus botones son sólo decisiones.
+- La foto previa y posterior (S3) suma las políticas de `suggestions` (`pg_policies`): tiene que haber una sola de INSERT.
+- Queda abierto: un miembro todavía puede dejar una `setup_question` o `account_cooling` sin asignar, de prioridad 2, con
+  título libre; el Owner la ve en Sugerencias y puede entrar en el resumen diario de Telegram (no en el aviso urgente).
+

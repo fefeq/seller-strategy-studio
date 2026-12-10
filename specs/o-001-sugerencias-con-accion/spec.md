@@ -36,6 +36,11 @@ legítimo tiene que seguir igual: los detectores, el piloto automático y Telegr
   sugerencia con el cliente de servicio, un trigger que impida a `authenticated` setear o cambiar `action`, o
   revalidar la acción al aprobarla). Se elige la opción más simple que cumpla los CA.
 - **D4 (Marcelo, 2026-12-10):** se aprueba el plan técnico y la regla queda escrita en un ADR (`decisions/adr-001-*.md`, lo escribe Sergio).
+- **D5 (Marcelo, 2026-12-10):** se cierra en este mismo PR el hallazgo O1 de Oli (un miembro podía plantar una
+  sugerencia sin acción a nombre de otra persona, urgente y con texto libre, que le llegaba al Owner por Telegram). La
+  política «org insert» de `suggestions` exige membresía, `user_id` propio o vacío, `priority >= 2` y un detector de los
+  que inserta la app con la sesión de la persona (`setup_question`, `account_cooling`). El `link` de una sugerencia sólo
+  se abre si es una ruta interna.
 - **D3 — Sin cambios de UI**, salvo que el plan técnico demuestre que hacen falta.
 
 ## 4. Criterios de aceptación
@@ -58,12 +63,16 @@ Los demás hallazgos de la auditoría (O-002 a O-007).
 
 ## 5b. Datos y seguridad
 
+- **Política de INSERT (D5):** 0118 reemplaza «org insert» (antes sólo `is_org_member(org_id)`). Con JWT de usuario
+  quedan dos inserts: `src/components/setup/ai-fill.tsx:98` (`setup_question`, sin asignar, prioridad 2) y
+  `src/lib/autopilot-ai.server.ts:123` (`account_cooling`, para quien confirma, prioridad 2). El resto escribe con
+  `service_role` o por funciones SECURITY DEFINER. La vuelta atrás de la política está comentada en 0118.
 - No hay tablas ni columnas nuevas y no se toca ninguna fila. Se agrega la migración `0118_suggestions_action_column_grants.sql`
   (SQL en `plan-tecnico.md`, sección Datos).
 
 | Rol                                                                   | `suggestions`                                                                                                                                                                                          | `agent_pending_actions`                                                                                                          |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `authenticated` (navegador y server functions con el JWT del usuario) | Lee igual que hoy (RLS). Inserta sin `action`, `strategy` ni `status`. Sólo cambia `status`, `snoozed_until`, `user_id` (la RLS de 0013 deja reasignar sólo al Owner y al Sales Leader) y `updated_at` | Lee e inserta las suyas (RLS). Sólo cambia `status`, `result` y `decided_at`; `tool`, `args`, `summary` y `user_id` quedan fijos |
+| `authenticated` (navegador y server functions con el JWT del usuario) | Lee igual que hoy (RLS). Inserta sin `action`, `strategy` ni `status`, y (D5) sólo para sí o sin asignar, con prioridad 2 o 3 y detector `setup_question` o `account_cooling`. Sólo cambia `status`, `snoozed_until`, `user_id` (la RLS de 0013 deja reasignar sólo al Owner y al Sales Leader) y `updated_at` | Lee e inserta las suyas (RLS). Sólo cambia `status`, `result` y `decided_at`; `tool`, `args`, `summary` y `user_id` quedan fijos |
 | `anon`                                                                | Nada                                                                                                                                                                                                   | Nada                                                                                                                             |
 | `service_role` (jobs, Telegram, el escritor confiable nuevo)          | Sin cambios (ALL)                                                                                                                                                                                      | Sin cambios (ALL)                                                                                                                |
 

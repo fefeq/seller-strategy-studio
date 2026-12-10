@@ -245,6 +245,77 @@ describe("CA3: the legitimate writers keep working", () => {
   });
 });
 
+describe("D5: a member cannot plant a suggestion on someone else, as urgent or posing as another detector", () => {
+  /** Only the columns the member holds a grant on, so what refuses is the insert policy. */
+  const plant = (over: Record<string, unknown> = {}, uid = U.aeA) => {
+    const row = {
+      org_id: A,
+      user_id: null,
+      detector: "setup_question",
+      dedupe_key: `plant${++seq}`,
+      priority: 2,
+      title: "Texto libre",
+      ...over,
+    };
+    const columns = Object.keys(row);
+    return asUser(
+      uid,
+      `insert into suggestions (${columns.join(",")}) values (${columns.map((_, i) => `$${i + 1}`).join(",")})`,
+      Object.values(row),
+    );
+  };
+  const REFUSED = /row-level security/;
+
+  it("an AE cannot insert one for the Owner", async () => {
+    await expect(plant({ user_id: U.ownerA })).rejects.toThrow(REFUSED);
+  });
+
+  it("an AE cannot insert one with priority 1", async () => {
+    await expect(plant({ priority: 1 })).rejects.toThrow(REFUSED);
+  });
+
+  it.each([
+    "late_lead",
+    "account_assigned",
+    "weekly_report",
+    "plays_diagnosis",
+    "field_proposal",
+    "lead_enriched",
+    "strategy_icp",
+  ])("an AE cannot insert one as %s", async (detector) => {
+    await expect(plant({ detector })).rejects.toThrow(REFUSED);
+  });
+
+  it("an AE cannot insert one in another company", async () => {
+    await expect(plant({ org_id: B })).rejects.toThrow(REFUSED);
+  });
+
+  it.each([
+    ["setup_question", null],
+    ["setup_question", U.aeA],
+    ["account_cooling", U.aeA],
+  ])("the browser's own inserts still pass: %s for %s", async (detector, user_id) => {
+    await plant({ detector, user_id });
+    await plant({ detector, user_id, priority: 3 });
+  });
+
+  it("there is a single insert policy, so nothing else widens it", async () => {
+    expect(
+      await rows(
+        `select policyname from pg_policies where schemaname = 'public' and tablename = 'suggestions' and cmd = 'INSERT'`,
+      ),
+    ).toEqual([{ policyname: "org insert" }]);
+  });
+
+  it("the server still writes urgent suggestions for anyone", async () => {
+    await asUser(
+      null,
+      `insert into suggestions (org_id, user_id, detector, dedupe_key, priority, title) values ($1,$2,'late_lead','srv-p1',1,'t')`,
+      [A, U.ownerA],
+    );
+  });
+});
+
 describe("CA4: a pending action stays as its author left it", () => {
   it.each([
     ["tool", "'delete_account'"],

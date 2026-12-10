@@ -151,17 +151,17 @@ export function SuggestionBoard() {
       // Strategic suggestions say what each button does, in words (CA-4).
       return (
         <div className="flex flex-wrap gap-1">
-          {s.link &&
-            (() => {
-              const t = linkTarget(s.link)!;
-              return (
-                <Button size="sm" variant="ghost" asChild aria-label="Abrir">
-                  <Link to={t.to} search={t.search}>
-                    <span aria-hidden>→</span>
-                  </Link>
-                </Button>
-              );
-            })()}
+          {(() => {
+            const t = linkTarget(s.link);
+            if (!t) return null;
+            return (
+              <Button size="sm" variant="ghost" asChild aria-label="Abrir">
+                <Link to={t.to} search={t.search}>
+                  <span aria-hidden>→</span>
+                </Link>
+              </Button>
+            );
+          })()}
           <Button
             size="sm"
             onClick={() => (executeKind(s) ? setExecuting(s) : act(s.id, "approve"))}
@@ -179,17 +179,17 @@ export function SuggestionBoard() {
     }
     return (
       <div className="flex gap-1">
-        {s.link &&
-          (() => {
-            const t = linkTarget(s.link)!;
-            return (
-              <Button size="icon" variant="ghost" asChild aria-label="Abrir">
-                <Link to={t.to} search={t.search}>
-                  <span aria-hidden>→</span>
-                </Link>
-              </Button>
-            );
-          })()}
+        {(() => {
+          const t = linkTarget(s.link);
+          if (!t) return null;
+          return (
+            <Button size="icon" variant="ghost" asChild aria-label="Abrir">
+              <Link to={t.to} search={t.search}>
+                <span aria-hidden>→</span>
+              </Link>
+            </Button>
+          );
+        })()}
         {open && (
           <Button
             size="icon"

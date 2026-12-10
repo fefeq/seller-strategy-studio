@@ -19,7 +19,10 @@ Spec: `specs/o-001-sugerencias-con-accion/spec.md` · Plan: `specs/o-001-sugeren
 3. `anon` no tiene privilegios en ninguna de las dos tablas.
 4. Todo escritor de servidor que necesite escribir esas columnas usa `trustedSuggestionsDb()`
    (`src/lib/suggestions-writer.server.ts`) DESPUÉS de comprobar membresía y rol con la sesión del usuario.
-5. Se implementa con la migración 0118 (grants por columna, precedente 0082). RLS, 0073 y 0087 no cambian.
+5. Se implementa con la migración 0118 (grants por columna, precedente 0082). 0073 y 0087 no cambian.
+6. (D5) La política «org insert» de `suggestions` limita lo que un miembro puede insertar: para sí o sin asignar,
+   `priority >= 2` y detector `setup_question` o `account_cooling`. Otro detector con la sesión de la persona pasa por el
+   writer; el `link` guardado sólo se abre si es una ruta interna.
 
 ## Alternativas descartadas
 

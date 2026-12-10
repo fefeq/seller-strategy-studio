@@ -14,12 +14,19 @@ export type ResolvableSuggestion = {
 /** side: where the agent docks; "left" when the record opens as a panel on the right (a deal), so both are visible. */
 export type ResolvePlan = { to: string | null; prompt: string; side: "left" | "right" };
 
-/** Splits a stored link ("/deals?deal=1") into the route and its search params for the router. */
+/**
+ * Only a route of the app: one leading «/». A member can write a suggestion's link (O-001, D5), and the browser reads «//»,
+ * a backslash or a tab or line break after the slash as another site.
+ */
+const isAppRoute = (link: string) =>
+  link.startsWith("/") && !link.startsWith("//") && !/[\\\t\r\n]/.test(link);
+
+/** Splits a stored link ("/deals?deal=1") into the route and its search params; null for anything that is not the app's. */
 export function linkTarget(
   link: string | null,
 ): { to: string; search: Record<string, string> } | null {
-  if (!link) return null;
-  const [path, query = ""] = link.split("?");
+  if (!link || !isAppRoute(link)) return null;
+  const [path = "", query = ""] = link.split("?");
   return { to: path, search: Object.fromEntries(new URLSearchParams(query)) };
 }
 
