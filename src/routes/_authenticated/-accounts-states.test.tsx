@@ -64,6 +64,8 @@ vi.mock("@/components/account/calls-deals-tabs", () => ({
   CallsTab: () => null,
   DealsTab: () => null,
 }));
+const createAccount = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/create-account", () => ({ createAccount }));
 vi.mock("@/components/account-import", () => ({ AccountImport: () => null }));
 vi.mock("@/components/quick-actions", () => ({ AccountQuickActions: () => null }));
 
@@ -152,5 +154,52 @@ describe("P-009: account page", () => {
     results.accounts = BOOM;
     show(Detail);
     expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+  });
+});
+
+describe("P-013: «Nueva cuenta»", () => {
+  const open = async () => {
+    results.accounts = { data: [{ id: "a1", name: "Acme", domain: "acme.test" }], error: null };
+    show(List);
+    await screen.findAllByText("Acme");
+    fireEvent.click(screen.getByRole("button", { name: "+ Nueva cuenta" }));
+    return {
+      name: screen.getByLabelText("Nombre"),
+      domain: screen.getByLabelText("Dominio"),
+    };
+  };
+  beforeEach(() => createAccount.mockReset().mockResolvedValue({ id: "a2", error: null }));
+
+  it("has labels, submits with Enter and cleans the domain", async () => {
+    const f = await open();
+    fireEvent.change(f.name, { target: { value: "  Globex " } });
+    fireEvent.change(f.domain, { target: { value: "https://www.Globex.test/precios" } });
+    fireEvent.submit(f.domain.closest("form")!);
+    await waitFor(() => expect(createAccount).toHaveBeenCalled());
+    expect(createAccount.mock.calls[0]![2]).toEqual({ name: "Globex", domain: "globex.test" });
+  });
+  it("a double click creates one account", async () => {
+    const f = await open();
+    fireEvent.change(f.name, { target: { value: "Globex" } });
+    const button = screen.getByRole("button", { name: "Crear" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(createAccount).toHaveBeenCalled());
+    expect(createAccount).toHaveBeenCalledTimes(1);
+  });
+  it("warns about the duplicate above the button", async () => {
+    const f = await open();
+    fireEvent.change(f.name, { target: { value: "Acme" } });
+    const warning = screen.getByText(/ábrela en vez de crear otra/);
+    const button = screen.getByRole("button", { name: "Crear" });
+    expect(warning.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  it("does not submit a domain it cannot read", async () => {
+    const f = await open();
+    fireEvent.change(f.name, { target: { value: "Globex" } });
+    fireEvent.change(f.domain, { target: { value: "globex" } });
+    fireEvent.submit(f.domain.closest("form")!);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/dominio/i);
+    expect(createAccount).not.toHaveBeenCalled();
   });
 });
