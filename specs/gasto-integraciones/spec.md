@@ -31,6 +31,9 @@ Hallazgos: `docs/audits/hallazgos.md` G-001 a G-007, auditados por George.
   - escribir las specs D6 y D7 (cola única y onboarding) hasta el diseño.
 
   Cualquier acción que no esté en esta lista frena la sesión hasta que vuelva Marcelo.
+- **D9 (técnica):** los jobs pagos no se reintentan solos; un 503 transitorio queda `failed` y se repite a mano.
+- **D10:** un tope en 0 o una lectura fallida no frena lo que pide una persona (onboarding, revisión estratégica).
+  Con un tope mayor que 0 ya alcanzado, esas dos acciones se siguen frenando como antes.
 
 ## Criterios de aceptación
 
@@ -65,8 +68,6 @@ Hallazgos: `docs/audits/hallazgos.md` G-001 a G-007, auditados por George.
 - **Sin migración.** El gasto del mes se suma con `fetchAll` paginado (D4).
 - **Consecuencia de D3:** los precios del planner son estimados, así que hoy casi nada suma al tope en EUR. En la
   práctica el tope frena con 0, con un fallo de lectura o con cargos medidos en EUR.
-- **Tope en 0:** como equivale a «100 % usado», también frena la lectura del onboarding y la revisión estratégica,
-  que ya se frenaban al llegar al límite.
 - **Jobs (D7):** sólo `posthog_sync` y `weekly_report` conservan reintentos; el resto corre una sola vez.
 - **Queda afuera:** el resumen «Lo que hice solo» (Inicio y correo diario) sigue sumando estimados como gasto
   (`src/lib/briefing.ts`); su lectura está en un archivo de UI que esta rama no podía tocar.
