@@ -77,7 +77,11 @@ async function fail(db: Admin, job: Job, message: string) {
  * the next step. A paid kind reserves the job before spending and runs once: its first failure is final. A free
  * kind is retried and only its last attempt writes «failed», so retries do not pile up notices.
  */
-export async function runBackgroundJob(db: Admin, jobId: string, opts: { final?: boolean } = {}) {
+export async function runBackgroundJob(
+  db: Admin,
+  jobId: string,
+  opts: { final?: boolean; retry?: boolean } = {},
+) {
   const { data: job } = await db.from("background_jobs").select("*").eq("id", jobId).maybeSingle();
   if (!job || ["done", "cancelled", "failed"].includes(job.status)) return { skipped: true };
   if (job.cancel_requested) {
@@ -90,7 +94,9 @@ export async function runBackgroundJob(db: Admin, jobId: string, opts: { final?:
   const paid = !FREE_KINDS.includes(job.kind);
   const final = paid || (opts.final ?? true);
   if (paid && !(await reserveWork(db, `background_job:${jobId}`))) {
-    await fail(db, job, INTERRUPTED);
+    // A retry means the attempt that reserved it is over. Without it, this is a second delivery of a job
+    // that may still be running: leave it alone.
+    if (opts.retry) await fail(db, job, INTERRUPTED);
     return { skipped: true };
   }
   await db.from("background_jobs").update({ status: "running" }).eq("id", jobId);

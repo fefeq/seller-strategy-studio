@@ -76,9 +76,18 @@ describe("background-job", () => {
     const { db, tables } = jobs("complete_account");
     tables.job_locks = [{ name: "background_job:j1" }];
     tables.background_jobs![0]!.status = "running";
-    await runBackgroundJob(db, "j1", { final: true });
+    await runBackgroundJob(db, "j1", { final: true, retry: true });
     expect(h.complete).not.toHaveBeenCalled();
     expect(tables.background_jobs![0]).toMatchObject({ status: "failed" });
+  });
+
+  it("a duplicate delivery leaves the one that is running alone", async () => {
+    const { db, tables } = jobs("complete_account");
+    tables.job_locks = [{ name: "background_job:j1" }];
+    tables.background_jobs![0]!.status = "running";
+    await runBackgroundJob(db, "j1", { final: false });
+    expect(h.complete).not.toHaveBeenCalled();
+    expect(tables.background_jobs![0]!.status).toBe("running");
   });
 
   it("nothing is spent when the reservation cannot be written", async () => {

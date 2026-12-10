@@ -153,6 +153,7 @@ function build() {
         const { runBackgroundJob } = await import("@/lib/inngest/tasks.server");
         return runBackgroundJob(await admin(), event.data.job_id as string, {
           final: attempt >= 2,
+          retry: attempt > 0,
         });
       }),
   );
