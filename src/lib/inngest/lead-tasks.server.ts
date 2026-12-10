@@ -5,9 +5,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { missingKey } from "@/lib/fit-key";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
+import { reserveWork } from "@/lib/work-reservation.server";
 
 type Admin = SupabaseClient<Database>;
 const HOURS = 3_600_000;
+const leadLock = (leadId: string) => `lead_enrich:${leadId}`;
 
 export async function leadsToEnrich(db: Admin, orgId: string, now = new Date(), max = 10) {
   const { data } = await db
@@ -17,8 +19,13 @@ export async function leadsToEnrich(db: Admin, orgId: string, now = new Date(), 
     .is("enriched_at", null)
     .gte("created_at", new Date(now.getTime() - 48 * HOURS).toISOString())
     .order("created_at", { ascending: false })
-    .limit(max);
-  return (data ?? []).map((l) => l.id);
+    .limit(100);
+  const ids = (data ?? []).map((l) => l.id);
+  if (!ids.length) return [];
+  // A reserved lead already spent (or is spending): the sweep never takes it again.
+  const { data: locks } = await db.from("job_locks").select("name").in("name", ids.map(leadLock));
+  const reserved = new Set((locks ?? []).map((l) => l.name));
+  return ids.filter((id) => !reserved.has(leadLock(id))).slice(0, max);
 }
 
 // ---------------- Lead enrichment ----------------
@@ -27,7 +34,8 @@ export async function leadsToEnrich(db: Admin, orgId: string, now = new Date(), 
  * The full flow of a new lead: find or create its account → complete the company (orchestrator: Apollo, then Clay)
  * → news → key people (Apollo free search, then Clay) → Jev qualification and the proposed stage, which waits
  * for approval in Sugerencias. Each step is recorded in leads.flow; a failing step never stops the next one.
- * Runs once per lead (enriched_at) unless a person repeats it (force).
+ * Runs once per lead unless a person repeats it (force): it is reserved before the first paid step, so a retry
+ * after a failure never pays again.
  */
 export async function enrichLead(
   db: Admin,
@@ -146,6 +154,10 @@ export async function enrichLead(
     await db.from("accounts").update({ domain: emailDomain }).eq("org_id", orgId).eq("id", acc.id);
     acc.domain = emailDomain;
   }
+
+  // Reserved before the first paid step. A person who repeats the flow pays on purpose.
+  const reserved = await reserveWork(db, leadLock(leadId));
+  if (!reserved && !opts.force) return { skipped: true };
 
   // 2 · Company data through the orchestrator (budget-aware; fills only empty fields).
   if (!acc) flow.steps.complete = { status: "skipped", note: "Sin cuenta." };
@@ -340,11 +352,13 @@ export async function enrichLead(
     await db
       .from("suggestions")
       .upsert(row, { onConflict: "org_id,dedupe_key", ignoreDuplicates: true });
-  await db
+  const saved = await db
     .from("leads")
     .update({ enriched_at: now.toISOString(), flow: flow as unknown as Json })
     .eq("org_id", orgId)
     .eq("id", leadId);
+  if (saved.error)
+    throw new Error("No se ha podido guardar el flujo del lead. Revisa antes de repetirlo.");
   return { accountId, fit, steps: flow.steps };
 }
 

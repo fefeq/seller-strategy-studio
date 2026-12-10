@@ -6,6 +6,7 @@ import type { DebateLevel } from "@/lib/bmad/teams";
 import type { ArtifactKind } from "@/lib/bmad/workflows";
 import type { Json } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { reserveWork } from "@/lib/work-reservation.server";
 
 type Admin = SupabaseClient<Database>;
 
@@ -18,6 +19,11 @@ class Cancelled extends Error {
 }
 
 export type Job = Database["public"]["Tables"]["background_jobs"]["Row"];
+
+/** The only kinds that call no paid service: they keep their retries. Every other kind runs once (G-004). */
+const FREE_KINDS: readonly string[] = ["posthog_sync", "weekly_report"];
+const INTERRUPTED =
+  "La tarea se interrumpió antes de terminar. No se ha repetido para no pagar dos veces: revisa el resultado y, si falta algo, vuelve a lanzarla.";
 
 // Job input was validated with zod (JobIn) when it was enqueued; these readers only narrow it back from jsonb.
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
@@ -46,21 +52,46 @@ async function jobCtx(db: Admin, job: Job) {
   };
 }
 
+/** Leaves the job as failed and sends its notice. False when even that could not be written. */
+async function fail(db: Admin, job: Job, message: string) {
+  const { jobLink } = await import("@/lib/jobs");
+  const { error } = await db
+    .from("background_jobs")
+    .update({
+      status: "failed",
+      step: null,
+      error: message,
+      result: { link: jobLink(job.kind, (job.input ?? {}) as Record<string, unknown>) },
+      finished_at: new Date().toISOString(),
+    })
+    .eq("id", job.id);
+  if (error) return false;
+  const { deliverJobNotice } = await import("@/lib/notices.server");
+  await deliverJobNotice(db, job.id);
+  return true;
+}
+
 /**
  * Runs one background job and leaves its result (title, body, link and whatever the screen needs) on the row; a
  * trigger turns the end into a notice and Telegram follows each person's preference. A cancelled job stops at
- * the next step. Only the last attempt writes «failed», so retries do not pile up notices.
+ * the next step. A paid kind reserves the job before spending and runs once: its first failure is final. A free
+ * kind is retried and only its last attempt writes «failed», so retries do not pile up notices.
  */
 export async function runBackgroundJob(db: Admin, jobId: string, opts: { final?: boolean } = {}) {
-  const final = opts.final ?? true;
   const { data: job } = await db.from("background_jobs").select("*").eq("id", jobId).maybeSingle();
-  if (!job || job.status === "done" || job.status === "cancelled") return { skipped: true };
+  if (!job || ["done", "cancelled", "failed"].includes(job.status)) return { skipped: true };
   if (job.cancel_requested) {
     await db
       .from("background_jobs")
       .update({ status: "cancelled", finished_at: new Date().toISOString() })
       .eq("id", jobId);
     return { cancelled: true };
+  }
+  const paid = !FREE_KINDS.includes(job.kind);
+  const final = paid || (opts.final ?? true);
+  if (paid && !(await reserveWork(db, `background_job:${jobId}`))) {
+    await fail(db, job, INTERRUPTED);
+    return { skipped: true };
   }
   await db.from("background_jobs").update({ status: "running" }).eq("id", jobId);
   const step = async (s: string) => {
@@ -78,7 +109,7 @@ export async function runBackgroundJob(db: Admin, jobId: string, opts: { final?:
   try {
     const result = await runKind(db, job, input, scope, step, now);
     await step("Terminando");
-    await db
+    const saved = await db
       .from("background_jobs")
       .update({
         status: "done",
@@ -88,6 +119,10 @@ export async function runBackgroundJob(db: Admin, jobId: string, opts: { final?:
         error: null,
       })
       .eq("id", jobId);
+    if (saved.error)
+      throw new Error(
+        "La tarea terminó pero no se pudo guardar su resultado. Revisa antes de repetirla.",
+      );
     const { deliverJobNotice } = await import("@/lib/notices.server");
     await deliverJobNotice(db, jobId);
     return { ok: true };
@@ -107,19 +142,7 @@ export async function runBackgroundJob(db: Admin, jobId: string, opts: { final?:
       await db.from("background_jobs").update({ step: "Reintentando…" }).eq("id", jobId);
       throw e;
     }
-    const { jobLink } = await import("@/lib/jobs");
-    await db
-      .from("background_jobs")
-      .update({
-        status: "failed",
-        step: null,
-        error: errorText(e),
-        result: { link: jobLink(job.kind, input) },
-        finished_at: new Date().toISOString(),
-      })
-      .eq("id", jobId);
-    const { deliverJobNotice } = await import("@/lib/notices.server");
-    await deliverJobNotice(db, jobId);
+    await fail(db, job, errorText(e));
     throw e;
   }
 }
