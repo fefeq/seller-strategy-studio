@@ -24,6 +24,7 @@ export async function syncReplies(db: Admin, now = new Date()): Promise<SyncResu
   let found = 0,
     marked = 0,
     budget = MAX_MESSAGES_PER_PASS;
+  let paused: string | undefined;
   for (const link of links ?? []) {
     if (budget <= 0) break;
     // Every contacted lead, in pages: one left out would keep receiving follow-ups after answering (G-007).
@@ -79,10 +80,23 @@ export async function syncReplies(db: Admin, now = new Date()): Promise<SyncResu
           });
       }
     } catch {
+      // One broken mailbox never stops the other companies.
       console.error("reply sync: gmail read failed");
-      return { orgs: (links ?? []).length, found, marked, paused: "gmail_error" };
+      paused = "gmail_error";
+      continue;
     }
     const { rows, marks } = matchReplies(messages, list);
+    // Marks first: a stored reply counts as seen, so one whose mark failed must not be stored (G-007).
+    if (marks.length) {
+      const { error } = await db.from("lead_replied_marks").upsert(
+        marks.map((m) => ({ ...m, org_id: link.org_id })),
+        { onConflict: "org_id,lead_id" },
+      );
+      if (error) {
+        console.error("reply sync: mark failed");
+        continue;
+      }
+    }
     if (rows.length) {
       const { error } = await db.from("inbox_replies").upsert(
         rows.map((r) => ({ ...r, org_id: link.org_id, user_id: link.user_id })),
@@ -93,11 +107,6 @@ export async function syncReplies(db: Admin, now = new Date()): Promise<SyncResu
         continue;
       }
     }
-    if (marks.length)
-      await db.from("lead_replied_marks").upsert(
-        marks.map((m) => ({ ...m, org_id: link.org_id })),
-        { onConflict: "org_id,lead_id" },
-      );
     found += rows.length;
     marked += marks.length;
     await db
@@ -108,5 +117,5 @@ export async function syncReplies(db: Admin, now = new Date()): Promise<SyncResu
       })
       .eq("org_id", link.org_id);
   }
-  return { orgs: (links ?? []).length, found, marked };
+  return { orgs: (links ?? []).length, found, marked, ...(paused ? { paused } : {}) };
 }

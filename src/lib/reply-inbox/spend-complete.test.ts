@@ -4,15 +4,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "@/test/fake-db";
 
-const h = vi.hoisted(() => ({ queries: [] as string[], admin: null as unknown }));
+const h = vi.hoisted(() => ({
+  queries: [] as string[],
+  admin: null as unknown,
+  messages: [] as { id: string; from: string }[],
+  broken: "",
+}));
 vi.mock("@/lib/reply-inbox/gmail.server", () => ({
   gmailConfigured: () => true,
   gmail: {
     listMessages: async (q: string) => {
       h.queries.push(q);
-      return { messages: [] };
+      if (h.broken && q.includes(h.broken)) throw new Error("buzón caído");
+      return { messages: h.messages.filter((m) => q.includes(m.from)).map((m) => ({ id: m.id })) };
     },
-    getMetadata: async () => [],
+    getMetadata: async (ids: string[]) =>
+      h.messages
+        .filter((m) => ids.includes(m.id))
+        .map((m) => ({
+          id: m.id,
+          threadId: `t-${m.id}`,
+          internalDate: String(Date.now()),
+          payload: { headers: [{ name: "From", value: m.from }] },
+        })),
     getBody: async () => ({
       payload: { mimeType: "text/plain", body: { data: btoa("Me interesa") } },
     }),
@@ -41,6 +55,8 @@ import { checkRun } from "@/lib/parallel-core";
 
 beforeEach(() => {
   h.queries.length = 0;
+  h.messages.length = 0;
+  h.broken = "";
   vi.spyOn(console, "error").mockImplementation(() => {});
   for (const k of ["OPENROUTER_API_KEY", "LOVABLE_API_KEY", "PARALLEL_API_KEY"])
     vi.stubEnv(k, "test");
@@ -65,6 +81,45 @@ describe("Gmail sync", () => {
     await syncReplies(db);
     const asked = h.queries.join(" ").match(/p\d+@example\.invalid/g) ?? [];
     expect(new Set(asked).size).toBe(1234);
+  });
+});
+
+describe("Gmail sync: marks and mailboxes", () => {
+  const link = (org_id: string) => ({ org_id, user_id: "u1", status: "active", replies_count: 0 });
+  const lead = (org_id: string, email: string) => ({
+    id: `l-${org_id}`,
+    org_id,
+    stage: "contacted",
+    email,
+  });
+
+  it("a refused «replied» mark is retried by the next pass", async () => {
+    h.messages.push({ id: "m1", from: "ana@example.invalid" });
+    let broken = true;
+    const { db, tables } = fakeDb(
+      { mailbox_links: [link("o1")], leads: [lead("o1", "ana@example.invalid")] },
+      {
+        fail: (o) => (broken && o.table === "lead_replied_marks" ? { message: "no" } : null),
+      },
+    );
+    expect(await syncReplies(db)).toMatchObject({ marked: 0 });
+    // Not stored as seen: otherwise the next pass would skip it and the lead would never be marked.
+    expect(tables.inbox_replies ?? []).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith("reply sync: mark failed");
+    broken = false;
+    expect(await syncReplies(db)).toMatchObject({ found: 1, marked: 1 });
+    expect(tables.lead_replied_marks).toHaveLength(1);
+    expect(tables.inbox_replies).toHaveLength(1);
+  });
+
+  it("one broken mailbox does not stop the other companies", async () => {
+    h.broken = "rota@example.invalid";
+    h.messages.push({ id: "m2", from: "bea@example.invalid" });
+    const { db } = fakeDb({
+      mailbox_links: [link("o1"), link("o2")],
+      leads: [lead("o1", "rota@example.invalid"), lead("o2", "bea@example.invalid")],
+    });
+    expect(await syncReplies(db)).toMatchObject({ found: 1, marked: 1, paused: "gmail_error" });
   });
 });
 
