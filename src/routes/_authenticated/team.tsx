@@ -95,7 +95,7 @@ function Team() {
           : errorText(error),
       );
     setEmail("");
-    toast.success("Invitación creada. Se unirá al entrar con ese email.");
+    toast.success("Invitación creada. Avisa tú a la persona: Nokko no le envía correo.");
     qc.invalidateQueries({ queryKey: ["team", orgId] });
   }
   async function cancelInvite(id: string) {
@@ -201,6 +201,10 @@ function Team() {
               <Button disabled={!email.includes("@")} onClick={invite}>
                 Invitar
               </Button>
+              <p className="text-sm">
+                Nokko no envía el correo de invitación: avisa tú a la persona de que entre con ese
+                email.
+              </p>
               <p className="text-xs text-muted-foreground">
                 La persona se une al registrarse o entrar con ese email. Un consultor puede
                 pertenecer a varias empresas con un rol distinto en cada una.

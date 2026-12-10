@@ -109,3 +109,10 @@ describe("P-034: cancel an invitation", () => {
     expect(h.success).not.toHaveBeenCalled();
   });
 });
+
+describe("P-033: invitations are not emailed", () => {
+  it("says so next to «Invitar»", () => {
+    show();
+    expect(screen.getByText(/Nokko no envía el correo de invitación/)).toBeVisible();
+  });
+});
