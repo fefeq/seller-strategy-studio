@@ -95,6 +95,8 @@ export async function executeReview(
     trigger: "manual",
     cost: res.cost,
   });
-  await syncStrategySuggestions(ctx.db, ctx.orgId, shown, now);
+  // ADR-001: `strategy` is written by the server only. The role was checked above and the sync filters by company.
+  const { trustedSuggestionsDb } = await import("@/lib/suggestions-writer.server");
+  await syncStrategySuggestions(await trustedSuggestionsDb(), ctx.orgId, shown, now);
   return { ...res, suggestions: shown, created_at: at };
 }

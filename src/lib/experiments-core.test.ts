@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { Db } from "@/lib/org-data";
 
 const sync = vi.fn(async () => undefined);
+const trusted = { name: "trusted-db" };
+vi.mock("@/lib/suggestions-writer.server", () => ({
+  trustedSuggestionsDb: async () => trusted,
+}));
 vi.mock("@/lib/strategy-core", () => ({ syncStrategySuggestions: sync }));
 import { decideExperiment } from "@/lib/experiments-core";
 
@@ -93,7 +97,9 @@ describe("decideExperiment", () => {
       ),
     ).toEqual({ status: "adopted", proposed: true });
     expect(updates[0]).toMatchObject({ status: "adopted" });
+    // ADR-001: `strategy` and `action` are written with the trusted client, never the person's.
     expect(sync).toHaveBeenCalledTimes(1);
+    expect(sync).toHaveBeenCalledWith(trusted, "o1", [expect.anything()], NOW);
   });
   it("adjust keeps it running with a new review date and no decision", async () => {
     const { db, updates } = fake(row);

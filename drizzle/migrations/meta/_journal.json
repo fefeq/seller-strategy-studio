@@ -813,6 +813,13 @@
       "when": 1796919061489,
       "tag": "0117_platform_legal_flags_comment",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796922226741,
+      "tag": "0118_suggestions_action_column_grants",
+      "breakpoints": true
     }
   ]
 }

@@ -28,8 +28,8 @@ export function questionSuggestions(questions: string[]) {
       priority: 2,
       title: q.length > 160 ? `${q.slice(0, 157)}…` : q,
       body: `${q}\n\nPregunta abierta de la IA al proponer tu configuración. Respóndela con «Resolver» o llévala a Debates si hay que decidir entre varias posturas.`,
+      // No `action` key: the browser has no grant on that column, so even `action: null` is refused (ADR-001).
       link: "/setup",
-      action: null,
       user_id: null,
     }));
 }

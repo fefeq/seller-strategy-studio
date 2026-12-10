@@ -11,7 +11,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { EXPERIMENT_STATUS } from "@/lib/theory-u";
 import { errorText } from "@/lib/errors";
 import { DateField } from "@/components/date-field";
-import { useMe } from "@/hooks/use-me";
 import {
   CHANGE_ELEMENTS,
   CHANGE_LABEL,
@@ -21,7 +20,7 @@ import {
   type ChangeElement,
   type ExperimentDecision,
 } from "@/lib/experiments";
-import { decideExperiment } from "@/lib/experiments-core";
+import { decideExperimentNow } from "@/lib/experiments.functions";
 import { ExplanationFold } from "@/components/explanation-fold";
 
 // Below lg the list/editor stack, so bring the editor into view after a tap.
@@ -64,7 +63,6 @@ export function Prototypes() {
     },
   });
   const exps = data?.exps ?? [];
-  const { data: me } = useMe();
   const [dec, setDec] = useState<{
     decision: ExperimentDecision;
     next_review_on: string | null;
@@ -74,12 +72,11 @@ export function Prototypes() {
   const gaps = sel ? missingCriteria(sel) : [];
 
   async function decide() {
-    if (!sel || !me?.currentOrg?.org_id) return;
+    if (!sel) return;
     try {
-      const r = await decideExperiment(
-        { db: supabase, orgId: me.currentOrg.org_id, userId: me.user.id },
-        sel.id,
-        {
+      const r = await decideExperimentNow({
+        data: {
+          id: sel.id,
           decision: dec.decision,
           result: sel.result ?? "",
           learning: sel.learning ?? "",
@@ -87,7 +84,7 @@ export function Prototypes() {
           change_element: dec.change_element || null,
           change_note: dec.change_note,
         },
-      );
+      });
       toast.success(
         r.proposed
           ? "Decisión guardada. Te dejé el cambio propuesto en Sugerencias, pendiente de tu decisión."

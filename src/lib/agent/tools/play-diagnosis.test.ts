@@ -3,7 +3,7 @@
 // A fake Supabase client records every query; suggestions live in an in-memory table. Companies, people and texts are fictitious.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { TOOLS, executeTool, getTool, toolsFor, type ToolCtx } from "@/lib/agent/tools";
 import { planFor } from "@/lib/agent/tools/play-diagnosis";
@@ -20,6 +20,13 @@ import {
   type DiagnosisResult,
 } from "@/lib/plays/diagnosis";
 import { PLAY_TEAMS } from "@/lib/plays/teams";
+
+// ADR-001: save_play_plan reads and writes `suggestions` with the trusted client. In these tests it is the same fake as c.db
+// (so the table and the log are one), except where a test sets them apart.
+const writer = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@/lib/suggestions-writer.server", () => ({
+  trustedSuggestionsDb: async () => writer.db,
+}));
 
 type Q = {
   table: string;
@@ -395,6 +402,7 @@ const NO_ANSWERS = { bottleneck: null, wanted: [] };
 
 const run = (w: World, tool: string, args: unknown = NO_ANSWERS, roles: string[] = ["owner"]) => {
   const { db, log } = fakeDb(world(w), rpcOf(w));
+  writer.db = db;
   return { out: executeTool(ctxWith(db, roles), tool, args), log };
 };
 type Diagnosed = DiagnosisResult & {
@@ -975,6 +983,21 @@ describe("save_play_plan (CA-11)", () => {
     const { out, log } = await save(w);
     expect(out.creadas).toBe(3);
     expect(log.some((q) => q.table === "knowledge_docs")).toBe(false);
+  });
+
+  it("O-001: suggestions are read and written only with the trusted client, with company and person explicit", async () => {
+    const w: World = { suggestions: [srow("closed-lost-revival", { status: "resolved" })] };
+    const person = fakeDb(world(w), rpcOf(w));
+    const trusted = fakeDb(world(w), rpcOf(w));
+    writer.db = trusted.db;
+    const out = (await executeTool(ctxWith(person.db), "save_play_plan", NO_ANSWERS)) as Saved;
+    expect(out.creadas + out.reabiertas).toBeGreaterThan(0);
+    expect(person.log.filter((q) => q.table === "suggestions")).toEqual([]);
+    expect(trusted.log.map((q) => q.table).filter((t) => t !== "suggestions")).toEqual([]);
+    expect(writes(trusted.log).length).toBeGreaterThan(0);
+    expectScoped(trusted.log);
+    for (const q of writes(trusted.log))
+      for (const row of [q.payload].flat() as { user_id?: string }[]) expect(row.user_id).toBe(ME);
   });
 
   it("a failed play_states read says so and writes nothing", async () => {

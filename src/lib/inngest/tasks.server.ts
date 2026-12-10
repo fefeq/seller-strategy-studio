@@ -11,12 +11,12 @@ const HOURS = 3_600_000;
 
 // ---------------- Per-company maintenance (was one sequential hourly loop) ----------------
 
-export async function maintainSuggestions(db: Admin, orgId: string) {
+export async function maintainSuggestions(db: Admin, orgId: string, touched: string[] = []) {
   const { loadSnapshot, syncSuggestions } = await import("@/lib/org-data");
   const { detect } = await import("@/lib/proactive");
   const snap = await loadSnapshot(db, orgId);
   const found = detect(snap);
-  await syncSuggestions(db, orgId, found, [], {
+  await syncSuggestions(db, orgId, found, touched, {
     onboardingSeen: (snap.onboarding ?? []).map((o) => o.user_id),
   });
   return { detected: found.length };

@@ -153,8 +153,11 @@ export const PLAY_DIAGNOSIS_TOOLS: AgentTool[] = [
       const steps = new Map(plan.result.activation.map((s) => [keyOf(s.play_id), s]));
       if (!steps.size) throw new Error(NOTHING_TO_ACTIVATE);
       const keys = [...steps.keys()];
+      // ADR-001: these suggestions carry `action`. The role was checked by executeTool; company and person are explicit.
+      const { trustedSuggestionsDb } = await import("@/lib/suggestions-writer.server");
+      const db = await trustedSuggestionsDb();
       const rows = ok(
-        await c.db
+        await db
           .from("suggestions")
           .select("id,dedupe_key,status,user_id")
           .eq("org_id", c.orgId)
@@ -166,7 +169,7 @@ export const PLAY_DIAGNOSIS_TOOLS: AgentTool[] = [
       const created = new Set<string>();
       if (part.create.length) {
         const inserted = ok(
-          await c.db
+          await db
             .from("suggestions")
             .upsert(
               part.create.map((k) => ({
@@ -189,7 +192,7 @@ export const PLAY_DIAGNOSIS_TOOLS: AgentTool[] = [
       const reopened = new Set<string>();
       for (const r of part.reopen) {
         const updated = ok(
-          await c.db
+          await db
             .from("suggestions")
             .update({
               status: "pending",

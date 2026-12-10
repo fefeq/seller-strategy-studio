@@ -283,7 +283,6 @@ describe("loadSnapshot feeds the gate (U-5)", () => {
   });
   it("is the only place that builds a Snapshot for detect(): the three callers go through it", () => {
     for (const f of [
-      "src/lib/agent.functions.ts",
       "src/lib/inngest/tasks.server.ts",
       "src/routes/api/public/jobs/proactive.ts",
     ]) {
@@ -291,6 +290,10 @@ describe("loadSnapshot feeds the gate (U-5)", () => {
         /detect\((await)?(loadSnapshot|snap)/,
       );
     }
+    // The third caller (refreshSuggestions) goes through maintainSuggestions of tasks.server.ts (O-001, ADR-001).
+    const refresh = readFileSync("src/lib/agent.functions.ts", "utf8").replace(/\s+/g, "");
+    expect(refresh).toContain("awaitmaintainSuggestions(");
+    expect(refresh).not.toContain("detect(");
   });
 });
 

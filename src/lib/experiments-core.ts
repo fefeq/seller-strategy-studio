@@ -36,7 +36,9 @@ export async function decideExperiment(
   let proposed = false;
   if (plan.proposal) {
     const { syncStrategySuggestions } = await import("@/lib/strategy-core");
-    await syncStrategySuggestions(ctx.db, ctx.orgId, [plan.proposal], now);
+    // ADR-001: `strategy` is written by the server only; the experiment above was read and saved with the person's session.
+    const { trustedSuggestionsDb } = await import("@/lib/suggestions-writer.server");
+    await syncStrategySuggestions(await trustedSuggestionsDb(), ctx.orgId, [plan.proposal], now);
     proposed = true;
   }
   return { status: plan.patch.status ?? "running", proposed };

@@ -90,3 +90,14 @@ Telegram (channel-ctx.server.ts:26), cuyo agente ya le ofrece esas herramientas:
 - Revalidar al aprobar re-corriendo el detector: lead_enriched, field_proposal y plays_diagnosis no tienen detector que las regenere.
 - Columna `action_trusted`: igual obliga a mover los escritores a service_role. RPC DEFINER para el sync: duplica syncSuggestions en SQL.
 - Ejecutar con roles del creador: nadie registra al creador y los args siguen falsificables. Quitar INSERT de pendientes: rompe agente y MCP.
+
+## Desvíos del build (2026-12-10)
+
+- **Dos escritores que faltaban en el inventario**, los dos con JWT del usuario y con `strategy`: la revisión estratégica con
+  IA (`strategy-review-db.ts`) y la decisión de un experimento (`experiments-core.ts`, que corría en el **navegador**). Con
+  0118 habrían fallado en silencio (`syncStrategySuggestions` no mira el error). Ahora escriben con `trustedSuggestionsDb()`;
+  el experimento pasa por la server function nueva `experiments.functions.ts` (`decideExperimentNow`), sin cambio visual.
+- Dos guardas de código fuente (`onboarding-stalled-sync.test.ts`, `plays/detect-gating.test.ts`) listaban
+  `agent.functions.ts` como llamador de `syncSuggestions`/`detect`: ahora exigen que delegue en `maintainSuggestions`.
+- Prueba de humo posterior a 0118: sumar «revisión estratégica con IA» (gasta IA) y «decidir un experimento con cambio
+  propuesto».

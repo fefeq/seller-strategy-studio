@@ -4,6 +4,10 @@ const sync = vi.fn(async () => {});
 vi.mock("@/lib/strategy-core", () => ({
   syncStrategySuggestions: (...a: unknown[]) => sync(...(a as [])),
 }));
+const trusted = { name: "trusted-db" };
+vi.mock("@/lib/suggestions-writer.server", () => ({
+  trustedSuggestionsDb: async () => trusted,
+}));
 vi.mock("@/lib/orchestrator/runner", () => ({
   monthBudget: vi.fn(async () => ({ limit: null, spent: 0 })),
 }));
@@ -112,6 +116,8 @@ describe("executeReview", () => {
       trigger: "manual",
     });
     expect(sync).toHaveBeenCalledTimes(1);
+    // ADR-001: `strategy` and `action` are written with the trusted client, never the person's.
+    expect(sync).toHaveBeenCalledWith(trusted, "o1", out.suggestions, expect.any(Date));
   });
   it("a reused or failed review writes nothing (CA-44, CA-46)", async () => {
     const a = fakeDb({});
