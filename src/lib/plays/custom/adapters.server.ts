@@ -346,31 +346,41 @@ export function createExecutionPorts(db: Db, token: string): ExecutionPorts {
         );
         const need = i.step.source === "people" ? "find_stakeholders" : "enrich_account";
         const budget = await budgetFor(c);
-        const option = planFor({
+        const plan = planFor({
           need,
           connected: runtimeServices(),
           budget: {
             remaining: budget.remaining,
             paused: budget.paused,
             automatic: i.trigger === "automatic",
+            readFailed: budget.readFailed,
           },
-        }).steps.find((s) => s.service === "apollo" || s.service === "clay");
+        });
+        const option = plan.steps.find((s) => s.service === "apollo" || s.service === "clay");
         if (relevantTargets.length && !option)
           throw new Error(
-            "No hay una fuente disponible para buscar estos datos. Revisa Conexiones.",
+            plan.blocked ??
+              "No hay una fuente disponible para buscar estos datos. Revisa Conexiones.",
           );
         const data: unknown[] = [];
         for (const target of relevantTargets.slice(0, 3)) {
           if (!option) break;
           // One selected Need option: no hidden web-fallback AI call or automatic contact reveal.
-          const gateway =
-            option.service === "apollo"
-              ? await import("@/lib/apollo-gateway")
-              : await import("@/lib/clay-gateway");
-          const found =
-            i.step.source === "people"
-              ? await gateway.findPeople(c, { accountId: target.accountId })
-              : await gateway.enrichAccount(c, target.accountId);
+          let found: unknown;
+          if (option.service === "apollo") {
+            // The trigger travels with the call: a timeout of an automatic run is logged as automatic.
+            const apollo = await import("@/lib/apollo-gateway");
+            found =
+              i.step.source === "people"
+                ? await apollo.findPeople(c, { accountId: target.accountId, trigger: i.trigger })
+                : await apollo.enrichAccount(c, target.accountId, i.trigger);
+          } else {
+            const clay = await import("@/lib/clay-gateway");
+            found =
+              i.step.source === "people"
+                ? await clay.findPeople(c, { accountId: target.accountId })
+                : await clay.enrichAccount(c, target.accountId);
+          }
           data.push({ accountId: target.accountId, result: found });
           usage.push({ service: option.service, need, trigger: i.trigger, cost: option.cost });
         }
