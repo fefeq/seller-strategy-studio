@@ -11,7 +11,7 @@ export const FLOW_STEPS = [
 ] as const;
 export type FlowStepId = (typeof FLOW_STEPS)[number]["id"];
 /** done = hecho · skipped = no aplicaba (p. ej. sin dominio) · failed = falló (se reintenta al repetir) · blocked = presupuesto agotado */
-export type FlowStatus = "done" | "skipped" | "failed" | "blocked";
+export type FlowStatus = "done" | "skipped" | "failed" | "blocked" | "running";
 export type FlowStep = { status: FlowStatus; note: string };
 export type FlowPerson = { name: string; title: string | null; linkedin: string | null };
 export type LeadFlow = {
@@ -25,6 +25,7 @@ export const STATUS_WORD: Record<FlowStatus, string> = {
   skipped: "No aplica",
   failed: "Falló",
   blocked: "En pausa",
+  running: "En curso",
 };
 
 /** Reads leads.flow defensively (old rows have null). */

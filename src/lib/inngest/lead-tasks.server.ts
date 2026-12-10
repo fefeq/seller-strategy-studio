@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { missingKey } from "@/lib/fit-key";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
-import { reserveWork } from "@/lib/work-reservation.server";
+import { releaseWork, reserveWork } from "@/lib/work-reservation.server";
 
 type Admin = SupabaseClient<Database>;
 const HOURS = 3_600_000;
@@ -17,15 +17,12 @@ export async function leadsToEnrich(db: Admin, orgId: string, now = new Date(), 
     .select("id")
     .eq("org_id", orgId)
     .is("enriched_at", null)
+    // A reserved lead carries its flow from before the first paid step: the sweep never takes it again.
+    .is("flow", null)
     .gte("created_at", new Date(now.getTime() - 48 * HOURS).toISOString())
     .order("created_at", { ascending: false })
-    .limit(100);
-  const ids = (data ?? []).map((l) => l.id);
-  if (!ids.length) return [];
-  // A reserved lead already spent (or is spending): the sweep never takes it again.
-  const { data: locks } = await db.from("job_locks").select("name").in("name", ids.map(leadLock));
-  const reserved = new Set((locks ?? []).map((l) => l.name));
-  return ids.filter((id) => !reserved.has(leadLock(id))).slice(0, max);
+    .limit(max);
+  return (data ?? []).map((l) => l.id);
 }
 
 // ---------------- Lead enrichment ----------------
@@ -35,14 +32,67 @@ export async function leadsToEnrich(db: Admin, orgId: string, now = new Date(), 
  * → news → key people (Apollo free search, then Clay) → Jev qualification and the proposed stage, which waits
  * for approval in Sugerencias. Each step is recorded in leads.flow; a failing step never stops the next one.
  * Runs once per lead unless a person repeats it (force): it is reserved before the first paid step, so a retry
- * after a failure never pays again.
+ * after a failure never pays again, and an attempt that did not finish stays visible in leads.flow.
  */
 export async function enrichLead(
   db: Admin,
   orgId: string,
   leadId: string,
   now = new Date(),
-  opts: { force?: boolean; trigger?: "manual" | "automatic"; userId?: string | null } = {},
+  opts: LeadFlowOpts = {},
+) {
+  const held = { reserved: false };
+  try {
+    return await runLeadFlow(db, orgId, leadId, now, opts, held);
+  } catch (e) {
+    if (held.reserved) await markInterrupted(db, orgId, leadId, now);
+    throw e;
+  } finally {
+    if (held.reserved) await releaseWork(db, leadLock(leadId));
+  }
+}
+
+type LeadFlowOpts = {
+  force?: boolean;
+  trigger?: "manual" | "automatic";
+  userId?: string | null;
+  /** Inngest retrying: the attempt that reserved the lead is over. */
+  retry?: boolean;
+};
+
+/** Writes in leads.flow that the flow did not finish. Best effort: never hides the original error. */
+async function markInterrupted(db: Admin, orgId: string, leadId: string, now: Date) {
+  const { readFlow } = await import("@/lib/lead-flow");
+  const { data } = await db
+    .from("leads")
+    .select("flow")
+    .eq("org_id", orgId)
+    .eq("id", leadId)
+    .maybeSingle();
+  const prev = readFlow(data?.flow);
+  const flow = {
+    at: now.toISOString(),
+    people: prev?.people ?? [],
+    steps: {
+      ...prev?.steps,
+      complete: { status: "failed", note: "Interrumpido: repite el flujo a mano." },
+    },
+  };
+  const { error } = await db
+    .from("leads")
+    .update({ flow: flow as unknown as Json })
+    .eq("org_id", orgId)
+    .eq("id", leadId);
+  if (error) console.error("lead flow interrupted mark", safeErrorLog(error));
+}
+
+async function runLeadFlow(
+  db: Admin,
+  orgId: string,
+  leadId: string,
+  now: Date,
+  opts: LeadFlowOpts,
+  held: { reserved: boolean },
 ) {
   const { shouldRunFlow, corporateDomain, pickKeyPeople, flowLines } =
     await import("@/lib/lead-flow");
@@ -155,9 +205,34 @@ export async function enrichLead(
     acc.domain = emailDomain;
   }
 
-  // Reserved before the first paid step. A person who repeats the flow pays on purpose.
-  const reserved = await reserveWork(db, leadLock(leadId));
-  if (!reserved && !opts.force) return { skipped: true };
+  // Reserved before the first paid step. A person may repeat a finished flow, never run it twice at once.
+  if (!(await reserveWork(db, leadLock(leadId), { repeat: !!opts.force }))) {
+    if (opts.force)
+      throw new Error("El flujo de este lead ya está en marcha. Espera a que termine.");
+    if (opts.retry) await markInterrupted(db, orgId, leadId, now);
+    return { skipped: true };
+  }
+  held.reserved = true;
+  // First run: said on the lead before spending, which also takes it out of the hourly sweep.
+  if (!lead.enriched_at) {
+    const marked = await db
+      .from("leads")
+      .update({
+        flow: {
+          ...flow,
+          steps: {
+            ...flow.steps,
+            complete: {
+              status: "running",
+              note: "Si no termina en unos minutos, repite el flujo a mano.",
+            },
+          },
+        } as unknown as Json,
+      })
+      .eq("org_id", orgId)
+      .eq("id", leadId);
+    if (marked.error) throw new Error("No se ha podido empezar el flujo. No se ha gastado nada.");
+  }
 
   // 2 · Company data through the orchestrator (budget-aware; fills only empty fields).
   if (!acc) flow.steps.complete = { status: "skipped", note: "Sin cuenta." };

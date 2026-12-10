@@ -93,7 +93,18 @@ export async function runBackgroundJob(
   }
   const paid = !FREE_KINDS.includes(job.kind);
   const final = paid || (opts.final ?? true);
-  if (paid && !(await reserveWork(db, `background_job:${jobId}`))) {
+  let reserved = true;
+  if (paid) {
+    try {
+      reserved = await reserveWork(db, `background_job:${jobId}`);
+    } catch (e) {
+      // Not left «queued» for ever: nothing was spent and the person can launch it again.
+      const { errorText } = await import("@/lib/errors");
+      await fail(db, job, errorText(e));
+      throw e;
+    }
+  }
+  if (!reserved) {
     // A retry means the attempt that reserved it is over. Without it, this is a second delivery of a job
     // that may still be running: leave it alone.
     if (opts.retry) await fail(db, job, INTERRUPTED);

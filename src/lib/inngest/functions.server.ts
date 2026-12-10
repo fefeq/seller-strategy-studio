@@ -94,11 +94,17 @@ function build() {
       concurrency: { limit: 2, key: "event.data.org_id" },
       idempotency: "event.data.lead_id",
     },
-    async ({ event, step }) => {
+    async ({ event, step, attempt }) => {
       await step.sleep("let-the-lead-settle", "1m"); // the person may still be editing the lead
       return step.run("enrich", async () => {
         const { enrichLead } = await import("@/lib/inngest/tasks.server");
-        return enrichLead(await admin(), event.data.org_id as string, event.data.lead_id as string);
+        return enrichLead(
+          await admin(),
+          event.data.org_id as string,
+          event.data.lead_id as string,
+          new Date(),
+          { retry: attempt > 0 },
+        );
       });
     },
   );

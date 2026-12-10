@@ -90,12 +90,16 @@ describe("background-job", () => {
     expect(tables.background_jobs![0]!.status).toBe("running");
   });
 
-  it("nothing is spent when the reservation cannot be written", async () => {
-    const { db } = jobs("complete_account", (o) =>
+  it("nothing is spent when the reservation cannot be written, and the job is failed", async () => {
+    const { db, tables } = jobs("complete_account", (o) =>
       o.table === "job_locks" ? { message: "down" } : null,
     );
     await expect(runBackgroundJob(db, "j1", { final: false })).rejects.toThrow();
     expect(h.complete).not.toHaveBeenCalled();
+    expect(tables.background_jobs![0]).toMatchObject({
+      status: "failed",
+      error: "No se ha podido reservar la tarea. No se ha gastado nada.",
+    });
   });
 
   it("a job that costs nothing keeps its retries", async () => {
@@ -153,5 +157,77 @@ describe("enrichLead", () => {
     await enrichLead(db, "o1", "l1");
     await enrichLead(db, "o1", "l1", new Date(), { force: true, trigger: "manual" });
     expect(h.complete).toHaveBeenCalledTimes(2);
+  });
+});
+
+type Flow = { steps: { complete?: { status: string; note: string } } };
+const flowOf = (row: Record<string, unknown>) => (row.flow as Flow | null)?.steps.complete;
+
+describe("a lead flow that did not finish is visible", () => {
+  it("a failure after the reservation is written in leads.flow", async () => {
+    const { db, tables } = leads(failFlow);
+    await quiet(enrichLead(db, "o1", "l1"));
+    expect(flowOf(tables.leads![0]!)).toMatchObject({ status: "failed" });
+    expect(flowOf(tables.leads![0]!)!.note).toMatch(/Interrumpido: repite el flujo a mano/);
+  });
+
+  it("while it runs the lead says so, before anything is spent", async () => {
+    const { db, tables } = leads();
+    let seen: unknown;
+    h.complete.mockImplementation(async () => {
+      seen = flowOf(tables.leads![0]!);
+      return { changes: [], found: false, blocked: null };
+    });
+    await enrichLead(db, "o1", "l1");
+    expect(seen).toMatchObject({ status: "running" });
+  });
+
+  const cut = () => {
+    const f = leads();
+    f.tables.job_locks = [{ name: "lead_enrich:l1", locked_until: new Date().toISOString() }];
+    f.tables.leads![0]!.flow = {
+      steps: { complete: { status: "running", note: "…" } },
+      people: [],
+    };
+    return f;
+  };
+
+  it("the retry of an attempt that was cut marks it, without paying", async () => {
+    const { db, tables } = cut();
+    await enrichLead(db, "o1", "l1", new Date(), { retry: true });
+    expect(flowOf(tables.leads![0]!)).toMatchObject({ status: "failed" });
+    expect(h.complete).not.toHaveBeenCalled();
+  });
+
+  it("a second delivery leaves the running one alone", async () => {
+    const { db, tables } = cut();
+    expect(await enrichLead(db, "o1", "l1")).toEqual({ skipped: true });
+    expect(flowOf(tables.leads![0]!)).toMatchObject({ status: "running" });
+  });
+
+  it("a double click on «Repetir el flujo» pays once", async () => {
+    const { db } = leads();
+    const force = () => enrichLead(db, "o1", "l1", new Date(), { force: true, trigger: "manual" });
+    const [a, b] = await Promise.allSettled([force(), force()]);
+    expect([a.status, b.status].sort()).toEqual(["fulfilled", "rejected"]);
+    expect(h.complete).toHaveBeenCalledTimes(1);
+    await force(); // once it finished, a person can repeat it
+    expect(h.complete).toHaveBeenCalledTimes(2);
+  });
+
+  it("the sweep reaches an older lead behind more than 100 reserved ones", async () => {
+    const { db, tables } = leads();
+    const base = tables.leads![0]!;
+    tables.job_locks = [];
+    for (let i = 0; i < 150; i++) {
+      tables.leads!.push({
+        ...base,
+        id: `r${i}`,
+        flow: { steps: {}, people: [] },
+        created_at: new Date(Date.now() + 1000 + i).toISOString(),
+      });
+      tables.job_locks.push({ name: `lead_enrich:r${i}` });
+    }
+    expect(await leadsToEnrich(db, "o1")).toEqual(["l1"]);
   });
 });
