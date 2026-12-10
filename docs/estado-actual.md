@@ -29,10 +29,9 @@ mano en producción.
   aplicar migraciones por Lovable (con control antes y foto después; si algo sale raro, se frena) y escribir las
   specs D6 y D7 hasta el diseño.
 - **Sesiones de build en curso** (workers de Orca):
-  - `gasto-build`: rama `fix/gasto-integraciones`, de G-001 a G-007, PR #195. Segunda ronda construida (dispatch
-    `ctx_cebbd4a939d4`), sin migración; ver «Notas de construcción» en `specs/gasto-integraciones/spec.md`.
-    N1 decidido (2026-12-10, opción A, D3 de la spec): los estimados en EUR cuentan para el aviso y la pausa, no para
-    el «gastado». Pendiente: revisión y merge.
+  - `gasto-build`: **hecho**. PR #195 mergeado (`093fb749`) tras tres rondas (revisión independiente + George); sin
+    migración. N1 decidido por Marcelo (opción A, D3): los estimados en EUR cuentan para el aviso y la pausa, no para
+    el «gastado». Quedan abiertos R-010 a R-014 (menores de la última revisión) y la RPC de agregado de `monthBudget`.
   - `arreglos-build`: **hecho**. PR #193 mergeado (`2005ac8c`) tras dos rondas de revisión; sin migración. Quedan
     abiertos R-008 (CSV UTF-16) y R-009, y P-021 y P-042 parciales.
 - **Al volver cada PR:**
