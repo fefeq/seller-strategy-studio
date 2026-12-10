@@ -4,6 +4,7 @@ import { z } from "zod";
 import { def, isLeader, type AgentTool } from "../tool-kit";
 import { KIND_LABEL, type Memory } from "@/lib/memory";
 import { loadAgentRules, RULES_READ_FAILED } from "@/lib/knowledge-rules";
+import { fetchAll } from "@/lib/fetch-all";
 import { SERVICES, STATE_LABEL, connectionState, monthUsage } from "@/lib/connections";
 import { canUseAdvisor, sortRecommendations, type AdvisorResult } from "@/lib/advisor";
 import { jsonObject } from "@/lib/json";
@@ -96,12 +97,15 @@ export const PARITY_TOOLS: AgentTool[] = [
         Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
       ).toISOString();
       const [usage, stripe, posthog, mailbox] = await Promise.all([
-        c.db
-          .from("integration_usage")
-          .select("service,cost,currency,created_at")
-          .eq("org_id", c.orgId)
-          .gte("created_at", since)
-          .limit(5000),
+        fetchAll((a, b) =>
+          c.db
+            .from("integration_usage")
+            .select("service,cost,cost_kind,currency,created_at")
+            .eq("org_id", c.orgId)
+            .gte("created_at", since)
+            .order("id")
+            .range(a, b),
+        ),
         c.db.from("stripe_connections").select("status").eq("org_id", c.orgId).maybeSingle(),
         c.db.from("posthog_connections").select("status").eq("org_id", c.orgId).maybeSingle(),
         c.db.from("mailbox_links").select("status").eq("org_id", c.orgId).maybeSingle(),
@@ -116,13 +120,14 @@ export const PARITY_TOOLS: AgentTool[] = [
         conexiones: SERVICES.map((s) => {
           const present =
             s.source.kind === "shared" ? !!process.env[s.source.env] : company[s.source.table];
-          const u = monthUsage(usage.data ?? [], s, now);
+          const u = monthUsage(usage.rows, s, now);
           return {
             servicio: s.name,
             para_que: s.what,
             estado: STATE_LABEL[connectionState(s, present, null)],
             usos_mes: u.uses,
             gasto_mes: u.byCurrency,
+            gasto_aprox_mes: u.estimates,
             costes_sin_dato: u.unknown,
             enlace: connectionHref(s.id),
           };
