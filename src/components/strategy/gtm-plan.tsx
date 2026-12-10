@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Plus, RotateCcw } from "lucide-react";
 import { IconText } from "@/components/icon-text";
 import { Kpi, Panel } from "@/components/page";
@@ -11,6 +12,7 @@ import { GoalToTest } from "@/components/strategy/goal-to-test";
 import { HypothesisBoard } from "@/components/strategy/hypothesis-board";
 import { MondayRitual } from "@/components/strategy/monday-ritual";
 import { useCurrency } from "@/hooks/use-me";
+import { isDemoMode } from "@/lib/demo-mode";
 import {
   EMPTY_LOCAL_STATE,
   EXAMPLE_PLAN,
@@ -81,10 +83,41 @@ function todayIso(): string {
   return isoDate(new Date());
 }
 
-/** Strategy tab: wires the company currency into the plan view. */
-export function GtmPlanTab() {
+/**
+ * Strategy tab. The plan is still a prototype built on the fictional «NubeOps» example, so only demo mode shows it;
+ * a real company sees an empty state that points to where its plan starts (decided 2026-12-10).
+ */
+export function GtmPlanTab({ demo = isDemoMode() }: { demo?: boolean }) {
   const { money } = useCurrency();
-  return <GtmPlanView money={money} />;
+  return demo ? <GtmPlanView money={money} /> : <GtmPlanEmpty />;
+}
+
+function GtmPlanEmpty() {
+  return (
+    <Panel title="Tu Plan GTM">
+      <div className="space-y-3 text-sm">
+        <p className="text-muted-foreground">
+          Aquí verás el plan de tu empresa: objetivos, hipótesis y tareas por semana. Todavía no
+          está disponible con tus datos.
+        </p>
+        <p>Mientras tanto, empieza por lo que alimenta el plan:</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <Link to="/strategy" search={{ tab: "icp" }} className="underline">
+              Define tu ICP
+            </Link>
+            : a quién vendes.
+          </li>
+          <li>
+            <Link to="/strategy" search={{ tab: "motions" }} className="underline">
+              Elige tus modelos de venta por segmento
+            </Link>
+            : cómo llegas a cada uno.
+          </li>
+        </ul>
+      </div>
+    </Panel>
+  );
 }
 
 export function GtmPlanView({
