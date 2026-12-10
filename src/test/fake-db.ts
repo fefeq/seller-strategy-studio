@@ -98,6 +98,7 @@ export function fakeDb(
       is: chain((k: never, v: never) => filters.push((r) => (r[k] ?? null) === v)),
       not: chain((k: never) => filters.push((r) => (r[k] ?? null) !== null)),
       gte: chain((k: never, v: never) => filters.push((r) => String(r[k]) >= String(v))),
+      gt: chain((k: never, v: never) => filters.push((r) => String(r[k]) > String(v))),
       lte: chain((k: never, v: never) => filters.push((r) => String(r[k]) <= String(v))),
       ilike: chain((k: never, v: never) => {
         const needle = String(v).replace(/[%\\]/g, "").toLowerCase();

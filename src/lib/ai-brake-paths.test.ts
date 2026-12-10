@@ -1,0 +1,182 @@
+// @vitest-environment node
+// tope-ia-usd CA5 and D7: with the cap reached, each piece of automatic AI stops before paying a provider and before
+// reserving the work, so it runs once the cap allows it. What a person asks for keeps running. Fictional data.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeDb } from "@/test/fake-db";
+
+const h = vi.hoisted(() => ({ admin: null as unknown, searches: 0, briefs: 0, bodies: 0 }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return h.admin;
+  },
+}));
+vi.mock("@/lib/web-search", () => ({
+  searchBoth: async () => {
+    h.searches++;
+    return [];
+  },
+}));
+vi.mock("@/lib/apify-core", () => ({ linkedinSignalItems: async () => [] }));
+vi.mock("@/lib/ai-core", async (orig) => ({
+  ...(await orig<typeof import("@/lib/ai-core")>()),
+  meetingBriefCore: async () => {
+    h.briefs++;
+    return { brief: "Brief ficticio" };
+  },
+}));
+vi.mock("@/lib/reply-inbox/gmail.server", () => ({
+  gmailConfigured: () => true,
+  gmail: {
+    getBody: async () => {
+      h.bodies++;
+      return {};
+    },
+  },
+}));
+
+import { AiPausedError } from "@/lib/ai-budget";
+import { executeAutopilotAi } from "@/lib/autopilot-ai.server";
+import { autopilotForOrg } from "@/lib/autopilot.server";
+import { learnFrom } from "@/lib/memory.server";
+import { refreshSignalsCore } from "@/lib/web-research-core";
+import { classifyReplies } from "@/lib/reply-inbox/classify-pass.server";
+import { runActiveCustomPlays } from "@/lib/plays/custom/adapters.server";
+import { discoverForOrg } from "@/lib/discoveries.server";
+
+const now = new Date();
+const soon = new Date(now.getTime() + 3_600_000).toISOString();
+const capped = (extra: Record<string, Record<string, unknown>[]> = {}) =>
+  fakeDb({
+    org_budgets: [{ org_id: "o1", ai_monthly_limit_usd: 0 }],
+    org_members: [{ org_id: "o1", user_id: "u1", role: "owner" }],
+    organizations: [{ id: "o1", currency: "USD", name: "Empresa Ficticia" }],
+    meetings: [
+      {
+        id: "m1",
+        org_id: "o1",
+        title: "Demo",
+        scheduled_at: soon,
+        ai_brief: null,
+        created_by: "u1",
+      },
+    ],
+    accounts: [{ id: "a1", org_id: "o1", name: "Cuenta Ficticia", domain: "example.com" }],
+    ...extra,
+  });
+const ctx = (db: never) => ({ db, orgId: "o1", userId: "u1", roles: ["owner"], currency: "USD" });
+
+let fetcher: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  h.searches = h.briefs = h.bodies = 0;
+  h.admin = fakeDb().db;
+  fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubEnv("OPENROUTER_API_KEY", "synthetic-not-a-secret");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("automatic AI over the cap", () => {
+  it("pilot: no reservation and no call; the same action confirmed by a person runs", async () => {
+    const { db } = capped();
+    const admin = fakeDb();
+    h.admin = admin.db;
+    const args = { meeting_id: "m1" };
+    await expect(
+      executeAutopilotAi({ ...ctx(db), trigger: "automatic" }, "autopilot_prepare_meeting", args),
+    ).rejects.toThrow(AiPausedError);
+    expect(admin.tables["job_locks"]).toBeUndefined();
+    expect(h.briefs).toBe(0);
+    await executeAutopilotAi(ctx(db), "autopilot_prepare_meeting", args);
+    expect(h.briefs).toBe(1);
+  });
+
+  it("pilot: a cheap action it would run alone is left pending for a person", async () => {
+    const { db, tables } = capped({
+      lead_settings: [{ org_id: "o1", autopilot_action_threshold: 100 }],
+      integration_usage: [
+        {
+          id: "h1",
+          org_id: "o1",
+          tool: "autopilot_prepare_meeting",
+          service: "ai",
+          currency: "USD",
+          cost: 0.01,
+          cost_kind: "measured",
+          created_at: "2020-01-01T00:00:00Z",
+        },
+      ],
+    });
+    const out = await autopilotForOrg(db, "o1", now);
+    expect(tables["agent_pending_actions"]).toEqual([
+      expect.objectContaining({ tool: "autopilot_prepare_meeting" }),
+    ]);
+    // Trying to run it would leave a note for the meeting: it was only proposed.
+    expect(out.notes.filter((n) => n.startsWith("Reunión"))).toEqual([]);
+    expect(out.prepped).toBe(0);
+    expect(h.briefs).toBe(0);
+  });
+
+  it("account news from a job stops before the paid search; a person's refresh runs", async () => {
+    const { db } = capped();
+    await expect(refreshSignalsCore(db, "a1", { orgId: "o1", userId: "" })).rejects.toThrow(
+      AiPausedError,
+    );
+    expect(h.searches).toBe(0);
+    await refreshSignalsCore(db, "a1");
+    await refreshSignalsCore(db, "a1", { orgId: "o1", userId: "u1" });
+    expect(h.searches).toBe(2);
+  });
+
+  it("memory is not learned", async () => {
+    const { db } = capped();
+    await learnFrom(ctx(db), { source: "chat", text: "Un texto suficientemente largo ".repeat(3) });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("inbox replies stay pending, unread by the AI", async () => {
+    const { db, tables } = capped({
+      mailbox_links: [{ org_id: "o1", status: "active" }],
+      inbox_replies: [
+        {
+          id: "r1",
+          org_id: "o1",
+          kind: "human",
+          classify_status: "pending",
+          received_at: now.toISOString(),
+        },
+      ],
+    });
+    await classifyReplies(db, now);
+    expect(tables["inbox_replies"]![0]!["classify_status"]).toBe("pending");
+    expect(h.bodies).toBe(0);
+  });
+
+  it("custom plays wait without being paused or run", async () => {
+    const { db, tables } = capped({
+      custom_plays: [
+        { id: "p1", org_id: "o1", status: "activo", execution_pause: null, updated_at: soon },
+      ],
+    });
+    expect(await runActiveCustomPlays(db, "o1", now)).toMatchObject({ runs: 0, paused: 1 });
+    expect(tables["custom_plays"]![0]!["status"]).toBe("activo");
+    expect(tables["custom_play_runs"]).toBeUndefined();
+  });
+
+  it("the weekly discovery searches no companies or competitors and says why", async () => {
+    const { db } = capped({
+      icp_profiles: [{ id: "i1", org_id: "o1", name: "ICP" }],
+      positioning: [{ org_id: "o1", category: "CRM", product_name: "Producto" }],
+    });
+    const r = await discoverForOrg(db, "o1", now);
+    expect(r.notes.join(" ")).toContain("tope mensual de IA");
+    expect(r.added).toMatchObject({ company: 0, competitor: 0 });
+    expect(h.searches).toBe(0);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

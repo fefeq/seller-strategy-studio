@@ -1,3 +1,4 @@
+import { aiPaused } from "@/lib/ai-budget";
 import { z } from "zod";
 import type { Db } from "@/lib/org-data";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -548,6 +549,8 @@ export async function runActiveCustomPlays(db: Db, orgId: string, now = new Date
   const userId = members?.[0]?.user_id;
   const total = { runs: 0, evidenceCount: 0, suggestionCount: 0, paused: 0 };
   if (!userId) return total;
+  // Checked before any step is paid or reserved; the plays stay active and run when the cap allows it.
+  if (rows.length && (await aiPaused({ db, orgId }))) return { ...total, paused: 1 };
   for (const row of rows) {
     const since = new Date(now);
     since.setUTCMinutes(0, 0, 0);
