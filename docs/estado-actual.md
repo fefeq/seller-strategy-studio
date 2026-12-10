@@ -29,7 +29,8 @@ mano en producción.
   aplicar migraciones por Lovable (con control antes y foto después; si algo sale raro, se frena) y escribir las
   specs D6 y D7 hasta el diseño.
 - **Sesiones de build en curso** (workers de Orca):
-  - `gasto-build`: rama `fix/gasto-integraciones`, de G-001 a G-007, dispatch `ctx_07c32fe994c8`.
+  - `gasto-build`: rama `fix/gasto-integraciones`, de G-001 a G-007, dispatch `ctx_07c32fe994c8`. Construido, sin
+    migración; ver «Notas de construcción» en `specs/gasto-integraciones/spec.md`.
   - `arreglos-build`: rama `fix/arreglos-auditoria`, `specs/arreglos-auditoria`, dispatch `ctx_f2d50c852b4e`.
 - **Al volver cada PR:**
   1. Revisión independiente con `/code-review` en Sonnet; en gasto, además, George.

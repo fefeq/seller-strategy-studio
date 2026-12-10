@@ -43,7 +43,11 @@ describe("an Apollo timeout stops the chain (D2)", () => {
   const cases: [string, string, (db: never) => Promise<unknown>][] = [
     ["completeAccount", "enrich_account", (db) => completeAccount(ctx(db), "acc-1")],
     ["findKeyPeople", "find_stakeholders", (db) => findKeyPeople(ctx(db), { accountId: "acc-1" })],
-    ["findIcpCompanies", "icp_companies", (db) => findIcpCompanies(ctx(db), { query: { keywords: ["software"] } })],
+    [
+      "findIcpCompanies",
+      "icp_companies",
+      (db) => findIcpCompanies(ctx(db), { query: { keywords: ["software"] } }),
+    ],
   ];
   for (const [name, need, run] of cases)
     it(`${name}: no other provider is called and the call is logged as unknown`, async () => {

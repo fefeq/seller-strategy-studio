@@ -60,6 +60,17 @@ Hallazgos: `docs/audits/hallazgos.md` G-001 a G-007, auditados por George.
   - El campo del tope muestra «€».
 - **CA9:** lint, typecheck, test y build en verde. Si hay migración, es re-ejecutable y lleva su test en PGlite.
 
+## Notas de construcción (2026-12-10, rama `fix/gasto-integraciones`)
+
+- **Sin migración.** El gasto del mes se suma con `fetchAll` paginado (D4).
+- **Consecuencia de D3:** los precios del planner son estimados, así que hoy casi nada suma al tope en EUR. En la
+  práctica el tope frena con 0, con un fallo de lectura o con cargos medidos en EUR.
+- **Tope en 0:** como equivale a «100 % usado», también frena la lectura del onboarding y la revisión estratégica,
+  que ya se frenaban al llegar al límite.
+- **Jobs (D7):** sólo `posthog_sync` y `weekly_report` conservan reintentos; el resto corre una sola vez.
+- **Queda afuera:** el resumen «Lo que hice solo» (Inicio y correo diario) sigue sumando estimados como gasto
+  (`src/lib/briefing.ts`); su lectura está en un archivo de UI que esta rama no podía tocar.
+
 ## Fuera de alcance
 
 El tope de IA en USD (`specs/tope-ia-usd/`) va después, sobre esta base.

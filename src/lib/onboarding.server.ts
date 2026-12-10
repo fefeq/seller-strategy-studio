@@ -57,7 +57,9 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
 
   const b = await monthBudget(c);
   if (b.readFailed)
-    throw new Error("No se ha podido comprobar el gasto del mes. Vuelve a intentarlo en un momento.");
+    throw new Error(
+      "No se ha podido comprobar el gasto del mes. Vuelve a intentarlo en un momento.",
+    );
   if (b.paused)
     throw new Error(
       "Has llegado al límite mensual de gasto en fuentes. Súbelo en Conexiones o espera al mes que viene.",

@@ -24,7 +24,7 @@ export function fakeDb(
     let ignoreDuplicates = false;
     let range: [number, number] | null = null;
     let max = 1000;
-    let order: { column: string; asc: boolean }[] = [];
+    const order: { column: string; asc: boolean }[] = [];
     let single = false;
 
     function run() {
@@ -54,12 +54,14 @@ export function fakeDb(
         out = rows.filter((r) => filters.every((f) => f(r)));
         for (const o of [...order].reverse())
           out.sort(
-            (a, b) =>
-              (String(a[o.column]) < String(b[o.column]) ? -1 : 1) * (o.asc ? 1 : -1),
+            (a, b) => (String(a[o.column]) < String(b[o.column]) ? -1 : 1) * (o.asc ? 1 : -1),
           );
         if (op === "update") for (const r of out) Object.assign(r, payload as Row);
         else if (op === "delete") for (const r of out) rows.splice(rows.indexOf(r), 1);
-        else out = range ? out.slice(range[0], Math.min(range[1] + 1, range[0] + 1000)) : out.slice(0, max);
+        else
+          out = range
+            ? out.slice(range[0], Math.min(range[1] + 1, range[0] + 1000))
+            : out.slice(0, max);
       }
       const data = out.map((r) => ({ ...r }));
       return { data: single ? (data[0] ?? null) : data, error: null };
@@ -99,7 +101,11 @@ export function fakeDb(
       lte: chain((k: never, v: never) => filters.push((r) => String(r[k]) <= String(v))),
       ilike: chain((k: never, v: never) => {
         const needle = String(v).replace(/[%\\]/g, "").toLowerCase();
-        filters.push((r) => String(r[k] ?? "").toLowerCase().includes(needle));
+        filters.push((r) =>
+          String(r[k] ?? "")
+            .toLowerCase()
+            .includes(needle),
+        );
       }),
       order: chain((column: never, o?: never) =>
         order.push({
