@@ -30,6 +30,13 @@ mano en producción.
   specs D6 y D7 hasta el diseño.
 - **Sesiones de build en curso** (workers de Orca):
   - `gasto-build`: rama `fix/gasto-integraciones`, de G-001 a G-007, dispatch `ctx_07c32fe994c8`.
+    PR #195 en segunda ronda (dispatch `ctx_cebbd4a939d4`): cobro doble en reveal, marcas de Gmail, reservas,
+    lectores de gasto sueltos. **No se mergea hasta que Marcelo decida N1** (abajo).
+- **Decisión pendiente de Marcelo (frena el merge de #195):** por D3 los estimados no cuentan para el tope, y casi
+  todo lo automático (Apollo, Clay, Firecrawl) se registra como estimado. Resultado: con un tope en EUR mayor que 0,
+  el freno no frena nunca, y al publicar el gasto del mes queda en 0 y se despausan las empresas pausadas.
+  Opciones: (A) los estimados cuentan sólo para pausar y avisar, sin sumarse al «gastado» que se muestra; (B) el
+  tope queda sólo para lo medido y el panel avisa «el tope no cuenta lo estimado».
   - `arreglos-build`: **hecho**. PR #193 mergeado (`2005ac8c`) tras dos rondas de revisión; sin migración. Quedan
     abiertos R-008 (CSV UTF-16) y R-009, y P-021 y P-042 parciales.
 - **Al volver cada PR:**
