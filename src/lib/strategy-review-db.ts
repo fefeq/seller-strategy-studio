@@ -61,7 +61,7 @@ export async function executeReview(
     mode: opts.mode,
     depth: opts.depth,
     last,
-    budget: { limit: budget.limit, spent: budget.spent },
+    budget: { limit: budget.limit, spent: budget.counted },
     // The call is paid as soon as it answers, usable or not. AI billed in USD whose price is not reported
     // here: «sin dato», never an EUR guess (G-005).
     ask: async (...args) => {

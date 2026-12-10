@@ -39,6 +39,7 @@ export const orchestratorStatus = createServerFn({ method: "POST" })
     return {
       connected: connectedServices(),
       spent: b.spent,
+      counted: b.counted,
       limit: b.limit,
       warn: b.warn,
       paused: b.paused,

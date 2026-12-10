@@ -10,7 +10,10 @@ Hallazgos: `docs/audits/hallazgos.md` G-001 a G-007, auditados por George.
 - **D2 (Marcelo):** si Apollo da timeout, la cadena se frena: no se pasa a Clay. La llamada queda registrada como
   «sin dato» (`cost_kind='unknown'`, `cost` nulo).
 - **D3 (Marcelo):** los costos fijos estimados (precios del planner, Firecrawl en el onboarding) se muestran aparte,
-  como «aprox.». No suman al gastado real ni cuentan para el tope, y marcan el presupuesto como incompleto. Nunca
+  como «aprox.». No suman al gastado real y marcan el presupuesto como incompleto. **Ajuste 2026-12-10 (opción A):**
+  los estimados en EUR sí cuentan para el freno: el aviso del 80 % y la pausa del 100 % se calculan sobre medido EUR +
+  estimado EUR, y el panel muestra esa suma («Para el tope: X € (incluye aprox.)»). Lo «sin dato» no cuenta como 0 y
+  USD nunca se suma ni se convierte. Así, publicar no despausa a quien hoy está en pausa. Nunca
   se mezclan con lo medido.
 - **D4 (técnica):** el gasto del mes se suma en la base, con una función o vista de agregado, o con `fetchAll`
   paginado. Nada de un `select` cortado a 1000 filas. Si la lectura falla, el resultado es «en pausa»: el freno
@@ -51,7 +54,8 @@ Hallazgos: `docs/audits/hallazgos.md` G-001 a G-007, auditados por George.
 - **CA4 (G-004):** `background-job` y `enrichLead` reservan el trabajo antes de gastar y no repiten trabajo pago en
   un reintento. El barrido horario no re-enriquece un lead reservado.
 - **CA5 (G-005):** la revisión estratégica registra `currency='USD'` y `cost` nulo. Los estimados se muestran
-  aparte como «aprox.», no suman al gastado y marcan «incompleto». El panel lo muestra así.
+  aparte como «aprox.», no suman al gastado, los de EUR cuentan para el aviso y la pausa, y marcan «incompleto». El
+  panel lo muestra así.
 - **CA6 (G-006):** `budgetFor` usa el cálculo único, suma sólo EUR y no cuenta un «sin dato» como 0.
 - **CA7 (G-007):**
   - La sincronización de Gmail recorre todos los leads en `contacted`, paginando.
@@ -66,14 +70,11 @@ Hallazgos: `docs/audits/hallazgos.md` G-001 a G-007, auditados por George.
 ## Notas de construcción (2026-12-10, rama `fix/gasto-integraciones`)
 
 - **Sin migración.** El gasto del mes se suma con `fetchAll` paginado (D4).
-- **Consecuencia de D3:** los precios del planner son estimados, así que hoy casi nada suma al tope en EUR. En la
-  práctica el tope frena con 0, con un fallo de lectura o con cargos medidos en EUR.
 - **Jobs (D7, D9):** sólo `posthog_sync` y `weekly_report` conservan reintentos; el resto corre una sola vez.
 - **`strategy_reviews.cost`:** ya no se escribe ningún importe. La columna es `NOT NULL DEFAULT 0` y nada la lee;
   guardar nulo necesita migración.
 - **Queda afuera:**
   - Una RPC de agregado para `monthBudget` (necesita migración).
-  - Cómo cuentan los estimados para el tope: espera decisión de Marcelo.
 
 ## Fuera de alcance
 

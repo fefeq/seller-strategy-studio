@@ -113,7 +113,10 @@ export function BudgetPanel() {
           <p className="text-sm text-muted-foreground">
             {s.limit == null
               ? "Sin límite: no habrá avisos ni pausa"
-              : `de ${eur(s.limit)} · ${Math.round(s.pct * 100)} % · ${state}`}
+              : `${
+                  // The percentage is of what the brake counts, which is more than «spent» with estimates (D3).
+                  s.counted > s.spent ? `Para el tope: ${eur(s.counted)} (incluye aprox.) ` : ""
+                }de ${eur(s.limit)} · ${Math.round(s.pct * 100)} % · ${state}`}
           </p>
           {s.automatic > 0 && (
             <p className="text-xs text-muted-foreground">
@@ -122,8 +125,8 @@ export function BudgetPanel() {
           )}
           {estimates.map(([cur, v]) => (
             <p key={cur} className="text-xs text-muted-foreground">
-              Aparte, aprox. {amount(v, cur)} estimados: no suman al gastado ni cuentan para el
-              límite.
+              Aparte, aprox. {amount(v, cur)} estimados: no suman al gastado
+              {cur === "EUR" ? ", sí cuentan para el límite." : " ni cuentan para el límite."}
             </p>
           ))}
           {s.automaticApprox > 0 && (

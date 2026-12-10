@@ -9,7 +9,7 @@ vi.mock("@/lib/suggestions-writer.server", () => ({
   trustedSuggestionsDb: async () => trusted,
 }));
 vi.mock("@/lib/orchestrator/runner", () => ({
-  monthBudget: vi.fn(async () => ({ limit: null, spent: 0 })),
+  monthBudget: vi.fn(async () => ({ limit: null, spent: 0, counted: 0 })),
 }));
 vi.mock("@/lib/strategy-review-load", () => ({
   loadReviewSources: vi.fn(async () => [
@@ -18,6 +18,7 @@ vi.mock("@/lib/strategy-review-load", () => ({
   ]),
 }));
 import { executeReview, REVIEW_FORBIDDEN } from "@/lib/strategy-review-db";
+import { monthBudget } from "@/lib/orchestrator/runner";
 
 const answer = JSON.stringify({
   suggestions: [
@@ -137,6 +138,13 @@ describe("executeReview", () => {
     ]);
     expect(inserted.strategy_reviews).toBeUndefined();
     vi.restoreAllMocks();
+  });
+  it("estimates alone reaching the limit stop it (D3)", async () => {
+    vi.mocked(monthBudget).mockResolvedValueOnce({ limit: 10, spent: 0, counted: 10 } as never);
+    const ask = vi.fn(async () => answer);
+    const out = await executeReview(ctx(fakeDb({}).db), { mode: "normal", depth: "low" }, ask);
+    expect(out.status).toBe("budget");
+    expect(ask).not.toHaveBeenCalled();
   });
   it("saves no invented cost with the review", async () => {
     const { db, inserted } = fakeDb({});

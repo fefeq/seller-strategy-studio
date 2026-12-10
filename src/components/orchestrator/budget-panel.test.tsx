@@ -18,6 +18,7 @@ import { BudgetPanel } from "./budget-panel";
 const STATUS = {
   connected: ["apollo"],
   spent: 0,
+  counted: 0,
   limit: 50 as number | null,
   warn: false,
   paused: false,
@@ -58,6 +59,38 @@ describe("estimates in the panel (CA5)", () => {
     ).toBeTruthy();
     expect(screen.getByText(/Presupuesto incompleto/)).toBeTruthy();
     expect(screen.getByText("0,00 € + aprox. 0,12 €")).toBeTruthy();
+  });
+});
+
+describe("what the brake counts (D3)", () => {
+  it("is said apart from what was spent, which never includes estimates", async () => {
+    h.status.mockResolvedValue({
+      ...STATUS,
+      counted: 45,
+      pct: 0.9,
+      warn: true,
+      estimates: { EUR: 45 },
+      complete: false,
+    });
+    show();
+    expect(
+      await screen.findByText(
+        "Para el tope: 45,00 € (incluye aprox.) de 50,00 € · 90 % · Cerca del límite",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("0,00 €")).toBeTruthy();
+    expect(
+      screen.getByText(/aprox\. 45,00 € estimados: no suman al gastado, sí cuentan/),
+    ).toBeTruthy();
+  });
+
+  it("an estimate in another currency does not count", async () => {
+    h.status.mockResolvedValue({ ...STATUS, estimates: { USD: 3 }, complete: false });
+    show();
+    expect(
+      await screen.findByText(/3,00 USD estimados: no suman al gastado ni cuentan/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Para el tope/)).toBeNull();
   });
 });
 

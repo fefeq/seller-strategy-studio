@@ -58,7 +58,7 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
 
   // A person asked for this reading: only a limit above 0 already reached stops it (D10).
   const b = await monthBudget(c);
-  if (limitReached(b.spent, b.limit))
+  if (limitReached(b.counted, b.limit))
     throw new Error(
       "Has llegado al límite mensual de gasto en fuentes. Súbelo en Conexiones o espera al mes que viene.",
     );

@@ -12,9 +12,10 @@ vi.mock("@/lib/orchestrator/runner", () => ({
 import { runOnboardingRead } from "@/lib/onboarding.server";
 import { runReview } from "@/lib/strategy-review-core";
 
-const zero = { limit: 0, spent: 0, paused: true, readFailed: false };
-const unreadable = { limit: null, spent: 0, paused: true, readFailed: true };
-const reached = { limit: 10, spent: 10, paused: true, readFailed: false };
+const zero = { limit: 0, spent: 0, counted: 0, paused: true, readFailed: false };
+const unreadable = { limit: null, spent: 0, counted: 0, paused: true, readFailed: true };
+// Reached with estimates alone: nothing measured, 10 € counted for the limit (D3).
+const reached = { limit: 10, spent: 0, counted: 10, paused: true, readFailed: false };
 
 const read = () =>
   runOnboardingRead(
@@ -25,14 +26,14 @@ const read = () =>
     },
   );
 
-const review = (budget: { limit: number | null; spent: number }) => {
+const review = ({ limit, counted }: { limit: number | null; counted: number }) => {
   const ask = vi.fn(async () => JSON.stringify({ suggestions: [] }));
   return runReview({
     sources: [{ table: "deals", id: "d1", label: "Deal", facts: { etapa: "lost" } }],
     mode: "normal",
     depth: "low",
     last: null,
-    budget,
+    budget: { limit, spent: counted },
     ask,
   }).then((r) => ({ ...r, asked: ask.mock.calls.length }));
 };

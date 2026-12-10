@@ -129,8 +129,9 @@ export const NEED_TOOLS: AgentTool[] = [
         );
       return {
         gastado_eur: Math.round(b.spent * 100) / 100,
-        // Fixed estimates, apart from the real spend: they do not count for the limit.
+        // Fixed estimates, apart from the real spend; the EUR ones do count for the limit.
         aproximado_eur: Math.round((b.estimates.EUR ?? 0) * 100) / 100,
+        para_el_tope_eur: Math.round(b.counted * 100) / 100,
         presupuesto_incompleto: !b.complete,
         limite_eur: b.limit,
         aviso_80: b.warn,

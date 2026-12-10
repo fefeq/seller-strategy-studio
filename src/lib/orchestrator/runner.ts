@@ -106,12 +106,14 @@ export async function monthBudget(c: ToolCtx) {
     const otherCurrencies = Object.fromEntries(
       Object.entries(t.totals).filter(([k]) => k !== "EUR"),
     );
-    // Estimates stay apart (D3): they do not count for the limit.
+    // D3: estimates stay apart from `spent`, but the EUR ones count for the warning and the pause.
+    const counted = spent + (t.estimates["EUR"] ?? 0);
     const complete = t.complete && Object.keys(otherCurrencies).length === 0;
     const row = limitRead.data;
     const limit = row?.monthly_limit == null ? null : Number(row.monthly_limit);
     return {
       spent,
+      counted,
       limit,
       otherCurrencies,
       estimates: t.estimates,
@@ -119,12 +121,13 @@ export async function monthBudget(c: ToolCtx) {
       complete,
       readFailed: false,
       rows: usage.rows,
-      ...budgetState(spent, limit),
+      ...budgetState(counted, limit),
     };
   } catch (e) {
     console.error("month budget read failed", safeErrorLog(e));
     return {
       spent: 0,
+      counted: 0,
       limit: null,
       otherCurrencies: {} as Record<string, number>,
       estimates: {} as Record<string, number>,

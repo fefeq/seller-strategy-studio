@@ -31,12 +31,8 @@ mano en producción.
 - **Sesiones de build en curso** (workers de Orca):
   - `gasto-build`: rama `fix/gasto-integraciones`, de G-001 a G-007, PR #195. Segunda ronda construida (dispatch
     `ctx_cebbd4a939d4`), sin migración; ver «Notas de construcción» en `specs/gasto-integraciones/spec.md`.
-    **No se mergea hasta que Marcelo decida N1** (abajo).
-- **Decisión pendiente de Marcelo (frena el merge de #195):** por D3 los estimados no cuentan para el tope, y casi
-  todo lo automático (Apollo, Clay, Firecrawl) se registra como estimado. Resultado: con un tope en EUR mayor que 0,
-  el freno no frena nunca, y al publicar el gasto del mes queda en 0 y se despausan las empresas pausadas.
-  Opciones: (A) los estimados cuentan sólo para pausar y avisar, sin sumarse al «gastado» que se muestra; (B) el
-  tope queda sólo para lo medido y el panel avisa «el tope no cuenta lo estimado».
+    N1 decidido (2026-12-10, opción A, D3 de la spec): los estimados en EUR cuentan para el aviso y la pausa, no para
+    el «gastado». Pendiente: revisión y merge.
   - `arreglos-build`: **hecho**. PR #193 mergeado (`2005ac8c`) tras dos rondas de revisión; sin migración. Quedan
     abiertos R-008 (CSV UTF-16) y R-009, y P-021 y P-042 parciales.
 - **Al volver cada PR:**
