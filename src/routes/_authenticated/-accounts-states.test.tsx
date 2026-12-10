@@ -9,9 +9,14 @@ const results = vi.hoisted(() => ({}) as Record<string, TableResult>);
 vi.mock("@/integrations/supabase/client", async () => ({
   supabase: (await import("@/test/table-db")).tableDb(results),
 }));
+const me = vi.hoisted(() => ({
+  data: undefined as unknown,
+  error: null as unknown,
+  refetch: vi.fn(),
+}));
 vi.mock("@/hooks/use-me", () => ({
   meQuery: { queryKey: ["me"], queryFn: async () => null },
-  useMe: () => ({ data: { roles: ["owner"], user: { id: "u1" } } }),
+  useMe: () => me,
   useCurrency: () => ({ money: String, symbol: "€", currency: "EUR" }),
 }));
 vi.mock("@/hooks/use-team", () => ({ useTeam: () => ({ data: [] }) }));
@@ -86,6 +91,8 @@ function show(route: { options: { component?: unknown } }) {
 }
 
 beforeEach(() => {
+  me.data = { roles: ["owner"], user: { id: "u1" } };
+  me.error = null;
   for (const k of Object.keys(results)) delete results[k];
 });
 afterEach(cleanup);
@@ -128,6 +135,17 @@ describe("P-008: Reparto", () => {
     show(Assignment);
     expect(await screen.findByText(/Todavía no hay cuentas/)).toBeInTheDocument();
     expect(screen.queryByText("Todas las cuentas tienen responsable")).toBeNull();
+  });
+});
+
+describe("P-008: Reparto when the person cannot be read", () => {
+  it("is an error with a retry, not an endless skeleton", () => {
+    me.data = undefined;
+    me.error = { message: "Failed to fetch" };
+    show(Assignment);
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(me.refetch).toHaveBeenCalled();
   });
 });
 

@@ -72,7 +72,7 @@ const newKey = () => `k${++keySeq}`;
 
 function Assignment() {
   const qc = useQueryClient();
-  const { data: me } = useMe();
+  const { data: me, error: meError, refetch: refetchMe } = useMe();
   const leader = canApproveAssignment(me?.roles ?? []);
   const isOwner = me?.roles.includes("owner") ?? false;
   const { data: team = [] } = useTeam();
@@ -314,7 +314,11 @@ function Assignment() {
   if (!me || (leader && !data))
     return (
       <Page eyebrow="Cuentas · Reparto" title="Reparto de cuentas">
-        <ScreenState isPending={!me || isPending} error={error} refetch={refetch}>
+        <ScreenState
+          isPending={!me || isPending}
+          error={me ? error : meError}
+          refetch={me ? refetch : refetchMe}
+        >
           {null}
         </ScreenState>
       </Page>
