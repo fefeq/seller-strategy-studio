@@ -10,7 +10,7 @@ import { createAccount } from "@/lib/create-account";
 import { useCurrency, useMe } from "@/hooks/use-me";
 import { useTeam } from "@/hooks/use-team";
 import { canApproveAssignment } from "@/lib/assignment";
-import { Page, Empty, HealthDot } from "@/components/page";
+import { Page, Empty, HealthDot, ScreenState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -62,7 +62,8 @@ function Accounts() {
   const leader = canApproveAssignment(me?.roles ?? []);
   const [q, setQ] = useState("");
   const [byName, setByName] = useState(false);
-  const { data = [] } = useQuery(accountsQuery);
+  const accountsQ = useQuery(accountsQuery);
+  const data = useMemo(() => accountsQ.data ?? [], [accountsQ.data]);
   const { data: ctx } = useQuery(accountsScoreContextQuery);
   const scores = useMemo(() => {
     const now = new Date();
@@ -202,8 +203,20 @@ function Accounts() {
           Por puntuación
         </label>
       </div>
-      {list.length === 0 ? (
-        <Empty>Aún no hay cuentas. Crea la primera para empezar su plan de cuenta.</Empty>
+      {!accountsQ.data ? (
+        <ScreenState
+          isPending={accountsQ.isPending}
+          error={accountsQ.error}
+          refetch={accountsQ.refetch}
+        >
+          {null}
+        </ScreenState>
+      ) : list.length === 0 ? (
+        <Empty>
+          {fq
+            ? `Ninguna cuenta coincide con «${q.trim()}». Prueba con otro nombre o con su web.`
+            : "Aún no hay cuentas. Crea la primera para empezar su plan de cuenta."}
+        </Empty>
       ) : (
         <>
           {/* D1: below md each account is a card (no sideways scroll at 390 px). */}

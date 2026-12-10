@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { useTeam, type TeamMember } from "@/hooks/use-team";
-import { Page, Empty } from "@/components/page";
+import { Page, Empty, ScreenState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pick } from "@/components/fields";
@@ -76,7 +76,7 @@ function Assignment() {
   const leader = canApproveAssignment(me?.roles ?? []);
   const isOwner = me?.roles.includes("owner") ?? false;
   const { data: team = [] } = useTeam();
-  const { data } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["assignment"],
     enabled: leader,
     queryFn: async () => {
@@ -85,6 +85,8 @@ function Assignment() {
         supabase.from("segments").select("id,name").order("acv_min"),
         supabase.from("account_assignment_rules").select("*").order("position"),
       ]);
+      const failed = a.error ?? s.error ?? r.error;
+      if (failed) throw failed;
       return {
         accounts: (a.data ?? []) as AssignAccount[],
         segments: s.data ?? [],
@@ -309,6 +311,15 @@ function Assignment() {
     }
   }
 
+  if (!me || (leader && !data))
+    return (
+      <Page eyebrow="Cuentas · Reparto" title="Reparto de cuentas">
+        <ScreenState isPending={!me || isPending} error={error} refetch={refetch}>
+          {null}
+        </ScreenState>
+      </Page>
+    );
+
   if (!leader)
     return (
       <Page eyebrow="Cuentas" title="Reparto de cuentas">
@@ -322,8 +333,9 @@ function Assignment() {
   };
   const noCountry = unowned.filter((a) => !a.country).length;
   const included = (rows ?? []).filter((r) => r.include).length;
-  const title =
-    unowned.length === 0
+  const title = !accounts.length
+    ? "Reparto de cuentas"
+    : unowned.length === 0
       ? "Todas las cuentas tienen responsable"
       : unowned.length === 1
         ? "1 cuenta sin responsable"
@@ -345,6 +357,11 @@ function Assignment() {
         una C 1) y nadie pasa de su máximo. Solo se reparten las cuentas sin responsable. Al
         aprobar, sus deals y leads abiertos pasan al nuevo responsable.
       </p>
+      {!accounts.length && (
+        <div className="mb-6">
+          <Empty>Todavía no hay cuentas que repartir. Créalas o impórtalas desde Cuentas.</Empty>
+        </div>
+      )}
 
       <section className="mb-8">
         <h3 className="mb-3 text-2xl">Quién lleva cuentas</h3>
@@ -538,7 +555,9 @@ function Assignment() {
           <Empty>
             {unowned.length
               ? "Pulsa «Proponer reparto» para ver quién llevaría cada cuenta. No se guarda nada hasta que apruebes."
-              : "No hay cuentas sin responsable."}
+              : accounts.length
+                ? "No hay cuentas sin responsable."
+                : "Aquí aparecerá la propuesta cuando haya cuentas."}
           </Empty>
         ) : (
           <>
