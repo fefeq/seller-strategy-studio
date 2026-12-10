@@ -101,3 +101,12 @@ Telegram (channel-ctx.server.ts:26), cuyo agente ya le ofrece esas herramientas:
   `agent.functions.ts` como llamador de `syncSuggestions`/`detect`: ahora exigen que delegue en `maintainSuggestions`.
 - Prueba de humo posterior a 0118: sumar «revisión estratégica con IA» (gasta IA) y «decidir un experimento con cambio
   propuesto».
+
+### Segunda ronda (revisión independiente y Oli, 2026-12-10)
+
+- Decidir un experimento (`decideExperimentNow`) queda sólo para Owner y Sales Leader, igual que el informe semanal. Antes
+  lo podía hacer cualquier miembro, con o sin cambio propuesto; la pantalla no cambia y al resto le avisa el error.
+- `refreshSuggestions`: si falla la lectura de los ids visibles, lanza el error en vez de seguir con `touched` vacío.
+- `save_play_plan` filtra además por `detector = plays_diagnosis` al leer y al reabrir.
+- ADR-001 (consecuencias): cualquier miembro dispara «Actualizar sugerencias», sin cooldown (aceptado por ahora).
+- Pendiente de decisión de Marcelo, sin tocar: `WITH CHECK` del insert (`priority`, `user_id`, `detector`, `link`).

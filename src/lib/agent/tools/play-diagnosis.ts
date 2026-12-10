@@ -161,6 +161,8 @@ export const PLAY_DIAGNOSIS_TOOLS: AgentTool[] = [
           .from("suggestions")
           .select("id,dedupe_key,status,user_id")
           .eq("org_id", c.orgId)
+          // A member can insert a row under any key: only the plan's own rows are read and reopened with an action.
+          .eq("detector", PLAYS_DIAGNOSIS_DETECTOR)
           .in("dedupe_key", keys),
       );
       const part = partitionPlanSuggestions({ keys, rows: rows ?? [], userId: c.userId });
@@ -203,6 +205,7 @@ export const PLAY_DIAGNOSIS_TOOLS: AgentTool[] = [
               ...suggestionText(steps.get(r.key)!),
             })
             .eq("org_id", c.orgId)
+            .eq("detector", PLAYS_DIAGNOSIS_DETECTOR)
             .eq("id", r.id)
             .eq("status", r.status)
             .select("id"),

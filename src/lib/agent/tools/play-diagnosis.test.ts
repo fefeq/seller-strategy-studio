@@ -1000,6 +1000,28 @@ describe("save_play_plan (CA-11)", () => {
       for (const row of [q.payload].flat() as { user_id?: string }[]) expect(row.user_id).toBe(ME);
   });
 
+  it("O-001: a row of another detector under a plan key is never read as the plan's nor reopened with an action", async () => {
+    const other = srow("closed-lost-revival", {
+      detector: "setup_question",
+      status: "resolved",
+      action: null,
+    });
+    const w: World = { suggestions: [{ ...other }] };
+    const { out, log } = await save(w);
+    expect(w.suggestions!.find((r) => r.id === other.id)).toEqual(other);
+    expect(out.reabiertas).toBe(0);
+    const touched = log.filter((q) => q.table === "suggestions" && q.op !== "upsert");
+    for (const q of touched) expect(eq(q, "detector", PLAYS_DIAGNOSIS_DETECTOR)).toBe(true);
+  });
+
+  it("O-001: reopening filters by the plan's detector", async () => {
+    const w: World = { suggestions: [srow("closed-lost-revival", { status: "resolved" })] };
+    const { out, log } = await save(w);
+    expect(out.reabiertas).toBe(1);
+    const update = log.find((q) => q.table === "suggestions" && q.op === "update")!;
+    expect(eq(update, "detector", PLAYS_DIAGNOSIS_DETECTOR)).toBe(true);
+  });
+
   it("a failed play_states read says so and writes nothing", async () => {
     const { out, log } = run({ statesError: true }, "save_play_plan");
     await expect(out).rejects.toThrow(SAVE_PLAYS_FAILED);

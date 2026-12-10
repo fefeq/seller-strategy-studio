@@ -1,5 +1,5 @@
 // Deciding an experiment can leave a strategic suggestion, whose `strategy` only the server writes (ADR-001), so the screen
-// goes through here. The experiment itself is read and saved with the person's session, so its RLS applies as before.
+// goes through here: Owner or Sales Leader only. The experiment itself is read and saved with the person's session (its RLS).
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { userCtx } from "@/lib/agent.functions";
@@ -21,6 +21,8 @@ export const decideExperimentNow = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const ctx = await userCtx(context.supabase as Db, context.userId);
+    if (!ctx.roles.some((r) => r === "owner" || r === "sales_leader"))
+      throw new Error("Solo Owner o Sales Leader pueden decidir un experimento.");
     const { decideExperiment } = await import("@/lib/experiments-core");
     return decideExperiment(ctx, data.id, data.input);
   });

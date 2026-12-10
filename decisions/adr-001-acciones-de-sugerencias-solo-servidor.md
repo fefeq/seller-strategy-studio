@@ -37,3 +37,5 @@ Spec: `specs/o-001-sugerencias-con-accion/spec.md` · Plan: `specs/o-001-sugeren
 - Orden de salida obligatorio: código primero, migración después. El código funciona con y sin 0118.
 - Vuelta atrás: migración nueva que re-otorga la foto de permisos previa; no hace falta revertir código.
 - Lo ya plantado antes de 0118 no lo corrigen los grants: lo cubre el precheck de sólo lectura de la spec (S4).
+- «Actualizar sugerencias» lo puede disparar cualquier miembro: corre el mismo sync que el job horario, con `service_role`,
+  y no tiene cooldown (aceptado por ahora).

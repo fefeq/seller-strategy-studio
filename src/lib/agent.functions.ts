@@ -340,20 +340,24 @@ export const refreshSuggestions = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const ctx = await userCtx(context.supabase as Db, context.userId);
-    // Only ids the person can see (their RLS) may close as «done by you».
-    const { data: visible } = data.touched.length
-      ? await ctx.db.from("suggestions").select("id").eq("org_id", ctx.orgId).in("id", data.touched)
-      : { data: [] };
+    // Only ids the person can see (their RLS) may close as «done by you». A failed read stops here: going on with none would
+    // close what they resolved as «solved on its own», and the screen would forget it was theirs.
+    let visible: string[] = [];
+    if (data.touched.length) {
+      const { data: rows, error } = await ctx.db
+        .from("suggestions")
+        .select("id")
+        .eq("org_id", ctx.orgId)
+        .in("id", data.touched);
+      if (error) throw new Error(errorText(error));
+      visible = (rows ?? []).map((s) => s.id);
+    }
     // ADR-001: detected suggestions carry `action`, so the same sync as the hourly job writes them.
     const [{ trustedSuggestionsDb }, { maintainSuggestions }] = await Promise.all([
       import("@/lib/suggestions-writer.server"),
       import("@/lib/inngest/tasks.server"),
     ]);
-    await maintainSuggestions(
-      await trustedSuggestionsDb(),
-      ctx.orgId,
-      (visible ?? []).map((s) => s.id),
-    );
+    await maintainSuggestions(await trustedSuggestionsDb(), ctx.orgId, visible);
     return { ok: true };
   });
 

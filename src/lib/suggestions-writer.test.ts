@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   writer: vi.fn(),
   maintain: vi.fn(async () => ({ detected: 0 })),
   weekly: vi.fn(async () => ({ title: "Informe" })),
+  sync: vi.fn(async () => undefined),
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -29,12 +30,20 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/suggestions-writer.server", () => ({ trustedSuggestionsDb: h.writer }));
 vi.mock("@/lib/inngest/tasks.server", () => ({ maintainSuggestions: h.maintain }));
 vi.mock("@/lib/weekly-report.server", () => ({ saveWeeklyReportNow: h.weekly }));
+vi.mock("@/lib/strategy-core", () => ({ syncStrategySuggestions: h.sync }));
 
 import { decidePending, refreshSuggestions } from "@/lib/agent.functions";
+import { errorText } from "@/lib/errors";
+import { decideExperimentNow } from "@/lib/experiments.functions";
 import { generateWeeklyReport } from "@/lib/weekly-report.functions";
 
 type Call = (opts: { data?: unknown; context: unknown }) => Promise<unknown>;
 type Query = { table: string; op: string; filters: unknown[][] };
+
+/** What a reply returns to make that query fail, as PostgREST does: no throw, an `error` in the result. */
+class Failed {
+  constructor(readonly error: { code: string; message: string }) {}
+}
 
 function fakeDb(reply: (q: Query) => unknown) {
   const log: Query[] = [];
@@ -46,7 +55,11 @@ function fakeDb(reply: (q: Query) => unknown) {
         get(_t, prop: string) {
           if (prop === "then") {
             log.push(q);
-            const res = { data: reply(q) ?? null, error: null };
+            const out = reply(q);
+            const res =
+              out instanceof Failed
+                ? { data: null, error: out.error }
+                : { data: out ?? null, error: null };
             return (a: (v: unknown) => unknown, b: (e: unknown) => unknown) =>
               Promise.resolve(res).then(a, b);
           }
@@ -78,6 +91,7 @@ beforeEach(() => {
   h.writer.mockReset().mockResolvedValue(h.trusted);
   h.maintain.mockClear();
   h.weekly.mockClear();
+  h.sync.mockClear();
 });
 
 describe("refreshSuggestions", () => {
@@ -91,6 +105,16 @@ describe("refreshSuggestions", () => {
     expect(read.filters).toContainEqual(["eq", "org_id", ORG]);
     expect(read.filters).toContainEqual(["in", "id", ["mine", "someone-else"]]);
     expect(log.filter((q) => q.op !== "select")).toEqual([]);
+  });
+
+  it("a failed read of the visible ids stops the refresh: nothing is closed as if nothing had been touched", async () => {
+    const error = { code: "57014", message: "canceling statement due to statement timeout" };
+    const { db } = session("ae", { suggestions: new Failed(error) });
+    await expect(refresh({ data: { touched: ["mine"] }, context: context(db) })).rejects.toThrow(
+      errorText(error),
+    );
+    expect(h.writer).not.toHaveBeenCalled();
+    expect(h.maintain).not.toHaveBeenCalled();
   });
 
   it("someone outside the company never reaches the trusted client", async () => {
@@ -116,6 +140,56 @@ describe("generateWeeklyReport", () => {
     expect(h.writer).not.toHaveBeenCalled();
     expect(h.weekly).not.toHaveBeenCalled();
   });
+});
+
+describe("decideExperimentNow", () => {
+  const decide = decideExperimentNow as unknown as Call;
+  const experiment = { id: "e1", title: "Prueba", status: "running", result: "", learning: "" };
+  /** What a hostile browser could send: another company and a ready-made change to apply. */
+  const data = {
+    id: "e1",
+    decision: "scale",
+    result: "12 %",
+    learning: "Sí",
+    change_element: "icp",
+    change_note: "Ampliar",
+    orgId: "org-2",
+    change: { target: "icp_profiles", fields: { industries: "x" } },
+  };
+
+  it.each(["ae", "sdr", "marketing"])(
+    "%s is refused before anything is read, written or the trusted client requested",
+    async (role) => {
+      const { db, log } = session(role, { gtm_experiments: experiment });
+      await expect(decide({ data, context: context(db) })).rejects.toThrow(
+        "Solo Owner o Sales Leader",
+      );
+      expect(log.map((q) => q.table)).not.toContain("gtm_experiments");
+      expect(h.writer).not.toHaveBeenCalled();
+      expect(h.sync).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["owner", "sales_leader"])(
+    "%s: only their own company, and the proposal never carries a change",
+    async (role) => {
+      const { db, log } = session(role, { gtm_experiments: experiment });
+      await decide({ data, context: context(db) });
+      for (const q of log.filter((x) => x.table === "gtm_experiments"))
+        expect(q.filters).toContainEqual(["eq", "org_id", ORG]);
+      expect(h.sync).toHaveBeenCalledTimes(1);
+      const [client, orgId, proposals] = h.sync.mock.calls[0] as unknown as [
+        unknown,
+        string,
+        { action: unknown; strategy: Record<string, unknown> }[],
+      ];
+      expect(client).toBe(h.trusted);
+      expect(orgId).toBe(ORG);
+      expect(proposals).toHaveLength(1);
+      expect(proposals[0]!.action).toBeNull();
+      expect(proposals[0]!.strategy).not.toHaveProperty("change");
+    },
+  );
 });
 
 describe("CA4: a pending action runs only for its author and with their role (Telegram: privileged client)", () => {
