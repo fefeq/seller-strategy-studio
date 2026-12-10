@@ -23,6 +23,25 @@ mano en producción.
 - **Para Marcelo:** fijarse en Lovable, en Cloud → Auth, si está prendido «Confirm email». Si está apagado, O-005
   pasa a ser crítico.
 
+## Tanda desatendida (desde 2026-12-10, D8 de `specs/gasto-integraciones/spec.md`)
+
+- **Autorizado sin preguntar:** mergear PRs en verde con la revisión independiente aprobada, publicar en Lovable,
+  aplicar migraciones por Lovable (con control antes y foto después; si algo sale raro, se frena) y escribir las
+  specs D6 y D7 hasta el diseño.
+- **Sesiones de build en curso** (workers de Orca):
+  - `gasto-build`: rama `fix/gasto-integraciones`, de G-001 a G-007, dispatch `ctx_07c32fe994c8`.
+  - `arreglos-build`: rama `fix/arreglos-auditoria`, `specs/arreglos-auditoria`, dispatch `ctx_f2d50c852b4e`.
+- **Al volver cada PR:**
+  1. Revisión independiente con `/code-review` en Sonnet; en gasto, además, George.
+  2. Merge.
+  3. Publicar.
+  4. Si hay migración: control → aplicar → foto.
+  5. Marcar los hallazgos como cerrados.
+- **Después:**
+  1. El tope de IA en USD (`specs/tope-ia-usd/`), sobre la base de gasto.
+  2. Las specs D6 (cola única) y D7 (onboarding, que suma F-001 a F-006) con Sergio → Maga → Varo. Marcelo elige
+     la dirección visual cuando vuelve.
+
 ## Cómo se trabaja
 
 - Una sola sesión de control (worktree `control-main`) trabaja directo en `fefeq/seller-strategy-studio`; el fork ya
