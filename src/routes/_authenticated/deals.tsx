@@ -34,6 +34,7 @@ import { stageLabel, stageOptions, stagePath, stageProbability } from "@/lib/sta
 import { fetchAll } from "@/lib/fetch-all";
 import { dealsQuery, settle } from "@/hooks/screen-queries";
 import { useDealActions } from "@/components/deals/use-deal-actions";
+import { PlanItems } from "@/components/deals/plan-items";
 import type { Tables } from "@/integrations/supabase/types";
 import { LossDialog, LossSection } from "@/components/loss-reason";
 import { needsLossPrompt, type LossPatch } from "@/lib/loss-reasons";
@@ -416,8 +417,8 @@ function DealDetail({
     setD((cur) => (prev.id !== deal.id ? deal : mergeServerEdits(cur, prev, deal)));
   }, [deal]);
   const m = (d.meddpicc ?? {}) as Record<string, { score: number; note: string }>;
+  const plan = useDealActions(deal.id);
   const {
-    items,
     newItem,
     setNewItem,
     due,
@@ -426,10 +427,9 @@ function DealDetail({
     setSide,
     addItem,
     adding,
-    toggle,
     requestDiscount,
     requesting,
-  } = useDealActions(deal.id);
+  } = plan;
   const { data: lookups = { segments: [], partners: [] } } = useQuery({
     queryKey: ["deal-lookups"],
     queryFn: async () => {
@@ -660,24 +660,7 @@ function DealDetail({
             <p className="mb-2 text-xs text-muted-foreground">
               Cada hito se guarda al añadirlo o marcarlo.
             </p>
-            <div className="space-y-1.5">
-              {items.map((i) => (
-                <label
-                  key={i.id}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border p-2.5 text-sm"
-                >
-                  <Checkbox checked={i.done} onCheckedChange={(v) => toggle(i.id, !!v)} />
-                  <span
-                    className={`min-w-0 flex-1 break-words ${i.done ? "line-through opacity-60" : ""}`}
-                  >
-                    {i.title}
-                  </span>
-                  <span className="w-full pl-7 font-mono text-xs text-muted-foreground sm:ml-auto sm:w-auto sm:pl-0">
-                    {i.owner_side} · {i.due_date ?? "sin fecha"}
-                  </span>
-                </label>
-              ))}
-            </div>
+            <PlanItems plan={plan} />
             <div className="mt-2 grid grid-cols-[1fr_auto_auto] gap-2 sm:flex">
               <Input
                 placeholder="Hito (p. ej. revisión de seguridad)"

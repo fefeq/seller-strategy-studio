@@ -8,16 +8,17 @@ import { errorText } from "@/lib/errors";
 
 export function useDealActions(dealId: string) {
   const qc = useQueryClient();
-  const { data: items = [] } = useQuery({
+  const itemsQ = useQuery({
     queryKey: ["map", dealId],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("mutual_action_items")
-          .select("*")
-          .eq("deal_id", dealId)
-          .order("due_date")
-      ).data ?? [],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("mutual_action_items")
+        .select("*")
+        .eq("deal_id", dealId)
+        .order("due_date");
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const [newItem, setNewItem] = useState("");
   const [due, setDue] = useState("");
@@ -47,7 +48,11 @@ export function useDealActions(dealId: string) {
   );
 
   return {
-    items,
+    items: itemsQ.data ?? [],
+    itemsPending: itemsQ.isPending,
+    // Milestones already on screen stay there if a later refresh fails.
+    itemsError: itemsQ.data ? null : itemsQ.error,
+    reloadItems: itemsQ.refetch,
     newItem,
     setNewItem,
     due,
