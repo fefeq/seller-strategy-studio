@@ -43,7 +43,13 @@ export type CompaniesJob = {
   };
 };
 
-export function IcpCompaniesButton() {
+export function IcpCompaniesButton({
+  label = "Buscar empresas por ICP",
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
   const search = useSearch({ strict: false }) as { icp?: string | number };
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -62,7 +68,9 @@ export function IcpCompaniesButton() {
     <>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          <Button variant="outline">Buscar empresas por ICP</Button>
+          <Button variant="outline" className={className}>
+            {label}
+          </Button>
         </DialogTrigger>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
