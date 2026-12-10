@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The spend panel in Conexiones: G-005 (CA5, estimates apart). Fictional data, no network.
-import { cleanup, render, screen } from "@testing-library/react";
+// The spend panel in Conexiones: G-005 (CA5, estimates apart) and P-031/P-032 (CA8). Fictional data, no network.
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,7 +39,9 @@ const show = () =>
     </QueryClientProvider>,
   );
 
-beforeEach(() => h.status.mockReset().mockResolvedValue(STATUS));
+beforeEach(() => {
+  h.status.mockReset().mockResolvedValue(STATUS);
+});
 afterEach(cleanup);
 
 describe("estimates in the panel (CA5)", () => {
@@ -56,5 +58,40 @@ describe("estimates in the panel (CA5)", () => {
     ).toBeTruthy();
     expect(screen.getByText(/Presupuesto incompleto/)).toBeTruthy();
     expect(screen.getByText("0,00 € + aprox. 0,12 €")).toBeTruthy();
+  });
+});
+
+describe("the panel never vanishes (CA8)", () => {
+  it("a failed read shows an error with «Reintentar»", async () => {
+    h.status.mockRejectedValueOnce(new Error("boom"));
+    show();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/No se ha podido leer el gasto/);
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Gasto en integraciones este mes")).toBeTruthy();
+    expect(h.status).toHaveBeenCalledTimes(2);
+  });
+
+  it("while it loads it says so", () => {
+    h.status.mockReturnValue(new Promise(() => {}));
+    show();
+    expect(screen.getByRole("status").textContent).toMatch(/Leyendo el gasto del mes/);
+  });
+
+  it("an empty limit says there will be no warnings nor pause", async () => {
+    h.status.mockResolvedValue({ ...STATUS, limit: null });
+    show();
+    expect(await screen.findByText("Sin límite: no habrá avisos ni pausa")).toBeTruthy();
+  });
+
+  it("the limit field shows «€»", async () => {
+    show();
+    const input = await screen.findByLabelText("Límite mensual en euros");
+    expect(input.parentElement?.textContent).toContain("€");
+  });
+
+  it("a limit of 0 is explained as a pause, not as 100 % spent", async () => {
+    h.status.mockResolvedValue({ ...STATUS, limit: 0, paused: true, warn: true, pct: 1 });
+    show();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/El límite está en 0 €/);
   });
 });
