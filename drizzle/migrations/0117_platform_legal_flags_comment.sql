@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.platform_legal_flags IS 'Global legal pauses; members read key, paused, reason and updated_at only; writes only through set_platform_legal_flag.';

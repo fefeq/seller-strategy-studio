@@ -806,6 +806,13 @@
       "when": 1796918860090,
       "tag": "0116_platform_legal_flags_revoke_all",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796919061489,
+      "tag": "0117_platform_legal_flags_comment",
+      "breakpoints": true
     }
   ]
 }
