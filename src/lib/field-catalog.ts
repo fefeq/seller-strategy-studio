@@ -1138,6 +1138,7 @@ export const BINDINGS: Binding[] = [
   { table: "business_lines", column: "created_at", concept: "alta_sistema", persistence: saved },
   { table: "business_lines", column: "updated_at", concept: "cambio_sistema", persistence: saved },
   { table: "segments", column: "business_line_id", concept: "clave_registro", persistence: saved },
+  { table: "products", column: "business_line_id", concept: "clave_registro", persistence: saved },
   { table: "custom_plays", column: "lease_token", concept: "clave_registro", persistence: saved },
   { table: "custom_plays", column: "lease_until", concept: "fecha_revision", persistence: saved },
   {
@@ -1683,6 +1684,20 @@ export const BINDINGS: Binding[] = [
     column: "source",
     concept: "creado_por",
     persistence: "pending_action",
+  },
+  {
+    table: "agent_pending_actions",
+    column: "turn_id",
+    concept: "clave_registro",
+    persistence: "pending_action",
+    note: "Turn in agent_turns; column applied in the database without a migration in this repo",
+  },
+  {
+    table: "agent_tool_calls",
+    column: "turn_id",
+    concept: "clave_registro",
+    persistence: saved,
+    note: "Turn in agent_turns; column applied in the database without a migration in this repo",
   },
   { table: "memories", column: "source", concept: "creado_por", persistence: "memory" },
   { table: "account_signals", column: "source", concept: "fuente_citada", persistence: saved },
