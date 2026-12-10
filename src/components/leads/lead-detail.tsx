@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DISQUALIFIED, LEAD_STAGES, delayText, leadDelay, leadStageLabel } from "@/lib/lead-funnel";
 import { errorText } from "@/lib/errors";
+import { useOnce } from "@/hooks/use-once";
 import { ScoreDetail } from "@/components/score";
 import type { Score } from "@/lib/scoring";
 import { FOLLOWUP_STEPS, followupStatus } from "@/lib/followup";
@@ -56,7 +57,7 @@ export function LeadDetail({
   const delay = leadDelay(lead, data.sla);
   const converted = lead.stage === "opportunity";
 
-  async function save() {
+  const [save, saving] = useOnce(async () => {
     const company = f.company.trim() || lead.company;
     if (!(await confirmLeadStage(company, lead.stage, converted ? lead.stage : f.stage))) return;
     const { data: saved, error } = await supabase
@@ -90,7 +91,7 @@ export function LeadDetail({
       );
     qc.invalidateQueries({ queryKey: ["leads"] });
     qc.invalidateQueries({ queryKey: ["deals"] });
-  }
+  });
 
   async function remove() {
     if (
@@ -257,8 +258,8 @@ export function LeadDetail({
         </p>
       )}
       <div className="flex gap-2">
-        <Button className="flex-1" onClick={save}>
-          Guardar
+        <Button className="flex-1" disabled={saving} onClick={() => save()}>
+          {saving ? "Guardando…" : "Guardar"}
         </Button>
         {canDelete && (
           <Button variant="ghost" onClick={remove}>

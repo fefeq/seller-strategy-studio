@@ -109,6 +109,16 @@ describe("P-019: lead panel", () => {
     await waitFor(() => expect(h.confirm).toHaveBeenCalled());
     expect(h.updates).toEqual([]);
   });
+  it("a double click asks and saves once", async () => {
+    let answer!: (ok: boolean) => void;
+    h.confirm.mockImplementation(() => new Promise<boolean>((r) => (answer = r)));
+    saveAsOpportunity();
+    fireEvent.click(screen.getByRole("button", { name: /Guardar|Guardando/ }));
+    expect(h.confirm).toHaveBeenCalledTimes(1);
+    answer(true);
+    await waitFor(() => expect(h.success).toHaveBeenCalled());
+    expect(h.updates).toHaveLength(1);
+  });
   it("saves after confirming", async () => {
     saveAsOpportunity();
     await waitFor(() => expect(h.success).toHaveBeenCalled());
