@@ -376,3 +376,7 @@ export function webhookSecretFrom(request: Request): string | null {
   if (h) return h;
   return new URL(request.url).searchParams.get("secret");
 }
+
+/** An Apollo call that expired: it may have been charged, so nothing repeats it (G-002, D2). */
+export const isApolloTimeout = (e: unknown) =>
+  (e as { code?: string } | null)?.code === "APOLLO_TIMEOUT";

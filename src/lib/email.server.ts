@@ -2,6 +2,7 @@
 // RESEND_API_KEY, a gateway key, plus LOVABLE_API_KEY). Server-only. Sender «Nokko <avisos@nokko.ai>»
 // unless RESEND_FROM says otherwise; nokko.ai must be verified in that Resend account.
 // Without the keys nothing is sent and the caller gets { sent: false } so it can carry on.
+import { timedFetch } from "@/lib/timed-fetch";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
 
@@ -45,22 +46,27 @@ export async function sendEmail(opts: {
 }): Promise<SendResult> {
   if (!emailConfigured()) return { sent: false, error: "Resend no está conectado" };
   if (!opts.to.length) return { sent: false, error: "sin destinatarios" };
-  const res = await fetch(`${GATEWAY_URL}/emails`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`,
-      "X-Connection-Api-Key": process.env["RESEND_API_KEY"]!,
-      "Content-Type": "application/json",
-      ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey.slice(0, 256) } : {}),
+  const res = await timedFetch(
+    "El correo",
+    `${GATEWAY_URL}/emails`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`,
+        "X-Connection-Api-Key": process.env["RESEND_API_KEY"]!,
+        "Content-Type": "application/json",
+        ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey.slice(0, 256) } : {}),
+      },
+      body: JSON.stringify({
+        from: FROM(),
+        to: opts.to,
+        subject: opts.subject,
+        text: opts.text,
+        html: opts.html ?? textToHtml(opts.subject, opts.text),
+      }),
     },
-    body: JSON.stringify({
-      from: FROM(),
-      to: opts.to,
-      subject: opts.subject,
-      text: opts.text,
-      html: opts.html ?? textToHtml(opts.subject, opts.text),
-    }),
-  });
+    30_000,
+  );
   if (!res.ok) {
     const err = (await res.text().catch(() => "")).slice(0, 300);
     console.error(`resend error [${res.status}] body ${err.length} chars`);

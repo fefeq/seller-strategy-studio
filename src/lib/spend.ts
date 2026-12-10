@@ -51,24 +51,60 @@ export function estimateCost(rows: SpendRow[], tool: string, currency: string): 
 }
 
 export type SpendTotals = {
-  /** Sum per currency; currencies are never merged. */
+  /** Real (measured) spend per currency; currencies are never merged. */
   totals: Record<string, number>;
+  /** Fixed estimates per currency, shown apart as «aprox.»: never added to `totals` (G-005, D3). */
+  estimates: Record<string, number>;
   /** How many rows carry an unknown cost. */
   unknown: number;
-  /** False when any row has an unknown cost: the budget consumption is incomplete. */
+  /** False when any row has an unknown or estimated cost: the budget consumption is incomplete. */
   complete: boolean;
 };
 
 /** Monthly consumption grouped by currency; an unknown cost is counted apart, never as zero. */
 export function spendTotals(rows: SpendRow[]): SpendTotals {
   const totals: Record<string, number> = {};
+  const estimates: Record<string, number> = {};
   let unknown = 0;
   for (const r of rows) {
     if (r.cost === null || r.cost_kind === "unknown") {
       unknown++;
       continue;
     }
-    totals[r.currency] = (totals[r.currency] ?? 0) + r.cost;
+    const into = r.cost_kind === "estimate" ? estimates : totals;
+    into[r.currency] = (into[r.currency] ?? 0) + r.cost;
   }
-  return { totals, unknown, complete: unknown === 0 };
+  return { totals, estimates, unknown, complete: !unknown && !Object.keys(estimates).length };
+}
+
+/** The month by service, in EUR: real and approximate apart; other currencies and unknown costs only counted. */
+export function spendByService(
+  rows: {
+    service: string;
+    trigger: string;
+    cost: number | string | null;
+    currency: string;
+    cost_kind: string;
+  }[],
+) {
+  const byService: Record<
+    string,
+    { calls: number; cost: number; approx: number; unknown: number }
+  > = {};
+  let automatic = 0;
+  let automaticApprox = 0;
+  for (const r of rows) {
+    const s = (byService[r.service] ??= { calls: 0, cost: 0, approx: 0, unknown: 0 });
+    s.calls++;
+    if (r.cost == null || r.cost_kind === "unknown" || r.currency !== "EUR") {
+      s.unknown++;
+      continue;
+    }
+    const estimate = r.cost_kind === "estimate";
+    s[estimate ? "approx" : "cost"] += Number(r.cost);
+    if (r.trigger !== "automatic") continue;
+    if (estimate) automaticApprox += Number(r.cost);
+    else automatic += Number(r.cost);
+  }
+  return { byService, automatic, automaticApprox };
 }

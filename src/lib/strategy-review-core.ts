@@ -1,7 +1,7 @@
 // The one AI call of the strategic review (SDD-20261027 F4). Pure of the database: the caller loads the sources, the last
 // review and the month's budget, and saves the result. `ask` is injected so tests never reach a model.
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
-import { budgetState } from "@/lib/orchestrator/planner";
+import { budgetState, limitReached } from "@/lib/orchestrator/planner";
 import {
   buildReviewInput,
   inputFingerprint,
@@ -14,9 +14,6 @@ import {
 } from "@/lib/strategy-review";
 import type { StrategySuggestion } from "@/lib/strategy-suggestions";
 
-/** Rough cost in EUR of one review, for the budget; replaced by real usage when the gateway reports it. */
-export const REVIEW_COST_EUR: Record<ReviewDepth, number> = { low: 0.05, medium: 0.25 };
-
 export type LastReview = {
   id: string;
   created_at: string;
@@ -28,7 +25,6 @@ export type ReviewResult = {
   status: ReviewStatus;
   suggestions: StrategySuggestion[];
   fingerprint: string | null;
-  cost: number;
   notice: string | null;
   discarded: number;
 };
@@ -49,7 +45,7 @@ export type ReviewDeps = {
 
 export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
   const keep = d.last?.suggestions ?? [];
-  const base = { suggestions: keep, fingerprint: null, cost: 0, discarded: 0 };
+  const base = { suggestions: keep, fingerprint: null, discarded: 0 };
   if (!d.sources.length)
     return {
       ...base,
@@ -67,15 +63,17 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
       notice:
         "Los datos no han cambiado desde la última revisión: te mostramos esa, sin gastar IA.",
     };
-  const b = budgetState(d.budget.spent, d.budget.limit);
-  if (b.paused)
+  // A person asked for this review: only a limit above 0 already reached stops it (D10).
+  if (limitReached(d.budget.spent, d.budget.limit))
     return {
       ...base,
       status: "budget",
       notice:
         "Has agotado el presupuesto de IA de este mes. Te mostramos la última revisión; el Owner puede subir el límite.",
     };
-  const warn = b.warn ? "Llevas más del 80 % del presupuesto de IA de este mes." : null;
+  const b = budgetState(d.budget.spent, d.budget.limit);
+  const warn =
+    b.warn && d.budget.limit ? "Llevas más del 80 % del presupuesto de IA de este mes." : null;
   let raw: string;
   try {
     raw = await d.ask(reviewPrompt(d.mode), JSON.stringify(payload), {
@@ -97,7 +95,6 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
       status: "fresh",
       suggestions: parsed.suggestions,
       fingerprint,
-      cost: REVIEW_COST_EUR[d.depth],
       notice: warn,
       discarded: parsed.discarded,
     };

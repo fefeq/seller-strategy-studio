@@ -1,5 +1,6 @@
 // Google Drive through the Lovable connector gateway (gateway-backed connection: LOVABLE_API_KEY +
 // GOOGLE_DRIVE_API_KEY, read inside each call). Server-only usage: imported dynamically by drive-core.ts.
+import { timedFetch } from "@/lib/timed-fetch";
 import { driveErrorText, driveQ, FOLDER_MIME, GDOC_MIME } from "@/lib/drive";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_drive";
@@ -33,14 +34,19 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
       "Google Drive no está conectado en este proyecto. Conéctalo en Integraciones.",
       500,
     );
-  const res = await fetch(`${GATEWAY}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${lovable}`,
-      "X-Connection-Api-Key": key,
-      ...(init.headers ?? {}),
+  const res = await timedFetch(
+    "Google Drive",
+    `${GATEWAY}${path}`,
+    {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${lovable}`,
+        "X-Connection-Api-Key": key,
+        ...(init.headers ?? {}),
+      },
     },
-  });
+    60_000,
+  );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.error(

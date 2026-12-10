@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCurrency, useMe } from "@/hooks/use-me";
 import { useStages } from "@/components/stage-settings";
 import { autoWork, briefingSince, todayItems, type BriefItem } from "@/lib/briefing";
+import { fetchAll } from "@/lib/fetch-all";
 
 const localDay = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -13,11 +14,11 @@ const localDay = (d = new Date()) =>
 export function Briefing() {
   const { data: me } = useMe();
   const { currency } = useCurrency();
-  // Automatic spend is often cents: show them instead of rounding to 0.
-  const money = (n: number) =>
+  // Automatic spend is often cents: show them instead of rounding to 0. A charge keeps its own currency.
+  const money = (n: number, cur = currency) =>
     new Intl.NumberFormat("es-ES", {
       style: "currency",
-      currency,
+      currency: cur,
       maximumFractionDigits: 2,
       minimumFractionDigits: n < 1 ? 2 : 0,
     }).format(n);
@@ -45,11 +46,16 @@ export function Briefing() {
         approvals,
         pending,
       ] = await Promise.all([
-        supabase
-          .from("integration_usage")
-          .select("trigger,need,cost,created_at")
-          .gte("created_at", since)
-          .limit(1000),
+        fetchAll(
+          (from, to) =>
+            supabase
+              .from("integration_usage")
+              .select("trigger,need,cost,cost_kind,currency,created_at")
+              .gte("created_at", since)
+              .order("id")
+              .range(from, to),
+          // Unreadable spend says nothing about money; the rest of Inicio still loads.
+        ).catch(() => ({ rows: [] })),
         supabase.from("leads").select("enriched_at").gte("enriched_at", since).limit(500),
         supabase.from("memories").select("learned,created_at").gte("created_at", since).limit(500),
         supabase.from("account_signals").select("found_at").gte("found_at", since).limit(500),
@@ -97,7 +103,7 @@ export function Briefing() {
           .eq("status", "pending"),
       ]);
       return {
-        usage: usage.data ?? [],
+        usage: usage.rows,
         leads: leads.data ?? [],
         memories: memories.data ?? [],
         signals: signals.data ?? [],

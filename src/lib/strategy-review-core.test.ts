@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { runReview, REVIEW_COST_EUR, type ReviewDeps } from "@/lib/strategy-review-core";
+import { runReview, type ReviewDeps } from "@/lib/strategy-review-core";
 import { buildReviewInput, inputFingerprint, type ReviewSource } from "@/lib/strategy-review";
 
 const SOURCES: ReviewSource[] = [
@@ -53,15 +53,13 @@ describe("runReview", () => {
     expect(r.fingerprint).toBe(
       inputFingerprint(buildReviewInput(SOURCES).payload, "normal", "low"),
     );
-    expect(r.cost).toBe(REVIEW_COST_EUR.low);
   });
-  it("«A fondo» uses effort medium and costs more", async () => {
+  it("«A fondo» uses effort medium", async () => {
     const d = deps({ depth: "medium" });
     await runReview(d);
     expect((d.ask as ReturnType<typeof vi.fn>).mock.calls[0][2]).toMatchObject({
       effort: "medium",
     });
-    expect(REVIEW_COST_EUR.medium).toBeGreaterThan(REVIEW_COST_EUR.low);
   });
   it("reuses the last review without calling the AI when the input has not changed (CA-44)", async () => {
     const fp = inputFingerprint(buildReviewInput(SOURCES).payload, "normal", "low");
@@ -70,7 +68,6 @@ describe("runReview", () => {
     expect(d.ask).not.toHaveBeenCalled();
     expect(r.status).toBe("reused");
     expect(r.notice).toMatch(/no han cambiado/i);
-    expect(r.cost).toBe(0);
   });
   it("with the budget exhausted, warns and shows the last review without calling the AI (CA-45)", async () => {
     const d = deps({ budget: { limit: 10, spent: 10 }, last: last() });
@@ -91,7 +88,6 @@ describe("runReview", () => {
     expect(r.status).toBe("error");
     expect(r.notice).not.toMatch(/502|upstream/);
     expect(r.notice).toMatch(/inténtalo/i);
-    expect(r.cost).toBe(0);
   });
   it("an invalid answer counts as a failure and is not saved", async () => {
     const r = await runReview(deps({ ask: vi.fn(async () => "basura") }));

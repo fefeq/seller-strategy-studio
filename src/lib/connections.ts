@@ -1,5 +1,6 @@
 // C1 (PLAN-UX-20261115): one Connections screen with the real state of each service. Pure, tested.
 // The catalogue names env vars only so the server can check presence; values never leave the server and never reach the agent.
+import { spendTotals, type CostKind } from "@/lib/spend";
 
 export type ConnState = "included" | "own" | "missing" | "error";
 export const STATE_LABEL: Record<ConnState, string> = {
@@ -126,17 +127,20 @@ export function connectionState(svc: Service, present: boolean, test: Test): Con
 
 /** Month usage from ledger rows: unknown costs are counted apart, never summed as zero. Currencies stay separate. */
 export function monthUsage(
-  rows: { service: string; cost: number | null; currency: string; created_at: string }[],
+  rows: {
+    service: string;
+    cost: number | null;
+    cost_kind?: string;
+    currency: string;
+    created_at: string;
+  }[],
   svc: Service,
   now: Date,
 ) {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
   const mine = rows.filter((r) => svc.usage.includes(r.service) && r.created_at >= start);
-  const byCurrency: Record<string, number> = {};
-  let unknown = 0;
-  for (const r of mine) {
-    if (r.cost == null) unknown++;
-    else byCurrency[r.currency] = (byCurrency[r.currency] ?? 0) + r.cost;
-  }
-  return { uses: mine.length, byCurrency, unknown };
+  const { totals, estimates, unknown } = spendTotals(
+    mine.map((r) => ({ ...r, cost_kind: (r.cost_kind ?? "measured") as CostKind })),
+  );
+  return { uses: mine.length, byCurrency: totals, estimates, unknown };
 }

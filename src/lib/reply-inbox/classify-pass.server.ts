@@ -69,14 +69,31 @@ export async function classifyReplies(db: Admin, now = new Date()) {
       },
       model: { classify: model.classify, draft: model.draft },
       receipt: async (row, r) => {
-        await db.from("inbox_reply_receipts").insert({
+        const cost = r.usage?.costUsd ?? null;
+        const { error } = await db.from("inbox_reply_receipts").insert({
           org_id: row.org_id,
           operation: r.operation,
           outcome: r.outcome,
           input_tokens: r.usage?.inputTokens ?? null,
           output_tokens: r.usage?.outputTokens ?? null,
-          cost_usd: r.usage?.costUsd ?? null,
+          cost_usd: cost,
         });
+        if (!error) return;
+        console.error("reply classify: receipt insert failed");
+        // The charge happened: it goes to the spend ledger instead, so the month still shows it (G-007).
+        const kept = await db.from("integration_usage").insert({
+          org_id: row.org_id,
+          user_id: row.user_id,
+          service: "ai",
+          tool: `reply_${r.operation}`,
+          trigger: "automatic",
+          cost,
+          currency: "USD",
+          cost_kind: cost === null ? "unknown" : "measured",
+        });
+        // Counters and cost only: never reply text nor the database's error.
+        if (kept.error) console.error("reply classify: charge not saved", { cost_usd: cost });
+        throw new Error("receipt");
       },
       save: async (row, p, expires) => {
         const c = p.classification;

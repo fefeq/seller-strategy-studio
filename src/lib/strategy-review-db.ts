@@ -61,8 +61,24 @@ export async function executeReview(
     mode: opts.mode,
     depth: opts.depth,
     last,
-    budget: { limit: budget.limit, spent: budget.spent },
-    ask,
+    budget: { limit: budget.limit, spent: budget.counted },
+    // The call is paid as soon as it answers, usable or not. AI billed in USD whose price is not reported
+    // here: «sin dato», never an EUR guess (G-005).
+    ask: async (...args) => {
+      const raw = await ask(...args);
+      const usage = await ctx.db.from("integration_usage").insert({
+        org_id: ctx.orgId,
+        user_id: ctx.userId,
+        service: "ai",
+        need: "strategy_review",
+        trigger: "manual",
+        cost: null,
+        cost_kind: "unknown",
+        currency: "USD",
+      });
+      if (usage.error) console.error("integration_usage insert failed", safeErrorLog(usage.error));
+      return raw;
+    },
   });
   if (res.status !== "fresh") return { ...res, created_at: last?.created_at ?? null };
 
@@ -83,18 +99,9 @@ export async function executeReview(
     depth: opts.depth,
     input_fingerprint: res.fingerprint!,
     suggestions: shown as unknown as NonNullable<Json>,
-    cost: res.cost,
     created_by: ctx.userId,
   });
   if (error) console.error("strategy review: save failed", safeErrorLog(error));
-  await ctx.db.from("integration_usage").insert({
-    org_id: ctx.orgId,
-    user_id: ctx.userId,
-    service: "ai",
-    need: "strategy_review",
-    trigger: "manual",
-    cost: res.cost,
-  });
   // ADR-001: `strategy` is written by the server only. The role was checked above and the sync filters by company.
   const { trustedSuggestionsDb } = await import("@/lib/suggestions-writer.server");
   await syncStrategySuggestions(await trustedSuggestionsDb(), ctx.orgId, shown, now);

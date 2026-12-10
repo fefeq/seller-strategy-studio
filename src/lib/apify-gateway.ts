@@ -5,6 +5,7 @@
 import { apifyErrorText } from "@/lib/apify";
 import { actorNeedsLegalCheck } from "@/lib/linkedin-legal";
 import { assertLinkedinExtractionAllowed } from "@/lib/linkedin-legal.server";
+import { timedFetch } from "@/lib/timed-fetch";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/apify";
 
@@ -24,15 +25,21 @@ export async function runActor(
     maxItems: String(opts.maxItems),
     maxTotalChargeUsd: String(actor.maxUsd),
   });
-  const res = await fetch(`${GATEWAY}/acts/${actor.id}/run-sync-get-dataset-items?${p}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${lovable}`,
-      "X-Connection-Api-Key": key,
-      "Content-Type": "application/json",
+  const res = await timedFetch(
+    "Apify",
+    `${GATEWAY}/acts/${actor.id}/run-sync-get-dataset-items?${p}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${lovable}`,
+        "X-Connection-Api-Key": key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(input),
+      // The robot's own limit plus a margin for the gateway.
     },
-    body: JSON.stringify(input),
-  });
+    ((opts.timeoutSecs ?? 75) + 20) * 1000,
+  );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.error(`Apify run failed [${res.status}] ${actor.id} body ${body.length} chars`);

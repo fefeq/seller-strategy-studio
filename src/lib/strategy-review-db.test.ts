@@ -9,7 +9,7 @@ vi.mock("@/lib/suggestions-writer.server", () => ({
   trustedSuggestionsDb: async () => trusted,
 }));
 vi.mock("@/lib/orchestrator/runner", () => ({
-  monthBudget: vi.fn(async () => ({ limit: null, spent: 0 })),
+  monthBudget: vi.fn(async () => ({ limit: null, spent: 0, counted: 0 })),
 }));
 vi.mock("@/lib/strategy-review-load", () => ({
   loadReviewSources: vi.fn(async () => [
@@ -18,6 +18,7 @@ vi.mock("@/lib/strategy-review-load", () => ({
   ]),
 }));
 import { executeReview, REVIEW_FORBIDDEN } from "@/lib/strategy-review-db";
+import { monthBudget } from "@/lib/orchestrator/runner";
 
 const answer = JSON.stringify({
   suggestions: [
@@ -114,10 +115,45 @@ describe("executeReview", () => {
       service: "ai",
       need: "strategy_review",
       trigger: "manual",
+      // G-005: the review is AI billed in USD and its price is not known here: «sin dato», never an EUR guess.
+      currency: "USD",
+      cost: null,
+      cost_kind: "unknown",
     });
     expect(sync).toHaveBeenCalledTimes(1);
     // ADR-001: `strategy` and `action` are written with the trusted client, never the person's.
     expect(sync).toHaveBeenCalledWith(trusted, "o1", out.suggestions, expect.any(Date));
+  });
+  it("an answer that cannot be used was still paid: it is logged as «sin dato»", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { db, inserted } = fakeDb({});
+    const out = await executeReview(
+      ctx(db),
+      { mode: "normal", depth: "low" },
+      vi.fn(async () => "no es json"),
+    );
+    expect(out.status).toBe("error");
+    expect(inserted.integration_usage).toEqual([
+      expect.objectContaining({ need: "strategy_review", cost: null, cost_kind: "unknown" }),
+    ]);
+    expect(inserted.strategy_reviews).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+  it("estimates alone reaching the limit stop it (D3)", async () => {
+    vi.mocked(monthBudget).mockResolvedValueOnce({ limit: 10, spent: 0, counted: 10 } as never);
+    const ask = vi.fn(async () => answer);
+    const out = await executeReview(ctx(fakeDb({}).db), { mode: "normal", depth: "low" }, ask);
+    expect(out.status).toBe("budget");
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it("saves no invented cost with the review", async () => {
+    const { db, inserted } = fakeDb({});
+    await executeReview(
+      ctx(db),
+      { mode: "normal", depth: "low" },
+      vi.fn(async () => answer),
+    );
+    expect(inserted.strategy_reviews![0]).not.toHaveProperty("cost");
   });
   it("a reused or failed review writes nothing (CA-44, CA-46)", async () => {
     const a = fakeDb({});

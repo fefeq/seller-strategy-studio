@@ -142,13 +142,16 @@ export type PlanInput = {
   /** Services that already answered this need for this record (cached data counts as free). */
   alreadyHave?: Service[];
   depth?: "quick" | "deep";
-  budget: { remaining: number; automatic: boolean; paused: boolean };
+  budget: { remaining: number; automatic: boolean; paused: boolean; readFailed?: boolean };
 };
 export type Plan = {
   steps: Option[];
   skipped: { service: Service; reason: string }[];
   blocked: string | null;
 };
+
+export const BUDGET_UNREADABLE =
+  "No se ha podido comprobar el gasto del mes: lo automático queda en pausa. Vuelve a intentarlo en un momento.";
 
 /** Orders the services for a need: free/cached first; quick favours speed, deep favours quality; respects the budget. */
 export function planFor(input: PlanInput): Plan {
@@ -158,8 +161,9 @@ export function planFor(input: PlanInput): Plan {
     return {
       steps: [],
       skipped,
-      blocked:
-        "Límite mensual alcanzado: lo automático está en pausa hasta el mes que viene o hasta que el Owner lo suba.",
+      blocked: input.budget.readFailed
+        ? BUDGET_UNREADABLE
+        : "Límite mensual alcanzado: lo automático está en pausa hasta el mes que viene o hasta que el Owner lo suba.",
     };
   const usable = cap.options.filter((o) => {
     if (!input.connected.includes(o.service)) {
@@ -191,12 +195,23 @@ export function planFor(input: PlanInput): Plan {
   };
 }
 
-/** Budget state: warn at 80 %, pause automatic work at 100 %; manual requests are never paused (planFor enforces it). */
+/**
+ * Budget state: warn at 80 %, pause automatic work at 100 %; manual requests are never paused (planFor enforces it).
+ * An empty limit (null) means no limit; a limit of 0 pauses everything automatic.
+ */
 export function budgetState(spent: number, limit: number | null) {
-  if (!limit || limit <= 0) return { remaining: Infinity, warn: false, paused: false, pct: 0 };
+  if (limit === null) return { remaining: Infinity, warn: false, paused: false, pct: 0 };
+  if (limit <= 0) return { remaining: 0, warn: true, paused: true, pct: 1 };
   const pct = spent / limit;
   return { remaining: Math.max(0, limit - spent), warn: pct >= 0.8, paused: pct >= 1, pct };
 }
+
+/**
+ * Whether what a person asks for is stopped (onboarding reading, strategic review): only by a limit above 0
+ * already reached. A limit of 0 or an unreadable spend pauses automatic work only (D10).
+ */
+export const limitReached = (spent: number, limit: number | null) =>
+  limit !== null && limit > 0 && spent >= limit;
 
 export function sourcesLine(used: { service: Service; cost: number | null }[]) {
   if (!used.length) return "";

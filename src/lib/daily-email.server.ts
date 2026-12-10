@@ -4,6 +4,7 @@
 // The words come from src/lib/briefing.ts, so Inicio and the email say the same.
 import type { Db } from "@/lib/org-data";
 import { autoWork, todayItems } from "@/lib/briefing";
+import { fetchAll } from "@/lib/fetch-all";
 import { digest } from "@/lib/proactive";
 import { formatMoney } from "@/lib/money";
 import {
@@ -55,12 +56,15 @@ export async function buildDailyContent(
     db.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
     db.from("org_members").select("role").eq("org_id", orgId).eq("user_id", userId),
     db.from("deal_stages").select("key,kind").eq("org_id", orgId),
-    db
-      .from("integration_usage")
-      .select("trigger,need,cost,created_at")
-      .eq("org_id", orgId)
-      .gte("created_at", since)
-      .limit(1000),
+    fetchAll((a, b) =>
+      db
+        .from("integration_usage")
+        .select("trigger,need,cost,cost_kind,currency,created_at")
+        .eq("org_id", orgId)
+        .gte("created_at", since)
+        .order("id")
+        .range(a, b),
+    ),
     db.from("leads").select("enriched_at").eq("org_id", orgId).gte("enriched_at", since).limit(500),
     db
       .from("memories")
@@ -138,14 +142,15 @@ export async function buildDailyContent(
       .limit(200),
   ]);
   const currency = org.data?.currency ?? "EUR";
-  const money = (n: number) =>
+  // Spend keeps the currency it was charged in; everything else is the company's.
+  const money = (n: number, cur = currency) =>
     n < 1
       ? new Intl.NumberFormat("es-ES", {
           style: "currency",
-          currency,
+          currency: cur,
           minimumFractionDigits: 2,
         }).format(n)
-      : formatMoney(n, currency, true);
+      : formatMoney(n, cur, true);
   const leader = (member.data ?? []).some((m) => m.role === "owner" || m.role === "sales_leader");
   const closedKeys = new Set(
     (stages.data ?? []).filter((s) => s.kind !== "open").map((s) => s.key),
@@ -156,7 +161,7 @@ export async function buildDailyContent(
   const auto = autoWork(
     {
       since,
-      usage: usage.data ?? [],
+      usage: usage.rows,
       leads: leads.data ?? [],
       memories: memories.data ?? [],
       signals: signals.data ?? [],

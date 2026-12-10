@@ -211,6 +211,12 @@ function agentErrorMessage(kind: AiProvider, status: number, body: string) {
   return "El agente no pudo responder. Inténtalo de nuevo.";
 }
 
+/** The caller's cancellation plus a deadline for the whole turn: no model call is left waiting (G-002). */
+function agentSignal(signal?: AbortSignal) {
+  const deadline = AbortSignal.timeout(180_000);
+  return signal ? AbortSignal.any([signal, deadline]) : deadline;
+}
+
 /** One agent attempt on one provider. Throws the provider's own error (statusCode/responseBody) on failure. */
 async function runWith(
   kind: AiProvider,
@@ -337,7 +343,7 @@ async function runWith(
       messages,
       tools,
       stopWhen: stepCountIs(12),
-      abortSignal: opts.signal,
+      abortSignal: agentSignal(opts.signal),
       maxRetries: kind === "lovable" ? 2 : 0,
       onError: ({ error }) => {
         streamError ??= error;

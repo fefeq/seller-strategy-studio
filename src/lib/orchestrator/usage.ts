@@ -42,17 +42,16 @@ export async function logUsage(
     operation_id: u.operationId ?? null,
     receipt_ref: u.receiptRef ?? null,
   }));
-  const withOp = rows.filter((r) => r.operation_id);
   const plain = rows.filter((r) => !r.operation_id);
-  if (plain.length) {
-    const { error } = await c.db.from("integration_usage").insert(plain);
-    if (error) console.error("integration_usage insert failed", safeErrorLog(error));
-  }
-  if (withOp.length) {
-    // Same operation logged again (retry, wrapper) = no second row.
-    const { error } = await c.db
-      .from("integration_usage")
-      .upsert(withOp, { onConflict: "org_id,operation_id", ignoreDuplicates: true });
-    if (error) console.error("integration_usage upsert failed", safeErrorLog(error));
+  // The unique index on operation_id is partial, so ON CONFLICT cannot target it: those rows go one by one
+  // and a duplicate (retry, wrapper) means the operation is already logged.
+  const batches = [
+    ...(plain.length ? [plain] : []),
+    ...rows.filter((r) => r.operation_id).map((r) => [r]),
+  ];
+  for (const batch of batches) {
+    const { error } = await c.db.from("integration_usage").insert(batch);
+    if (error && error.code !== "23505")
+      console.error("integration_usage insert failed", safeErrorLog(error));
   }
 }

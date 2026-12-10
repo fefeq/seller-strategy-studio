@@ -31,6 +31,6 @@ describe("C1 month usage", () => {
       apollo,
       now,
     );
-    expect(u).toEqual({ uses: 2, byCurrency: { USD: 0.5 }, unknown: 1 });
+    expect(u).toEqual({ uses: 2, byCurrency: { USD: 0.5 }, estimates: {}, unknown: 1 });
   });
 });

@@ -19,7 +19,12 @@ export type ConnectionRow = {
   by: string | null;
   at: string | null;
   lastError: string | null;
-  usage: { uses: number; byCurrency: Record<string, number>; unknown: number };
+  usage: {
+    uses: number;
+    byCurrency: Record<string, number>;
+    estimates: Record<string, number>;
+    unknown: number;
+  };
 };
 
 export const connectionsStatus = createServerFn({ method: "GET" })
@@ -30,15 +35,14 @@ export const connectionsStatus = createServerFn({ method: "GET" })
     const now = new Date();
     const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
     const [usage, stripe, posthog, mailbox] = await Promise.all([
-      fetchAll<{ service: string; cost: number | null; currency: string; created_at: string }>(
-        (a, b) =>
-          db
-            .from("integration_usage")
-            .select("service,cost,currency,created_at")
-            .eq("org_id", c.orgId)
-            .gte("created_at", since)
-            .order("id")
-            .range(a, b),
+      fetchAll((a, b) =>
+        db
+          .from("integration_usage")
+          .select("service,cost,cost_kind,currency,created_at")
+          .eq("org_id", c.orgId)
+          .gte("created_at", since)
+          .order("id")
+          .range(a, b),
       ),
       db
         .from("stripe_connections")

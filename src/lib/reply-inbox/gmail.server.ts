@@ -1,5 +1,6 @@
 // NK-0174 SDD 1 R-3: the only module that talks to Gmail. Read-only, closed operation list.
 // Uses the builder's Gmail connection (Fede's mailbox) through the connector gateway; no tokens stored.
+import { timedFetch } from "@/lib/timed-fetch";
 import { chunkIds, type GmailOperation } from "./rules";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
@@ -10,12 +11,17 @@ export function gmailConfigured(): boolean {
 
 async function call<T>(op: GmailOperation, path: string): Promise<T> {
   if (!gmailConfigured()) throw new Error("Gmail no está conectado en este proyecto.");
-  const res = await fetch(`${GATEWAY}${path}`, {
-    headers: {
-      Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`,
-      "X-Connection-Api-Key": process.env["GOOGLE_MAIL_API_KEY"]!,
+  const res = await timedFetch(
+    "Gmail",
+    `${GATEWAY}${path}`,
+    {
+      headers: {
+        Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`,
+        "X-Connection-Api-Key": process.env["GOOGLE_MAIL_API_KEY"]!,
+      },
     },
-  });
+    30_000,
+  );
   if (!res.ok) {
     console.error(`gmail ${op} failed [${res.status}]`);
     throw new Error(`Gmail no respondió (${res.status}). Prueba de nuevo en unos minutos.`);

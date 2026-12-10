@@ -1,6 +1,7 @@
 // «Nokko lee» (onboarding_read background job): reads the founder's sources, writes each finding with its source to
 // the onboarding session as it goes (the screen shows it as a live ticker), proposes the strategy and, in «A fondo»,
 // adds market and competitors and a short C-Levels opinion per block. Respects the monthly budget.
+import { limitReached } from "@/lib/orchestrator/planner";
 import type { ToolCtx } from "@/lib/agent/tool-kit";
 import type { Json } from "@/integrations/supabase/types";
 import { BLOCKS, proposalFindings, type Depth, type Finding, type Opinion } from "@/lib/onboarding";
@@ -55,8 +56,9 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
   const text = String(input.text ?? "").slice(0, 40_000);
   const files = (input.files ?? []).slice(0, MAX_FILES);
 
+  // A person asked for this reading: only a limit above 0 already reached stops it (D10).
   const b = await monthBudget(c);
-  if (b.paused)
+  if (limitReached(b.counted, b.limit))
     throw new Error(
       "Has llegado al límite mensual de gasto en fuentes. Súbelo en Conexiones o espera al mes que viene.",
     );

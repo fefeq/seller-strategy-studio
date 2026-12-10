@@ -60,7 +60,12 @@ export function ConnectionsStatusPanel() {
             test ?? (row?.lastError ? { ok: false, at: "" } : null),
           );
           const u = row?.usage;
-          const spent = u ? Object.entries(u.byCurrency).map(([c, n]) => money(n, c)) : [];
+          const spent = u
+            ? [
+                ...Object.entries(u.byCurrency).map(([c, n]) => money(n, c)),
+                ...Object.entries(u.estimates).map(([c, n]) => `aprox. ${money(n, c)}`),
+              ]
+            : [];
           return (
             <li
               key={s.id}

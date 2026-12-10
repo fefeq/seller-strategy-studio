@@ -21,6 +21,7 @@ export async function readStepSource(
     budget: {
       remaining: budget.remaining,
       paused: budget.paused,
+      readFailed: budget.readFailed,
       automatic: trigger === "automatic",
     },
   });

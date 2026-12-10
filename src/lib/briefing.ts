@@ -1,6 +1,8 @@
 // Inicio briefing (pure, tested): what Nokko did on its own since yesterday and what comes today.
 // «Necesita tu decisión» reuses the suggestions digest; this module only counts and words the other two blocks.
 
+import { spendTotals, type CostKind } from "@/lib/spend";
+
 export type BriefLink =
   | "/leads"
   | "/accounts"
@@ -18,6 +20,9 @@ export type AutoWorkInput = {
     trigger: string;
     need: string | null;
     cost: number | string | null;
+    /** Without kind and currency a row adds no amount: it cannot be told real from approximate (G-005). */
+    cost_kind?: string;
+    currency?: string;
     created_at: string;
   }[];
   leads: { enriched_at: string | null }[];
@@ -30,10 +35,33 @@ export type AutoWorkInput = {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** «Lo que hice solo desde ayer», most valuable first; empty array when nothing happened. */
-export function autoWork(i: AutoWorkInput, money: (n: number) => string): BriefItem[] {
+export function autoWork(
+  i: AutoWorkInput,
+  money: (n: number, currency: string) => string,
+): BriefItem[] {
   const after = (iso: string | null | undefined) => !!iso && iso >= i.since;
   const auto = i.usage.filter((u) => u.trigger === "automatic" && after(u.created_at));
-  const spent = auto.reduce((s, u) => s + Number(u.cost || 0), 0);
+  const { totals, estimates } = spendTotals(
+    auto.flatMap((u) =>
+      u.cost_kind && u.currency
+        ? [
+            {
+              cost: u.cost === null ? null : Number(u.cost),
+              cost_kind: u.cost_kind as CostKind,
+              currency: u.currency,
+            },
+          ]
+        : [],
+    ),
+  );
+  const amounts = (by: Record<string, number>) =>
+    Object.entries(by)
+      .filter(([, n]) => n > 0)
+      .map(([currency, n]) => money(n, currency))
+      .join(" + ");
+  const real = amounts(totals);
+  const approx = amounts(estimates);
+  const spent = [real, approx && `aprox. ${approx}`].filter(Boolean).join(" · ");
   const leads = i.leads.filter((l) => after(l.enriched_at)).length;
   const completed = auto.filter((u) => u.need === "enrich_account").length;
   const learned = i.memories.filter((m) => m.learned && after(m.created_at)).length;
@@ -62,11 +90,11 @@ export function autoWork(i: AutoWorkInput, money: (n: number) => string): BriefI
     });
   if (completed)
     out.push({
-      text: `Completé los datos de ${plural(completed, "cuenta", "cuentas")}${spent > 0 ? ` (gasto automático: ${money(spent)})` : ""}.`,
+      text: `Completé los datos de ${plural(completed, "cuenta", "cuentas")}${spent ? ` (gasto automático: ${spent})` : ""}.`,
       link: "/accounts",
     });
-  else if (spent > 0)
-    out.push({ text: `Gasto automático en servicios: ${money(spent)}.`, link: "/integrations" });
+  else if (spent)
+    out.push({ text: `Gasto automático en servicios: ${spent}.`, link: "/integrations" });
   if (prepped)
     out.push({
       text: `Preparé ${plural(prepped, "reunión", "reuniones")} de las próximas horas.`,

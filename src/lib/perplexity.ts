@@ -1,5 +1,6 @@
 // Perplexity Search API through the Lovable connector gateway. This connection is managed by Lovable,
 // which allows only POST /search (no chat, deep research or SEC modes). Server-only usage.
+import { timedFetch } from "@/lib/timed-fetch";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/perplexity";
 
@@ -27,19 +28,24 @@ export async function perplexitySearch(
     .filter(Boolean)
     .slice(0, 5);
   if (!query.length) return [];
-  const res = await fetch(`${GATEWAY_URL}/search`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${lovable}`,
-      "X-Connection-Api-Key": key,
-      "Content-Type": "application/json",
+  const res = await timedFetch(
+    "Perplexity",
+    `${GATEWAY_URL}/search`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${lovable}`,
+        "X-Connection-Api-Key": key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        query: query.length === 1 ? query[0] : query,
+        max_results: opts.maxResults ?? 5,
+        ...(opts.recency ? { search_recency_filter: opts.recency } : {}),
+      }),
     },
-    body: JSON.stringify({
-      query: query.length === 1 ? query[0] : query,
-      max_results: opts.maxResults ?? 5,
-      ...(opts.recency ? { search_recency_filter: opts.recency } : {}),
-    }),
-  });
+    30_000,
+  );
   if (!res.ok) {
     const raw = await res.text();
     console.error(`Perplexity search [${res.status}] body ${raw.length} chars`);

@@ -9,6 +9,7 @@ import {
   normalizeJevAnswers,
 } from "@/lib/gemini";
 import { askOwn, ProviderError, withFallback } from "@/lib/ai-gateway";
+import { timedFetch } from "@/lib/timed-fetch";
 
 export class JevError extends Error {
   constructor(
@@ -42,15 +43,20 @@ async function askLovableJev(request: {
 }): Promise<unknown> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new JevError("La IA no está configurada en este proyecto.", 401);
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/systemone", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      "X-Lovable-AIG-SDK": "fetch",
+  const res = await timedFetch(
+    "La IA",
+    "https://ai.gateway.lovable.dev/v1/systemone",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        "X-Lovable-AIG-SDK": "fetch",
+      },
+      body: JSON.stringify(request),
     },
-    body: JSON.stringify(request),
-  });
+    60_000,
+  );
   if (res.ok) return res.json();
   const body = await res.text().catch(() => "");
   console.error(`Jev request failed [${res.status}] (body ${body.length} chars)`);

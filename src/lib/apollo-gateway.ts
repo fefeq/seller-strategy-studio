@@ -15,6 +15,7 @@ import {
   MAX_REVEAL,
   apolloErrorText,
   companyParams,
+  isApolloTimeout,
   matchDetails,
   matchToContact,
   normalizeDraft,
@@ -33,7 +34,9 @@ import {
 import { cleanDomain } from "@/lib/leads";
 import { requireKey } from "@/lib/fit-key";
 import { revealCost } from "@/lib/orchestrator/search";
-import { logUsage } from "@/lib/orchestrator/usage";
+import { logUsage, type Trigger } from "@/lib/orchestrator/usage";
+import type { Need } from "@/lib/orchestrator/planner";
+import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { normalizeVerificationEmail } from "@/lib/email-verification";
 import {
   buildVerificationRow,
@@ -98,6 +101,19 @@ async function apollo(
   }
 }
 
+/** An expired call may have been charged: it is logged as «sin dato» before the error goes up (D2). */
+async function logTimeout<T>(c: ToolCtx, need: Need, trigger: Trigger, call: Promise<T>) {
+  try {
+    return await call;
+  } catch (e) {
+    if (isApolloTimeout(e))
+      await logUsage(c, need, [{ service: "apollo", cost: null }], trigger).catch((x) =>
+        console.error("integration_usage insert failed", safeErrorLog(x)),
+      );
+    throw e;
+  }
+}
+
 /** Webhook URL (with its secret) Apollo posts phones to. `base` comes from the request host when there is one. */
 function webhookUrl(base?: string) {
   const secret = process.env["APOLLO_WEBHOOK_SECRET"];
@@ -122,11 +138,15 @@ async function bulkMatch(
   return ((r.matches ?? []) as (ApolloMatch | null)[]).map(matchToContact);
 }
 
-/** Marks a phone as requested for this company (the webhook fills it in a few minutes). */
-async function requestPhone(c: ToolCtx, p: RevealedContact, stakeholderId: string | null) {
+/**
+ * Marks the phones as requested for this company (the webhook fills them in a few minutes). One batch: either
+ * every paid mobile is left «pending» or the failure is raised; none is left behind half way.
+ */
+async function requestPhones(c: ToolCtx, people: RevealedContact[], stakeholderId: string | null) {
+  const requested_at = new Date().toISOString();
   ok(
     await c.db.from("phone_reveals").upsert(
-      {
+      people.map((p) => ({
         org_id: c.orgId,
         apollo_person_id: p.apolloId,
         stakeholder_id: stakeholderId,
@@ -134,11 +154,33 @@ async function requestPhone(c: ToolCtx, p: RevealedContact, stakeholderId: strin
         status: "pending",
         phones: [],
         requested_by: c.userId,
-        requested_at: new Date().toISOString(),
+        requested_at,
         received_at: null,
-      },
+      })),
       { onConflict: "org_id,apollo_person_id" },
     ),
+  );
+}
+
+/** Mobiles this company already asked Apollo for. A failed read stops here: nothing is paid blind. */
+async function askedPhones(c: ToolCtx, apolloIds: string[]) {
+  const rows = ok(
+    await c.db
+      .from("phone_reveals")
+      .select("apollo_person_id,name,status,phones,stakeholder_id")
+      .eq("org_id", c.orgId)
+      .in("apollo_person_id", apolloIds),
+  );
+  return (rows ?? []).filter((r) => r.status === "pending" || r.status === "delivered");
+}
+
+async function linkPhone(c: ToolCtx, apolloPersonId: string, stakeholderId: string) {
+  ok(
+    await c.db
+      .from("phone_reveals")
+      .update({ stakeholder_id: stakeholderId })
+      .eq("org_id", c.orgId)
+      .eq("apollo_person_id", apolloPersonId),
   );
 }
 
@@ -151,6 +193,7 @@ export async function findPeople(
     company?: { name: string; domain: string };
     query?: ApolloPeopleQuery;
     page?: number;
+    trigger?: Trigger;
   },
 ): Promise<PeoplePage> {
   const acc =
@@ -164,9 +207,11 @@ export async function findPeople(
     ));
   requireKey("cuenta", acc, "find_stakeholders");
   const page = a.page ?? 1;
-  const r = await apollo(
-    "/api/v1/mixed_people/api_search",
-    peopleParams(acc.domain, a.query ?? {}, page),
+  const r = await logTimeout(
+    c,
+    "find_stakeholders",
+    a.trigger ?? "manual",
+    apollo("/api/v1/mixed_people/api_search", peopleParams(acc.domain, a.query ?? {}, page)),
   );
   const rows = ((r.people ?? []) as ApolloSearchPerson[])
     .map(searchPersonPreview)
@@ -195,28 +240,48 @@ export async function revealToAccount(
     "id,domain",
   );
   const ids = [...new Set(a.apolloIds)].slice(0, MAX_REVEAL);
+  // A mobile already asked (or delivered) is never paid again, also when a previous attempt failed half way.
+  const asked = a.phone ? await askedPhones(c, ids) : [];
+  const toPay = ids.filter((id) => !asked.some((r) => r.apollo_person_id === id));
   const matches = (
-    await bulkMatch(
-      ids.map((id) => ({ id })),
-      !!a.phone,
-      a.webhookBase,
-    )
+    toPay.length
+      ? await logTimeout(
+          c,
+          a.phone ? "find_phone" : "find_email",
+          "manual",
+          bulkMatch(
+            toPay.map((id) => ({ id })),
+            !!a.phone,
+            a.webhookBase,
+          ),
+        )
+      : []
   ).filter((m): m is RevealedContact => !!m);
+  if (matches.length) {
+    // Right after the paid call, before any write that could fail. Every caller (screens, agent, MCP,
+    // orchestrator) logs its spend here.
+    await logUsage(
+      c,
+      a.phone ? "find_phone" : "find_email",
+      [{ service: "apollo", cost: revealCost(matches.length, !!a.phone) }],
+      "manual",
+    );
+    if (a.phone) await requestPhones(c, matches, null);
+  }
   const { data: existing } = await c.db
     .from("stakeholders")
     .select("id,name,linkedin_url,email,title")
     .eq("org_id", c.orgId)
     .eq("account_id", acc.id);
   const has = existingStakeholder(existing ?? []);
-  const out: RevealResult[] = [];
-  for (const m of matches) {
+
+  async function addToMap(m: RevealedContact) {
     const found = has({
       name: m.name,
       title: m.title,
       linkedin_url: m.linkedin_url,
       location: m.location,
     });
-    let stakeholderId = found;
     if (found) {
       const cur = (existing ?? []).find((s) => s.id === found)!;
       const patch = {
@@ -226,55 +291,74 @@ export async function revealToAccount(
       };
       if (Object.keys(patch).length)
         ok(await c.db.from("stakeholders").update(patch).eq("org_id", c.orgId).eq("id", found));
-    } else {
-      const row = ok(
+      return { stakeholderId: found, created: false };
+    }
+    const row = ok(
+      await c.db
+        .from("stakeholders")
+        .insert({
+          org_id: c.orgId,
+          account_id: acc.id,
+          name: m.name,
+          title: m.title,
+          email: m.email,
+          linkedin_url: m.linkedin_url,
+        })
+        .select("id")
+        .single(),
+    );
+    if (!row?.id) throw new Error("No se ha podido añadir a la persona al mapa.");
+    return { stakeholderId: row.id as string, created: true };
+  }
+
+  const out: RevealResult[] = [];
+  for (const m of matches) {
+    const added = await addToMap(m);
+    if (a.phone) await linkPhone(c, m.apolloId, added.stakeholderId);
+    out.push({ contact: m, ...added, phone: a.phone ? "requested" : "no" });
+  }
+  // Already asked: added with what was kept (the name), without calling Apollo.
+  for (const r of asked) {
+    if (!r.name) continue;
+    const contact: RevealedContact = {
+      apolloId: r.apollo_person_id,
+      name: r.name,
+      title: null,
+      email: null,
+      emailStatus: null,
+      linkedin_url: null,
+      location: null,
+    };
+    const added = await addToMap(contact);
+    if (!r.stakeholder_id) await linkPhone(c, r.apollo_person_id, added.stakeholderId);
+    const number =
+      r.status === "delivered"
+        ? (((r.phones as { number: string }[] | null) ?? [])[0]?.number ?? null)
+        : null;
+    if (number && added.created)
+      ok(
         await c.db
           .from("stakeholders")
-          .insert({
-            org_id: c.orgId,
-            account_id: acc.id,
-            name: m.name,
-            title: m.title,
-            email: m.email,
-            linkedin_url: m.linkedin_url,
-          })
-          .select("id")
-          .single(),
+          .update({ phone: number })
+          .eq("org_id", c.orgId)
+          .eq("id", added.stakeholderId),
       );
-      if (!row?.id) throw new Error("No se ha podido añadir a la persona al mapa.");
-      stakeholderId = row.id;
-    }
-    if (a.phone) await requestPhone(c, m, stakeholderId!);
-    out.push({
-      contact: m,
-      stakeholderId: stakeholderId!,
-      created: !found,
-      phone: a.phone ? "requested" : "no",
-    });
+    out.push({ contact, ...added, phone: number ? "cached" : "pending" });
   }
-  if (out.length) {
-    // Every caller (screens, agent, MCP, orchestrator) logs the spend and stores the email status here.
-    await logUsage(
-      c,
-      a.phone ? "find_phone" : "find_email",
-      [{ service: "apollo", cost: revealCost(out.length, !!a.phone) }],
-      "manual",
-    );
-    const now = new Date();
-    await recordApolloVerifications(
-      out
-        .map((r) =>
-          buildVerificationRow({
-            orgId: c.orgId,
-            email: r.contact.email,
-            providerStatus: r.contact.emailStatus,
-            requestedBy: c.userId,
-            now,
-          }),
-        )
-        .filter((r): r is VerificationRow => !!r),
-    );
-  }
+  const now = new Date();
+  await recordApolloVerifications(
+    matches
+      .map((m) =>
+        buildVerificationRow({
+          orgId: c.orgId,
+          email: m.email,
+          providerStatus: m.emailStatus,
+          requestedBy: c.userId,
+          now,
+        }),
+      )
+      .filter((r): r is VerificationRow => !!r),
+  );
   return out;
 }
 
@@ -352,17 +436,22 @@ export async function revealStakeholder(
         proposedEmail: null,
       };
   }
-  const [m] = await bulkMatch(
-    [
-      matchDetails({
-        name: s.name,
-        email: s.email,
-        linkedin_url: s.linkedin_url,
-        domain: cleanDomain(acc.domain),
-      }),
-    ],
-    !!a.phone,
-    a.webhookBase,
+  const [m] = await logTimeout(
+    c,
+    a.phone ? "find_phone" : "find_email",
+    "manual",
+    bulkMatch(
+      [
+        matchDetails({
+          name: s.name,
+          email: s.email,
+          linkedin_url: s.linkedin_url,
+          domain: cleanDomain(acc.domain),
+        }),
+      ],
+      !!a.phone,
+      a.webhookBase,
+    ),
   );
   if (!m)
     return { found: false, contact: null, phone: "no", phoneNumber: null, proposedEmail: null };
@@ -373,6 +462,14 @@ export async function revealStakeholder(
     normalizeVerificationEmail(m.email) !== normalizeVerificationEmail(s.email)
       ? m.email
       : null;
+  // Spend first, then the pending mobile, then the contact: a failed write never loses or repeats the charge.
+  await logUsage(
+    c,
+    a.phone ? "find_phone" : "find_email",
+    [{ service: "apollo", cost: revealCost(1, !!a.phone) }],
+    "manual",
+  );
+  if (a.phone) await requestPhones(c, [m], s.id);
   const patch = {
     ...(m.email && !s.email ? { email: m.email } : {}),
     ...(m.linkedin_url && !s.linkedin_url ? { linkedin_url: m.linkedin_url } : {}),
@@ -380,13 +477,6 @@ export async function revealStakeholder(
   };
   if (Object.keys(patch).length)
     ok(await c.db.from("stakeholders").update(patch).eq("org_id", c.orgId).eq("id", s.id));
-  if (a.phone) await requestPhone(c, m, s.id);
-  await logUsage(
-    c,
-    a.phone ? "find_phone" : "find_email",
-    [{ service: "apollo", cost: revealCost(1, !!a.phone) }],
-    "manual",
-  );
   const verification = buildVerificationRow({
     orgId: c.orgId,
     email: m.email,
@@ -407,10 +497,15 @@ export async function revealStakeholder(
 export type CompanyHit = AccountDraft & { existingId: string | null };
 export async function findCompanies(
   c: ToolCtx,
-  a: { query: ApolloCompanyQuery; page?: number },
+  a: { query: ApolloCompanyQuery; page?: number; trigger?: Trigger },
 ): Promise<{ page: number; hasMore: boolean; rows: CompanyHit[] }> {
   const page = a.page ?? 1;
-  const r = await apollo("/api/v1/mixed_companies/search", companyParams(a.query, page));
+  const r = await logTimeout(
+    c,
+    "icp_companies",
+    a.trigger ?? "manual",
+    apollo("/api/v1/mixed_companies/search", companyParams(a.query, page)),
+  );
   const orgs = [
     ...((r.organizations ?? []) as ApolloOrg[]),
     ...((r.accounts ?? []) as ApolloOrg[]),
@@ -438,7 +533,11 @@ export type ApolloEnrichment = {
   company: AccountDraft | null;
   changes: EnrichChange[];
 };
-export async function enrichAccount(c: ToolCtx, accountId: string): Promise<ApolloEnrichment> {
+export async function enrichAccount(
+  c: ToolCtx,
+  accountId: string,
+  trigger: Trigger = "manual",
+): Promise<ApolloEnrichment> {
   const acc = await mustFind<{
     id: string;
     name: string;
@@ -450,7 +549,12 @@ export async function enrichAccount(c: ToolCtx, accountId: string): Promise<Apol
   }>(c, "accounts", accountId, "esa cuenta", "id,name,domain,industry,size,country,notes");
   requireKey("cuenta", acc, "enrich_account");
   const domain = cleanDomain(acc.domain)!;
-  const r = await apollo("/api/v1/organizations/bulk_enrich", [["domains[]", domain]]);
+  const r = await logTimeout(
+    c,
+    "enrich_account",
+    trigger,
+    apollo("/api/v1/organizations/bulk_enrich", [["domains[]", domain]]),
+  );
   const org = ((r.organizations ?? []) as (ApolloOrg | null)[])[0];
   if (!org) return { found: false, company: null, changes: [] };
   const company = normalizeDraft(orgToAccount(org));

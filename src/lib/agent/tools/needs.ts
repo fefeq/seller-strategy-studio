@@ -123,8 +123,16 @@ export const NEED_TOOLS: AgentTool[] = [
     input: z.object({}),
     run: async (c) => {
       const b = await monthBudget(c);
+      if (b.readFailed)
+        throw new Error(
+          "No se ha podido leer el gasto del mes. Vuelve a intentarlo en un momento.",
+        );
       return {
         gastado_eur: Math.round(b.spent * 100) / 100,
+        // Fixed estimates, apart from the real spend; the EUR ones do count for the limit.
+        aproximado_eur: Math.round((b.estimates.EUR ?? 0) * 100) / 100,
+        para_el_tope_eur: Math.round(b.counted * 100) / 100,
+        presupuesto_incompleto: !b.complete,
         limite_eur: b.limit,
         aviso_80: b.warn,
         automatico_en_pausa: b.paused,

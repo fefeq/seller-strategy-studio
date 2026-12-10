@@ -1,6 +1,8 @@
 // Parallel through the Lovable connector gateway (managed connection: LOVABLE_API_KEY + PARALLEL_API_KEY, read
 // inside each call). Search, Task runs (create + non-blocking poll) and Responses. Server-only usage.
 import { parallelErrorText, searchAsNews } from "@/lib/parallel";
+import { timedFetch } from "@/lib/timed-fetch";
+import { safeErrorLog } from "@/lib/agent/safe-error-log";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/parallel";
 
@@ -11,15 +13,20 @@ async function call(
   const lovable = process.env["LOVABLE_API_KEY"];
   const key = process.env["PARALLEL_API_KEY"];
   if (!lovable || !key) throw new Error("Parallel no está conectado a Nokko.");
-  const res = await fetch(`${GATEWAY}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${lovable}`,
-      "X-Connection-Api-Key": key,
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
+  const res = await timedFetch(
+    "Parallel",
+    `${GATEWAY}${path}`,
+    {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${lovable}`,
+        "X-Connection-Api-Key": key,
+        "Content-Type": "application/json",
+        ...(init.headers ?? {}),
+      },
     },
-  });
+    120_000,
+  );
   if (!res.ok && !(init.okStatus ?? []).includes(res.status)) {
     const body = await res.text().catch(() => "");
     console.error(`Parallel ${path.split("?")[0]} [${res.status}] body ${body.length} chars`);
@@ -75,11 +82,16 @@ export async function createTaskRun(
   return data.run_id;
 }
 
-/** Returns at once: running (408), done with its output, or failed. */
+/**
+ * Returns at once: running (408), done with its output, or failed. A run Parallel does not know is failed; any
+ * other error leaves it running (the paid result may still arrive) and is reported, never swallowed (G-007).
+ */
 export async function pollTaskRun(
   runId: string,
 ): Promise<
-  { status: "running" } | { status: "done"; output: unknown } | { status: "failed"; error: string }
+  | { status: "running"; error?: string }
+  | { status: "done"; output: unknown }
+  | { status: "failed"; error: string }
 > {
   try {
     const res = await call(`/v1/tasks/runs/${encodeURIComponent(runId)}/result?timeout=1`, {
@@ -98,9 +110,10 @@ export async function pollTaskRun(
       };
     return { status: "done", output: data.output };
   } catch (e) {
-    return /no encuentra/.test((e as Error).message)
-      ? { status: "failed", error: (e as Error).message }
-      : { status: "running" };
+    const error = (e as Error).message;
+    if ((e as { status?: number }).status === 404) return { status: "failed", error };
+    console.error("Parallel poll failed", safeErrorLog(e));
+    return { status: "running", error };
   }
 }
 
