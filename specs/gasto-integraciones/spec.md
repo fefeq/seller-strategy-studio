@@ -68,9 +68,14 @@ Hallazgos: `docs/audits/hallazgos.md` G-001 a G-007, auditados por George.
 - **Sin migración.** El gasto del mes se suma con `fetchAll` paginado (D4).
 - **Consecuencia de D3:** los precios del planner son estimados, así que hoy casi nada suma al tope en EUR. En la
   práctica el tope frena con 0, con un fallo de lectura o con cargos medidos en EUR.
-- **Jobs (D7):** sólo `posthog_sync` y `weekly_report` conservan reintentos; el resto corre una sola vez.
-- **Queda afuera:** el resumen «Lo que hice solo» (Inicio y correo diario) sigue sumando estimados como gasto
-  (`src/lib/briefing.ts`); su lectura está en un archivo de UI que esta rama no podía tocar.
+- **Jobs (D7, D9):** sólo `posthog_sync` y `weekly_report` conservan reintentos; el resto corre una sola vez.
+- **`strategy_reviews.cost`:** ya no se escribe ningún importe. La columna es `NOT NULL DEFAULT 0` y nada la lee;
+  guardar nulo necesita migración.
+- **Queda afuera:**
+  - Inicio («Lo que hice solo», `src/components/briefing.tsx`) no pide `cost_kind` ni `currency`, así que no muestra
+    ningún importe. Para mostrarlo: sumar esas columnas a su consulta, paginarla y formatear en la moneda del cargo.
+  - Una RPC de agregado para `monthBudget` (necesita migración).
+  - Cómo cuentan los estimados para el tope: espera decisión de Marcelo.
 
 ## Fuera de alcance
 
