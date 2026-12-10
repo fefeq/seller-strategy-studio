@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
 import { startBackgroundJob } from "@/lib/background.functions";
 import { readingCost, type Depth } from "@/lib/onboarding";
+import { providerCost } from "@/lib/money";
 import { errorText } from "@/lib/errors";
 import { FieldActions } from "@/components/field-actions";
 import { MAX_SOURCES, MAX_UPLOAD_MB, sourcesLimitText } from "@/lib/onboarding-files-limit";
@@ -321,7 +322,7 @@ export function SourcesStep({
         )}
         <p className="mt-4 text-sm">
           <span className="smallcaps text-ink-mid">Coste aproximado</span>{" "}
-          {cost > 0 ? `${cost.toFixed(2)} en fuentes de pago` : "sin coste en fuentes de pago"}
+          {cost > 0 ? `${providerCost(cost)} en fuentes de pago` : "sin coste en fuentes de pago"}
           {depth === "deep" ? ", más el debate de los C-Levels" : ""}.
         </p>
         <Button className="mt-4 w-full" disabled={empty || busy || uploading} onClick={go}>
