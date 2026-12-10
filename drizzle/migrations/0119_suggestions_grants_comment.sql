@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.suggestions IS 'Suggestion action/strategy columns are written only by the server (service_role); members insert and update only granted columns (migration 0118).';
