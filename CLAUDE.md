@@ -117,7 +117,7 @@ producción. El tope de gasto en EUR (`org_budgets.monthly_limit`) y su comporta
 
 - `AGENTS.md`, `src/lib/AGENTS.md` — arquitectura y convenciones (obligatorio)
 - `docs/estado-actual.md` — estado y pendientes
-- `specs/` — specs vivas · `decisions/` — ADRs [PENDIENTE: vacío]
+- `specs/` — specs vivas · `decisions/` — ADRs (ADR-001: acciones de sugerencias sólo desde el servidor)
 - `docs/audits/hallazgos.md` — registro de hallazgos [PENDIENTE: se crea con la primera auditoría]
 - `docs/ARQUITECTURA.md`, `docs/BASE-DE-DATOS.md`, `docs/INTEGRACIONES-Y-SEGUNDO-PLANO.md`, `docs/PANTALLAS.md`
 - `.lovable/north-star/north-star.md` — visión de producto de Fede

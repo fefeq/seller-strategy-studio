@@ -10,6 +10,10 @@ export const generateWeeklyReport = createServerFn({ method: "POST" })
     const ctx = await userCtx(context.supabase as Db, context.userId);
     if (!ctx.roles.some((r) => r === "owner" || r === "sales_leader"))
       throw new Error("Solo Owner o Sales Leader pueden generar el informe.");
-    const { saveWeeklyReportNow } = await import("@/lib/weekly-report.server");
-    return saveWeeklyReportNow(ctx.db, ctx.orgId);
+    const [{ saveWeeklyReportNow }, { trustedSuggestionsDb }] = await Promise.all([
+      import("@/lib/weekly-report.server"),
+      import("@/lib/suggestions-writer.server"),
+    ]);
+    // ADR-001: the report replaces title and body of the pending one, which a member's session cannot change.
+    return saveWeeklyReportNow(await trustedSuggestionsDb(), ctx.orgId);
   });

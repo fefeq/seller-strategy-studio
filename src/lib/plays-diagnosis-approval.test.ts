@@ -9,6 +9,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { executeTool, type ToolCtx } from "@/lib/agent/tools";
 
 const remember = vi.hoisted(() => vi.fn());
+// ADR-001: save_play_plan writes with the trusted client; here it is the same in-memory database.
+const writer = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@/lib/suggestions-writer.server", () => ({
+  trustedSuggestionsDb: async () => writer.db,
+}));
 vi.mock("@tanstack/react-start", () => {
   const chain: object = new Proxy(() => chain, { get: () => () => chain, apply: () => chain });
   return { createServerFn: () => chain };
@@ -250,6 +255,7 @@ describe("save the plan, then approve one of its suggestions (CA-12 (d), fails f
       user_id: "44444444-4444-4444-8444-444444444444",
     });
     const { db, tables } = readyCompany([foreign]);
+    writer.db = db;
     const owner = ctx(db, ["owner"], OWNER);
     const saved = (await executeTool(owner, "save_play_plan", {
       bottleneck: null,

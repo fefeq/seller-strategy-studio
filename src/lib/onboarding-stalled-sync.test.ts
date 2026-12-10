@@ -189,12 +189,15 @@ describe("syncSuggestions and onboarding_stalled (NK-0009 CA-13)", () => {
   it("the three callers pass onboardingSeen from the snapshot", async () => {
     const { readFileSync } = await import("node:fs");
     for (const f of [
-      "src/lib/agent.functions.ts",
       "src/lib/inngest/tasks.server.ts",
       "src/routes/api/public/jobs/proactive.ts",
     ]) {
       const code = readFileSync(f, "utf8").replace(/\s+/g, "");
       expect(code, f).toMatch(/syncSuggestions\([^;]*onboardingSeen/);
     }
+    // The third caller (refreshSuggestions) goes through maintainSuggestions of tasks.server.ts (O-001, ADR-001).
+    const refresh = readFileSync("src/lib/agent.functions.ts", "utf8").replace(/\s+/g, "");
+    expect(refresh).toContain("awaitmaintainSuggestions(");
+    expect(refresh).not.toContain("syncSuggestions(");
   });
 });
