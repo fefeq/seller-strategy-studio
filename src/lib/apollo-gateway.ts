@@ -158,6 +158,28 @@ async function requestPhone(c: ToolCtx, p: RevealedContact, stakeholderId: strin
   );
 }
 
+/** Mobiles this company already asked Apollo for. A failed read stops here: nothing is paid blind. */
+async function askedPhones(c: ToolCtx, apolloIds: string[]) {
+  const rows = ok(
+    await c.db
+      .from("phone_reveals")
+      .select("apollo_person_id,name,status,phones,stakeholder_id")
+      .eq("org_id", c.orgId)
+      .in("apollo_person_id", apolloIds),
+  );
+  return (rows ?? []).filter((r) => r.status === "pending" || r.status === "delivered");
+}
+
+async function linkPhone(c: ToolCtx, apolloPersonId: string, stakeholderId: string) {
+  ok(
+    await c.db
+      .from("phone_reveals")
+      .update({ stakeholder_id: stakeholderId })
+      .eq("org_id", c.orgId)
+      .eq("apollo_person_id", apolloPersonId),
+  );
+}
+
 export type PeoplePage = { account: string; page: number; hasMore: boolean; rows: PersonPreview[] };
 /** `company` searches a company that is not an account yet (Descubiertos), by its domain. */
 export async function findPeople(
@@ -214,33 +236,48 @@ export async function revealToAccount(
     "id,domain",
   );
   const ids = [...new Set(a.apolloIds)].slice(0, MAX_REVEAL);
+  // A mobile already asked (or delivered) is never paid again, also when a previous attempt failed half way.
+  const asked = a.phone ? await askedPhones(c, ids) : [];
+  const toPay = ids.filter((id) => !asked.some((r) => r.apollo_person_id === id));
   const matches = (
-    await logTimeout(
+    toPay.length
+      ? await logTimeout(
+          c,
+          a.phone ? "find_phone" : "find_email",
+          "manual",
+          bulkMatch(
+            toPay.map((id) => ({ id })),
+            !!a.phone,
+            a.webhookBase,
+          ),
+        )
+      : []
+  ).filter((m): m is RevealedContact => !!m);
+  if (matches.length) {
+    // Right after the paid call, before any write that could fail. Every caller (screens, agent, MCP,
+    // orchestrator) logs its spend here.
+    await logUsage(
       c,
       a.phone ? "find_phone" : "find_email",
+      [{ service: "apollo", cost: revealCost(matches.length, !!a.phone) }],
       "manual",
-      bulkMatch(
-        ids.map((id) => ({ id })),
-        !!a.phone,
-        a.webhookBase,
-      ),
-    )
-  ).filter((m): m is RevealedContact => !!m);
+    );
+    if (a.phone) for (const m of matches) await requestPhone(c, m, null);
+  }
   const { data: existing } = await c.db
     .from("stakeholders")
     .select("id,name,linkedin_url,email,title")
     .eq("org_id", c.orgId)
     .eq("account_id", acc.id);
   const has = existingStakeholder(existing ?? []);
-  const out: RevealResult[] = [];
-  for (const m of matches) {
+
+  async function addToMap(m: RevealedContact) {
     const found = has({
       name: m.name,
       title: m.title,
       linkedin_url: m.linkedin_url,
       location: m.location,
     });
-    let stakeholderId = found;
     if (found) {
       const cur = (existing ?? []).find((s) => s.id === found)!;
       const patch = {
@@ -250,55 +287,74 @@ export async function revealToAccount(
       };
       if (Object.keys(patch).length)
         ok(await c.db.from("stakeholders").update(patch).eq("org_id", c.orgId).eq("id", found));
-    } else {
-      const row = ok(
+      return { stakeholderId: found, created: false };
+    }
+    const row = ok(
+      await c.db
+        .from("stakeholders")
+        .insert({
+          org_id: c.orgId,
+          account_id: acc.id,
+          name: m.name,
+          title: m.title,
+          email: m.email,
+          linkedin_url: m.linkedin_url,
+        })
+        .select("id")
+        .single(),
+    );
+    if (!row?.id) throw new Error("No se ha podido añadir a la persona al mapa.");
+    return { stakeholderId: row.id as string, created: true };
+  }
+
+  const out: RevealResult[] = [];
+  for (const m of matches) {
+    const added = await addToMap(m);
+    if (a.phone) await linkPhone(c, m.apolloId, added.stakeholderId);
+    out.push({ contact: m, ...added, phone: a.phone ? "requested" : "no" });
+  }
+  // Already asked: added with what was kept (the name), without calling Apollo.
+  for (const r of asked) {
+    if (!r.name) continue;
+    const contact: RevealedContact = {
+      apolloId: r.apollo_person_id,
+      name: r.name,
+      title: null,
+      email: null,
+      emailStatus: null,
+      linkedin_url: null,
+      location: null,
+    };
+    const added = await addToMap(contact);
+    if (!r.stakeholder_id) await linkPhone(c, r.apollo_person_id, added.stakeholderId);
+    const number =
+      r.status === "delivered"
+        ? (((r.phones as { number: string }[] | null) ?? [])[0]?.number ?? null)
+        : null;
+    if (number && added.created)
+      ok(
         await c.db
           .from("stakeholders")
-          .insert({
-            org_id: c.orgId,
-            account_id: acc.id,
-            name: m.name,
-            title: m.title,
-            email: m.email,
-            linkedin_url: m.linkedin_url,
-          })
-          .select("id")
-          .single(),
+          .update({ phone: number })
+          .eq("org_id", c.orgId)
+          .eq("id", added.stakeholderId),
       );
-      if (!row?.id) throw new Error("No se ha podido añadir a la persona al mapa.");
-      stakeholderId = row.id;
-    }
-    if (a.phone) await requestPhone(c, m, stakeholderId!);
-    out.push({
-      contact: m,
-      stakeholderId: stakeholderId!,
-      created: !found,
-      phone: a.phone ? "requested" : "no",
-    });
+    out.push({ contact, ...added, phone: number ? "cached" : "pending" });
   }
-  if (out.length) {
-    // Every caller (screens, agent, MCP, orchestrator) logs the spend and stores the email status here.
-    await logUsage(
-      c,
-      a.phone ? "find_phone" : "find_email",
-      [{ service: "apollo", cost: revealCost(out.length, !!a.phone) }],
-      "manual",
-    );
-    const now = new Date();
-    await recordApolloVerifications(
-      out
-        .map((r) =>
-          buildVerificationRow({
-            orgId: c.orgId,
-            email: r.contact.email,
-            providerStatus: r.contact.emailStatus,
-            requestedBy: c.userId,
-            now,
-          }),
-        )
-        .filter((r): r is VerificationRow => !!r),
-    );
-  }
+  const now = new Date();
+  await recordApolloVerifications(
+    matches
+      .map((m) =>
+        buildVerificationRow({
+          orgId: c.orgId,
+          email: m.email,
+          providerStatus: m.emailStatus,
+          requestedBy: c.userId,
+          now,
+        }),
+      )
+      .filter((r): r is VerificationRow => !!r),
+  );
   return out;
 }
 
@@ -402,6 +458,14 @@ export async function revealStakeholder(
     normalizeVerificationEmail(m.email) !== normalizeVerificationEmail(s.email)
       ? m.email
       : null;
+  // Spend first, then the pending mobile, then the contact: a failed write never loses or repeats the charge.
+  await logUsage(
+    c,
+    a.phone ? "find_phone" : "find_email",
+    [{ service: "apollo", cost: revealCost(1, !!a.phone) }],
+    "manual",
+  );
+  if (a.phone) await requestPhone(c, m, s.id);
   const patch = {
     ...(m.email && !s.email ? { email: m.email } : {}),
     ...(m.linkedin_url && !s.linkedin_url ? { linkedin_url: m.linkedin_url } : {}),
@@ -409,13 +473,6 @@ export async function revealStakeholder(
   };
   if (Object.keys(patch).length)
     ok(await c.db.from("stakeholders").update(patch).eq("org_id", c.orgId).eq("id", s.id));
-  if (a.phone) await requestPhone(c, m, s.id);
-  await logUsage(
-    c,
-    a.phone ? "find_phone" : "find_email",
-    [{ service: "apollo", cost: revealCost(1, !!a.phone) }],
-    "manual",
-  );
   const verification = buildVerificationRow({
     orgId: c.orgId,
     email: m.email,

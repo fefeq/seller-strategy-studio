@@ -558,7 +558,9 @@ export async function revealKeyPeople(
   a: { accountId: string; apolloIds: string[]; phone?: boolean; webhookBase?: string },
 ) {
   const r = await revealToAccount(c, a);
-  const cost = revealCost(r.length, !!a.phone);
+  // Mobiles asked before are reused, not charged again.
+  const paid = r.filter((x) => x.phone === "requested" || x.phone === "no").length;
+  const cost = revealCost(paid, !!a.phone);
   return { people: r, sources: sourcesLine([{ service: "apollo", cost }]) };
 }
 
