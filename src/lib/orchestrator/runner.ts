@@ -30,6 +30,7 @@ import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { logUsage, type Trigger, type Used } from "./usage";
 import { fetchAll } from "@/lib/fetch-all";
 import { spendTotals, type CostKind } from "@/lib/spend";
+import { isAiCharge } from "@/lib/ai-budget";
 
 export type { Trigger, Used } from "./usage";
 export { logUsage } from "./usage";
@@ -88,8 +89,10 @@ export async function monthBudget(c: ToolCtx) {
     ]);
     if (limitRead.error) throw new Error(limitRead.error.message);
     if (usage.truncated || receipts.truncated) throw new Error("spend rows truncated");
+    // AI charges have their own cap in USD (ai-budget.ts): they are not part of the integrations month.
+    const integrations = usage.rows.filter((r) => !isAiCharge(r));
     const t = spendTotals([
-      ...usage.rows.map((r) => ({
+      ...integrations.map((r) => ({
         cost: r.cost == null ? null : Number(r.cost),
         currency: r.currency,
         cost_kind: r.cost_kind as CostKind,
@@ -120,7 +123,7 @@ export async function monthBudget(c: ToolCtx) {
       unknown: t.unknown,
       complete,
       readFailed: false,
-      rows: usage.rows,
+      rows: integrations,
       ...budgetState(counted, limit),
     };
   } catch (e) {
