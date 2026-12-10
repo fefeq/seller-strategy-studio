@@ -14,9 +14,6 @@ import {
 } from "@/lib/strategy-review";
 import type { StrategySuggestion } from "@/lib/strategy-suggestions";
 
-/** Rough cost in EUR of one review, for the budget; replaced by real usage when the gateway reports it. */
-export const REVIEW_COST_EUR: Record<ReviewDepth, number> = { low: 0.05, medium: 0.25 };
-
 export type LastReview = {
   id: string;
   created_at: string;
@@ -28,7 +25,6 @@ export type ReviewResult = {
   status: ReviewStatus;
   suggestions: StrategySuggestion[];
   fingerprint: string | null;
-  cost: number;
   notice: string | null;
   discarded: number;
 };
@@ -49,7 +45,7 @@ export type ReviewDeps = {
 
 export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
   const keep = d.last?.suggestions ?? [];
-  const base = { suggestions: keep, fingerprint: null, cost: 0, discarded: 0 };
+  const base = { suggestions: keep, fingerprint: null, discarded: 0 };
   if (!d.sources.length)
     return {
       ...base,
@@ -99,7 +95,6 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
       status: "fresh",
       suggestions: parsed.suggestions,
       fingerprint,
-      cost: REVIEW_COST_EUR[d.depth],
       notice: warn,
       discarded: parsed.discarded,
     };

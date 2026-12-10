@@ -123,6 +123,30 @@ describe("executeReview", () => {
     // ADR-001: `strategy` and `action` are written with the trusted client, never the person's.
     expect(sync).toHaveBeenCalledWith(trusted, "o1", out.suggestions, expect.any(Date));
   });
+  it("an answer that cannot be used was still paid: it is logged as «sin dato»", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { db, inserted } = fakeDb({});
+    const out = await executeReview(
+      ctx(db),
+      { mode: "normal", depth: "low" },
+      vi.fn(async () => "no es json"),
+    );
+    expect(out.status).toBe("error");
+    expect(inserted.integration_usage).toEqual([
+      expect.objectContaining({ need: "strategy_review", cost: null, cost_kind: "unknown" }),
+    ]);
+    expect(inserted.strategy_reviews).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+  it("saves no invented cost with the review", async () => {
+    const { db, inserted } = fakeDb({});
+    await executeReview(
+      ctx(db),
+      { mode: "normal", depth: "low" },
+      vi.fn(async () => answer),
+    );
+    expect(inserted.strategy_reviews![0]).not.toHaveProperty("cost");
+  });
   it("a reused or failed review writes nothing (CA-44, CA-46)", async () => {
     const a = fakeDb({});
     const out = await executeReview(
