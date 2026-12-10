@@ -10,7 +10,7 @@ describe("Menú (Ronda 2A)", () => {
     const daily = visibleItems(g("daily"), false);
     expect(daily.map((i) => i.label)).toEqual([
       "Inicio",
-      "Bandeja",
+      "Sugerencias",
       "Cuentas",
       "Leads",
       "Pipeline",
@@ -18,6 +18,11 @@ describe("Menú (Ronda 2A)", () => {
     ]);
     expect(g("daily").collapsible).toBe(false);
     for (const i of daily) expect(NAV_ICONS[i.to], i.to).toBeDefined();
+  });
+  it("calls /inbox «Sugerencias» in the bottom bar and its empty state too (X17, D4)", () => {
+    const shell = readFileSync("src/routes/_authenticated/route.tsx", "utf8");
+    expect(shell).toMatch(/to: "\/inbox", label: "Sugerencias"/);
+    expect(readFileSync("src/routes/_authenticated/inbox.tsx", "utf8")).not.toMatch(/Bandeja/);
   });
   it("groups strategy under a collapsible «Estrategia»", () => {
     expect(g("strategy").collapsible).toBe(true);
