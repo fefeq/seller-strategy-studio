@@ -220,6 +220,8 @@ export function StepForm({
   const segs = useMemo(() => segsQ.data ?? [], [segsQ.data]);
   const [v, setV] = useState<Record<string, Loose>>({});
   const [busy, setBusy] = useState(false);
+  // F-001: after the first «Guardar y seguir», the fields that keep the step open are marked.
+  const [tried, setTried] = useState(false);
 
   useEffect(() => {
     const pos = setup?.data.positioning ?? {};
@@ -328,7 +330,23 @@ export function StepForm({
     return [];
   }
 
+  // The step only counts as done when every segment has its values.
+  const empty = (x: unknown) => x == null || String(x).trim() === "";
+  const lacks = (r: Loose, k: string) =>
+    id === "segments"
+      ? (k === "acv_min" || k === "acv_max") && empty(r.acv_min) && empty(r.acv_max)
+      : id === "benchmarks" && (k === "win_rate_target" || k === "ae_quota") && empty(r[k]);
+  const missing: string[] =
+    id === "segments" || id === "benchmarks"
+      ? (v.rows ?? [])
+          .filter((r: Loose) => SEG_COLS.some(([k]) => lacks(r, k)))
+          .map((r: Loose) => r.name)
+      : [];
+  const mark = (r: Loose, k: string) =>
+    tried && lacks(r, k) ? { "aria-invalid": true, className: "border-destructive" } : {};
+
   async function save() {
+    setTried(true);
     setBusy(true);
     try {
       const r = await apply({ data: { items: items() } });
@@ -413,9 +431,10 @@ export function StepForm({
                     <label key={k} className="text-xs text-muted-foreground">
                       {l}
                       <Input
-                        className="mt-1"
                         type="number"
                         inputMode="decimal"
+                        {...mark(r, k)}
+                        className={`mt-1 ${mark(r, k).className ?? ""}`}
                         value={r[k]}
                         onChange={(e) => setRow(i, k, e.target.value)}
                       />
@@ -448,10 +467,12 @@ export function StepForm({
                 {v.rows?.map((r: Loose, i: number) => (
                   <tr key={r.id}>
                     <td className="py-1 pr-2">{r.name}</td>
-                    {SEG_COLS.map(([k]) => (
+                    {SEG_COLS.map(([k, l]) => (
                       <td key={k} className="pr-2">
                         <Input
                           type="number"
+                          aria-label={`${l} · ${r.name}`}
+                          {...mark(r, k)}
                           value={r[k]}
                           onChange={(e) => setRow(i, k, e.target.value)}
                         />
@@ -471,32 +492,20 @@ export function StepForm({
               </p>
             )}
           </div>
-          {(() => {
-            // The step only counts as done when every segment has its values: say which ones are missing, so a
-            // template segment the company doesn't use isn't a silent blocker.
-            const empty = (x: unknown) => x == null || String(x).trim() === "";
-            const missing = (v.rows ?? [])
-              .filter((r: Loose) =>
-                id === "segments"
-                  ? empty(r.acv_min) && empty(r.acv_max)
-                  : empty(r.win_rate_target) || empty(r.ae_quota),
-              )
-              .map((r: Loose) => r.name);
-            return missing.length ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Para completar este paso,{" "}
-                {id === "segments"
-                  ? "cada segmento necesita un ACV mínimo o máximo"
-                  : "cada segmento necesita win rate y cuota (0 vale si no aplica)"}
-                . Faltan: {missing.join(", ")}. Si alguno no es tuyo, por ejemplo uno de la
-                plantilla, elimínalo en{" "}
-                <Link to="/strategy" className="underline">
-                  Estrategia GTM
-                </Link>
-                .
-              </p>
-            ) : null;
-          })()}
+          {missing.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Para completar este paso,{" "}
+              {id === "segments"
+                ? "cada segmento necesita un ACV mínimo o máximo"
+                : "cada segmento necesita win rate y cuota (0 vale si no aplica)"}
+              . Faltan: {missing.join(", ")}. Si alguno no es tuyo, por ejemplo uno de la plantilla,
+              elimínalo en{" "}
+              <Link to="/strategy" className="underline">
+                Estrategia GTM
+              </Link>
+              .
+            </p>
+          )}
         </>
       )}
       {id === "quota" && (
@@ -569,9 +578,16 @@ export function StepForm({
           </label>
         </div>
       )}
-      <Button onClick={save} disabled={busy}>
-        {busy ? "Guardando…" : "Guardar y seguir"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={save} disabled={busy}>
+          {busy ? "Guardando…" : "Guardar y seguir"}
+        </Button>
+        {tried && missing.length > 0 && (
+          <p role="alert" className="text-sm text-destructive">
+            Faltan los campos marcados de {missing.join(", ")}: sin ellos el paso no se completa.
+          </p>
+        )}
+      </div>
     </div>
   );
 }
