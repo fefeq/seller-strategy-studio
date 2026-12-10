@@ -66,7 +66,8 @@ export async function runClassifyPass(ports: PassPorts, now = new Date()) {
   const rows = await ports.pending(MAX_CLASSIFY_PER_PASS);
   let classified = 0,
     skipped = 0,
-    failed = 0;
+    failed = 0,
+    receiptErrors = 0;
   for (const row of rows.slice(0, MAX_CLASSIFY_PER_PASS)) {
     if (!(await ports.reserve(row.id).catch(() => false))) continue;
     if (row.kind === "auto") {
@@ -98,7 +99,15 @@ export async function runClassifyPass(ports: PassPorts, now = new Date()) {
             company_name: ctx.lead.company,
           }),
         },
-        { ...ports.model, record: (r) => ports.receipt(row, r) },
+        {
+          ...ports.model,
+          // The core never blocks a result on a receipt (G-6), so a failed one is counted here.
+          record: (r) =>
+            ports.receipt(row, r).catch((e) => {
+              receiptErrors++;
+              throw e;
+            }),
+        },
       );
       await ports.save(
         row,
@@ -113,5 +122,5 @@ export async function runClassifyPass(ports: PassPorts, now = new Date()) {
       failed++;
     }
   }
-  return { classified, skipped, failed };
+  return { classified, skipped, failed, ...(receiptErrors ? { receiptErrors } : {}) };
 }

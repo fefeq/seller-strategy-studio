@@ -150,13 +150,13 @@ export async function checkRun(s: Scope | null, researchId: string) {
         .from("research_runs")
         .update({
           status: "failed",
-          error: "La investigación ha tardado más de una hora. Vuelve a lanzarla.",
+          error: `La investigación ha tardado más de una hora. Vuelve a lanzarla.${p.error ? ` Último error: ${p.error}` : ""}`,
           finished_at: now,
         })
         .eq("id", r.id);
       return { status: "failed" };
     }
-    return { status: "running" };
+    return { status: "running", ...(p.error ? { error: p.error } : {}) };
   }
   if (p.status === "failed") {
     await a

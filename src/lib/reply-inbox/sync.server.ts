@@ -9,6 +9,7 @@ import {
   senderQueries,
   type FoundMessage,
 } from "./sync";
+import { fetchAll } from "@/lib/fetch-all";
 
 type Admin = SupabaseClient<Database>;
 export type SyncResult = { orgs: number; found: number; marked: number; paused?: string };
@@ -25,14 +26,25 @@ export async function syncReplies(db: Admin, now = new Date()): Promise<SyncResu
     budget = MAX_MESSAGES_PER_PASS;
   for (const link of links ?? []) {
     if (budget <= 0) break;
-    const { data: leads } = await db
-      .from("leads")
-      .select("id,email")
-      .eq("org_id", link.org_id)
-      .eq("stage", "contacted")
-      .not("email", "is", null)
-      .limit(500);
-    const list = leads ?? [];
+    // Every contacted lead, in pages: one left out would keep receiving follow-ups after answering (G-007).
+    let list: { id: string; email: string | null }[];
+    try {
+      const read = await fetchAll((from, to) =>
+        db
+          .from("leads")
+          .select("id,email")
+          .eq("org_id", link.org_id)
+          .eq("stage", "contacted")
+          .not("email", "is", null)
+          .order("id")
+          .range(from, to),
+      );
+      if (read.truncated) console.error("reply sync: lead list truncated");
+      list = read.rows;
+    } catch {
+      console.error("reply sync: lead read failed");
+      continue;
+    }
     const messages: FoundMessage[] = [];
     try {
       for (const q of senderQueries(list.map((l) => l.email ?? ""))) {
