@@ -30,7 +30,8 @@ mano en producción.
   specs D6 y D7 hasta el diseño.
 - **Sesiones de build en curso** (workers de Orca):
   - `gasto-build`: rama `fix/gasto-integraciones`, de G-001 a G-007, dispatch `ctx_07c32fe994c8`.
-  - `arreglos-build`: rama `fix/arreglos-auditoria`, `specs/arreglos-auditoria`, dispatch `ctx_f2d50c852b4e`.
+  - `arreglos-build`: **hecho**. PR #193 mergeado (`2005ac8c`) tras dos rondas de revisión; sin migración. Quedan
+    abiertos R-008 (CSV UTF-16) y R-009, y P-021 y P-042 parciales.
 - **Al volver cada PR:**
   1. Revisión independiente con `/code-review` en Sonnet; en gasto, además, George.
   2. Merge.
