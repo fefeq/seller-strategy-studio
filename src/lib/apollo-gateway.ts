@@ -138,11 +138,15 @@ async function bulkMatch(
   return ((r.matches ?? []) as (ApolloMatch | null)[]).map(matchToContact);
 }
 
-/** Marks a phone as requested for this company (the webhook fills it in a few minutes). */
-async function requestPhone(c: ToolCtx, p: RevealedContact, stakeholderId: string | null) {
+/**
+ * Marks the phones as requested for this company (the webhook fills them in a few minutes). One batch: either
+ * every paid mobile is left «pending» or the failure is raised; none is left behind half way.
+ */
+async function requestPhones(c: ToolCtx, people: RevealedContact[], stakeholderId: string | null) {
+  const requested_at = new Date().toISOString();
   ok(
     await c.db.from("phone_reveals").upsert(
-      {
+      people.map((p) => ({
         org_id: c.orgId,
         apollo_person_id: p.apolloId,
         stakeholder_id: stakeholderId,
@@ -150,9 +154,9 @@ async function requestPhone(c: ToolCtx, p: RevealedContact, stakeholderId: strin
         status: "pending",
         phones: [],
         requested_by: c.userId,
-        requested_at: new Date().toISOString(),
+        requested_at,
         received_at: null,
-      },
+      })),
       { onConflict: "org_id,apollo_person_id" },
     ),
   );
@@ -262,7 +266,7 @@ export async function revealToAccount(
       [{ service: "apollo", cost: revealCost(matches.length, !!a.phone) }],
       "manual",
     );
-    if (a.phone) for (const m of matches) await requestPhone(c, m, null);
+    if (a.phone) await requestPhones(c, matches, null);
   }
   const { data: existing } = await c.db
     .from("stakeholders")
@@ -465,7 +469,7 @@ export async function revealStakeholder(
     [{ service: "apollo", cost: revealCost(1, !!a.phone) }],
     "manual",
   );
-  if (a.phone) await requestPhone(c, m, s.id);
+  if (a.phone) await requestPhones(c, [m], s.id);
   const patch = {
     ...(m.email && !s.email ? { email: m.email } : {}),
     ...(m.linkedin_url && !s.linkedin_url ? { linkedin_url: m.linkedin_url } : {}),

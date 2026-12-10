@@ -97,3 +97,59 @@ describe("a reveal is paid once", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("the pending mobiles are written in one batch", () => {
+  const people = ["abc123", "def456", "ghi789"];
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        calls++;
+        const matches = people.map((id, i) => ({ ...MATCH, id, name: `Persona ${i}` }));
+        return new Response(JSON.stringify({ matches }), { status: 200 });
+      }),
+    );
+  });
+  const revealAll = (db: never) =>
+    revealToAccount(ctx(db), {
+      accountId: "acc-1",
+      apolloIds: people,
+      phone: true,
+      webhookBase: "https://example.invalid",
+    });
+
+  it("one upsert with every match, before any contact", async () => {
+    const { db, log } = fakeDb(seed());
+    await revealAll(db);
+    const upserts = log.filter((o) => o.table === "phone_reveals" && o.op === "upsert");
+    expect(upserts).toHaveLength(1);
+    expect(upserts[0]!.payload).toHaveLength(3);
+    const writes = log.filter((o) => o.op !== "select").map((o) => o.table);
+    expect(writes.indexOf("phone_reveals")).toBeLessThan(writes.indexOf("stakeholders"));
+  });
+
+  it("a failure on the second person leaves all three pending: the retry pays nothing", async () => {
+    let broken = true;
+    const { db, tables } = fakeDb(seed(), {
+      fail: (o) =>
+        broken &&
+        o.table === "stakeholders" &&
+        (o.payload as { name?: string } | undefined)?.name === "Persona 1"
+          ? { message: "write refused" }
+          : null,
+    });
+    await expect(revealAll(db)).rejects.toThrow();
+    expect(tables.phone_reveals).toHaveLength(3);
+    broken = false;
+    await revealAll(db);
+    expect(calls).toBe(1);
+  });
+
+  it("a refused batch is an error, not silence", async () => {
+    const { db, tables } = fakeDb(seed(), {
+      fail: (o) => (o.table === "phone_reveals" && o.op === "upsert" ? { message: "no" } : null),
+    });
+    await expect(revealAll(db)).rejects.toThrow();
+    expect(tables.integration_usage).toHaveLength(1);
+  });
+});
