@@ -1,7 +1,7 @@
 // The one AI call of the strategic review (SDD-20261027 F4). Pure of the database: the caller loads the sources, the last
 // review and the month's budget, and saves the result. `ask` is injected so tests never reach a model.
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
-import { budgetState } from "@/lib/orchestrator/planner";
+import { budgetState, limitReached } from "@/lib/orchestrator/planner";
 import {
   buildReviewInput,
   inputFingerprint,
@@ -37,7 +37,7 @@ export type ReviewDeps = {
   mode: ReviewMode;
   depth: ReviewDepth;
   last: LastReview | null;
-  budget: { limit: number | null; spent: number; readFailed?: boolean };
+  budget: { limit: number | null; spent: number };
   ask: (
     system: string,
     user: string,
@@ -67,22 +67,17 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
       notice:
         "Los datos no han cambiado desde la última revisión: te mostramos esa, sin gastar IA.",
     };
-  if (d.budget.readFailed)
-    return {
-      ...base,
-      status: "budget",
-      notice:
-        "No hemos podido comprobar el presupuesto de este mes. Te mostramos la última revisión; inténtalo de nuevo en un momento.",
-    };
-  const b = budgetState(d.budget.spent, d.budget.limit);
-  if (b.paused)
+  // A person asked for this review: only a limit above 0 already reached stops it (D10).
+  if (limitReached(d.budget.spent, d.budget.limit))
     return {
       ...base,
       status: "budget",
       notice:
         "Has agotado el presupuesto de IA de este mes. Te mostramos la última revisión; el Owner puede subir el límite.",
     };
-  const warn = b.warn ? "Llevas más del 80 % del presupuesto de IA de este mes." : null;
+  const b = budgetState(d.budget.spent, d.budget.limit);
+  const warn =
+    b.warn && d.budget.limit ? "Llevas más del 80 % del presupuesto de IA de este mes." : null;
   let raw: string;
   try {
     raw = await d.ask(reviewPrompt(d.mode), JSON.stringify(payload), {

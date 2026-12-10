@@ -206,6 +206,13 @@ export function budgetState(spent: number, limit: number | null) {
   return { remaining: Math.max(0, limit - spent), warn: pct >= 0.8, paused: pct >= 1, pct };
 }
 
+/**
+ * Whether what a person asks for is stopped (onboarding reading, strategic review): only by a limit above 0
+ * already reached. A limit of 0 or an unreadable spend pauses automatic work only (D10).
+ */
+export const limitReached = (spent: number, limit: number | null) =>
+  limit !== null && limit > 0 && spent >= limit;
+
 export function sourcesLine(used: { service: Service; cost: number | null }[]) {
   if (!used.length) return "";
   const names = [...new Set(used.map((u) => u.service))]
