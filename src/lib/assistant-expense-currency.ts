@@ -3,10 +3,7 @@
 // the value sent by the screen or the assistant is only compared, never trusted.
 
 export type ExpenseRejectReason =
-  | "invalid_amount"
-  | "missing_org_currency"
-  | "missing_currency"
-  | "currency_mismatch";
+  "invalid_amount" | "missing_org_currency" | "missing_currency" | "currency_mismatch";
 
 export type ExpenseDecision =
   | { kind: "save"; amount: number; currency: string }
@@ -24,7 +21,12 @@ export function normalizeCurrency(value: unknown): string | null {
 }
 
 export function parsePositiveAmount(value: unknown): number | null {
-  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+  const n =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : NaN;
   if (!Number.isFinite(n) || n <= 0) return null;
   return n;
 }

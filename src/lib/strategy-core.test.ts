@@ -28,11 +28,18 @@ describe("strategy core sections", () => {
   it("reports which section is empty", () => {
     const s = { ...complete, pillars: [{ message: "   " }] };
     expect(missingCoreSections(s)).toEqual(["messages"]);
-    expect(approvalMessage({ approved: false, missing: ["messages"] })).toBe("Falta completar: Mensajes.");
+    expect(approvalMessage({ approved: false, missing: ["messages"] })).toBe(
+      "Falta completar: Mensajes.",
+    );
   });
 
   it("never sends hidden fields nor unchanged ones", () => {
-    const original = { differentiator: "A", key_benefit: "B", elevator_pitch: "pitch guardado", tagline: "lema" };
+    const original = {
+      differentiator: "A",
+      key_benefit: "B",
+      elevator_pitch: "pitch guardado",
+      tagline: "lema",
+    };
     const edited = { differentiator: "A2", key_benefit: "B", elevator_pitch: "", tagline: null };
     const patch = buildCorePatch(original, edited, ["differentiator", "key_benefit"]);
     expect(patch).toEqual({ differentiator: "A2" });
@@ -41,7 +48,10 @@ describe("strategy core sections", () => {
   });
 
   it("parses the server answer safely", () => {
-    expect(parseApprovalResult({ approved: true, missing: [] })).toEqual({ approved: true, missing: [] });
+    expect(parseApprovalResult({ approved: true, missing: [] })).toEqual({
+      approved: true,
+      missing: [],
+    });
     expect(parseApprovalResult(null)).toEqual({ approved: false, missing: [] });
   });
 

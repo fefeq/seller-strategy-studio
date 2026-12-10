@@ -16,8 +16,7 @@ export const confirmedAssistantActionSchema = z.object({
 export type ConfirmedAssistantAction = z.infer<typeof confirmedAssistantActionSchema>;
 
 export type ParseResult =
-  | { ok: true; value: ConfirmedAssistantAction }
-  | { ok: false; reason: string };
+  { ok: true; value: ConfirmedAssistantAction } | { ok: false; reason: string };
 
 export function parseConfirmedAssistantAction(input: unknown): ParseResult {
   const result = confirmedAssistantActionSchema.safeParse(input);

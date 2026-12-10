@@ -265,7 +265,11 @@ export const generateGtmAdvice = createServerFn({ method: "POST" })
 
     const { data: row, error } = await supabase
       .from("gtm_advisories")
-      .insert({ goal: data.goal, horizon: data.horizon, result: result as unknown as NonNullable<Json> })
+      .insert({
+        goal: data.goal,
+        horizon: data.horizon,
+        result: result as unknown as NonNullable<Json>,
+      })
       .select("id, created_at")
       .single();
     if (error) console.error("Advisor: save failed", safeErrorLog(error));

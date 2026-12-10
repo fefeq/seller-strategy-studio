@@ -41,8 +41,16 @@ export function cleanIcpOutput(): SkillOutput {
     criteriosCubiertos: ["CE1", "CE2", "CE3"],
     gaps: [],
     artefactos: [
-      { tipo: "icp", titulo: "ICP clínicas medianas", contenido: "5-30 empleados, agenda online, UY/AR" },
-      { tipo: "buying-committee", titulo: "Comité de compra", contenido: "Dueño (decide), recepción (usa)" },
+      {
+        tipo: "icp",
+        titulo: "ICP clínicas medianas",
+        contenido: "5-30 empleados, agenda online, UY/AR",
+      },
+      {
+        tipo: "buying-committee",
+        titulo: "Comité de compra",
+        contenido: "Dueño (decide), recepción (usa)",
+      },
     ],
   };
 }

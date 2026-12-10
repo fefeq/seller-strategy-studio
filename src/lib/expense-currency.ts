@@ -34,7 +34,12 @@ export function normalizeCurrency(value: unknown): CurrencyCode | null {
 
 export type ExpenseCheck =
   | { ok: true; currency: CurrencyCode }
-  | { ok: false; reason: "needs_company_currency" | "invalid_amount" | "unknown_currency" | "currency_mismatch"; message: string };
+  | {
+      ok: false;
+      reason:
+        "needs_company_currency" | "invalid_amount" | "unknown_currency" | "currency_mismatch";
+      message: string;
+    };
 
 export function checkExpense(
   input: { amount: unknown; currency?: unknown },
@@ -42,16 +47,29 @@ export function checkExpense(
 ): ExpenseCheck {
   const company = normalizeCurrency(companyCurrency);
   if (!company) {
-    return { ok: false, reason: "needs_company_currency", message: "Elige la moneda de tu empresa antes de anotar el primer gasto." };
+    return {
+      ok: false,
+      reason: "needs_company_currency",
+      message: "Elige la moneda de tu empresa antes de anotar el primer gasto.",
+    };
   }
   const amount = typeof input.amount === "number" ? input.amount : Number.NaN;
   if (!Number.isFinite(amount) || amount <= 0) {
-    return { ok: false, reason: "invalid_amount", message: "La cifra del gasto debe ser mayor a cero." };
+    return {
+      ok: false,
+      reason: "invalid_amount",
+      message: "La cifra del gasto debe ser mayor a cero.",
+    };
   }
   const raw = input.currency;
-  const currency = raw === undefined || raw === null || raw === "" ? company : normalizeCurrency(raw);
+  const currency =
+    raw === undefined || raw === null || raw === "" ? company : normalizeCurrency(raw);
   if (!currency) {
-    return { ok: false, reason: "unknown_currency", message: "La moneda del gasto no está reconocida." };
+    return {
+      ok: false,
+      reason: "unknown_currency",
+      message: "La moneda del gasto no está reconocida.",
+    };
   }
   if (currency !== company) {
     return {

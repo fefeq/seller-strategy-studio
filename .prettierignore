@@ -9,3 +9,4 @@ routeTree.gen.ts
 src/integrations/supabase/client.ts
 src/integrations/supabase/client.server.ts
 src/integrations/supabase/auth-middleware.ts
+src/integrations/supabase/previewAuthStorage.ts

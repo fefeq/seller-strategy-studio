@@ -61,7 +61,9 @@ describe("reviewSkillOutput", () => {
     o.gaps = [{ criterio: "CE3", motivo: "Sin datos" }];
     const r = reviewSkillOutput({ ...base, output: o });
     expect(r.veredicto).toBe("APROBADO");
-    expect(r.findings).toEqual([expect.objectContaining({ severidad: "MINOR", tipo: "COBERTURA" })]);
+    expect(r.findings).toEqual([
+      expect.objectContaining({ severidad: "MINOR", tipo: "COBERTURA" }),
+    ]);
   });
 
   it("merges valid adversarial findings and rejects those without evidence", () => {

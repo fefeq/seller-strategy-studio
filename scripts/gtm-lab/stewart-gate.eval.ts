@@ -22,7 +22,11 @@ const CASES: SeededCase[] = [
   {
     id: "CTRL-2",
     defecto: "criterio declarado como gap (honesto)",
-    seed: (o) => ({ ...o, criteriosCubiertos: ["CE1", "CE2"], gaps: [{ criterio: "CE3", motivo: "Sin datos" }] }),
+    seed: (o) => ({
+      ...o,
+      criteriosCubiertos: ["CE1", "CE2"],
+      gaps: [{ criterio: "CE3", motivo: "Sin datos" }],
+    }),
     veredicto: "APROBADO",
     regla: null,
   },
@@ -109,8 +113,12 @@ describe("Stewart gate — defectos sembrados (offline)", () => {
         knownSourceIds: SOURCES,
         skill: SKILLS["gtm-icp"],
       });
-      const rules = review.findings.map((f) => f.evidencia.match(/^\[([A-Z_]+)\]/)?.[1]).filter(Boolean);
-      const ok = review.veredicto === c.veredicto && (c.regla === null ? rules.length === 0 : rules.includes(c.regla));
+      const rules = review.findings
+        .map((f) => f.evidencia.match(/^\[([A-Z_]+)\]/)?.[1])
+        .filter(Boolean);
+      const ok =
+        review.veredicto === c.veredicto &&
+        (c.regla === null ? rules.length === 0 : rules.includes(c.regla));
       results.push({ id: c.id, ok });
       expect(review.veredicto).toBe(c.veredicto);
       if (c.regla === null) expect(rules).toEqual([]);
@@ -126,7 +134,9 @@ describe("Stewart gate — defectos sembrados (offline)", () => {
     const seeded = CASES.filter((c) => c.veredicto === "DEVUELTO").length;
     const caught = results.filter((r) => r.ok && r.id.startsWith("D-")).length;
     const controls = results.filter((r) => r.ok && r.id.startsWith("CTRL-")).length;
-    console.log(`[stewart-gate] detectados ${caught}/${seeded}, controles aprobados ${controls}/${CASES.length - seeded}`);
+    console.log(
+      `[stewart-gate] detectados ${caught}/${seeded}, controles aprobados ${controls}/${CASES.length - seeded}`,
+    );
     expect(caught).toBe(seeded);
     expect(controls).toBe(CASES.length - seeded);
   });

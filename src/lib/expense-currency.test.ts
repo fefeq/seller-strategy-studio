@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canChangeCompanyCurrency, checkExpense, normalizeCurrency, totalsByCurrency } from "./expense-currency";
+import {
+  canChangeCompanyCurrency,
+  checkExpense,
+  normalizeCurrency,
+  totalsByCurrency,
+} from "./expense-currency";
 
 describe("expense currency", () => {
   it("uses the company currency when the expense has none", () => {
