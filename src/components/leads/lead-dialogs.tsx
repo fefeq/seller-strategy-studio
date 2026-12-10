@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { LEAD_STAGES, OPEN_LEAD_STAGES, leadStageLabel, type LeadSla } from "@/lib/lead-funnel";
 import { errorText } from "@/lib/errors";
+import { useOnce } from "@/hooks/use-once";
 import { DateField } from "@/components/date-field";
 import { EntityCombobox, useAccountOptions } from "@/components/entity-combobox";
 
@@ -42,7 +43,7 @@ export function NewLead({ segments }: { segments: { id: string; name: string }[]
   const touchLead = useLeadTouched();
   const set = (k: keyof typeof empty) => (v: string) => setF((p) => ({ ...p, [k]: v }));
 
-  async function save() {
+  const [save, saving] = useOnce(async () => {
     const company = f.company.trim();
     if (!company) return toast.error("Escribe la empresa.");
     // The account picked in «Buscar o crear», else an existing one with the same name; otherwise the lead flow creates it.
@@ -77,7 +78,7 @@ export function NewLead({ segments }: { segments: { id: string; name: string }[]
     setAccountId(null);
     setOpen(false);
     qc.invalidateQueries({ queryKey: ["leads"] });
-  }
+  });
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -146,8 +147,8 @@ export function NewLead({ segments }: { segments: { id: string; name: string }[]
             <DateField value={f.next_step_at} onChange={(iso) => set("next_step_at")(iso ?? "")} />
           </Field>
         </div>
-        <Button className="mt-2 w-full" onClick={save}>
-          Crear lead
+        <Button className="mt-2 w-full" disabled={saving} onClick={() => save()}>
+          {saving ? "Creando…" : "Crear lead"}
         </Button>
       </DialogContent>
     </Dialog>
