@@ -27,6 +27,6 @@ describe("P-015: Excel CSV", () => {
     expect(parseCsv(await readCsvText(latin1(text)))).toEqual([
       { compañía: "Peña", país: "España" },
     ]);
-    expect(await readCsvText(new Blob([`﻿${text}`]))).toBe(text);
+    expect(await readCsvText(new Blob([`\uFEFF${text}`]))).toBe(text);
   });
 });
