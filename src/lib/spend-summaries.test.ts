@@ -69,6 +69,7 @@ describe("connection usage", () => {
 
 describe("the whole month is read", () => {
   it.each([
+    "src/components/briefing.tsx",
     "src/lib/daily-email.server.ts",
     "src/lib/connections.functions.ts",
     "src/lib/agent/tools/parity.ts",

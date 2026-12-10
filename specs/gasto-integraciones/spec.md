@@ -72,8 +72,6 @@ Hallazgos: `docs/audits/hallazgos.md` G-001 a G-007, auditados por George.
 - **`strategy_reviews.cost`:** ya no se escribe ningún importe. La columna es `NOT NULL DEFAULT 0` y nada la lee;
   guardar nulo necesita migración.
 - **Queda afuera:**
-  - Inicio («Lo que hice solo», `src/components/briefing.tsx`) no pide `cost_kind` ni `currency`, así que no muestra
-    ningún importe. Para mostrarlo: sumar esas columnas a su consulta, paginarla y formatear en la moneda del cargo.
   - Una RPC de agregado para `monthBudget` (necesita migración).
   - Cómo cuentan los estimados para el tope: espera decisión de Marcelo.
 
