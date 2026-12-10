@@ -33,6 +33,7 @@ import { StageSettings, useStages } from "@/components/stage-settings";
 import { stageLabel, stageOptions, stagePath, stageProbability } from "@/lib/stages";
 import { fetchAll } from "@/lib/fetch-all";
 import { dealsQuery, settle } from "@/hooks/screen-queries";
+import { useDealActions } from "@/components/deals/use-deal-actions";
 import type { Tables } from "@/integrations/supabase/types";
 import { LossDialog, LossSection } from "@/components/loss-reason";
 import { needsLossPrompt, type LossPatch } from "@/lib/loss-reasons";
@@ -415,21 +416,20 @@ function DealDetail({
     setD((cur) => (prev.id !== deal.id ? deal : mergeServerEdits(cur, prev, deal)));
   }, [deal]);
   const m = (d.meddpicc ?? {}) as Record<string, { score: number; note: string }>;
-  const qc = useQueryClient();
-  const { data: items = [] } = useQuery({
-    queryKey: ["map", deal.id],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("mutual_action_items")
-          .select("*")
-          .eq("deal_id", deal.id)
-          .order("due_date")
-      ).data ?? [],
-  });
-  const [newItem, setNewItem] = useState("");
-  const [due, setDue] = useState("");
-  const [side, setSide] = useState("nosotros");
+  const {
+    items,
+    newItem,
+    setNewItem,
+    due,
+    setDue,
+    side,
+    setSide,
+    addItem,
+    adding,
+    toggle,
+    requestDiscount,
+    requesting,
+  } = useDealActions(deal.id);
   const { data: lookups = { segments: [], partners: [] } } = useQuery({
     queryKey: ["deal-lookups"],
     queryFn: async () => {
@@ -483,27 +483,6 @@ function DealDetail({
     toast.success("Deal guardado.");
     onSaved();
   }
-  async function addItem() {
-    await supabase
-      .from("mutual_action_items")
-      .insert({ deal_id: deal.id, title: newItem, due_date: due || null, owner_side: side });
-    setNewItem("");
-    setDue("");
-    qc.invalidateQueries({ queryKey: ["map", deal.id] });
-  }
-  async function toggle(id: string, done: boolean) {
-    await supabase.from("mutual_action_items").update({ done }).eq("id", id);
-    qc.invalidateQueries({ queryKey: ["map", deal.id] });
-  }
-  async function requestDiscount() {
-    await supabase.from("approvals").insert({
-      kind: "discount",
-      title: `Descuento para ${d.name}`,
-      evidence: `Importe: ${eur(Number(d.amount ?? 0))}. Justificación: añade el contexto en la cuenta.`,
-    });
-    toast.success("Solicitud enviada a Deal Desk.");
-  }
-
   return (
     <div className="space-y-6">
       <SheetHeader>
@@ -617,7 +596,16 @@ function DealDetail({
               {d.slip_count === 1 ? "vez" : "veces"}.
             </p>
           )}
-          <Button variant="outline" onClick={requestDiscount}>
+          <Button
+            variant="outline"
+            disabled={requesting}
+            onClick={() =>
+              requestDiscount({
+                title: `Descuento para ${d.name}`,
+                evidence: `Importe: ${eur(Number(d.amount ?? 0))}. Justificación: añade el contexto en la cuenta.`,
+              })
+            }
+          >
             Pedir descuento
           </Button>
         </TabsContent>
@@ -711,7 +699,7 @@ function DealDetail({
                 <option value="nosotros">Nosotros</option>
                 <option value="cliente">Cliente</option>
               </NativeSelect>
-              <Button disabled={!newItem} onClick={addItem}>
+              <Button disabled={!newItem || adding} onClick={() => addItem()}>
                 Añadir hito
               </Button>
             </div>
