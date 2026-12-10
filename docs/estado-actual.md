@@ -40,10 +40,16 @@ mano en producción.
   3. Publicar.
   4. Si hay migración: control → aplicar → foto.
   5. Marcar los hallazgos como cerrados.
-- **Después:**
-  1. El tope de IA en USD (`specs/tope-ia-usd/`), sobre la base de gasto.
-  2. Las specs D6 (cola única) y D7 (onboarding, que suma F-001 a F-006) con Sergio → Maga → Varo. Marcelo elige
-     la dirección visual cuando vuelve.
+- `tope-usd-build`: **en curso** (worker de Orca, rama `feat/tope-ia-usd`; lleva migración, que se aplica por Lovable
+  después del merge).
+- **Specs D6 y D7** (`specs/cola-unica/`, `specs/onboarding-v2/`): spec + plan técnico de Sergio, carril GRANDE, sin
+  migración. Sigue Maga → Varo → build.
+- **Decisiones de Marcelo (2026-12-10, tarde):**
+  1. El modo desatendido se amplía a `cola-unica` y `onboarding-v2`: construir, mergear con revisión independiente
+     aprobada y publicar en Lovable. Ninguna de las dos puede llevar migración; si aparece una, se frena.
+  2. Planes técnicos de las dos specs aprobados; ADR-002 aceptado.
+  3. La dirección visual la elige Claude: la que recomiende Varo, sin cambiar `DESIGN.md`, anotada en la spec para que
+     Marcelo la revise después.
 
 ## Cómo se trabaja
 
