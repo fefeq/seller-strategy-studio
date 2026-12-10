@@ -44,6 +44,7 @@ import { pct } from "@/lib/money";
 import { prepareLeads } from "@/hooks/screen-queries";
 import { BoardDnd, DragCard, DropColumn } from "@/components/board-dnd";
 import { MOVE_COPY, UNDO_MS, canMoveLead, isReversibleMove, undoLead } from "@/lib/board-move";
+import { confirmLeadStage, NO_DEAL_TEXT } from "@/components/leads/confirm-opportunity";
 
 export const Route = createFileRoute("/_authenticated/leads/")({
   validateSearch: (
@@ -124,6 +125,7 @@ function LeadsPage() {
     const lead = data?.leads.find((l) => l.id === id);
     if (!lead || lead.stage === stage) return;
     if (!canMoveLead(lead.stage)) return toast.info(MOVE_COPY.leadIsOpportunity);
+    if (!(await confirmLeadStage(lead.company, lead.stage, stage))) return;
     const { data: saved, error } = await supabase
       .from("leads")
       .update({ stage })
@@ -132,7 +134,8 @@ function LeadsPage() {
       .single();
     if (error) return toast.error(errorText(error));
     touchLead(id);
-    if (stage === "opportunity" && saved?.deal_id)
+    if (stage === "opportunity" && !saved?.deal_id) toast.error(NO_DEAL_TEXT);
+    else if (stage === "opportunity" && saved?.deal_id)
       toast.success(`${lead.company} ya es una oportunidad en el pipeline.`, {
         action: {
           label: "Ver en Pipeline",

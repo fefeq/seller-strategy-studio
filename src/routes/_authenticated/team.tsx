@@ -15,6 +15,7 @@ import { TelegramLink } from "@/components/telegram-link";
 import { NoticePrefsCard } from "@/components/notice-prefs";
 import { McpConnect } from "@/components/mcp-connect";
 import { errorText } from "@/lib/errors";
+import { askConfirm } from "@/components/confirm-dialog";
 
 export const Route = createFileRoute("/_authenticated/team")({
   head: () => ({
@@ -72,9 +73,15 @@ function Team() {
     toast.success("Rol actualizado.");
     qc.invalidateQueries();
   }
-  async function remove(id: string) {
+  async function remove(id: string, name: string) {
+    const ok = await askConfirm(`¿Quitar a ${name} de la empresa?`, {
+      body: "Perderá el acceso a esta empresa. Para volver tendrás que invitarle de nuevo.",
+      confirmLabel: "Quitar",
+    });
+    if (!ok) return;
     const { error } = await supabase.from("org_members").delete().eq("id", id);
     if (error) return toast.error(errorText(error));
+    toast.success(`${name} se ha quitado de la empresa.`);
     qc.invalidateQueries({ queryKey: ["team", orgId] });
   }
   async function invite() {
@@ -88,11 +95,13 @@ function Team() {
           : errorText(error),
       );
     setEmail("");
-    toast.success("Invitación creada. Se unirá al entrar con ese email.");
+    toast.success("Invitación creada. Avisa tú a la persona: Nokko no le envía correo.");
     qc.invalidateQueries({ queryKey: ["team", orgId] });
   }
   async function cancelInvite(id: string) {
-    await supabase.from("org_invites").delete().eq("id", id);
+    const { error } = await supabase.from("org_invites").delete().eq("id", id);
+    if (error) return toast.error(errorText(error));
+    toast.success("Invitación cancelada.");
     qc.invalidateQueries({ queryKey: ["team", orgId] });
   }
   return (
@@ -154,7 +163,9 @@ function Team() {
                         size="sm"
                         variant="ghost"
                         className="text-destructive"
-                        onClick={() => remove(m.id)}
+                        onClick={() =>
+                          remove(m.id, m.profile?.full_name || m.profile?.email || "esta persona")
+                        }
                       >
                         Quitar
                       </Button>
@@ -190,6 +201,10 @@ function Team() {
               <Button disabled={!email.includes("@")} onClick={invite}>
                 Invitar
               </Button>
+              <p className="text-sm">
+                Nokko no envía el correo de invitación: avisa tú a la persona de que entre con ese
+                email.
+              </p>
               <p className="text-xs text-muted-foreground">
                 La persona se une al registrarse o entrar con ese email. Un consultor puede
                 pertenecer a varias empresas con un rol distinto en cada una.

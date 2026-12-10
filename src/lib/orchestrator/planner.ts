@@ -48,6 +48,7 @@ export const NEED_KEYS: Record<Need, NeedKey> = {
   reviews: null,
 };
 
+/** `cost` is in euros (EUR), whatever the company currency is: label it as such, never relabel or convert it. */
 export type Option = { service: Service; cost: number; speed: 1 | 2 | 3; quality: 1 | 2 | 3 };
 
 export const CAPABILITIES: Record<Need, { label: string; options: Option[] }> = {

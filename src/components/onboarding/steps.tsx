@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { IcpCompaniesButton } from "@/components/orchestrator/icp-companies";
 import { useCurrency } from "@/hooks/use-me";
 import { useSetup } from "@/hooks/use-setup";
 import {
@@ -200,9 +201,8 @@ export function RoadmapStep({ diagnosis }: { diagnosis: Diagnosis | null }) {
               <li key={n}>{n}</li>
             ))}
           </ul>
-          <Button asChild variant="outline" className="mt-4">
-            <Link to="/accounts">Buscar empresas por ICP ahora</Link>
-          </Button>
+          {/* F-004: the search opens here; closing it leaves the person on this step. */}
+          <IcpCompaniesButton label="Buscar empresas por ICP ahora" className="mt-4" />
         </div>
         <div className="border-t-2 border-hairline-firm pt-4">
           <p className="smallcaps">Te toca a ti</p>

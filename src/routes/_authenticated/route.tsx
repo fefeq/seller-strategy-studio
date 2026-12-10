@@ -430,7 +430,7 @@ function BottomBar() {
   const { data: sugg = [] } = useSuggestions();
   const tabs = [
     { to: "/home", label: "Inicio", badge: 0 },
-    { to: "/inbox", label: "Bandeja", badge: sugg.length },
+    { to: "/inbox", label: "Sugerencias", badge: sugg.length },
     { to: "/leads", label: "Leads", badge: 0 },
     { to: "/deals", label: "Pipeline", badge: 0 },
   ] as const;

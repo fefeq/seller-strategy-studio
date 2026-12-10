@@ -9,6 +9,8 @@ Modo desatendido autorizado por Marcelo (D8 de `specs/gasto-integraciones/spec.m
   error, confirmaciones y redirecciones rotas. Todo lo que es rediseño queda para las specs D6 y D7.
 - **D2:** las confirmaciones usan `askConfirm`, los errores pasan por `errorText()`, y una lectura que falla nunca se
   muestra como «vacío»: se usa `ScreenState`.
+- **D3:** P-042 muestra el costo del catálogo en EUR con `providerCost`, no con `useCurrency()`: el precio está en
+  euros y CLAUDE.md prohíbe convertir.
 
 ## Arreglos y criterios de aceptación
 
