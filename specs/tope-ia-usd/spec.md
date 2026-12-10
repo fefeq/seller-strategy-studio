@@ -1,6 +1,6 @@
 # Tope mensual de IA en USD por empresa
 
-Estado: **lista para construir** (decisiones de Marcelo del 2026-12-10 en D7 y D8). Carril: Mediano (toca esquema, gasto y una pantalla).
+Estado: **construida** (rama `feat/tope-ia-usd`, migración 0120 sin aplicar; decisiones de Marcelo del 2026-12-10 en D7 y D8). Carril: Mediano (toca esquema, gasto y una pantalla).
 Fecha: 2026-12-10.
 
 ## 1. Problema
@@ -83,3 +83,20 @@ producción (ver D8).
 4. Freno de la IA automática (D7).
 5. Panel y herramienta del agente.
 6. Revisión visual del panel.
+
+## 8. Notas de construcción (2026-12-10)
+
+- **Proveedor de producción confirmado (D8):** OpenRouter con Gemini de respaldo; no existe `AI_PROVIDER`.
+- **Una fila por llamada:** una petición rechazada (HTTP de error) no es un cargo y no deja fila; una que salió y no
+  tuvo respuesta deja «sin dato».
+- **«Automático»** = nadie lo pidió: piloto que actúa solo, jobs programados, flujo de leads y la memoria que se
+  aprende del chat y de las notas. Un job de fondo que lanzó una persona es manual, y una acción del piloto que
+  confirma una persona también.
+- **El total en EUR ya no incluye las filas de IA** (`monthBudget` las filtra): van en su bloque. Los receipts de la
+  bandeja siguen apareciendo como «sin convertir», igual que antes.
+- **Orden de salida:** primero la migración 0120 y después publicar. Al revés, la lectura del tope falla y la IA
+  automática queda en pausa.
+- **Pendiente:** regenerar `src/integrations/supabase/types.ts` después de aplicar la migración, sumar la columna a
+  `field-catalog.ts` (lo va a pedir `field-coverage.test.ts`) y quitar los dos casts locales.
+- **Queda afuera:** `completeAccount` nunca llega a leer la web (el planner no lista `firecrawl` en
+  `enrich_account`); es anterior a este cambio.

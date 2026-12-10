@@ -41,7 +41,8 @@ mano en producción.
   4. Si hay migración: control → aplicar → foto.
   5. Marcar los hallazgos como cerrados.
 - **Después:**
-  1. El tope de IA en USD (`specs/tope-ia-usd/`), sobre la base de gasto.
+  1. El tope de IA en USD (`specs/tope-ia-usd/`): construido en `feat/tope-ia-usd`, sin mergear. Producción usa
+     OpenRouter con Gemini de respaldo. Sale con la migración 0120 antes de publicar.
   2. Las specs D6 (cola única) y D7 (onboarding, que suma F-001 a F-006) con Sergio → Maga → Varo. Marcelo elige
      la dirección visual cuando vuelve.
 
@@ -85,13 +86,12 @@ mano en producción.
 
 ## Pendientes
 
-| Qué                                                                                                                                     | Quién                            |
-| --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Construir el tope de IA en USD (`specs/tope-ia-usd/spec.md`, D1–D8)                                                                     | Nosotros (worktree aparte, Opus) |
-| Ver qué proveedor de IA usa producción (Lovable Cloud → Secrets: `AI_PROVIDER`, `OPENROUTER_API_KEY`). Sólo OpenRouter informa el costo | Marcelo (Admin)                  |
-| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                                                        | Marcelo con Fede                 |
-| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                                                  | Nosotros, con OK                 |
-| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                                                                | Marcelo (Admin)                  |
+| Qué                                                                                                                     | Quién            |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Tope de IA en USD: revisar y mergear el PR de `feat/tope-ia-usd`, aplicar la migración 0120, publicar y regenerar tipos | Nosotros         |
+| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                                        | Marcelo con Fede |
+| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                                  | Nosotros, con OK |
+| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                                                | Marcelo (Admin)  |
 
 ## Cosas útiles
 
