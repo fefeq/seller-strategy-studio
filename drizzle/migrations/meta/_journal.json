@@ -799,6 +799,13 @@
       "when": 1796917914374,
       "tag": "0115_platform_legal_flags_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796918860090,
+      "tag": "0116_platform_legal_flags_revoke_all",
+      "breakpoints": true
     }
   ]
 }
