@@ -19,6 +19,7 @@ async function fetchSite(raw: string) {
   const res = await fetch(url, {
     headers: { "User-Agent": "NokkoBot/1.0", Accept: "text/html" },
     redirect: "follow",
+    signal: AbortSignal.timeout(20_000),
   }).catch(() => null);
   if (!res || !res.ok) throw new Error("No he podido leer esa web. Prueba a pegar el texto.");
   const html = (await res.text()).slice(0, 400_000);

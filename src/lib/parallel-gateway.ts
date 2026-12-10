@@ -1,6 +1,7 @@
 // Parallel through the Lovable connector gateway (managed connection: LOVABLE_API_KEY + PARALLEL_API_KEY, read
 // inside each call). Search, Task runs (create + non-blocking poll) and Responses. Server-only usage.
 import { parallelErrorText, searchAsNews } from "@/lib/parallel";
+import { timedFetch } from "@/lib/timed-fetch";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/parallel";
 
@@ -11,15 +12,20 @@ async function call(
   const lovable = process.env["LOVABLE_API_KEY"];
   const key = process.env["PARALLEL_API_KEY"];
   if (!lovable || !key) throw new Error("Parallel no está conectado a Nokko.");
-  const res = await fetch(`${GATEWAY}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${lovable}`,
-      "X-Connection-Api-Key": key,
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
+  const res = await timedFetch(
+    "Parallel",
+    `${GATEWAY}${path}`,
+    {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${lovable}`,
+        "X-Connection-Api-Key": key,
+        "Content-Type": "application/json",
+        ...(init.headers ?? {}),
+      },
     },
-  });
+    120_000,
+  );
   if (!res.ok && !(init.okStatus ?? []).includes(res.status)) {
     const body = await res.text().catch(() => "");
     console.error(`Parallel ${path.split("?")[0]} [${res.status}] body ${body.length} chars`);

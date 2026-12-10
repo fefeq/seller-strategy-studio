@@ -175,6 +175,7 @@ export async function askPinned(
         "X-Title": "Nokko",
       },
       body: JSON.stringify(openrouterPinnedBody(model, system, user, opts)),
+      signal: AbortSignal.timeout(120_000),
     });
   } catch {
     throw new ProviderError(

@@ -3,7 +3,7 @@
 // Only imported from server code (functions handlers and agent tools): gateways read secrets at call time.
 import type { ToolCtx } from "@/lib/agent/tool-kit";
 import type { Json } from "@/integrations/supabase/types";
-import { normalizeProposed } from "@/lib/apollo";
+import { isApolloTimeout, normalizeProposed } from "@/lib/apollo";
 import {
   enrichAccount as apolloEnrich,
   findCompanies as apolloCompanies,
@@ -268,7 +268,9 @@ export async function completeAccount(
   for (const s of steps) {
     try {
       const r =
-        s.service === "apollo" ? await apolloEnrich(c, accountId) : await clayEnrich(c, accountId);
+        s.service === "apollo"
+          ? await apolloEnrich(c, accountId, trigger)
+          : await clayEnrich(c, accountId);
       used.push({ service: s.service, cost: s.cost });
       tried.push(s.service);
       if (r.found) found = true;
@@ -277,6 +279,11 @@ export async function completeAccount(
       // Stop once every empty field has a value; otherwise the next service may fill the gaps.
       if (found && [...byField.values()].filter((x) => x.empty).length >= 3) break;
     } catch (e) {
+      // D2: after an Apollo timeout nothing else is tried; the gateway already logged it as «sin dato».
+      if (isApolloTimeout(e)) {
+        await logUsage(c, "enrich_account", used, trigger);
+        throw e;
+      }
       lastError = e instanceof Error ? e.message : String(e);
       tried.push(s.service);
       if (/dominio/i.test(lastError)) break; // same precondition for every service
@@ -473,6 +480,7 @@ export async function findKeyPeople(
           accountId: a.accountId,
           company: a.company,
           page,
+          trigger,
           query: { titles: a.titles, seniorities: levelsFor("apollo", levels) },
         });
         used.push({ service: s, cost: costOf(s) });
@@ -526,6 +534,7 @@ export async function findKeyPeople(
         })),
       };
     } catch (e) {
+      if (isApolloTimeout(e)) throw e; // D2: no Clay after it
       lastError = e instanceof Error ? e.message : String(e);
       if (/dominio/i.test(lastError)) break;
     }
@@ -595,6 +604,7 @@ export async function findIcpCompanies(
         const page = a.cursor?.service === "apollo" ? a.cursor.page : 1;
         const r = await apolloCompanies(c, {
           page,
+          trigger,
           query: {
             keywords: a.query.keywords,
             countries: a.query.countries,
@@ -631,6 +641,7 @@ export async function findIcpCompanies(
         deep,
       };
     } catch (e) {
+      if (isApolloTimeout(e)) throw e; // D2: no Clay after it
       lastError = e instanceof Error ? e.message : String(e);
     }
   }

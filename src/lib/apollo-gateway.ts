@@ -15,6 +15,7 @@ import {
   MAX_REVEAL,
   apolloErrorText,
   companyParams,
+  isApolloTimeout,
   matchDetails,
   matchToContact,
   normalizeDraft,
@@ -33,7 +34,9 @@ import {
 import { cleanDomain } from "@/lib/leads";
 import { requireKey } from "@/lib/fit-key";
 import { revealCost } from "@/lib/orchestrator/search";
-import { logUsage } from "@/lib/orchestrator/usage";
+import { logUsage, type Trigger } from "@/lib/orchestrator/usage";
+import type { Need } from "@/lib/orchestrator/planner";
+import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { normalizeVerificationEmail } from "@/lib/email-verification";
 import {
   buildVerificationRow,
@@ -98,6 +101,19 @@ async function apollo(
   }
 }
 
+/** An expired call may have been charged: it is logged as «sin dato» before the error goes up (D2). */
+async function logTimeout<T>(c: ToolCtx, need: Need, trigger: Trigger, call: Promise<T>) {
+  try {
+    return await call;
+  } catch (e) {
+    if (isApolloTimeout(e))
+      await logUsage(c, need, [{ service: "apollo", cost: null }], trigger).catch((x) =>
+        console.error("integration_usage insert failed", safeErrorLog(x)),
+      );
+    throw e;
+  }
+}
+
 /** Webhook URL (with its secret) Apollo posts phones to. `base` comes from the request host when there is one. */
 function webhookUrl(base?: string) {
   const secret = process.env["APOLLO_WEBHOOK_SECRET"];
@@ -151,6 +167,7 @@ export async function findPeople(
     company?: { name: string; domain: string };
     query?: ApolloPeopleQuery;
     page?: number;
+    trigger?: Trigger;
   },
 ): Promise<PeoplePage> {
   const acc =
@@ -164,9 +181,11 @@ export async function findPeople(
     ));
   requireKey("cuenta", acc, "find_stakeholders");
   const page = a.page ?? 1;
-  const r = await apollo(
-    "/api/v1/mixed_people/api_search",
-    peopleParams(acc.domain, a.query ?? {}, page),
+  const r = await logTimeout(
+    c,
+    "find_stakeholders",
+    a.trigger ?? "manual",
+    apollo("/api/v1/mixed_people/api_search", peopleParams(acc.domain, a.query ?? {}, page)),
   );
   const rows = ((r.people ?? []) as ApolloSearchPerson[])
     .map(searchPersonPreview)
@@ -196,10 +215,15 @@ export async function revealToAccount(
   );
   const ids = [...new Set(a.apolloIds)].slice(0, MAX_REVEAL);
   const matches = (
-    await bulkMatch(
-      ids.map((id) => ({ id })),
-      !!a.phone,
-      a.webhookBase,
+    await logTimeout(
+      c,
+      a.phone ? "find_phone" : "find_email",
+      "manual",
+      bulkMatch(
+        ids.map((id) => ({ id })),
+        !!a.phone,
+        a.webhookBase,
+      ),
     )
   ).filter((m): m is RevealedContact => !!m);
   const { data: existing } = await c.db
@@ -352,17 +376,22 @@ export async function revealStakeholder(
         proposedEmail: null,
       };
   }
-  const [m] = await bulkMatch(
-    [
-      matchDetails({
-        name: s.name,
-        email: s.email,
-        linkedin_url: s.linkedin_url,
-        domain: cleanDomain(acc.domain),
-      }),
-    ],
-    !!a.phone,
-    a.webhookBase,
+  const [m] = await logTimeout(
+    c,
+    a.phone ? "find_phone" : "find_email",
+    "manual",
+    bulkMatch(
+      [
+        matchDetails({
+          name: s.name,
+          email: s.email,
+          linkedin_url: s.linkedin_url,
+          domain: cleanDomain(acc.domain),
+        }),
+      ],
+      !!a.phone,
+      a.webhookBase,
+    ),
   );
   if (!m)
     return { found: false, contact: null, phone: "no", phoneNumber: null, proposedEmail: null };
@@ -407,10 +436,15 @@ export async function revealStakeholder(
 export type CompanyHit = AccountDraft & { existingId: string | null };
 export async function findCompanies(
   c: ToolCtx,
-  a: { query: ApolloCompanyQuery; page?: number },
+  a: { query: ApolloCompanyQuery; page?: number; trigger?: Trigger },
 ): Promise<{ page: number; hasMore: boolean; rows: CompanyHit[] }> {
   const page = a.page ?? 1;
-  const r = await apollo("/api/v1/mixed_companies/search", companyParams(a.query, page));
+  const r = await logTimeout(
+    c,
+    "icp_companies",
+    a.trigger ?? "manual",
+    apollo("/api/v1/mixed_companies/search", companyParams(a.query, page)),
+  );
   const orgs = [
     ...((r.organizations ?? []) as ApolloOrg[]),
     ...((r.accounts ?? []) as ApolloOrg[]),
@@ -438,7 +472,11 @@ export type ApolloEnrichment = {
   company: AccountDraft | null;
   changes: EnrichChange[];
 };
-export async function enrichAccount(c: ToolCtx, accountId: string): Promise<ApolloEnrichment> {
+export async function enrichAccount(
+  c: ToolCtx,
+  accountId: string,
+  trigger: Trigger = "manual",
+): Promise<ApolloEnrichment> {
   const acc = await mustFind<{
     id: string;
     name: string;
@@ -450,7 +488,12 @@ export async function enrichAccount(c: ToolCtx, accountId: string): Promise<Apol
   }>(c, "accounts", accountId, "esa cuenta", "id,name,domain,industry,size,country,notes");
   requireKey("cuenta", acc, "enrich_account");
   const domain = cleanDomain(acc.domain)!;
-  const r = await apollo("/api/v1/organizations/bulk_enrich", [["domains[]", domain]]);
+  const r = await logTimeout(
+    c,
+    "enrich_account",
+    trigger,
+    apollo("/api/v1/organizations/bulk_enrich", [["domains[]", domain]]),
+  );
   const org = ((r.organizations ?? []) as (ApolloOrg | null)[])[0];
   if (!org) return { found: false, company: null, changes: [] };
   const company = normalizeDraft(orgToAccount(org));

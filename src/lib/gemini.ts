@@ -61,12 +61,12 @@ export function aiProvider(env: AiEnv): AiProvider {
 
 /**
  * An own-key provider failed: try the next one? Yes for quota/rate (429), auth/permission (401/403),
- * missing model (404), server errors and network failures (status 0). A plain 400 is our request's fault
+ * missing model (404) and server errors. Never on a network failure or an expired call (status 0): the request
+ * had left, so another provider would charge for the same work (G-002). A plain 400 is our request's fault
  * on every provider, except Gemini's "API key not valid" which comes as 400.
  */
 export function shouldFallBack(status: number, body = ""): boolean {
   if (
-    status === 0 ||
     status === 401 ||
     status === 403 ||
     status === 404 ||

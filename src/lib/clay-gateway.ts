@@ -24,6 +24,7 @@ import {
 import { canonicalCurrent, normalizeDraft } from "@/lib/apollo";
 import { cleanDomain } from "@/lib/leads";
 import { requireKey } from "@/lib/fit-key";
+import { timedFetch } from "@/lib/timed-fetch";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/clay";
 
@@ -45,11 +46,16 @@ async function clay(
   retry = true,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Clay response is untyped JSON; callers read the fields they need
 ): Promise<any> {
-  const res = await fetch(`${GATEWAY_URL}${path}`, {
-    method: init.method,
-    headers: headers(),
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  });
+  const res = await timedFetch(
+    "Clay",
+    `${GATEWAY_URL}${path}`,
+    {
+      method: init.method,
+      headers: headers(),
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    },
+    60_000,
+  );
   if (res.status === 429 && retry) {
     const wait = Math.min(Number(res.headers.get("retry-after")) || 2, 8);
     await new Promise((r) => setTimeout(r, wait * 1000 + Math.random() * 400));

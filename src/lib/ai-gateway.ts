@@ -15,6 +15,10 @@ import {
   type AiProvider,
   type AskOpts,
 } from "@/lib/gemini";
+import { timedFetch } from "@/lib/timed-fetch";
+
+/** Deadline of one AI call: long documents with reasoning take tens of seconds. */
+export const AI_TIMEOUT_MS = 120_000;
 
 /** Response bodies of ProviderErrors, outside the error object (see ProviderError). */
 const providerBodies = new WeakMap<ProviderError, string>();
@@ -99,6 +103,7 @@ async function askGemini(system: string, user: string, opts: AskOpts) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(buildGenerateRequest(system, user, opts)),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
   } catch {
     throw new ProviderError(
@@ -152,6 +157,7 @@ async function askOpenRouter(system: string, user: string, opts: TrackedAskOpts)
         ...openrouterRouting(process.env),
         ...(opts.onCost ? { usage: { include: true } } : {}),
       }),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
   } catch {
     throw new ProviderError(
@@ -215,48 +221,53 @@ export function openrouterErrorMessage(status: number) {
 }
 
 async function askLovable(system: string, user: string, opts: AskOpts) {
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
-    method: "POST",
-    headers: {
-      "Lovable-API-Key": process.env["LOVABLE_API_KEY"] ?? "",
-      "X-Lovable-AIG-SDK": "fetch",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "openai/gpt-6-astra",
-      instructions: system,
-      input: [
-        {
-          role: "user",
-          content: opts.files?.length
-            ? [
-                { type: "input_text", text: user },
-                ...opts.files.map((f) => ({
-                  type: "input_file",
-                  filename: f.filename,
-                  file_data: f.dataUrl,
-                })),
-              ]
-            : user,
-        },
-      ],
-      reasoning: { effort: opts.effort ?? "low" },
-      ...(opts.schema
-        ? {
-            text: {
-              format: {
-                type: "json_schema",
-                name: opts.schema.name,
-                strict: true,
-                schema: opts.schema.schema,
+  const res = await timedFetch(
+    "La IA",
+    "https://ai.gateway.lovable.dev/v1/responses",
+    {
+      method: "POST",
+      headers: {
+        "Lovable-API-Key": process.env["LOVABLE_API_KEY"] ?? "",
+        "X-Lovable-AIG-SDK": "fetch",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-6-astra",
+        instructions: system,
+        input: [
+          {
+            role: "user",
+            content: opts.files?.length
+              ? [
+                  { type: "input_text", text: user },
+                  ...opts.files.map((f) => ({
+                    type: "input_file",
+                    filename: f.filename,
+                    file_data: f.dataUrl,
+                  })),
+                ]
+              : user,
+          },
+        ],
+        reasoning: { effort: opts.effort ?? "low" },
+        ...(opts.schema
+          ? {
+              text: {
+                format: {
+                  type: "json_schema",
+                  name: opts.schema.name,
+                  strict: true,
+                  schema: opts.schema.schema,
+                },
               },
-            },
-          }
-        : {}),
-      store: false,
-      stream: true,
-    }),
-  });
+            }
+          : {}),
+        store: false,
+        stream: true,
+      }),
+    },
+    AI_TIMEOUT_MS,
+  );
   if (res.status === 429) throw new Error("Demasiadas peticiones, inténtalo en un momento.");
   if (res.status === 402)
     throw new Error(
