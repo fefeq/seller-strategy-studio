@@ -110,14 +110,23 @@ const FORWARDERS = [
   "src/lib/reply-inbox/classification-provider.server.ts",
 ];
 
+const hasDeadline = (call: string) =>
+  /\bsignal\b/.test(call) && !/\bsignal\s*:\s*(?:undefined|null)\b/.test(call);
+
 describe("no outgoing call without a deadline (source guard)", () => {
-  it("every fetch in src/lib carries a signal", () => {
-    const missing = sources("src/lib")
+  it("the guard refuses a signal that is not one", () => {
+    expect(hasDeadline("fetch(url, { signal: undefined })")).toBe(false);
+    expect(hasDeadline("fetch(url, { signal: null })")).toBe(false);
+    expect(hasDeadline("fetch(url, { signal: AbortSignal.timeout(1) })")).toBe(true);
+  });
+  it("every fetch in src/lib and src/routes carries a signal", () => {
+    const files = [...sources("src/lib"), ...sources("src/routes")];
+    const missing = files
       .filter((f) => !FORWARDERS.includes(f))
       .flatMap((f) =>
         fetchCalls(readFileSync(f, "utf8"))
-          .filter((c) => !/\bsignal\b/.test(c))
-          .map(() => f),
+          .filter((c) => !hasDeadline(c))
+          .map((c) => `${f}: ${c.slice(0, 80)}`),
       );
     expect(missing).toEqual([]);
   });
