@@ -14,8 +14,8 @@ mano en producción.
   Construye sólo Claude Code; Lovable publica y aplica migraciones.
 - **Primera auditoría hecha** (#187): `docs/audits/hallazgos.md` tiene 28 hallazgos (🔴 3 · 🟡 18 · 🔵 7).
   Marcelo priorizó los críticos en este orden: O-001, G-001 y G-002.
-- **O-001** (`specs/o-001-sugerencias-con-accion/`): Sergio está escribiendo el plan técnico, que Marcelo tiene que
-  aprobar. Rama: `fix/o-001-sugerencias-accion`.
+- **O-001 cerrado** (2026-12-10). El #189 se publicó y después Lovable aplicó 0118, con 0119 como migración de
+  comentario. La foto de permisos quedó igual al SQL. En la prueba rápida, el informe semanal se generó sin errores.
 - **Auditoría de flujos, UX y diseño visual** (`specs/auditoria-ux-ui/`):
   - Se están sacando las capturas de 5 flujos, desde el navegador de Orca con la sesión de Marcelo.
   - Varo está armando `DESIGN.md`.
