@@ -23,6 +23,7 @@ import { EntityCombobox, useAccountOptions } from "@/components/entity-combobox"
 import { QualificationPanel } from "@/components/leads/lead-qualification";
 import { LeadFlowPanel } from "@/components/leads/lead-flow";
 import { askConfirm } from "@/components/confirm-dialog";
+import { confirmLeadStage, NO_DEAL_TEXT } from "@/components/leads/confirm-opportunity";
 import { EmailVerificationMark, useEmailVerifications } from "@/components/email-verification";
 
 const STAGE_OPTS = Object.fromEntries([...LEAD_STAGES, DISQUALIFIED].map((s) => [s.id, s.label]));
@@ -56,6 +57,8 @@ export function LeadDetail({
   const converted = lead.stage === "opportunity";
 
   async function save() {
+    const company = f.company.trim() || lead.company;
+    if (!(await confirmLeadStage(company, lead.stage, converted ? lead.stage : f.stage))) return;
     const { data: saved, error } = await supabase
       .from("leads")
       .update({
@@ -79,11 +82,12 @@ export function LeadDetail({
       .single();
     if (error) return toast.error(errorText(error));
     touchLead(lead.id);
-    toast.success(
-      !converted && f.stage === "opportunity" && saved?.deal_id
-        ? "Convertido en oportunidad: ya está en Pipeline"
-        : "Lead guardado",
-    );
+    const converting = !converted && f.stage === "opportunity";
+    if (converting && !saved?.deal_id) toast.error(NO_DEAL_TEXT);
+    else
+      toast.success(
+        converting ? "Convertido en oportunidad: ya está en Pipeline" : "Lead guardado",
+      );
     qc.invalidateQueries({ queryKey: ["leads"] });
     qc.invalidateQueries({ queryKey: ["deals"] });
   }
