@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { errorText } from "@/lib/errors";
+import { jobErrorText } from "@/lib/job-error-text";
 import { useMe } from "@/hooks/use-me";
 import {
   backgroundStatus,
@@ -190,7 +191,8 @@ export function BackgroundJobsWatcher({ userId }: { userId: string | undefined }
                 action: { label: "Abrir", onClick: () => navigate({ to: n.link! as "/" }) },
               }
             : undefined;
-          if (n.kind === "failed") toast.error(`${n.title}${n.body ? `: ${n.body}` : ""}`, action);
+          if (n.kind === "failed")
+            toast.error(`${n.title}${n.body ? `: ${jobErrorText(n.body)}` : ""}`, action);
           else toast.success(n.title, action);
         },
       )
@@ -220,7 +222,9 @@ export function BackgroundJobsWatcher({ userId }: { userId: string | undefined }
               action: { label: "Abrir", onClick: () => navigate({ to: link as "/" }) },
             });
           if (r.status === "failed")
-            toast.error(`${r.label}: ${r.error ?? "no se ha podido terminar"}`);
+            toast.error(
+              `${r.label}: ${r.error ? jobErrorText(r.error) : "no se ha podido terminar"}`,
+            );
         },
       )
       .subscribe();

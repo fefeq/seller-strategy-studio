@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { cancelBackgroundJob, retryBackgroundJob } from "@/lib/background.functions";
 import { errorText } from "@/lib/errors";
+import { jobErrorText } from "@/lib/job-error-text";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -227,7 +228,9 @@ export function NotificationCenter({
                     </p>
                     <p className="mt-1 text-sm">{n.title}</p>
                     {n.body && (
-                      <p className="mt-1 font-mono text-xs text-muted-foreground">{n.body}</p>
+                      <p className="mt-1 font-mono text-xs text-muted-foreground">
+                        {n.kind === "failed" ? jobErrorText(n.body) : n.body}
+                      </p>
                     )}
                   </button>
                   {n.kind === "failed" && n.job_id && (
