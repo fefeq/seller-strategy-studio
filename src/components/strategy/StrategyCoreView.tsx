@@ -11,7 +11,12 @@ interface StrategyCoreViewProps {
   startExpanded?: boolean;
 }
 
-export function StrategyCoreView({ renderSection, renderAllSections, missing = [], startExpanded = false }: StrategyCoreViewProps) {
+export function StrategyCoreView({
+  renderSection,
+  renderAllSections,
+  missing = [],
+  startExpanded = false,
+}: StrategyCoreViewProps) {
   const [showAll, setShowAll] = useState(startExpanded);
 
   return (
@@ -23,14 +28,21 @@ export function StrategyCoreView({ renderSection, renderAllSections, missing = [
           </h2>
           <p className="text-sm text-muted-foreground">{section.hint}</p>
           {missing.includes(section.key) ? (
-            <p className="text-sm text-destructive">Completa esta sección para aprobar tu estrategia.</p>
+            <p className="text-sm text-destructive">
+              Completa esta sección para aprobar tu estrategia.
+            </p>
           ) : null}
           {renderSection(section.key)}
         </section>
       ))}
 
       <div>
-        <Button type="button" variant="outline" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowAll((v) => !v)}
+          aria-expanded={showAll}
+        >
           {showAll ? "Ver solo las cinco secciones" : "Ver todas las secciones"}
         </Button>
       </div>

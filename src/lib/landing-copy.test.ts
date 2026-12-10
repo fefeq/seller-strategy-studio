@@ -56,7 +56,11 @@ describe("revisión del formulario", () => {
       revisarContacto({ nombre: "Ana", correo: "ana@ejemplo.com", mensaje: "x".repeat(1001) }),
     ).toEqual({ ok: false, mensaje: MENSAJES.muyLargo });
     expect(
-      revisarContacto({ nombre: "Ana", correo: "ana@ejemplo.com", mensaje: "mira https://sitio.com" }),
+      revisarContacto({
+        nombre: "Ana",
+        correo: "ana@ejemplo.com",
+        mensaje: "mira https://sitio.com",
+      }),
     ).toEqual({ ok: false, mensaje: MENSAJES.conEnlaces });
   });
 
@@ -72,7 +76,9 @@ describe("mensajes del envío", () => {
   });
 
   it("nunca muestra el error tal cual llega", () => {
-    expect(mensajeDelEnvio(new Error("duplicate key value violates constraint"))).toBe(MENSAJES.falla);
+    expect(mensajeDelEnvio(new Error("duplicate key value violates constraint"))).toBe(
+      MENSAJES.falla,
+    );
     expect(mensajeDelEnvio(undefined)).toBe(MENSAJES.falla);
   });
 });

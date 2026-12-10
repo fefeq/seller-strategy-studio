@@ -214,7 +214,9 @@ export function IcpEditor() {
           .update({
             ...norm.row,
             segment_id: rest.segment_id || null,
-            ...(field_sources ? { field_sources: field_sources as unknown as NonNullable<Json> } : {}),
+            ...(field_sources
+              ? { field_sources: field_sources as unknown as NonNullable<Json> }
+              : {}),
           })
           .eq("id", id)
           .select("id"),

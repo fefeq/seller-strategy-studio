@@ -19,7 +19,10 @@ export async function recordConfirmedAssistantAction(input: unknown): Promise<st
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data, error } = await client.rpc("record_assistant_activity", toRecordActivityArgs(parsed.value));
+  const { data, error } = await client.rpc(
+    "record_assistant_activity",
+    toRecordActivityArgs(parsed.value),
+  );
   if (error || typeof data !== "string") {
     throw new Error("No se pudo guardar el registro de actividad");
   }

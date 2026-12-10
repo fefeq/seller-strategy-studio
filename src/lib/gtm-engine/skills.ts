@@ -39,7 +39,11 @@ const BRIEF_INPUTS: readonly SkillInput[] = [
   { key: "objetivo", descripcion: "Objetivo GTM del brief", requerido: true },
   { key: "segmento", descripcion: "Segmento e ICP de partida", requerido: true },
   { key: "oferta", descripcion: "Oferta que se lleva al mercado", requerido: true },
-  { key: "restricciones", descripcion: "Restricciones (presupuesto, canales, legales)", requerido: false },
+  {
+    key: "restricciones",
+    descripcion: "Restricciones (presupuesto, canales, legales)",
+    requerido: false,
+  },
   { key: "criteriosExito", descripcion: "Criterios de éxito CE1, CE2…", requerido: true },
 ];
 
@@ -49,16 +53,24 @@ export const SKILLS: Readonly<Record<SkillId, SkillDefinition>> = {
   "gtm-icp": {
     id: "gtm-icp",
     nombre: "ICP y buying committee",
-    descripcion: "Define el perfil de cliente ideal con criterios de calificación y el comité de compra por rol.",
+    descripcion:
+      "Define el perfil de cliente ideal con criterios de calificación y el comité de compra por rol.",
     inputs: [
       ...BRIEF_INPUTS,
-      { key: "clientesActuales", descripcion: "Clientes ganados y perdidos de referencia", requerido: false },
+      {
+        key: "clientesActuales",
+        descripcion: "Clientes ganados y perdidos de referencia",
+        requerido: false,
+      },
     ],
     checklist: [
       { id: "ICP-1", item: "Firmográficos verificables (industria, tamaño, geografía) con fuente" },
       { id: "ICP-2", item: "Disparadores de compra (trigger events) observables" },
       { id: "ICP-3", item: "Criterios de descalificación explícitos" },
-      { id: "ICP-4", item: "Buying committee: decisor, campeón, usuario, bloqueador y su dolor por rol" },
+      {
+        id: "ICP-4",
+        item: "Buying committee: decisor, campeón, usuario, bloqueador y su dolor por rol",
+      },
       { id: "ICP-5", item: "Supuestos marcados como SUPUESTO, no como HECHO" },
     ],
     salida: {
@@ -70,10 +82,15 @@ export const SKILLS: Readonly<Record<SkillId, SkillDefinition>> = {
   "gtm-mensaje": {
     id: "gtm-mensaje",
     nombre: "Posicionamiento competitivo y mensajería",
-    descripcion: "Posiciona la oferta frente a alternativas y la baja a mensajes por rol del comité.",
+    descripcion:
+      "Posiciona la oferta frente a alternativas y la baja a mensajes por rol del comité.",
     inputs: [
       ...BRIEF_INPUTS,
-      { key: "competidores", descripcion: "Alternativas reales del comprador (incluido no hacer nada)", requerido: true },
+      {
+        key: "competidores",
+        descripcion: "Alternativas reales del comprador (incluido no hacer nada)",
+        requerido: true,
+      },
       { key: "icp", descripcion: "Salida aprobada de gtm-icp", requerido: true },
     ],
     checklist: [
@@ -92,11 +109,16 @@ export const SKILLS: Readonly<Record<SkillId, SkillDefinition>> = {
   "gtm-campana": {
     id: "gtm-campana",
     nombre: "Secuencia outbound multitoque",
-    descripcion: "Diseña una secuencia outbound multicanal con cadencia, ángulo por toque y métricas de corte.",
+    descripcion:
+      "Diseña una secuencia outbound multicanal con cadencia, ángulo por toque y métricas de corte.",
     inputs: [
       ...BRIEF_INPUTS,
       { key: "mensajes", descripcion: "Salida aprobada de gtm-mensaje", requerido: true },
-      { key: "canales", descripcion: "Canales disponibles (email, LinkedIn, llamada)", requerido: true },
+      {
+        key: "canales",
+        descripcion: "Canales disponibles (email, LinkedIn, llamada)",
+        requerido: true,
+      },
     ],
     checklist: [
       { id: "CMP-1", item: "Entre 4 y 8 toques con día y canal" },
@@ -128,7 +150,13 @@ export function missingBriefInputs(skill: SkillDefinition, brief: Partial<BriefG
     .map((input) => input.key);
 }
 
-const BRIEF_FIELD_KEYS = { objetivo: 1, segmento: 1, oferta: 1, restricciones: 1, criteriosExito: 1 } as const;
+const BRIEF_FIELD_KEYS = {
+  objetivo: 1,
+  segmento: 1,
+  oferta: 1,
+  restricciones: 1,
+  criteriosExito: 1,
+} as const;
 
 export type SkillContractCode =
   | "SKILL_DESCONOCIDO"
@@ -144,7 +172,10 @@ export interface SkillContractError {
 }
 
 /** Skill-specific output contract (artifacts, minimum facts, allowed claim types). Assumes a schema-valid output. */
-export function checkSkillContract(skill: SkillDefinition, output: SkillOutput): SkillContractError[] {
+export function checkSkillContract(
+  skill: SkillDefinition,
+  output: SkillOutput,
+): SkillContractError[] {
   const errors: SkillContractError[] = [];
   if (output.skill !== skill.id)
     errors.push({
@@ -155,7 +186,11 @@ export function checkSkillContract(skill: SkillDefinition, output: SkillOutput):
   const tipos = new Set(output.artefactos.map((a) => a.tipo));
   for (const required of skill.salida.artefactosRequeridos)
     if (!tipos.has(required))
-      errors.push({ code: "ARTEFACTO_FALTANTE", ref: required, message: `Falta el artefacto «${required}».` });
+      errors.push({
+        code: "ARTEFACTO_FALTANTE",
+        ref: required,
+        message: `Falta el artefacto «${required}».`,
+      });
   const hechos = output.claims.filter((c) => c.tipo === "HECHO").length;
   if (hechos < skill.salida.minHechos)
     errors.push({

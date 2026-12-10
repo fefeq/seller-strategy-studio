@@ -47,8 +47,16 @@ export function computeReviewVerdict(findings: readonly Finding[]): ReviewVerdic
 type RuleCode = ValidationCode | SkillContractCode;
 
 const RULES: Record<RuleCode, { severidad: Severity; tipo: FindingType; accion: string }> = {
-  SCHEMA: { severidad: "BLOCKER", tipo: "CONTRATO", accion: "Devolver la salida con la forma de SkillOutput." },
-  CLAIM_DUPLICADO: { severidad: "MAJOR", tipo: "CONSISTENCIA", accion: "Dar a cada claim un id único." },
+  SCHEMA: {
+    severidad: "BLOCKER",
+    tipo: "CONTRATO",
+    accion: "Devolver la salida con la forma de SkillOutput.",
+  },
+  CLAIM_DUPLICADO: {
+    severidad: "MAJOR",
+    tipo: "CONSISTENCIA",
+    accion: "Dar a cada claim un id único.",
+  },
   HECHO_SIN_FUENTE: {
     severidad: "BLOCKER",
     tipo: "FUENTE",
@@ -84,8 +92,16 @@ const RULES: Record<RuleCode, { severidad: Severity; tipo: FindingType; accion: 
     tipo: "CONSISTENCIA",
     accion: "Decidir si el criterio está cubierto o es un gap, no ambos.",
   },
-  SKILL_DESCONOCIDO: { severidad: "BLOCKER", tipo: "CONTRATO", accion: "Evaluar con un skill del catálogo." },
-  SKILL_EQUIVOCADO: { severidad: "BLOCKER", tipo: "CONTRATO", accion: "Evaluar la salida con su propio skill." },
+  SKILL_DESCONOCIDO: {
+    severidad: "BLOCKER",
+    tipo: "CONTRATO",
+    accion: "Evaluar con un skill del catálogo.",
+  },
+  SKILL_EQUIVOCADO: {
+    severidad: "BLOCKER",
+    tipo: "CONTRATO",
+    accion: "Evaluar la salida con su propio skill.",
+  },
   ARTEFACTO_FALTANTE: {
     severidad: "MAJOR",
     tipo: "ARTEFACTO",

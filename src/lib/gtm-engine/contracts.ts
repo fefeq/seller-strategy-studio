@@ -6,7 +6,9 @@ import { z } from "zod";
 const text = z.string().trim().min(1);
 
 /** Success criteria are numbered CE1, CE2… so findings and outputs can point at them unambiguously. */
-export const CriterionIdSchema = z.string().regex(/^CE[1-9]\d*$/, "El criterio debe tener la forma CE1, CE2…");
+export const CriterionIdSchema = z
+  .string()
+  .regex(/^CE[1-9]\d*$/, "El criterio debe tener la forma CE1, CE2…");
 export type CriterionId = z.infer<typeof CriterionIdSchema>;
 
 export const SuccessCriterionSchema = z.object({ id: CriterionIdSchema, texto: text });
@@ -24,7 +26,11 @@ export const BriefGtmSchema = z
     const seen = new Set<string>();
     brief.criteriosExito.forEach((c, i) => {
       if (seen.has(c.id))
-        ctx.addIssue({ code: "custom", path: ["criteriosExito", i, "id"], message: `Criterio duplicado: ${c.id}` });
+        ctx.addIssue({
+          code: "custom",
+          path: ["criteriosExito", i, "id"],
+          message: `Criterio duplicado: ${c.id}`,
+        });
       seen.add(c.id);
     });
   });
@@ -113,7 +119,11 @@ export function validateSkillOutput(
 
   for (const claim of out.claims) {
     if (claimIds.has(claim.id))
-      errors.push({ code: "CLAIM_DUPLICADO", ref: claim.id, message: `El claim ${claim.id} está repetido.` });
+      errors.push({
+        code: "CLAIM_DUPLICADO",
+        ref: claim.id,
+        message: `El claim ${claim.id} está repetido.`,
+      });
     claimIds.add(claim.id);
   }
 
@@ -178,5 +188,7 @@ export function validateSkillOutput(
       });
   }
 
-  return errors.length === 0 ? { ok: true, output: out, errors: [] } : { ok: false, output: out, errors };
+  return errors.length === 0
+    ? { ok: true, output: out, errors: [] }
+    : { ok: false, output: out, errors };
 }

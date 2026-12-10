@@ -55,7 +55,9 @@ describe("strategy sections view", () => {
 
   it("only a manager of the same company can approve", () => {
     expect(canApproveStrategy({ role: "owner", memberOrgId: "a", strategyOrgId: "a" })).toBe(true);
-    expect(canApproveStrategy({ role: "sales_leader", memberOrgId: "a", strategyOrgId: "a" })).toBe(true);
+    expect(canApproveStrategy({ role: "sales_leader", memberOrgId: "a", strategyOrgId: "a" })).toBe(
+      true,
+    );
     expect(canApproveStrategy({ role: "ae", memberOrgId: "a", strategyOrgId: "a" })).toBe(false);
     expect(canApproveStrategy({ role: "owner", memberOrgId: "a", strategyOrgId: "b" })).toBe(false);
     expect(canApproveStrategy({ role: null, memberOrgId: "a", strategyOrgId: "a" })).toBe(false);

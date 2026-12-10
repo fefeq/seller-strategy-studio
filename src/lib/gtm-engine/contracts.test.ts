@@ -79,7 +79,9 @@ describe("validateSkillOutput", () => {
       BRIEF,
       SOURCES,
     );
-    expect(r.errors).toEqual([expect.objectContaining({ code: "CRITERIO_SIN_RESPUESTA", ref: "CE3" })]);
+    expect(r.errors).toEqual([
+      expect.objectContaining({ code: "CRITERIO_SIN_RESPUESTA", ref: "CE3" }),
+    ]);
   });
 
   it("accepts a criterion declared as gap", () => {
@@ -96,6 +98,10 @@ describe("validateSkillOutput", () => {
       o.gaps = [{ criterio: "CE3", motivo: "dudoso" }];
       o.claims.push({ ...o.claims[2] });
     });
-    expect(codes(o).sort()).toEqual(["CLAIM_DUPLICADO", "CRITERIO_CUBIERTO_Y_GAP", "CRITERIO_DESCONOCIDO"]);
+    expect(codes(o).sort()).toEqual([
+      "CLAIM_DUPLICADO",
+      "CRITERIO_CUBIERTO_Y_GAP",
+      "CRITERIO_DESCONOCIDO",
+    ]);
   });
 });

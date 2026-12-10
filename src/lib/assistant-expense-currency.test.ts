@@ -10,7 +10,9 @@ import {
 
 describe("assistant expense currency", () => {
   it("saves in the company currency", () => {
-    expect(decideAssistantExpense({ orgCurrency: "USD", incomingCurrency: "usd", amount: 120 })).toEqual({
+    expect(
+      decideAssistantExpense({ orgCurrency: "USD", incomingCurrency: "usd", amount: 120 }),
+    ).toEqual({
       kind: "save",
       amount: 120,
       currency: "USD",
@@ -25,15 +27,21 @@ describe("assistant expense currency", () => {
   });
 
   it("rejects a missing or different currency", () => {
-    expect(decideAssistantExpense({ orgCurrency: "USD", incomingCurrency: undefined, amount: 5 })).toMatchObject({
+    expect(
+      decideAssistantExpense({ orgCurrency: "USD", incomingCurrency: undefined, amount: 5 }),
+    ).toMatchObject({
       kind: "reject",
       reason: "missing_currency",
     });
-    expect(decideAssistantExpense({ orgCurrency: "USD", incomingCurrency: "EUR", amount: 5 })).toMatchObject({
+    expect(
+      decideAssistantExpense({ orgCurrency: "USD", incomingCurrency: "EUR", amount: 5 }),
+    ).toMatchObject({
       kind: "reject",
       reason: "currency_mismatch",
     });
-    expect(decideAssistantExpense({ orgCurrency: null, incomingCurrency: "USD", amount: 5 })).toMatchObject({
+    expect(
+      decideAssistantExpense({ orgCurrency: null, incomingCurrency: "USD", amount: 5 }),
+    ).toMatchObject({
       kind: "reject",
       reason: "missing_org_currency",
     });
@@ -41,7 +49,9 @@ describe("assistant expense currency", () => {
 
   it("rejects non positive amounts", () => {
     for (const amount of [0, -3, Number.NaN, Infinity, "abc", null, ""]) {
-      expect(decideAssistantExpense({ orgCurrency: "USD", incomingCurrency: "USD", amount })).toMatchObject({
+      expect(
+        decideAssistantExpense({ orgCurrency: "USD", incomingCurrency: "USD", amount }),
+      ).toMatchObject({
         kind: "reject",
         reason: "invalid_amount",
       });
