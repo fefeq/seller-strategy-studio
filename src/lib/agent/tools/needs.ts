@@ -127,6 +127,9 @@ export const NEED_TOOLS: AgentTool[] = [
         throw new Error("No se ha podido leer el gasto del mes. Vuelve a intentarlo en un momento.");
       return {
         gastado_eur: Math.round(b.spent * 100) / 100,
+        // Fixed estimates, apart from the real spend: they do not count for the limit.
+        aproximado_eur: Math.round((b.estimates.EUR ?? 0) * 100) / 100,
+        presupuesto_incompleto: !b.complete,
         limite_eur: b.limit,
         aviso_80: b.warn,
         automatico_en_pausa: b.paused,

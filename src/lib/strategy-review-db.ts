@@ -87,14 +87,18 @@ export async function executeReview(
     created_by: ctx.userId,
   });
   if (error) console.error("strategy review: save failed", safeErrorLog(error));
-  await ctx.db.from("integration_usage").insert({
+  // AI billed in USD whose price is not reported here: «sin dato», never an EUR guess (G-005).
+  const usage = await ctx.db.from("integration_usage").insert({
     org_id: ctx.orgId,
     user_id: ctx.userId,
     service: "ai",
     need: "strategy_review",
     trigger: "manual",
-    cost: res.cost,
+    cost: null,
+    cost_kind: "unknown",
+    currency: "USD",
   });
+  if (usage.error) console.error("integration_usage insert failed", safeErrorLog(usage.error));
   // ADR-001: `strategy` is written by the server only. The role was checked above and the sync filters by company.
   const { trustedSuggestionsDb } = await import("@/lib/suggestions-writer.server");
   await syncStrategySuggestions(await trustedSuggestionsDb(), ctx.orgId, shown, now);

@@ -114,6 +114,10 @@ describe("executeReview", () => {
       service: "ai",
       need: "strategy_review",
       trigger: "manual",
+      // G-005: the review is AI billed in USD and its price is not known here: «sin dato», never an EUR guess.
+      currency: "USD",
+      cost: null,
+      cost_kind: "unknown",
     });
     expect(sync).toHaveBeenCalledTimes(1);
     // ADR-001: `strategy` and `action` are written with the trusted client, never the person's.

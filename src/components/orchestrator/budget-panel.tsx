@@ -44,13 +44,18 @@ export function BudgetPanel() {
   }
 
   if (!s) return null;
-  const rows = Object.entries(s.byService).sort((a, b) => b[1].cost - a[1].cost);
+  const rows = Object.entries(s.byService).sort(
+    (a, b) => b[1].cost + b[1].approx - (a[1].cost + a[1].approx),
+  );
   const state = s.paused
     ? "En pausa: lo automático espera al mes que viene"
     : s.warn
       ? "Cerca del límite"
       : "Dentro del límite";
   const others = Object.entries(s.otherCurrencies ?? {});
+  const estimates = Object.entries(s.estimates ?? {});
+  const amount = (v: number, cur: string) =>
+    cur === "EUR" ? eur(v) : `${v.toFixed(2).replace(".", ",")} ${cur}`;
   return (
     <section className="mb-10">
       {s.paused ? (
@@ -87,6 +92,17 @@ export function BudgetPanel() {
               {eur(s.automatic)} en trabajo automático.
             </p>
           )}
+          {estimates.map(([cur, v]) => (
+            <p key={cur} className="text-xs text-muted-foreground">
+              Aparte, aprox. {amount(v, cur)} estimados: no suman al gastado ni cuentan para el
+              límite.
+            </p>
+          ))}
+          {s.automaticApprox > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Aprox. {eur(s.automaticApprox)} de lo estimado fue trabajo automático.
+            </p>
+          )}
           {others.map(([cur, v]) => (
             <p key={cur} className="text-xs text-muted-foreground">
               Además {v.toFixed(2).replace(".", ",")} {cur}, sin convertir: no hay un tipo de cambio
@@ -113,6 +129,7 @@ export function BudgetPanel() {
                 </span>
                 <span className="font-mono">
                   {eur(v.cost)}
+                  {v.approx ? ` + aprox. ${eur(v.approx)}` : ""}
                   {v.unknown ? ` + ${v.unknown} sin dato` : ""}
                 </span>
               </p>
@@ -140,9 +157,7 @@ export function BudgetPanel() {
                   Guardar
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Déjalo vacío para no poner límite. Importes aproximados.
-              </p>
+              <p className="text-xs text-muted-foreground">Déjalo vacío para no poner límite.</p>
             </>
           ) : (
             <p className="text-sm text-muted-foreground">Solo el Owner puede cambiarlo.</p>

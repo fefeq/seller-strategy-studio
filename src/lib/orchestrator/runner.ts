@@ -106,6 +106,7 @@ export async function monthBudget(c: ToolCtx) {
     const otherCurrencies = Object.fromEntries(
       Object.entries(t.totals).filter(([k]) => k !== "EUR"),
     );
+    // Estimates stay apart (D3): they do not count for the limit.
     const complete = t.complete && Object.keys(otherCurrencies).length === 0;
     const row = limitRead.data;
     const limit = row?.monthly_limit == null ? null : Number(row.monthly_limit);
@@ -113,6 +114,7 @@ export async function monthBudget(c: ToolCtx) {
       spent,
       limit,
       otherCurrencies,
+      estimates: t.estimates,
       unknown: t.unknown,
       complete,
       readFailed: false,
@@ -125,6 +127,7 @@ export async function monthBudget(c: ToolCtx) {
       spent: 0,
       limit: null,
       otherCurrencies: {} as Record<string, number>,
+      estimates: {} as Record<string, number>,
       unknown: 0,
       complete: false,
       readFailed: true,
