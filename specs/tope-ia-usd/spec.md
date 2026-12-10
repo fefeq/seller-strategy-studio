@@ -1,6 +1,6 @@
 # Tope mensual de IA en USD por empresa
 
-Estado: **borrador, esperando 2 decisiones de Marcelo (§5)**. Carril: Mediano (toca esquema, gasto y una pantalla).
+Estado: **lista para construir** (decisiones de Marcelo del 2026-12-10 en D7 y D8). Carril: Mediano (toca esquema, gasto y una pantalla).
 Fecha: 2026-12-10.
 
 ## 1. Problema
@@ -41,6 +41,12 @@ frene según §5-P1, sin convertir monedas ni estimar costos.
 - **D5 — Panel.** En «Gasto en integraciones este mes» se agrega un bloque «IA este mes»: lo gastado en USD, el tope, el
   porcentaje y el estado, más «N llamadas sin dato de costo» cuando las hay. El Owner edita el tope en USD. Los demás ven
   «Sólo el Owner puede cambiarlo». Se usa el mismo upsert y la misma RLS (sólo el Owner escribe).
+- **D7 — Al llegar al tope se frena sólo la IA automática** (Marcelo, 2026-12-10; antes P1). Se frenan Autopilot,
+  los jobs de fondo y las lecturas programadas. El chat y lo que la persona pide a mano siguen y registran su gasto, igual
+  que la regla Q-6 del tope en EUR.
+- **D8 — Una llamada sin costo medido cuenta como «sin dato»** (Marcelo, 2026-12-10; antes P2). No suma al tope y marca
+  el presupuesto como «incompleto». Nunca se estima. Antes de construir hay que confirmar con Fede qué proveedor usa
+  producción (`AI_PROVIDER`, `OPENROUTER_API_KEY`): si no es OpenRouter, el tope no va a frenar nada.
 - **D6 — El agente.** La herramienta `integration_budget` suma `gastado_ia_usd`, `limite_ia_usd` e `ia_en_pausa`.
 
 ## 4. Criterios de aceptación
@@ -58,17 +64,10 @@ frene según §5-P1, sin convertir monedas ni estimar costos.
 - **CA8:** el panel muestra lo gastado en IA en USD, sin convertir, y las llamadas sin dato.
 - **CA9:** nada de esto guarda prompts, respuestas ni texto de error (sólo contadores y costo).
 
-## 5. Preguntas abiertas (decide Marcelo)
+## 5. Preguntas abiertas
 
-- **P1 — ¿Qué se frena al llegar al tope?**
-  - (a) Sólo la IA automática: Autopilot, jobs de fondo, lecturas programadas. El chat y lo que la persona pide a mano
-    sigue funcionando y registra su gasto. Es coherente con la regla Q-6 del tope en EUR.
-  - (b) Toda la IA de la empresa, incluido el chat, hasta el mes siguiente o hasta que el Owner suba el tope.
-- **P2 — ¿Qué hacemos con las llamadas sin costo medido (Gemini, pasarela de Lovable)?**
-  - (a) Cuentan como «sin dato»: el presupuesto queda «incompleto» y no suman al tope. Si el proveedor de producción
-    no informa el costo, el tope no frena nunca. Hay que confirmar con Fede qué proveedor usa producción.
-  - (b) Se estiman por tokens con una tabla de precios por modelo, guardada aparte como `estimate`. Rompe la regla
-    «nunca estima» y requiere el OK de Fede.
+Ninguna de producto: P1 y P2 se resolvieron en D7 y D8. Queda un dato que tiene que confirmar Fede: el proveedor de IA de
+producción (ver D8).
 
 ## 6. Fuera de alcance
 
@@ -76,11 +75,11 @@ frene según §5-P1, sin convertir monedas ni estimar costos.
 - Topes por persona o por feature.
 - Cobrarle al usuario: Fede paga los tokens y después cobra (decisión del 2026-12-09).
 
-## 7. Plan de construcción (después de §5)
+## 7. Plan de construcción
 
 1. Migración y tipos.
 2. `aiBudgetState` con sus tests.
 3. Registro en `ask()`, el chat y los demás caminos, con el test de fuente.
-4. Freno según P1.
+4. Freno de la IA automática (D7).
 5. Panel y herramienta del agente.
 6. Revisión visual del panel.
