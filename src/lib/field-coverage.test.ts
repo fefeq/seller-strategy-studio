@@ -56,7 +56,9 @@ describe("field coverage", () => {
 
   it("§8: free-form jsonb columns are listed as pending and never fail", () => {
     const cov = coverage(
-      fake("          id: string\n          detail: Json\n          meta: Json | null"),
+      fake(
+        "          id: string\n          detail: Json\n          meta: Json | null\n          body: NonNullable<Json>",
+      ),
       [],
       { t: ["id"] },
     );
@@ -64,6 +66,7 @@ describe("field coverage", () => {
     expect(cov.pendingJson).toEqual([
       { table: "t", column: "detail" },
       { table: "t", column: "meta" },
+      { table: "t", column: "body" },
     ]);
     expect(coverage(real(), BINDINGS, BASELINE).pendingJson.length).toBeGreaterThan(30);
   });

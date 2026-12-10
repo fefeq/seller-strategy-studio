@@ -4,7 +4,7 @@
 // Free-form jsonb columns never fail: they are listed as pending. Pure; the test reads types.ts.
 import type { Binding, ConceptId } from "@/lib/field-catalog";
 
-/** Tables that hold no user field: the change log records edits of other tables, the strategy decision log records who decided what, notifications are written by triggers and jobs (their own columns, dedupe_key included, are not concepts), and the play state and run logs belong to the Plays engine. */
+/** Tables that hold no user field: the change log records edits of other tables, the strategy decision log records who decided what, notifications are written by triggers and jobs (their own columns, dedupe_key included, are not concepts), the play state and run logs belong to the Plays engine, and agent_turns is the per-turn telemetry of the agent (cost, tokens, outcome), applied in the database without a migration in this repo. */
 export const INFRASTRUCTURE_TABLES: ReadonlySet<string> = new Set([
   "field_edit_log",
   "strategy_decisions",
@@ -14,6 +14,7 @@ export const INFRASTRUCTURE_TABLES: ReadonlySet<string> = new Set([
   "notifications",
   "play_states",
   "play_runs",
+  "agent_turns",
 ]);
 
 export type ColumnType = "json" | "other";
@@ -25,7 +26,8 @@ export function columnsFromTypes(text: string): Columns {
   for (const m of text.matchAll(/^ {6}(\w+): \{\n {8}Row: \{\n([\s\S]*?)\n {8}\}/gm)) {
     const cols = new Map<string, ColumnType>();
     for (const c of m[2]!.matchAll(/^ {10}(\w+)\??: (.+)$/gm))
-      cols.set(c[1]!, /^Json\b/.test(c[2]!) ? "json" : "other");
+      // The generator writes non-null jsonb as NonNullable<Json> (Lovable types since 2026-12).
+      cols.set(c[1]!, /^(?:NonNullable<)?Json\b/.test(c[2]!) ? "json" : "other");
     out.set(m[1]!, cols);
   }
   return out;
