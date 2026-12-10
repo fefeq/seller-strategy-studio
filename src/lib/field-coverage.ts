@@ -4,7 +4,7 @@
 // Free-form jsonb columns never fail: they are listed as pending. Pure; the test reads types.ts.
 import type { Binding, ConceptId } from "@/lib/field-catalog";
 
-/** Tables that hold no user field: the change log records edits of other tables, the strategy decision log records who decided what, notifications are written by triggers and jobs (their own columns, dedupe_key included, are not concepts), the play state and run logs belong to the Plays engine, and agent_turns is the per-turn telemetry of the agent (cost, tokens, outcome), applied in the database without a migration in this repo. */
+/** Tables that hold no user field: the change log records edits of other tables, the strategy decision log records who decided what, notifications are written by triggers and jobs (their own columns, dedupe_key included, are not concepts), the play state and run logs belong to the Plays engine, and agent_turns is the per-turn telemetry of the agent (cost, tokens, outcome), recorded by migration 0114. */
 export const INFRASTRUCTURE_TABLES: ReadonlySet<string> = new Set([
   "field_edit_log",
   "strategy_decisions",
