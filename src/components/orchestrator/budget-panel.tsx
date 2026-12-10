@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { orchestratorStatus } from "@/lib/orchestrator.functions";
 import { errorText } from "@/lib/errors";
 import { useMe } from "@/hooks/use-me";
+import type { TablesInsert } from "@/integrations/supabase/types";
 
 export const NAMES: Record<string, string> = {
   apollo: "Apollo",
@@ -19,6 +20,9 @@ export const NAMES: Record<string, string> = {
   drive: "Google Drive",
 };
 export const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
+/** AI is billed in USD and never converted; a charge under a cent is not shown as zero. */
+const usd = (n: number) =>
+  n > 0 && n < 0.01 ? "menos de US$ 0,01" : `US$ ${n.toFixed(2).replace(".", ",")}`;
 
 /** Owner sets the monthly limit; everyone sees this month's spend by service. */
 export function BudgetPanel() {
@@ -202,6 +206,126 @@ export function BudgetPanel() {
           )}
         </div>
       </div>
+      {s.ai && <AiMonth ai={s.ai} isOwner={isOwner} retry={() => void refetch()} />}
     </section>
+  );
+}
+
+type AiStatus = Awaited<ReturnType<typeof orchestratorStatus>>["ai"];
+
+/** «IA este mes» (specs/tope-ia-usd D5): its own cap in US$, set by the Owner with the same upsert and RLS. */
+function AiMonth({ ai, isOwner, retry }: { ai: AiStatus; isOwner: boolean; retry: () => void }) {
+  const qc = useQueryClient();
+  const [limit, setLimit] = useState<string | null>(null);
+
+  async function save() {
+    const v = (limit ?? "").trim().replace(",", ".");
+    const n = v === "" ? null : Number(v);
+    if (n !== null && (!Number.isFinite(n) || n < 0))
+      return toast.error("Escribe un importe en US$, por ejemplo 20.");
+    // The column (migration 0120) is not in the generated types until they are regenerated.
+    const row = {
+      ai_monthly_limit_usd: n,
+      updated_at: new Date().toISOString(),
+    } as unknown as TablesInsert<"org_budgets">;
+    const { error } = await supabase.from("org_budgets").upsert(row, { onConflict: "org_id" });
+    if (error) return toast.error(errorText(error));
+    toast.success(
+      n === null ? "Sin tope de IA: no habrá avisos ni pausa." : `Tope mensual de IA: ${usd(n)}.`,
+    );
+    setLimit(null);
+    qc.invalidateQueries({ queryKey: ["orchestrator-status"] });
+  }
+
+  const state = ai.paused ? "En pausa" : ai.warn ? "Cerca del tope" : "Dentro del tope";
+  return (
+    <div className="mt-8 border-t pt-4">
+      <h3 className="text-2xl">IA este mes</h3>
+      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+        Se mide en US$ y tiene su propio tope: no se convierte ni se suma a lo de arriba. Al 80 %
+        avisa; al 100 % pausa la IA automática, pero el chat y lo que pides tú siguen funcionando.
+      </p>
+      {ai.readFailed ? (
+        <div
+          role="alert"
+          className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
+        >
+          <p>
+            No se ha podido leer el gasto de IA del mes. Si hay un tope, la IA automática espera.
+          </p>
+          <Button size="sm" variant="outline" onClick={retry}>
+            Reintentar
+          </Button>
+        </div>
+      ) : (
+        <>
+          {ai.paused ? (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
+            >
+              {ai.limit === 0 ? "El tope está en US$ 0." : "Se llegó al tope mensual de IA."} La IA
+              automática está en pausa; lo que pides tú sigue funcionando.
+            </p>
+          ) : ai.warn ? (
+            <p role="alert" className="mt-3 rounded-lg border bg-warning/20 p-3 text-sm">
+              Has superado el 80 % del tope de IA. Al llegar al 100 % se pausará la IA automática.
+            </p>
+          ) : null}
+          <div className="mt-4 grid gap-6 md:grid-cols-3">
+            <div className="md:col-span-2">
+              <p className="font-display text-4xl">{usd(ai.spent)}</p>
+              <p className="text-sm text-muted-foreground">
+                {ai.limit == null
+                  ? "Sin tope: no habrá avisos ni pausa"
+                  : `de ${usd(ai.limit)} · ${Math.round(ai.pct * 100)} % · ${state}`}
+              </p>
+              {ai.unknown > 0 && (
+                <p className="text-xs font-medium">
+                  {ai.unknown === 1
+                    ? "1 llamada sin dato de costo: no suma."
+                    : `${ai.unknown} llamadas sin dato de costo: no suman.`}{" "}
+                  Total incompleto.
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <p className="eyebrow">Tope mensual de IA</p>
+              {isOwner ? (
+                <>
+                  <div className="flex gap-2">
+                    <div className="flex flex-1 items-center gap-2">
+                      <span aria-hidden="true" className="text-sm text-muted-foreground">
+                        US$
+                      </span>
+                      <Input
+                        aria-label="Tope mensual de IA en US$"
+                        inputMode="decimal"
+                        placeholder="Sin tope"
+                        value={limit ?? (ai.limit == null ? "" : String(ai.limit))}
+                        onChange={(e) => setLimit(e.target.value)}
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={save}
+                      disabled={limit === null}
+                      aria-label="Guardar tope de IA"
+                    >
+                      Guardar
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Déjalo vacío para no poner tope. Con 0 se pausa toda la IA automática.
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">Solo el Owner puede cambiarlo.</p>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

@@ -4469,7 +4469,7 @@
       {
         "name": "integration_budget",
         "title": "Gasto en integraciones del mes",
-        "description": "Gasto aproximado en integraciones este mes, el límite mensual de la empresa y si lo automático está en pausa.",
+        "description": "Gasto aproximado en integraciones este mes, el límite mensual de la empresa y si lo automático está en pausa. Aparte, en US$: lo gastado en IA, su tope y si la IA automática está en pausa.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

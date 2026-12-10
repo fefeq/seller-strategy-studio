@@ -1,5 +1,6 @@
 // Need-based tools: the agent asks for what it needs and the orchestrator picks the services (src/lib/orchestrator/).
 // Prefer these over the per-service tools; those stay for explicit requests («búscalo en Clay»).
+import { monthAiBudget } from "@/lib/ai-budget";
 import { z } from "zod";
 import { ENRICH_LABEL } from "@/lib/clay";
 import { countryName } from "@/lib/assignment";
@@ -119,10 +120,10 @@ export const NEED_TOOLS: AgentTool[] = [
     name: "integration_budget",
     kind: "read",
     description:
-      "Gasto aproximado en integraciones este mes, el límite mensual de la empresa y si lo automático está en pausa.",
+      "Gasto aproximado en integraciones este mes, el límite mensual de la empresa y si lo automático está en pausa. Aparte, en US$: lo gastado en IA, su tope y si la IA automática está en pausa.",
     input: z.object({}),
     run: async (c) => {
-      const b = await monthBudget(c);
+      const [b, ai] = await Promise.all([monthBudget(c), monthAiBudget(c)]);
       if (b.readFailed)
         throw new Error(
           "No se ha podido leer el gasto del mes. Vuelve a intentarlo en un momento.",
@@ -136,6 +137,11 @@ export const NEED_TOOLS: AgentTool[] = [
         limite_eur: b.limit,
         aviso_80: b.warn,
         automatico_en_pausa: b.paused,
+        // AI in USD, never added to the EUR figures; an unreadable month is «sin dato» (null).
+        gastado_ia_usd: ai.readFailed ? null : Math.round(ai.spent * 100) / 100,
+        limite_ia_usd: ai.limit,
+        ia_en_pausa: ai.paused,
+        llamadas_ia_sin_dato: ai.readFailed ? null : ai.unknown,
       };
     },
   }),

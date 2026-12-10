@@ -7,6 +7,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Db } from "@/lib/org-data";
 import { userCtx } from "@/lib/agent.functions";
 import { spendByService } from "@/lib/spend";
+import { monthAiBudget } from "@/lib/ai-budget";
 import {
   completeAccount,
   connectedServices,
@@ -31,7 +32,7 @@ export const orchestratorStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const c = await userCtx(context.supabase as Db, context.userId);
-    const b = await monthBudget(c);
+    const [b, ai] = await Promise.all([monthBudget(c), monthAiBudget(c)]);
     // A failed read is an error the panel shows with «Reintentar», never a month at 0.
     if (b.readFailed)
       throw new Error("No se ha podido leer el gasto del mes. Vuelve a intentarlo en un momento.");
@@ -51,6 +52,16 @@ export const orchestratorStatus = createServerFn({ method: "POST" })
       otherCurrencies: b.otherCurrencies,
       unknown: b.unknown,
       complete: b.complete,
+      // AI has its own cap in USD (tope-ia-usd): its read can fail without hiding the rest of the panel.
+      ai: {
+        spent: ai.spent,
+        limit: ai.limit,
+        unknown: ai.unknown,
+        pct: ai.pct,
+        warn: ai.warn,
+        paused: ai.paused,
+        readFailed: ai.readFailed,
+      },
     };
   });
 
