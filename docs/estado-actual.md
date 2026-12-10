@@ -33,27 +33,28 @@ mano en producción.
 - Postin (de Fede) es el caso real para medir el onboarding: «Postin v4» en nokko.ai
   (`specs/onboarding-v3/informe-postin.md`).
 
-## PRs abiertos (2026-12-10, esperando OK de Marcelo)
+## Último tramo (2026-12-10)
 
-| PR | Qué | Orden |
-|---|---|---|
-| #178 | Migración 0114: `agent_turns` y `turn_id` en el repo (re-ejecutable, no cambia la base) | Antes del #181 |
-| #179 | Las cuatro `0109` nunca aplicadas pasan a `drizzle/pending/`: deja en verde `migrations-journal` | Cualquiera |
-| #180 | Prettier: lint con 0 errores | Cualquiera |
-| #181 | Migración 0115: los miembros ya no leen `updated_by` de los avisos legales | Después del #178 |
-| #182 | Plan GTM: NubeOps sólo en modo demo; las empresas reales ven un estado vacío | Cualquiera |
-| #183 | Spec del tope mensual de IA en USD (`specs/tope-ia-usd/spec.md`) | Cualquiera |
-
-Fede tiene que aplicar en la base las migraciones 0114 y 0115 después del merge.
+- **Mergeados:** #177–#184.
+- **Publicado:** nokko.ai con `index-BvMHWZxw.js` (deploy `7b0e7d6d`): NubeOps ya no se le muestra a una empresa real.
+- **Migraciones 0114–0117 aplicadas en producción** por el agente de Lovable y registradas en `drizzle.__drizzle_migrations`:
+  - 0114 es `agent_turns`.
+  - 0115 y 0116: los avisos legales quedan sin permisos de tabla; `authenticated` sólo lee `key, paused, reason, updated_at`.
+  - 0117 es sólo un comentario: Lovable necesita una migración nueva para aplicar las pendientes.
+- **Lovable cambió solo la URL de Supabase** en `.env` (commit `ec5914fb`) a un dominio `*.lovable.cloud`. Responde bien y
+  entra en la próxima publicación.
+- **Cómo se aplican migraciones:** el agente de Lovable (`send_message`) sólo aplica las pendientes creando una migración
+  nueva de comentario. Hay que autorizarle ese archivo y pedirle que no toque nada más.
 
 ## Pendientes
 
 | Qué | Quién |
 |---|---|
-| Construir el tope de IA en USD según la spec del #183 | Nosotros, después del merge de la spec |
-| Confirmar el proveedor de IA de producción (sólo OpenRouter informa el costo) | Fede |
-| ¿Activar alguna de las migraciones en `drizzle/pending/`? | Fede |
-| El enlace de invitación del proyecto de Lovable permite editar a cualquiera con el enlace | Fede |
+| Construir el tope de IA en USD (`specs/tope-ia-usd/spec.md`, D1–D8) | Nosotros (worktree aparte, Opus) |
+| Ver qué proveedor de IA usa producción (Lovable Cloud → Secrets: `AI_PROVIDER`, `OPENROUTER_API_KEY`). Sólo OpenRouter informa el costo | Marcelo (Admin) |
+| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`? | Marcelo con Fede |
+| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así) | Nosotros, con OK |
+| El enlace de invitación del proyecto de Lovable deja editar a cualquiera | Marcelo (Admin) |
 
 ## Cosas útiles
 
