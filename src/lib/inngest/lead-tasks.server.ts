@@ -1,4 +1,5 @@
 // Lead flow run by Inngest: enrichment (account, key people, qualification) and the follow-up sequence. Admin client, always filtered by company.
+import { AiPausedError } from "@/lib/ai-budget";
 import { cleanDomain } from "@/lib/leads";
 import type { Json } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -293,7 +294,7 @@ async function runLeadFlow(
   ) {
     try {
       const { refreshSignalsCore } = await import("@/lib/web-research-core");
-      const r = await refreshSignalsCore(db, acc.id, { orgId, userId: "" });
+      const r = await refreshSignalsCore(db, acc.id, { orgId, userId: "", trigger });
       if (r.added.length)
         lines.push(
           `${r.added.length} ${r.added.length === 1 ? "novedad reciente" : "novedades recientes"}: ${r.added
@@ -363,7 +364,7 @@ async function runLeadFlow(
       import("@/lib/lead-qualify.server"),
       import("@/lib/lead-qualification"),
     ]);
-    const q = await qualifyLeadCore(db, orgId, leadId, now);
+    const q = await qualifyLeadCore(db, orgId, leadId, now, { userId: null, trigger });
     const { data: st } = await db
       .from("lead_settings")
       .select("qualification")
@@ -385,7 +386,10 @@ async function runLeadFlow(
         },
       };
   } catch (e) {
-    flow.steps.proposal = { status: "failed", note: (e as Error).message.slice(0, 200) };
+    flow.steps.proposal = {
+      status: e instanceof AiPausedError ? "blocked" : "failed",
+      note: (e as Error).message.slice(0, 200),
+    };
   }
 
   const row = {

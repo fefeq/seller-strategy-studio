@@ -11,7 +11,8 @@ import type { Need, Service } from "./planner";
 export type Trigger = "manual" | "automatic";
 /** cost null = the provider gave no charge («sin dato»). Planner prices are estimates unless kind says otherwise. */
 export type Used = {
-  service: Service;
+  /** «ai» = a call to a model (src/lib/ai-usage.ts), not one of the planner's services. */
+  service: Service | "ai";
   cost: number | null;
   kind?: CostKind;
   currency?: "EUR" | "USD";
@@ -23,14 +24,16 @@ export type Used = {
 
 export async function logUsage(
   c: Pick<ToolCtx, "db" | "orgId" | "userId">,
-  need: Need | null,
+  /** A planner need, or the name of an AI call. */
+  need: Need | (string & {}) | null,
   used: Used[],
   trigger: Trigger,
-) {
-  if (!used.length) return;
+): Promise<boolean> {
+  if (!used.length) return true;
   const rows = used.map((u) => ({
-    org_id: c.orgId,
-    user_id: c.userId,
+    // Without a company the column default (the caller's current company) applies; a job has no person.
+    ...(c.orgId ? { org_id: c.orgId } : {}),
+    user_id: c.userId || null,
     service: u.service,
     need,
     trigger,
@@ -49,9 +52,13 @@ export async function logUsage(
     ...(plain.length ? [plain] : []),
     ...rows.filter((r) => r.operation_id).map((r) => [r]),
   ];
+  let saved = true;
   for (const batch of batches) {
     const { error } = await c.db.from("integration_usage").insert(batch);
-    if (error && error.code !== "23505")
+    if (error && error.code !== "23505") {
+      saved = false;
       console.error("integration_usage insert failed", safeErrorLog(error));
+    }
   }
+  return saved;
 }

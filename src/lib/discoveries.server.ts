@@ -2,6 +2,7 @@
 // Per ICP (up to 3): companies that fit (Apollo → Clay, judged by the AI) and contacts with the ICP's titles,
 // first in its target accounts with an empty power map, then in the best companies just found. Competitors: web search + AI reading. Everything goes through the budget (automatic work
 // pauses at 100 %), every find is unique per company, and a dismissed one never returns.
+import { aiPaused, AiPausedError } from "@/lib/ai-budget";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { noteErrorText } from "@/lib/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -76,6 +77,9 @@ export async function discoverForOrg(
       .upsert({ name: LOCK(orgId), last_run_at: now.toISOString() }, { onConflict: "name" });
 
   const trigger = opts.trigger ?? "automatic";
+  // Companies and competitors are judged by the AI: with its cap reached, nothing is paid to find them.
+  const aiPause = trigger === "automatic" ? await aiPaused({ db, orgId }) : null;
+  if (aiPause) wants.company = wants.competitor = false;
   const actor =
     opts.userId ??
     (
@@ -108,6 +112,7 @@ export async function discoverForOrg(
   const seen = new Set((seenRows ?? []).map((r) => r.dedupe_key));
   const rows: Row[] = [];
   const notes: string[] = [];
+  if (aiPause) notes.push(`Empresas y competidores: ${new AiPausedError(aiPause).message}`);
   const push = (r: Row) => {
     if (seen.has(r.dedupe_key)) return false;
     seen.add(r.dedupe_key);
@@ -179,7 +184,11 @@ export async function discoverForOrg(
               : await ask(
                   "Conviertes un perfil de cliente ideal (ICP) en términos de búsqueda para una base de datos de empresas en inglés (como LinkedIn): hasta 6 palabras clave cortas del tipo de empresa o sector en inglés, países como código ISO de 2 letras y el rango de empleados si se deduce.",
                   icpBrief(icp),
-                  { effort: "low", schema: { name: "query", schema: QUERY_SCHEMA as never } },
+                  {
+                    effort: "low",
+                    schema: { name: "query", schema: QUERY_SCHEMA as never },
+                    usage: { ...ctx, trigger, need: "discovery_query" },
+                  },
                 )
                   .then((raw) => parseIcpQuery(raw, plain))
                   .catch(() => plain);
@@ -196,7 +205,11 @@ export async function discoverForOrg(
               const raw = await ask(
                 "Eres analista de ventas B2B. Puntúa de 0 a 100 cuánto encaja cada empresa candidata con el ICP descrito (tipo de empresa, sector, tamaño, país y exclusiones). Sé estricto: una empresa grande de otro sector es 0–20 aunque comparta una palabra. La razón, en español, en una frase concreta que diga por qué encaja o no.",
                 `${icpBrief(icp)}\nNuestro producto: ${pos0?.product_name ?? ""} para ${pos0?.target_customer ?? ""}\n\nCandidatas:\n${cands.map((c, i) => `${i}. ${c.name} — ${[c.industry, sizeLabel(c.size), c.country, c.domain].filter(Boolean).join(" · ")}${c.description ? ` — ${c.description.slice(0, 200)}` : ""}`).join("\n")}`,
-                { effort: "low", schema: { name: "fit", schema: FIT_SCHEMA as never } },
+                {
+                  effort: "low",
+                  schema: { name: "fit", schema: FIT_SCHEMA as never },
+                  usage: { ...ctx, trigger, need: "discovery_fit" },
+                },
               );
               const fits = parseFitJudgments(raw, cands.length);
               if (!fits.size)
@@ -341,7 +354,11 @@ export async function discoverForOrg(
           const text = await ask(
             "Lees resultados de búsqueda web y extraes empresas que compiten directamente con el producto descrito (misma categoría y cliente). Nunca inventes: solo nombres que aparezcan en los resultados. Responde en español.",
             `Producto: ${product}\nCategoría: ${pos.category}\nCliente: ${pos.target_customer ?? ""}\nYa conocidos: ${pos.competitive_alternative ?? "ninguno"}\n\nResultados:\n${found.items.map((i, n) => `${n + 1}. ${i.title} — ${i.url}\n${i.snippet}`).join("\n")}`,
-            { effort: "low", schema: { name: "competitors", schema: COMPETITOR_SCHEMA as never } },
+            {
+              effort: "low",
+              schema: { name: "competitors", schema: COMPETITOR_SCHEMA as never },
+              usage: { ...ctx, trigger, need: "discovery_competitors" },
+            },
           );
           for (const c of parseCompetitors(text, known, product, MAX.competitor)) {
             if (

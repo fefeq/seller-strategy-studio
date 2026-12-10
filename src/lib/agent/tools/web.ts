@@ -26,7 +26,7 @@ export const WEB_TOOLS: AgentTool[] = [
       const r = await researchAccountCore(
         c.db,
         a.account_id,
-        { orgId: c.orgId, userId: c.userId },
+        { orgId: c.orgId, userId: c.userId, ...(c.trigger ? { trigger: c.trigger } : {}) },
         true,
       );
       return {

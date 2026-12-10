@@ -1,5 +1,6 @@
 // Web research cores shared by the screens (web-research.functions.ts), the agent/MCP tools and the hourly
 // job. With a scope, every query filters by the company (privileged path), like src/lib/ai-core.ts.
+import { assertAiAllowed } from "@/lib/ai-budget";
 import { ask } from "@/lib/ai-gateway";
 import { accountContext, type AiScope } from "@/lib/ai-core";
 import { mapSite, scrapeMarkdown } from "@/lib/firecrawl";
@@ -112,6 +113,9 @@ export async function researchAccountCore(
   ).maybeSingle();
   if (!acc) throw new Error("No encuentro esa cuenta en esta empresa.");
   requireKey("cuenta", acc, "research_account");
+  const aiTrigger = scope?.trigger ?? "manual";
+  // Checked before the paid web reads: without the AI they would be paid for nothing.
+  await assertAiAllowed({ db, orgId: scope?.orgId ?? null, trigger: aiTrigger });
   const domain = cleanDomain(acc.domain)!;
   let siteError: Error | null = null;
   const [site, news] = await Promise.all([
@@ -174,7 +178,17 @@ export async function researchAccountCore(
       noticias: news,
       contexto_nokko: ctx.slice(0, 20_000),
     }),
-    { effort: "low", schema: { name: "account_research", schema: RESEARCH_SCHEMA } },
+    {
+      effort: "low",
+      schema: { name: "account_research", schema: RESEARCH_SCHEMA },
+      usage: {
+        db,
+        orgId: scope?.orgId ?? null,
+        userId: scope?.userId || null,
+        trigger: aiTrigger,
+        need: "account_research",
+      },
+    },
   );
   let parsed: Record<string, unknown>;
   try {
@@ -251,6 +265,8 @@ export async function refreshSignalsCore(
   scope: AiScope = null,
   trigger: "manual" | "automatic" = scope?.userId ? "manual" : "automatic",
 ): Promise<{ checked: number; added: SignalRow[] }> {
+  // A screen has no scope and a person behind it; only a scope without a person is a job.
+  const aiTrigger = scope?.trigger ?? (scope && !scope.userId ? "automatic" : "manual");
   const { data: acc } = await inOrg(
     db.from("accounts").select("id,org_id,name,domain,linkedin_url").eq("id", accountId),
     scope,
@@ -259,6 +275,7 @@ export async function refreshSignalsCore(
   const now = new Date().toISOString();
   const name = companyName(acc.name, cleanDomain(acc.domain));
   if (!name) throw new Error("La cuenta no tiene nombre ni dominio para buscar sus noticias.");
+  await assertAiAllowed({ db, orgId: acc.org_id, trigger: aiTrigger });
   // News (Firecrawl + Perplexity) and LinkedIn (Apify: the company's posts and job offers) in parallel; LinkedIn never blocks the news.
   const { linkedinSignalItems } = await import("@/lib/apify-core");
   const [news, linkedin] = await Promise.all([
@@ -308,7 +325,17 @@ export async function refreshSignalsCore(
           extracto: n.snippet,
         })),
       }),
-      { effort: "low", schema: { name: "account_signals", schema: SIGNAL_SCHEMA } },
+      {
+        effort: "low",
+        schema: { name: "account_signals", schema: SIGNAL_SCHEMA },
+        usage: {
+          db,
+          orgId: acc.org_id,
+          userId: scope?.userId || null,
+          trigger: aiTrigger,
+          need: "account_signals",
+        },
+      },
     );
     let parsed: {
       items: {

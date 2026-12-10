@@ -2,6 +2,7 @@
 // SDD-20261106-agent-rules-reader (NK-0087), CA-4/CA-5 and §10: draft_followup and prepare_meeting_brief send the team's
 // rules through ask(). When the provider answers an HTTP error whose body quotes the rule, no console.* argument and no
 // thrown error may carry it; the fall-back decision still reads the body. Real ask(), stubbed fetch, fictional rule.
+import { aiUsage } from "@/test/ai-usage-stub";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -75,7 +76,9 @@ describe("ask(): provider error quoting the rule (CA-5, §10)", () => {
     async (p, status, label) => {
       h.chain = [p];
       stub(status);
-      const thrown = await ask(`Reglas:\n${RULE}`, "Escribe el seguimiento.").then(
+      const thrown = await ask(`Reglas:\n${RULE}`, "Escribe el seguimiento.", {
+        usage: aiUsage(),
+      }).then(
         () => null,
         (e: unknown) => e,
       );
@@ -92,7 +95,7 @@ describe("ask(): provider error quoting the rule (CA-5, §10)", () => {
   it("the fall-back decision still reads the body (invalid key on 400 moves on)", async () => {
     h.chain = ["gemini", "openrouter"];
     stub(400, " API key not valid");
-    await ask(`Reglas:\n${RULE}`, "x").catch(() => undefined);
+    await ask(`Reglas:\n${RULE}`, "x", { usage: aiUsage() }).catch(() => undefined);
     expect(sent).toHaveLength(2);
     expect(serialized(logs.flat())).not.toContain(MARK);
   });

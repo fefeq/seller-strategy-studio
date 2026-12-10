@@ -377,7 +377,10 @@ async function runKind(
       for (const [i, id] of ids.entries()) {
         await step(`Lead ${i + 1} de ${ids.length}`);
         try {
-          const q = await qualifyLeadCore(db, job.org_id, id, now);
+          const q = await qualifyLeadCore(db, job.org_id, id, now, {
+            userId: job.user_id,
+            trigger: "manual",
+          });
           out.done += 1;
           if (qual.qualificationView(q, settings, stageOf.get(id) ?? "new").move) out.moves += 1;
         } catch (e) {

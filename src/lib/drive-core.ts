@@ -236,6 +236,7 @@ export async function readFile(s: DriveScope, ref: string) {
       `Documento: ${file.name}`,
       {
         effort: "low",
+        usage: { ...s, trigger: "manual", need: "drive_transcribe" },
         files: [
           {
             filename: file.name,
@@ -458,6 +459,7 @@ export async function summarizeDoc(s: DriveScope, fileId: string, accountId: str
     String(
       await ask(SUMMARY_PROMPT, `Documento: ${r.name}\n\n${r.text.slice(0, 12_000)}`, {
         effort: "low",
+        usage: { ...s, trigger: "manual", need: "drive_summary" },
       }),
     ),
   );

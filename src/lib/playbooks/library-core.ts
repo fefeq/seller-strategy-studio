@@ -49,6 +49,7 @@ export async function createLibraryCore(
       try {
         const text = await ask(system, adaptPrompt(play, { empresa: ctx.orgName, ...context }), {
           effort: "low",
+          usage: { ...ctx, trigger: "manual", need: "playbook_adapt" },
         });
         if (acceptableAdaptation(play, text)) {
           body = text.trim();

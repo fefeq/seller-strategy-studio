@@ -1,3 +1,4 @@
+import { assertAiAllowed } from "@/lib/ai-budget";
 import type { ToolCtx } from "@/lib/agent/tool-kit";
 import { meetingBriefCore, accountContext } from "@/lib/ai-core";
 import { ask } from "@/lib/ai-gateway";
@@ -44,23 +45,8 @@ export async function executeAutopilotAi(
     return true;
   }
   const scope = { orgId: c.orgId, userId: c.userId };
-  const onCost = async (cost: number | null, provider: string) => {
-    const { error } = await c.db.from("integration_usage").insert({
-      org_id: c.orgId,
-      user_id: c.userId,
-      service: provider,
-      tool,
-      trigger: "automatic",
-      currency: "USD",
-      cost,
-      cost_kind: cost === null ? "unknown" : "measured",
-      volume: 1,
-    });
-    if (error)
-      throw new Error(
-        "No se pudo registrar el coste de IA. Revisa la actividad antes de volver a intentarlo.",
-      );
-  };
+  // Run by the pilot alone it is automatic (the AI cap stops it); confirmed by a person it is theirs.
+  const trigger = c.trigger ?? "manual";
   if (tool === "autopilot_prepare_meeting" && args.meeting_id) {
     const { data: m, error } = await c.db
       .from("meetings")
@@ -72,11 +58,13 @@ export async function executeAutopilotAi(
     if (!m) throw new Error("Reunión no encontrada");
     if (m.ai_brief || m.auto_prepped_at)
       return { mensaje: "La reunión ya estaba preparada. No se ha repetido la IA." };
+    // Before reserving: a paused action must be able to run once the cap allows it.
+    await assertAiAllowed({ db: c.db, orgId: c.orgId, trigger });
     if (!(await reserve()))
       return {
         mensaje: "Esta operación ya se reservó. No se ha repetido la IA. Revisa la actividad.",
       };
-    const r = await meetingBriefCore(c.db, m.id, scope, { onCost, withPerson: true });
+    const r = await meetingBriefCore(c.db, m.id, scope, { tool, trigger, withPerson: true });
     const saved = await c.db
       .from("meetings")
       .update({ auto_prepped_at: new Date().toISOString() })
@@ -110,6 +98,7 @@ export async function executeAutopilotAi(
     if (!rules.ok)
       throw new Error("No pude leer las reglas del equipo. Reintenta cuando estén disponibles.");
     const context = await accountContext(c.db, args.account_id, scope);
+    await assertAiAllowed({ db: c.db, orgId: c.orgId, trigger });
     if (!(await reserve()))
       return {
         mensaje: "Esta operación ya se reservó. No se ha repetido la IA. Revisa la actividad.",
@@ -117,7 +106,10 @@ export async function executeAutopilotAi(
     const review = await ask(
       `Eres un director comercial B2B. Repasa la cuenta que se enfría. Español neutro, tú, sin exclamaciones ni emoji. Usa solo el contexto. Tres líneas: Dónde estábamos, Riesgo y Siguiente paso. Nunca envíes mensajes.\n${rulesBlock(rules.rules, { withPerson: true })}`,
       context.slice(0, 18000),
-      { effort: "low", onCost },
+      {
+        effort: "low",
+        usage: { ...scope, db: c.db, trigger, need: "account_cooling", tool, required: true },
+      },
     );
     if (!review.trim()) throw new Error("La IA no devolvió un repaso válido. Revisa la actividad.");
     const { error } = await c.db.from("suggestions").upsert(

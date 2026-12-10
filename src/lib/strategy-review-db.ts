@@ -1,5 +1,6 @@
 // Database side of the strategic review (SDD-20261027 F4): who may ask, last review, month budget, saving, usage and
 // writing the suggestions through the same reconcile path as the fixed rules. The AI call is injected.
+import type { TrackedAskOpts } from "@/lib/ai-gateway";
 import type { Json } from "@/integrations/supabase/types";
 import type { ToolCtx } from "@/lib/agent/tool-kit";
 import { canUseAdvisor } from "@/lib/advisor";
@@ -47,7 +48,7 @@ export type ReviewOutcome = ReviewResult & { created_at: string | null };
 export async function executeReview(
   ctx: ToolCtx,
   opts: { mode: ReviewMode; depth: ReviewDepth },
-  ask: ReviewDeps["ask"],
+  ask: (system: string, user: string, opts: TrackedAskOpts) => Promise<string>,
   now = new Date(),
 ): Promise<ReviewOutcome> {
   if (!canUseAdvisor(ctx.roles)) throw new Error(REVIEW_FORBIDDEN);
@@ -62,23 +63,18 @@ export async function executeReview(
     depth: opts.depth,
     last,
     budget: { limit: budget.limit, spent: budget.counted },
-    // The call is paid as soon as it answers, usable or not. AI billed in USD whose price is not reported
-    // here: «sin dato», never an EUR guess (G-005).
-    ask: async (...args) => {
-      const raw = await ask(...args);
-      const usage = await ctx.db.from("integration_usage").insert({
-        org_id: ctx.orgId,
-        user_id: ctx.userId,
-        service: "ai",
-        need: "strategy_review",
-        trigger: "manual",
-        cost: null,
-        cost_kind: "unknown",
-        currency: "USD",
-      });
-      if (usage.error) console.error("integration_usage insert failed", safeErrorLog(usage.error));
-      return raw;
-    },
+    // A person asks for it; the gateway logs what it cost, as soon as the provider answers.
+    ask: (system, user, askOpts) =>
+      ask(system, user, {
+        ...askOpts,
+        usage: {
+          db: ctx.db,
+          orgId: ctx.orgId,
+          userId: ctx.userId,
+          trigger: "manual",
+          need: "strategy_review",
+        },
+      }),
   });
   if (res.status !== "fresh") return { ...res, created_at: last?.created_at ?? null };
 

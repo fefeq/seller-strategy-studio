@@ -16,6 +16,8 @@ import {
   type AskOpts,
 } from "@/lib/gemini";
 import { timedFetch } from "@/lib/timed-fetch";
+import { assertAiAllowed } from "@/lib/ai-budget";
+import { logAiCall, openrouterCost, type AiUsage } from "@/lib/ai-usage";
 
 /** Deadline of one AI call: long documents with reasoning take tens of seconds. */
 export const AI_TIMEOUT_MS = 120_000;
@@ -44,30 +46,22 @@ export function providerErrorBody(e: ProviderError): string {
   return providerBodies.get(e) ?? "";
 }
 
-export type TrackedAskOpts = AskOpts & {
-  onCost?: (cost: number | null, provider: string) => Promise<void>;
-};
-export async function ask(system: string, user: string, opts: TrackedAskOpts = {}) {
+/** Every AI call says whose it is and who asked: that is what gets logged and what the cap stops. */
+export type TrackedAskOpts = AskOpts & { usage: AiUsage };
+
+export async function ask(system: string, user: string, opts: TrackedAskOpts) {
+  await assertAiAllowed(opts.usage);
   return withFallback(aiProviders(process.env), (p) =>
-    p === "openrouter"
-      ? askOpenRouter(system, user, opts)
-      : (async () => {
-          const text =
-            p === "lovable"
-              ? await askLovable(system, user, opts)
-              : await askOwn(p, system, user, opts);
-          await opts.onCost?.(null, p);
-          return text;
-        })(),
+    p === "lovable" ? askLovable(system, user, opts) : askOwn(p, system, user, opts),
   );
 }
 
-/** Own keys only (Gemini / OpenRouter), in chain order; throws the last ProviderError if none answers. */
+/** One call on an own key (Gemini / OpenRouter). Callers outside ask() check the cap themselves (jev.server.ts). */
 export async function askOwn(
   provider: Exclude<AiProvider, "lovable">,
   system: string,
   user: string,
-  opts: AskOpts = {},
+  opts: TrackedAskOpts,
 ) {
   return provider === "gemini" ? askGemini(system, user, opts) : askOpenRouter(system, user, opts);
 }
@@ -93,7 +87,7 @@ export async function withFallback<T>(
   throw last ?? new Error("La IA no está configurada");
 }
 
-async function askGemini(system: string, user: string, opts: AskOpts) {
+async function askGemini(system: string, user: string, opts: TrackedAskOpts) {
   let res: Response;
   try {
     res = await fetch(`${GEMINI_BASE}/models/${geminiModel(process.env)}:generateContent`, {
@@ -106,6 +100,8 @@ async function askGemini(system: string, user: string, opts: AskOpts) {
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
   } catch {
+    // The request left: it may have been charged.
+    await logAiCall(opts.usage, null);
     throw new ProviderError(
       "Gemini no respondió; vuelve a intentarlo en un momento.",
       0,
@@ -118,6 +114,8 @@ async function askGemini(system: string, user: string, opts: AskOpts) {
     console.error("Gemini error", res.status, { bodyLength: body.length });
     throw new ProviderError(geminiErrorMessage(res.status, body), res.status, body, "gemini");
   }
+  // Gemini reports no cost: «sin dato».
+  await logAiCall(opts.usage, null);
   return extractText(await res.json());
 }
 
@@ -155,11 +153,12 @@ async function askOpenRouter(system: string, user: string, opts: TrackedAskOpts)
             }
           : {}),
         ...openrouterRouting(process.env),
-        ...(opts.onCost ? { usage: { include: true } } : {}),
+        usage: { include: true },
       }),
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
   } catch {
+    await logAiCall(opts.usage, null);
     throw new ProviderError(
       "OpenRouter no respondió; vuelve a intentarlo en un momento.",
       0,
@@ -175,36 +174,27 @@ async function askOpenRouter(system: string, user: string, opts: TrackedAskOpts)
   let json: {
     choices?: { message?: { content?: string } }[];
     error?: { code?: number; message?: string };
-    usage?: {
-      is_byok?: boolean;
-      cost?: number;
-      cost_details?: { upstream_inference_cost?: number };
-    };
+    usage?: unknown;
   };
   try {
     json = JSON.parse(body);
   } catch {
+    await logAiCall(opts.usage, null);
     throw new Error(
       "OpenRouter devolvió una respuesta inválida tras la petición. Revisa la actividad antes de repetirla.",
     );
   }
-  if (json.error)
+  const cost = openrouterCost(json.usage);
+  if (json.error) {
+    if (cost !== null) await logAiCall(opts.usage, cost);
     throw new ProviderError(
       openrouterErrorMessage(json.error.code ?? 502),
       json.error.code ?? 502,
       body,
       "openrouter",
     );
-  const amount =
-    json.usage?.is_byok === true
-      ? json.usage.cost_details?.upstream_inference_cost
-      : json.usage?.is_byok === false
-        ? json.usage.cost
-        : null;
-  await opts.onCost?.(
-    typeof amount === "number" && Number.isFinite(amount) && amount >= 0 ? amount : null,
-    "openrouter",
-  );
+  }
+  await logAiCall(opts.usage, cost);
   return json.choices?.[0]?.message?.content ?? "";
 }
 
@@ -220,7 +210,12 @@ export function openrouterErrorMessage(status: number) {
     : "OpenRouter rechazó la petición.";
 }
 
-async function askLovable(system: string, user: string, opts: AskOpts) {
+async function askLovable(system: string, user: string, opts: TrackedAskOpts) {
+  // The gateway reports no cost: «sin dato», also when it never answers.
+  const noAnswer = async (e: unknown): Promise<never> => {
+    await logAiCall(opts.usage, null);
+    throw e;
+  };
   const res = await timedFetch(
     "La IA",
     "https://ai.gateway.lovable.dev/v1/responses",
@@ -267,7 +262,7 @@ async function askLovable(system: string, user: string, opts: AskOpts) {
       }),
     },
     AI_TIMEOUT_MS,
-  );
+  ).catch(noAnswer);
   if (res.status === 429) throw new Error("Demasiadas peticiones, inténtalo en un momento.");
   if (res.status === 402)
     throw new Error(
@@ -286,6 +281,7 @@ async function askLovable(system: string, user: string, opts: AskOpts) {
     });
     throw new Error("La IA no respondió");
   }
+  await logAiCall(opts.usage, null);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";

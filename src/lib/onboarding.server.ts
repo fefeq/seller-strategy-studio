@@ -285,6 +285,7 @@ async function extractSource(c: Ctx, s: SourceRef): Promise<{ text: string; tota
     {
       effort: "low",
       files: [{ filename: s.name, dataUrl: `data:application/pdf;base64,${btoa(bin)}` }],
+      usage: { ...c, trigger: "manual", need: "onboarding_transcribe" },
     },
   );
   return { text, total: text.length };
@@ -300,7 +301,11 @@ async function cLevelOpinions(c: Ctx, p: SetupProposal): Promise<Opinion[]> {
   const raw = await ask(
     `Eres la mesa de C-Levels de Nokko: ${people.map((x) => `${x.name} (${x.title}; foco: ${x.focus})`).join("; ")}. Para cada bloque de esta propuesta de estrategia GTM (${BLOCKS.map((b) => `${b.id} = ${b.label}`).join(", ")}), el C-Level más indicado da su opinión en máximo 40 palabras: qué ajustaría o qué riesgo ve. persona = su nombre. ${ONLY_SOURCED_NAMES} Español neutro, de tú, sin exclamaciones ni emoji.`,
     JSON.stringify({ empresa: c.orgName, moneda: c.currency, propuesta: p }),
-    { effort: "low", schema: { name: "c_level_opinions", schema: OPINIONS_SCHEMA } },
+    {
+      effort: "low",
+      schema: { name: "c_level_opinions", schema: OPINIONS_SCHEMA },
+      usage: { ...c, trigger: "manual", need: "onboarding_opinions" },
+    },
   );
   const out = JSON.parse(raw) as { opinions: Opinion[] };
   return (out.opinions ?? []).slice(0, 12);

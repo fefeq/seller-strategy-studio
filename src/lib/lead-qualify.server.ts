@@ -8,6 +8,7 @@ import {
   type Qualification,
 } from "@/lib/lead-qualification";
 import { askJev } from "@/lib/jev.server";
+import type { AiUsage } from "@/lib/ai-usage";
 import type { Json } from "@/integrations/supabase/types";
 
 type Db = SupabaseClient<Database>;
@@ -16,7 +17,8 @@ export async function qualifyLeadCore(
   db: Db,
   orgId: string,
   leadId: string,
-  now = new Date(),
+  now: Date,
+  who: Pick<AiUsage, "userId" | "trigger">,
 ): Promise<Qualification> {
   const { data: lead, error } = await db
     .from("leads")
@@ -63,7 +65,12 @@ export async function qualifyLeadCore(
     segments,
     positioning: pos.data ?? null,
   });
-  const q = parseQualification(req, await askJev(req), segments, now);
+  const q = parseQualification(
+    req,
+    await askJev(req, { db, orgId, need: "lead_qualification", ...who }),
+    segments,
+    now,
+  );
   const { error: saveError } = await db
     .from("leads")
     .update({ qualification: q as unknown as Json, qualified_at: now.toISOString() })

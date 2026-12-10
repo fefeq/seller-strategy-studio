@@ -163,7 +163,8 @@ export async function learnFrom(
     const raw = await ask(
       SYSTEM,
       `${acc}\nRecuerdos actuales:\n${list}\n\nTexto (${a.source}):\n${text.slice(0, 8000)}`,
-      { schema: SCHEMA, effort: "low" },
+      // Nobody asks Nokko to learn: it is automatic AI, so the monthly cap stops it.
+      { schema: SCHEMA, effort: "low", usage: { ...c, trigger: "automatic", need: "memory" } },
     );
     const facts = ((JSON.parse(raw) as { facts: Fact[] }).facts ?? []).map((f) => ({
       ...f,

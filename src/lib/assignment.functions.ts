@@ -118,7 +118,11 @@ export const proposeAssignmentRules = createServerFn({ method: "POST" })
         equipo: team,
         roles_que_pueden_llevar_cuentas: ELIGIBLE_ROLES,
       }),
-      { effort: "medium", schema: { name: "assignment_rules", schema: RULES_SCHEMA } },
+      {
+        effort: "medium",
+        schema: { name: "assignment_rules", schema: RULES_SCHEMA },
+        usage: { db: supabase as Db, orgId, userId, trigger: "manual", need: "assignment_rules" },
+      },
     );
     let parsed: {
       rules: {
@@ -191,7 +195,7 @@ export const explainAssignment = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await leaderCtx(supabase, userId);
+    const { orgId } = await leaderCtx(supabase, userId);
     if (!data.rows.length) return { lines: [] as { account_id: string; why: string }[] };
     const facts = data.rows.map((r) => ({
       ...r,
@@ -200,7 +204,16 @@ export const explainAssignment = createServerFn({ method: "POST" })
     const raw = await ask(
       "Explica en una línea (máximo 20 palabras, español neutro, sin signos de exclamación) por qué cada cuenta va a esa persona. Usa solo los hechos dados: la regla que encaja, el tier y la carga que la persona llevaba (cuentas y carga ponderada por tier: A=3, B=2, C=1) frente al resto de candidatos. No añadas motivos que no estén en los datos.",
       JSON.stringify(facts),
-      { schema: { name: "assignment_explain", schema: EXPLAIN_SCHEMA } },
+      {
+        schema: { name: "assignment_explain", schema: EXPLAIN_SCHEMA },
+        usage: {
+          db: supabase as Db,
+          orgId,
+          userId,
+          trigger: "manual",
+          need: "assignment_explain",
+        },
+      },
     );
     let parsed: { lines: { account_id: string; why: string }[] };
     try {

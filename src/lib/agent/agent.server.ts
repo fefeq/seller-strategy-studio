@@ -18,6 +18,8 @@ import {
   type AiProvider,
 } from "@/lib/gemini";
 import { openrouterErrorMessage } from "@/lib/ai-gateway";
+import { assertAiAllowed } from "@/lib/ai-budget";
+import { meteredFetch, type AiUsage } from "@/lib/ai-usage";
 import { createLovableAiGatewayRunIdFetch } from "./run-id";
 import { chatLearnText } from "./learn-text";
 import { safeErrorLog } from "./safe-error-log";
@@ -228,6 +230,17 @@ async function runWith(
   trace: ToolTraceRow[],
 ) {
   const gemini = kind === "gemini";
+  const usage: AiUsage = {
+    db: ctx.db,
+    orgId: ctx.orgId,
+    userId: ctx.userId,
+    trigger: ctx.trigger ?? "manual",
+    need: "agent_chat",
+  };
+  await assertAiAllowed(usage);
+  // Every request to the model (one per step) leaves its row, awaited before the turn ends.
+  const writes: Promise<unknown>[] = [];
+  const send = meteredFetch(usage, (input, init) => fetch(input, init), writes);
   /** Reads run at once; writes only leave a pending action for the person to confirm. */
   const runTool = async (t: AgentTool, args: unknown) => {
     if (t.kind === "read") {
@@ -292,7 +305,7 @@ async function runWith(
       apiKey: process.env["GEMINI_API_KEY"],
       fetch: (async (url: RequestInfo | URL, init?: RequestInit) =>
         fixGeminiStream(
-          await fetch(
+          await send(
             url,
             typeof init?.body === "string"
               ? { ...init, body: withThoughtSignatures(init.body) }
@@ -309,15 +322,18 @@ async function runWith(
       apiKey: process.env["OPENROUTER_API_KEY"],
       headers: { "X-Title": "Nokko" },
       fetch: (async (url: RequestInfo | URL, init?: RequestInit) => {
-        if (typeof init?.body !== "string") return fetch(url, init);
+        if (typeof init?.body !== "string") return send(url, init);
+        let body: string;
         try {
-          return fetch(url, {
-            ...init,
-            body: JSON.stringify({ ...JSON.parse(init.body), ...routing }),
+          body = JSON.stringify({
+            ...JSON.parse(init.body),
+            ...routing,
+            usage: { include: true },
           });
         } catch {
-          return fetch(url, init);
+          return send(url, init);
         }
+        return send(url, { ...init, body });
       }) as typeof fetch,
     });
     model = provider.chat(openrouterModel(process.env));
@@ -325,11 +341,12 @@ async function runWith(
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("La IA no está configurada");
     const runId = createLovableAiGatewayRunIdFetch();
+    const metered = meteredFetch(usage, runId.fetch, writes);
     const provider = createOpenAI({
       baseURL: "https://ai.gateway.lovable.dev/v1",
       apiKey,
       headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-      fetch: runId.fetch,
+      fetch: metered,
     });
     model = provider.responses(MODEL);
   }
@@ -368,5 +385,7 @@ async function runWith(
     const e = streamError ?? caught;
     // AI_RetryError wraps the real API error.
     throw (e as { lastError?: unknown })?.lastError ?? e;
+  } finally {
+    await Promise.all(writes);
   }
 }

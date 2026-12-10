@@ -596,7 +596,7 @@ export const CORE_READ_TOOLS: AgentTool[] = [
           // The company's voice is data for the model, never part of the system text (NK-0128).
           ...(voice.examples.length ? { voz_de_la_empresa: voice.examples } : {}),
         }),
-        { effort: "low" },
+        { effort: "low", usage: { ...c, trigger: "manual", need: "draft_followup" } },
       );
       // A failed read of the rules or of the voice is said where the person reads the draft (SDD-20261106-agent-rules-reader,
       // CA-5; NK-0128, CA-4). The rules keep `mensaje`; the voice has its own `mensaje_voz`.

@@ -19,6 +19,20 @@ vi.mock("@/lib/strategy-review-load", () => ({
 }));
 import { executeReview, REVIEW_FORBIDDEN } from "@/lib/strategy-review-db";
 import { monthBudget } from "@/lib/orchestrator/runner";
+import { ask as gatewayAsk } from "@/lib/ai-gateway";
+
+/** The real gateway (it is what logs the call) over a Gemini that answers `text` and reports no cost. */
+function gateway(text: string) {
+  vi.stubEnv("OPENROUTER_API_KEY", "");
+  vi.stubEnv("GEMINI_API_KEY", "synthetic-not-a-secret");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({ candidates: [{ content: { parts: [{ text }] } }] }, { status: 200 }),
+    ),
+  );
+  return gatewayAsk;
+}
 
 const answer = JSON.stringify({
   suggestions: [
@@ -59,7 +73,7 @@ function fakeDb(state: { last?: unknown; open?: unknown[] }) {
       like: () => b,
       maybeSingle: async () => ({ data: t === "strategy_reviews" ? (state.last ?? null) : null }),
       insert: async (row: unknown) => {
-        (inserted[t] ??= []).push(row);
+        (inserted[t] ??= []).push(...[row].flat());
         return { error: null };
       },
       then: (res: (v: unknown) => unknown) =>
@@ -76,7 +90,11 @@ const ctx = (db: never, roles = ["owner"]) => ({
   roles,
   currency: "EUR",
 });
-beforeEach(() => sync.mockClear());
+beforeEach(() => {
+  sync.mockClear();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("executeReview", () => {
   it("only the Owner and the Sales Leader may ask (CA-40)", async () => {
@@ -101,11 +119,7 @@ describe("executeReview", () => {
       },
     };
     const { db, inserted } = fakeDb({ open: [fixed] });
-    const out = await executeReview(
-      ctx(db),
-      { mode: "normal", depth: "low" },
-      vi.fn(async () => answer),
-    );
+    const out = await executeReview(ctx(db), { mode: "normal", depth: "low" }, gateway(answer));
     expect(out.status).toBe("fresh");
     expect(out.suggestions.map((s) => s.strategy.element)).toEqual(["icp"]);
     expect(
@@ -130,7 +144,7 @@ describe("executeReview", () => {
     const out = await executeReview(
       ctx(db),
       { mode: "normal", depth: "low" },
-      vi.fn(async () => "no es json"),
+      gateway("no es json"),
     );
     expect(out.status).toBe("error");
     expect(inserted.integration_usage).toEqual([

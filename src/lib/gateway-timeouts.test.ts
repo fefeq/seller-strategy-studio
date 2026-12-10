@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { aiUsage } from "@/test/ai-usage-stub";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fakeDb } from "@/test/fake-db";
@@ -77,7 +78,7 @@ describe("a network error does not repeat the call elsewhere", () => {
       throw new TypeError("socket hang up");
     });
     vi.stubGlobal("fetch", fetch);
-    await expect(ask("s", "u")).rejects.toThrow("OpenRouter no respondió");
+    await expect(ask("s", "u", { usage: aiUsage() })).rejects.toThrow("OpenRouter no respondió");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

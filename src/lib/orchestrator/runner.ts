@@ -210,6 +210,7 @@ async function webFallback(
   c: ToolCtx,
   accountId: string,
   fields: EnrichField[],
+  trigger: Trigger,
 ): Promise<SourcedChange[]> {
   const { data: acc } = await c.db
     .from("accounts")
@@ -227,7 +228,11 @@ async function webFallback(
   const raw = await ask(
     "Extraes datos de empresa SOLO de su web. Para cada campo copia literalmente la frase que lo demuestra. Si la web no lo dice, deja valor y cita vacíos. Nunca deduzcas ni inventes. industry = sector en español; size = nº de empleados o rango; country = país de la sede; notes = qué hace la empresa en 1-2 frases en español.",
     site.text,
-    { effort: "low", schema: { name: "web_company", schema: WEB_SCHEMA } },
+    {
+      effort: "low",
+      schema: { name: "web_company", schema: WEB_SCHEMA },
+      usage: { ...c, trigger: c.trigger ?? trigger, need: "web_company" },
+    },
   );
   let parsed: Record<string, { value: string; quote: string }> = {};
   try {
@@ -310,7 +315,7 @@ export async function completeAccount(
     );
     if (left.length) {
       try {
-        const web = await webFallback(c, accountId, left);
+        const web = await webFallback(c, accountId, left, trigger);
         used.push({ service: "firecrawl", cost: webStep.cost });
         tried.push("firecrawl");
         if (web.length) found = true;

@@ -87,7 +87,11 @@ export const prefillBasics = createServerFn({ method: "POST" })
         web: site ? site.slice(0, 15_000) : null,
         material: data.text.trim() ? data.text.slice(0, 20_000) : null,
       }),
-      { effort: "low", schema: { name: "onboarding_basics", schema: PREFILL_SCHEMA } },
+      {
+        effort: "low",
+        schema: { name: "onboarding_basics", schema: PREFILL_SCHEMA },
+        usage: { ...ctx, trigger: "manual", need: "onboarding_basics" },
+      },
     );
     return parsePrefill(raw);
   });
