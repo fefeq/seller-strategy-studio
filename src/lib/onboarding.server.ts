@@ -4,7 +4,14 @@
 import { limitReached } from "@/lib/orchestrator/planner";
 import type { ToolCtx } from "@/lib/agent/tool-kit";
 import type { Json } from "@/integrations/supabase/types";
-import { BLOCKS, proposalFindings, type Depth, type Finding, type Opinion } from "@/lib/onboarding";
+import {
+  BLOCKS,
+  proposalFindings,
+  type BlockId,
+  type Depth,
+  type Finding,
+  type Opinion,
+} from "@/lib/onboarding";
 import { MAX_FILES } from "@/lib/onboarding-files-limit";
 import type { SetupProposal } from "@/lib/setup-extraction";
 import {
@@ -76,8 +83,13 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
     .eq("org_id", c.orgId)
     .eq("user_id", c.userId);
   const findings: Finding[] = [];
-  const note = async (t: string, source: string | null) => {
-    findings.push({ at: new Date().toISOString(), text: t.slice(0, 300), source });
+  const note = async (t: string, source: string | null, block?: BlockId) => {
+    findings.push({
+      at: new Date().toISOString(),
+      text: t.slice(0, 300),
+      source,
+      ...(block && { block }),
+    });
     await c.db
       .from("onboarding_sessions")
       .update({
@@ -189,7 +201,7 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
         null,
       );
     for (const it of items.slice(0, 6))
-      await note(`Fuente de mercado: ${it.title}`, it.url ?? null);
+      await note(`Fuente de mercado: ${it.title}`, it.url ?? null, "positioning");
     extra = items
       .map((it) => `${it.title}: ${it.snippet ?? ""} (${it.url ?? ""})`)
       .join("\n")
@@ -215,7 +227,7 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
     files,
     extra,
   });
-  for (const f of proposalFindings(proposal)) await note(f.text, f.source);
+  for (const f of proposalFindings(proposal, c.currency)) await note(f.text, f.source, f.block);
 
   let opinions: Opinion[] = [];
   if (depth === "deep") {

@@ -78,6 +78,17 @@ export const SETUP_EXTRACTION_SCHEMA = obj({
       source: str,
     }),
   },
+  // onboarding-v2 D9: products with a price only when a source gives it (same call, no extra spend).
+  products: {
+    type: "array",
+    items: obj({
+      name: { type: "string" },
+      description: str,
+      price: num,
+      billing: { type: ["string", "null"], enum: ["monthly", "annual", "one_off", null] },
+      source: str,
+    }),
+  },
   questions: { type: "array", items: { type: "string" } },
   // Where each strategy block comes from and how sure the AI is (shown on the onboarding block review).
   basis: {
@@ -85,7 +96,7 @@ export const SETUP_EXTRACTION_SCHEMA = obj({
     items: obj({
       block: {
         type: "string",
-        enum: ["company", "icp", "segments", "positioning", "messages", "goals"],
+        enum: ["company", "icp", "segments", "positioning", "messages", "goals", "products"],
       },
       level: { type: "string", enum: ["confirmed", "inferred", "assumed"] },
       source: str,
@@ -122,8 +133,18 @@ export type SetupProposal = {
   target_accounts: { name: string; domain: string | null; why: string | null }[];
   /** Up to four business lines read from the sources (D12); older proposals have none. */
   business_lines?: ProposedLine[];
+  /** Products read from the sources (onboarding-v2); older proposals have none. */
+  products?: ProposedProduct[];
   questions: string[];
   basis?: { block: string; level: "confirmed" | "inferred" | "assumed"; source: string | null }[];
+};
+
+export type ProposedProduct = {
+  name: string;
+  description: string | null;
+  price: number | null;
+  billing: "monthly" | "annual" | "one_off" | null;
+  source: string | null;
 };
 
 /** A business line the reading proposes: the ticket only when a source gives it (never a default number, P7). */
