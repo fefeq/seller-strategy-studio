@@ -183,6 +183,18 @@ describe("AI this month, in USD", () => {
     );
   });
 
+  // D9: with automatic AI paused, Nokko does not learn from the chat; the panel says it.
+  it("says memory is paused only when automatic AI is", async () => {
+    withAi({ paused: true, warn: true, pct: 1.1, spent: 11 });
+    const first = show();
+    expect(await screen.findByText(/Memoria en pausa/)).toBeTruthy();
+    first.unmount();
+    withAi({ warn: true, pct: 0.85 });
+    show();
+    expect(await screen.findByText("IA este mes")).toBeTruthy();
+    expect(screen.queryByText(/Memoria en pausa/)).toBeNull();
+  });
+
   it("the Owner saves the cap in US$ without touching the EUR limit", async () => {
     withAi({});
     show();

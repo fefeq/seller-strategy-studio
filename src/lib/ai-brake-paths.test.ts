@@ -63,6 +63,7 @@ const capped = (extra: Record<string, Record<string, unknown>[]> = {}) =>
     accounts: [{ id: "a1", org_id: "o1", name: "Cuenta Ficticia", domain: "example.com" }],
     ...extra,
   });
+const LONG = "Un texto suficientemente largo ".repeat(3);
 const ctx = (db: never) => ({ db, orgId: "o1", userId: "u1", roles: ["owner"], currency: "USD" });
 
 let fetcher: ReturnType<typeof vi.fn>;
@@ -133,11 +134,33 @@ describe("automatic AI over the cap", () => {
     expect(h.searches).toBe(2);
   });
 
-  it("memory is not learned", async () => {
+  // D9: only what Nokko learns by itself from the chat is automatic.
+  it("memory from the chat waits, saying so without an error", async () => {
     const { db } = capped();
-    await learnFrom(ctx(db), { source: "chat", text: "Un texto suficientemente largo ".repeat(3) });
+    await expect(learnFrom(ctx(db), { source: "chat", text: LONG })).resolves.toEqual({
+      paused: true,
+    });
     expect(fetcher).not.toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalled();
   });
+
+  it.each(["meeting", "decision"] as const)(
+    "memory from a %s is the person's: it keeps learning, logged as manual",
+    async (source) => {
+      fetcher.mockResolvedValue(
+        Response.json({
+          choices: [{ message: { content: '{"facts":[]}' } }],
+          usage: { is_byok: false, cost: 0.001 },
+        }),
+      );
+      const { db, tables } = capped();
+      await learnFrom(ctx(db), { source, text: LONG });
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(tables["integration_usage"]).toEqual([
+        expect.objectContaining({ need: "memory", trigger: "manual" }),
+      ]);
+    },
+  );
 
   it("inbox replies stay pending, unread by the AI", async () => {
     const { db, tables } = capped({

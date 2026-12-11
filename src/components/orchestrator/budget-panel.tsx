@@ -272,6 +272,12 @@ function AiMonth({ ai, isOwner, retry }: { ai: AiStatus; isOwner: boolean; retry
               Has superado el 80 % del tope de IA. Al llegar al 100 % se pausará la IA automática.
             </p>
           ) : null}
+          {ai.paused && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Memoria en pausa: Nokko no aprende solo del chat. Las notas de reunión y tus decisiones
+              se siguen guardando.
+            </p>
+          )}
           <div className="mt-4 grid gap-6 md:grid-cols-3">
             <div className="md:col-span-2">
               <p className="font-display text-4xl">{usd(ai.spent)}</p>

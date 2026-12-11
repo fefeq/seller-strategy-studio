@@ -48,6 +48,12 @@ frene según §5-P1, sin convertir monedas ni estimar costos.
   el presupuesto como «incompleto». Nunca se estima. Antes de construir hay que confirmar con Fede qué proveedor usa
   producción (`AI_PROVIDER`, `OPENROUTER_API_KEY`): si no es OpenRouter, el tope no va a frenar nada.
 - **D6 — El agente.** La herramienta `integration_budget` suma `gastado_ia_usd`, `limite_ia_usd` e `ia_en_pausa`.
+- **D9 — La memoria del chat es IA automática** (Marcelo, 2026-12-11). Lo que Nokko aprende solo del chat
+  (`source: chat`) se frena con el tope. Lo que viene de notas de reunión y de decisiones (`meeting`, `decision`) cuenta
+  como manual y sigue aprendiendo. Al frenarse no se registra un error: `learnFrom` devuelve `{ paused: true }` y el
+  bloque «IA este mes» muestra «Memoria en pausa».
+- **D10 — Sin tope por defecto** (Marcelo, 2026-12-11). Al publicar, todas las empresas arrancan con el campo vacío
+  («Sin límite») hasta que su Owner cargue un monto.
 
 ## 4. Criterios de aceptación
 
@@ -89,9 +95,8 @@ producción (ver D8).
 - **Proveedor de producción confirmado (D8):** OpenRouter con Gemini de respaldo; no existe `AI_PROVIDER`.
 - **Una fila por llamada:** una petición rechazada (HTTP de error) no es un cargo y no deja fila; una que salió y no
   tuvo respuesta deja «sin dato».
-- **«Automático»** = nadie lo pidió: piloto que actúa solo, jobs programados, flujo de leads y la memoria que se
-  aprende del chat y de las notas. Un job de fondo que lanzó una persona es manual, y una acción del piloto que
-  confirma una persona también.
+- **«Automático»** = nadie lo pidió: piloto que actúa solo, jobs programados y flujo de leads. Un job de fondo que
+  lanzó una persona es manual, y una acción del piloto que confirma una persona también.
 - **El total en EUR ya no incluye las filas de IA** (`monthBudget` las filtra): van en su bloque. Los receipts de la
   bandeja siguen apareciendo como «sin convertir», igual que antes.
 - **Orden de salida:** primero la migración 0120 y después publicar. Al revés, la lectura del tope falla y la IA
