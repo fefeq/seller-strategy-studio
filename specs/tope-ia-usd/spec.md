@@ -97,8 +97,8 @@ producción (ver D8).
   tuvo respuesta deja «sin dato».
 - **«Automático»** = nadie lo pidió: piloto que actúa solo, jobs programados y flujo de leads. Un job de fondo que
   lanzó una persona es manual, y una acción del piloto que confirma una persona también.
-- **El total en EUR ya no incluye las filas de IA** (`monthBudget` las filtra): van en su bloque. Los receipts de la
-  bandeja siguen apareciendo como «sin convertir», igual que antes.
+- **El total en EUR no incluye nada de IA:** `monthBudget` filtra las filas de IA y ya no lee los receipts de la
+  bandeja (G2). Todo eso va en el bloque «IA este mes».
 - **Orden de salida:** primero la migración 0120 y después publicar. Al revés, la lectura del tope falla y la IA
   automática queda en pausa.
 - **Pendiente:** regenerar `src/integrations/supabase/types.ts` después de aplicar la migración, sumar la columna a

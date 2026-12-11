@@ -101,6 +101,18 @@ describe("monthAiBudget", () => {
     });
   });
 
+  it("adds every inbox receipt past 1000", async () => {
+    const { c } = ctx({
+      org_budgets: limit(100),
+      inbox_reply_receipts: Array.from({ length: 1500 }, (_, i) => ({
+        ...base,
+        id: `r${String(i).padStart(5, "0")}`,
+        cost_usd: 0.01,
+      })),
+    });
+    expect((await monthAiBudget(c)).spent).toBeCloseTo(15, 6);
+  });
+
   it("adds every row past 1000", async () => {
     const { c } = ctx({
       org_budgets: limit(10),
@@ -156,10 +168,14 @@ describe("the brake (D4, D7)", () => {
 });
 
 describe("the EUR limit stays as it was (CA6)", () => {
-  it("AI rows in USD do not enter the integrations total, its unknowns or its services", async () => {
+  it("AI charges, inbox receipts included, do not enter the integrations month", async () => {
     const { c } = ctx({
       org_budgets: limit(1),
       integration_usage: [ai("a", 5), ai("b", null), ai("c", 1, { service: "gemini" })],
+      inbox_reply_receipts: [
+        { ...base, id: "r1", cost_usd: 2 },
+        { ...base, id: "r2", cost_usd: null },
+      ],
     });
     const b = await monthBudget({ ...c, userId: "u1", roles: [], currency: "EUR" });
     expect(b).toMatchObject({

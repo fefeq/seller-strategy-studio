@@ -61,7 +61,7 @@ export async function monthBudget(c: ToolCtx) {
   start.setUTCDate(1);
   start.setUTCHours(0, 0, 0, 0);
   try {
-    const [limitRead, usage, receipts] = await Promise.all([
+    const [limitRead, usage] = await Promise.all([
       c.db.from("org_budgets").select("monthly_limit").eq("org_id", c.orgId).maybeSingle(),
       fetchAll(
         (from, to) =>
@@ -74,35 +74,19 @@ export async function monthBudget(c: ToolCtx) {
             .range(from, to),
         MAX_SPEND_ROWS,
       ),
-      // Email classification charges (NK-0174) live in their own receipts, measured in USD.
-      fetchAll(
-        (from, to) =>
-          c.db
-            .from("inbox_reply_receipts")
-            .select("cost_usd")
-            .eq("org_id", c.orgId)
-            .gte("created_at", start.toISOString())
-            .order("id")
-            .range(from, to),
-        MAX_SPEND_ROWS,
-      ),
     ]);
     if (limitRead.error) throw new Error(limitRead.error.message);
-    if (usage.truncated || receipts.truncated) throw new Error("spend rows truncated");
-    // AI charges have their own cap in USD (ai-budget.ts): they are not part of the integrations month.
+    if (usage.truncated) throw new Error("spend rows truncated");
+    // AI charges, the inbox receipts among them, have their own cap in USD (ai-budget.ts): they are not part of
+    // the integrations month.
     const integrations = usage.rows.filter((r) => !isAiCharge(r));
-    const t = spendTotals([
-      ...integrations.map((r) => ({
+    const t = spendTotals(
+      integrations.map((r) => ({
         cost: r.cost == null ? null : Number(r.cost),
         currency: r.currency,
         cost_kind: r.cost_kind as CostKind,
       })),
-      ...receipts.rows.map((r) => ({
-        cost: r.cost_usd == null ? null : Number(r.cost_usd),
-        currency: "USD",
-        cost_kind: (r.cost_usd == null ? "unknown" : "measured") as CostKind,
-      })),
-    ]);
+    );
     // The limit is in EUR. Without a verified exchange rate, other currencies are never converted: they are shown
     // as their own subtotal and the consumption is marked incomplete (decision of Fede, SDD pieza B.5).
     const spent = t.totals["EUR"] ?? 0;

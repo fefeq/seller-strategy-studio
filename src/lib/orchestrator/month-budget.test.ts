@@ -17,7 +17,8 @@ const ctx = (db: never) => ({ db, orgId: "o1", userId: "u1", roles: ["owner"], c
 const budget = (monthly_limit: number | null) => [{ org_id: "o1", monthly_limit }];
 
 describe("monthBudget: the brake fails closed (G-001, CA1)", () => {
-  for (const table of ["org_budgets", "integration_usage", "inbox_reply_receipts"])
+  // The inbox receipts are AI: their read, and its failure, belong to the AI month (src/lib/ai-budget.test.ts).
+  for (const table of ["org_budgets", "integration_usage"])
     it(`pauses automatic work when reading ${table} fails`, async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       const { db } = fakeDb(
@@ -39,18 +40,6 @@ describe("monthBudget: the brake fails closed (G-001, CA1)", () => {
     const b = await monthBudget(ctx(db));
     expect(b.spent).toBeCloseTo(23.45, 6);
     expect(b.readFailed).toBe(false);
-  });
-
-  it("adds every inbox receipt too, also past 1000", async () => {
-    const { db } = fakeDb({
-      inbox_reply_receipts: Array.from({ length: 1500 }, (_, i) => ({
-        id: `r${String(i).padStart(5, "0")}`,
-        org_id: "o1",
-        created_at: now,
-        cost_usd: 0.01,
-      })),
-    });
-    expect((await monthBudget(ctx(db))).otherCurrencies.USD).toBeCloseTo(15, 6);
   });
 
   it("a limit of 0 pauses; an empty limit does not (D1)", async () => {
