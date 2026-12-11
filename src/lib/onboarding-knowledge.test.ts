@@ -13,9 +13,9 @@ describe("knowledgeEntries", () => {
       pasted: "mis notas",
     });
     expect(e.map((x) => x.title)).toEqual([
-      "Leído en el onboarding · Web · empresa-ficticia.example",
-      "Leído en el onboarding · plan.pdf",
-      "Leído en el onboarding · Texto pegado",
+      "Leído en la puesta en marcha · Web · empresa-ficticia.example",
+      "Leído en la puesta en marcha · plan.pdf",
+      "Leído en la puesta en marcha · Texto pegado",
     ]);
     expect(e[0]!.body).toContain("Origen: https://www.empresa-ficticia.example/precios");
     expect(e[1]!.body).toContain("texto del plan");
@@ -81,7 +81,7 @@ function fakeDb(rows: Row[]) {
   return { db: db as unknown as Db, inserts, updates };
 }
 const who = { orgId: "org-a", userId: "user-a" };
-const entry = { title: "Leído en el onboarding · plan.pdf", body: "nuevo" };
+const entry = { title: "Leído en la puesta en marcha · plan.pdf", body: "nuevo" };
 
 describe("saveKnowledge", () => {
   it("inserts with explicit company and author, section company, scope team, never binding", async () => {

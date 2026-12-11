@@ -75,7 +75,7 @@ export function NowCard({
             <>
               <Button asChild>
                 <Link to="/onboarding">
-                  {onboarding ? "Seguir el onboarding" : "Empezar el onboarding"}
+                  {onboarding ? "Seguir la puesta en marcha" : "Empezar la puesta en marcha"}
                 </Link>
               </Button>
               <Button

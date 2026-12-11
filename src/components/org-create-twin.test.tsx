@@ -72,7 +72,9 @@ describe("Nueva empresa con una empresa parecida (H5)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Ya tienes «Postin», que usa la misma web (postinapp.com). Si es la misma empresa, entra en ella: no se creará ninguna nueva.",
     );
-    expect(screen.queryByRole("button", { name: "Crear y empezar el Onboarding" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Crear y empezar la puesta en marcha" }),
+    ).toBeNull();
   });
 
   it("«Crear … como empresa nueva» creates it in one click", async () => {
@@ -97,7 +99,9 @@ describe("Nueva empresa con una empresa parecida (H5)", () => {
 
   it("without a similar company the usual button stays", () => {
     show("Acme Logistics");
-    expect(screen.getByRole("button", { name: "Crear y empezar el Onboarding" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Crear y empezar la puesta en marcha" }),
+    ).toBeEnabled();
     expect(screen.queryByRole("status")).toBeNull();
   });
 });

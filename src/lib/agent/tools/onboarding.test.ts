@@ -289,7 +289,7 @@ describe("get_onboarding_status privacy (CA-8)", () => {
 
 describe("get_onboarding_status title and manifest (CA-9)", () => {
   it("has its title and is in the registry exactly once", () => {
-    expect(TITLES.get_onboarding_status).toBe("Ver el estado del onboarding");
+    expect(TITLES.get_onboarding_status).toBe("Ver el estado de la puesta en marcha");
     expect(TOOLS.filter((t) => t.name === "get_onboarding_status")).toHaveLength(1);
   });
   it("is once in .lovable/mcp/manifest.json with that title and readOnlyHint true", () => {
@@ -298,7 +298,7 @@ describe("get_onboarding_status title and manifest (CA-9)", () => {
       (t: { name: string }) => t.name === "get_onboarding_status",
     );
     expect(found).toHaveLength(1);
-    expect(found[0].title).toBe("Ver el estado del onboarding");
+    expect(found[0].title).toBe("Ver el estado de la puesta en marcha");
     expect(found[0].annotations.readOnlyHint).toBe(true);
   });
 });

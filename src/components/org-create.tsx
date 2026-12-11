@@ -18,7 +18,7 @@ import type { Membership } from "@/hooks/use-me";
 
 export type SegmentTemplate = "template" | "low_ticket" | "empty";
 const SEGMENTS: Record<SegmentTemplate, string> = {
-  empty: "Sin segmentos: los propone el Onboarding",
+  empty: "Sin segmentos: los propone la puesta en marcha",
   template: "Por tamaño de contrato: SMB, Mid-market, Enterprise, Strategic",
   low_ticket: "Ticket bajo: Self-service y Venta asistida (menos de 5.000 al año)",
 };
@@ -138,11 +138,13 @@ export function OrgCreateForm({
         </div>
       ) : (
         <Button className="w-full" disabled={!name.trim() || busy} onClick={() => create()}>
-          {busy ? "Creando…" : "Crear y empezar el Onboarding"}
+          {busy ? "Creando…" : "Crear y empezar la puesta en marcha"}
         </Button>
       )}
       {website.trim() && (
-        <p className="text-xs text-muted-foreground">El Onboarding empezará leyendo esa web.</p>
+        <p className="text-xs text-muted-foreground">
+          La puesta en marcha empezará leyendo esa web.
+        </p>
       )}
     </div>
   );

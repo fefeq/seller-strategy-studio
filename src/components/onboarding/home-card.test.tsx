@@ -1,4 +1,4 @@
-// NK-0151: the «Tu estrategia» card in Inicio offers «Seguir con el onboarding» only while the onboarding is not done.
+// NK-0151: the «Tu estrategia» card in Inicio offers «Seguir con la puesta en marcha» only while the onboarding is not done.
 // The real card with fictitious data; hooks, the router link, Supabase and the guide pieces are replaced.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,11 +34,11 @@ import { RoadmapCard } from "./home-card";
 
 afterEach(cleanup);
 
-describe("RoadmapCard: «Seguir con el onboarding» (NK-0151)", () => {
+describe("RoadmapCard: «Seguir con la puesta en marcha» (NK-0151)", () => {
   it("CA-1: with the onboarding done it does not offer to continue it, and still offers the strategy actions", () => {
     state.step = "roadmap";
     render(<RoadmapCard />);
-    expect(screen.queryByText("Seguir con el onboarding")).toBeNull();
+    expect(screen.queryByText("Seguir con la puesta en marcha")).toBeNull();
     expect(screen.getByText("Completar con IA")).toBeTruthy();
     expect(screen.getByText("Hazme las preguntas")).toBeTruthy();
   });
@@ -48,7 +48,7 @@ describe("RoadmapCard: «Seguir con el onboarding» (NK-0151)", () => {
     (step) => {
       state.step = step;
       render(<RoadmapCard />);
-      const link = screen.getByText("Seguir con el onboarding");
+      const link = screen.getByText("Seguir con la puesta en marcha");
       expect(link.closest("a")?.getAttribute("href")).toBe("/onboarding");
       expect(screen.getByText("Completar con IA")).toBeTruthy();
     },

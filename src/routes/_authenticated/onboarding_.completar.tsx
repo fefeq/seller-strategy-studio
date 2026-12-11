@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/onboarding_/completar")({
     ],
   }),
   component: () => (
-    <Page eyebrow="Onboarding" title="Completa tu estrategia">
+    <Page eyebrow="Puesta en marcha" title="Completa tu estrategia">
       <OnboardingViews completar />
       <SetupCompletion />
     </Page>

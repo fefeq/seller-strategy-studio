@@ -962,7 +962,7 @@ describe("onboarding_stalled (NK-0009 CA-10, CA-11)", () => {
       link: "/onboarding",
       action: null,
       priority: 2,
-      title: "Retoma tu onboarding",
+      title: "Retoma tu puesta en marcha",
     });
     expect(out.find((x) => x.user_id === "u-sl")?.dedupe_key).toBe(
       "onboarding_stalled:u-sl:sources",

@@ -89,9 +89,9 @@ describe("the reading keeps what it read", () => {
     );
     expect(mocks.save.mock.calls[0]![1]).toEqual({ orgId: "org-a", userId: "user-a" });
     expect(entries()!.map((e) => e.title)).toEqual([
-      "Leído en el onboarding · Web · empresa-ficticia.example",
-      "Leído en el onboarding · plan.txt",
-      "Leído en el onboarding · Texto pegado",
+      "Leído en la puesta en marcha · Web · empresa-ficticia.example",
+      "Leído en la puesta en marcha · plan.txt",
+      "Leído en la puesta en marcha · Texto pegado",
     ]);
   });
 

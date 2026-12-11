@@ -51,7 +51,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     name: "start_onboarding_read",
     kind: "write",
     description:
-      "Empieza el onboarding desde el chat: Nokko lee la web de la empresa (y el texto que el usuario dé, nunca claves) y prepara la propuesta de estrategia por bloques. Es la misma lectura del paso Fuentes de /onboarding; corre en segundo plano y avisa al terminar. Profundidad: express, standard o deep (deep añade competidores).",
+      "Empieza la puesta en marcha desde el chat: Nokko lee la web de la empresa (y el texto que el usuario dé, nunca claves) y prepara la propuesta de estrategia por bloques. Es la misma lectura del paso Fuentes de /onboarding; corre en segundo plano y avisa al terminar. Profundidad: express, standard o deep (deep añade competidores).",
     input: z.object({
       url: z.string().trim().url().max(500).describe("Web de la empresa, https://…"),
       depth: z.enum(["express", "standard", "deep"]).default("standard"),
@@ -81,7 +81,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
         .insert({
           kind: "onboarding_read",
           input: input as unknown as NonNullable<Json>,
-          label: "Nokko lee tus fuentes",
+          label: "Lectura de tus fuentes",
           org_id: c.orgId,
           user_id: c.userId,
         })
@@ -117,7 +117,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     name: "list_onboarding_blocks",
     kind: "read",
     description:
-      "Solo lee. Los bloques de la propuesta de onboarding de la persona (Empresa, ICP, Segmentos, Posicionamiento, Mensajes, Objetivos, Productos): qué guardaría cada uno y si ya está aprobado. Úsalo para repasar bloque a bloque antes de approve_onboarding_block.",
+      "Solo lee. Los bloques de la propuesta de la puesta en marcha de la persona (Empresa, ICP, Segmentos, Posicionamiento, Mensajes, Objetivos, Productos): qué guardaría cada uno y si ya está aprobado. Úsalo para repasar bloque a bloque antes de approve_onboarding_block.",
     input: z.object({}),
     run: async (c) => {
       const { items, kept, status } = await itemsByBlock(c);
@@ -139,7 +139,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     name: "approve_onboarding_block",
     kind: "write",
     description:
-      "Aprueba y guarda un bloque de la propuesta de onboarding (igual que «Aprobar» en /onboarding). Se puede excluir elementos por su clave. Nunca gasta saldo; lo escrito a mano no se sobrescribe.",
+      "Aprueba y guarda un bloque de la propuesta de la puesta en marcha (igual que «Aprobar» en /onboarding). Se puede excluir elementos por su clave. Nunca gasta saldo; lo escrito a mano no se sobrescribe.",
     input: z.object({
       block: z.enum(BLOCK_IDS),
       exclude: z
@@ -149,7 +149,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
         .describe("Claves de list_onboarding_blocks que NO se guardan"),
     }),
     summarize: (a) =>
-      `Aprobar el bloque «${BLOCK_LABEL[a.block]}» del onboarding${a.exclude?.length ? ` sin ${a.exclude.length} elemento(s)` : ""}`,
+      `Aprobar el bloque «${BLOCK_LABEL[a.block]}» de la puesta en marcha${a.exclude?.length ? ` sin ${a.exclude.length} elemento(s)` : ""}`,
     run: async (c, a) => {
       const { items, status } = await itemsByBlock(c);
       if (status[a.block]) return { mensaje: `«${BLOCK_LABEL[a.block]}» ya estaba aprobado.` };

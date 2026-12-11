@@ -5,7 +5,7 @@
 import type { Db } from "@/lib/org-data";
 import { TEXT_BUDGET } from "@/lib/onboarding-source-refs";
 
-export const KNOWLEDGE_TITLE = "Leído en el onboarding";
+export const KNOWLEDGE_TITLE = "Leído en la puesta en marcha";
 export const KNOWLEDGE_BODY_MAX = TEXT_BUDGET;
 
 export type KnowledgeEntry = { title: string; body: string };
