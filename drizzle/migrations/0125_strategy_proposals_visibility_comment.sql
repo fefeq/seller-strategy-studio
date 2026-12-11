@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.suggestions IS 'Records application of 0126_strategy_proposals_visibility.';

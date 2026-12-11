@@ -876,6 +876,13 @@
       "when": 1796991000000,
       "tag": "0126_strategy_proposals_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797007655744,
+      "tag": "0125_strategy_proposals_visibility_comment",
+      "breakpoints": true
     }
   ]
 }
