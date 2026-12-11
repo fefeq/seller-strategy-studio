@@ -54,6 +54,10 @@ frene según §5-P1, sin convertir monedas ni estimar costos.
   bloque «IA este mes» muestra «Memoria en pausa».
 - **D10 — Sin tope por defecto** (Marcelo, 2026-12-11). Al publicar, todas las empresas arrancan con el campo vacío
   («Sin límite») hasta que su Owner cargue un monto.
+- **D11 — Los plays que leen con Apify o Firecrawl esperan** (Claude, 2026-12-11). Con el tope alcanzado esperan todos
+  los plays a medida con un paso de IA, incluidos los que leen señales con Apify o Firecrawl, porque un modelo las elige
+  en ese mismo paso. Así no se paga una lectura que no se puede filtrar. Corren los que sólo traen datos.
+
 
 ## 4. Criterios de aceptación
 
