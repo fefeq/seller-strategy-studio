@@ -4,7 +4,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "@/test/fake-db";
 
-const h = vi.hoisted(() => ({ admin: null as unknown, searches: 0, briefs: 0, bodies: 0 }));
+const h = vi.hoisted(() => ({
+  admin: null as unknown,
+  searches: 0,
+  briefs: 0,
+  bodies: 0,
+  briefOpts: null as unknown,
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return h.admin;
@@ -17,10 +23,17 @@ vi.mock("@/lib/web-search", () => ({
   },
 }));
 vi.mock("@/lib/apify-core", () => ({ linkedinSignalItems: async () => [] }));
+// The in-memory client cannot run the rules query; the pilot refuses to work without them.
+vi.mock("@/lib/knowledge-rules", async (orig) => ({
+  ...(await orig<typeof import("@/lib/knowledge-rules")>()),
+  loadAgentRules: async () => ({ ok: true, rules: [] }),
+}));
 vi.mock("@/lib/ai-core", async (orig) => ({
   ...(await orig<typeof import("@/lib/ai-core")>()),
-  meetingBriefCore: async () => {
+  accountContext: async () => "Contexto ficticio",
+  meetingBriefCore: async (_db: unknown, _id: unknown, _scope: unknown, opts: unknown) => {
     h.briefs++;
+    h.briefOpts = opts;
     return { brief: "Brief ficticio" };
   },
 }));
@@ -95,6 +108,31 @@ describe("automatic AI over the cap", () => {
     expect(h.briefs).toBe(0);
     await executeAutopilotAi(ctx(db), "autopilot_prepare_meeting", args);
     expect(h.briefs).toBe(1);
+  });
+
+  // G3: the pilot checks before reserving; the gateway does not read the whole month again right after.
+  it("pilot: the cap is read once per action", async () => {
+    fetcher.mockResolvedValue(
+      Response.json({
+        choices: [{ message: { content: "Repaso ficticio" } }],
+        usage: { is_byok: false, cost: 0.001 },
+      }),
+    );
+    h.admin = fakeDb().db;
+    const { db, log, tables } = capped({
+      org_budgets: [{ org_id: "o1", ai_monthly_limit_usd: 10 }],
+    });
+    await executeAutopilotAi({ ...ctx(db), trigger: "automatic" }, "autopilot_review_account", {
+      account_id: "a1",
+    });
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(tables["integration_usage"]).toHaveLength(1);
+    // Only the month's total reads custom_play_costs: once per check.
+    expect(log.filter((o) => o.table === "custom_play_costs")).toHaveLength(1);
+    await executeAutopilotAi({ ...ctx(db), trigger: "automatic" }, "autopilot_prepare_meeting", {
+      meeting_id: "m1",
+    });
+    expect(h.briefOpts).toMatchObject({ trigger: "automatic", capChecked: true });
   });
 
   it("pilot: a cheap action it would run alone is left pending for a person", async () => {

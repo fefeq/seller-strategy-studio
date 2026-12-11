@@ -17,6 +17,8 @@ export type AiUsage = {
   tool?: string;
   /** The caller must not go on without the row (the pilot). Automatic calls never do. */
   required?: boolean;
+  /** The caller already passed assertAiAllowed for this call (the pilot, before reserving). */
+  capChecked?: boolean;
 };
 
 const amount = (v: unknown): number | null =>

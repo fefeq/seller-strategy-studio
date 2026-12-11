@@ -64,7 +64,12 @@ export async function executeAutopilotAi(
       return {
         mensaje: "Esta operación ya se reservó. No se ha repetido la IA. Revisa la actividad.",
       };
-    const r = await meetingBriefCore(c.db, m.id, scope, { tool, trigger, withPerson: true });
+    const r = await meetingBriefCore(c.db, m.id, scope, {
+      tool,
+      trigger,
+      withPerson: true,
+      capChecked: true,
+    });
     const saved = await c.db
       .from("meetings")
       .update({ auto_prepped_at: new Date().toISOString() })
@@ -108,7 +113,15 @@ export async function executeAutopilotAi(
       context.slice(0, 18000),
       {
         effort: "low",
-        usage: { ...scope, db: c.db, trigger, need: "account_cooling", tool, required: true },
+        usage: {
+          ...scope,
+          db: c.db,
+          trigger,
+          need: "account_cooling",
+          tool,
+          required: true,
+          capChecked: true,
+        },
       },
     );
     if (!review.trim()) throw new Error("La IA no devolvió un repaso válido. Revisa la actividad.");

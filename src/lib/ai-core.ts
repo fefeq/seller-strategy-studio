@@ -67,6 +67,8 @@ export type AiOptions = {
   trigger?: "manual" | "automatic";
   /** The pilot's action, whose cost row is required and estimates the next one. */
   tool?: string;
+  /** The caller already passed the AI cap check (the pilot, before reserving). */
+  capChecked?: boolean;
 };
 
 /** Whose AI call this is: the scope's company, else the one of the row read under RLS. */
@@ -83,6 +85,7 @@ const usageFor = (
   trigger: opts.trigger ?? scope?.trigger ?? "manual",
   need,
   ...(opts.tool ? { tool: opts.tool, required: true } : {}),
+  ...(opts.capChecked ? { capChecked: true } : {}),
 });
 
 /**
