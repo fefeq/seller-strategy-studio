@@ -1,0 +1,1 @@
+COMMENT ON FUNCTION public.accept_invites() IS 'Records application of 0128_invites_require_verified_email.';

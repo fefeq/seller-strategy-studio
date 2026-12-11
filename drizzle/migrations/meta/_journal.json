@@ -890,6 +890,13 @@
       "when": 1797010000000,
       "tag": "0128_invites_require_verified_email",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1797021635449,
+      "tag": "0127_invites_require_verified_email_comment",
+      "breakpoints": true
     }
   ]
 }
