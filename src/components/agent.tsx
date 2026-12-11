@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { ConvBlocks } from "@/components/conv-blocks";
+import { ChatActions, QueuePointer, type ChatAction } from "@/components/agent-queue";
 import { chipIntent, replyBlocks } from "@/lib/conversation";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ function AgentLevel() {
 }
 
 type Mode = "chat" | "interview";
-type Action = { id: string; summary: string; status: string; result?: string };
+type Action = ChatAction;
 type Msg = { id: string; role: "user" | "assistant"; content: string; actions?: Action[] };
 
 /**
@@ -319,8 +320,9 @@ export function AgentProvider({ children }: { children: ReactNode }) {
       ]);
       if (r.status === "failed")
         toast.error(`No se ha podido hacer. ${r.result || "Vuelve a intentarlo."}.`);
+      // A confirmed action may have written anything; a cancelled one only leaves the queue (CA13).
       if (r.status === "confirmed") qc.invalidateQueries();
-      await pendingState.refetch();
+      else qc.invalidateQueries({ queryKey: ["suggestions"] });
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -401,11 +403,9 @@ export function AgentProvider({ children }: { children: ReactNode }) {
           </SheetHeader>
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
             <details open className="border-b pb-4">
-              <summary className="min-h-11 cursor-pointer font-medium">
-                Mis pendientes y umbral del piloto
-              </summary>
+              <summary className="min-h-11 cursor-pointer font-medium">Umbral del piloto</summary>
               {pendingState.isPending ? (
-                <p role="status">Cargando pendientes…</p>
+                <p role="status">Cargando el umbral…</p>
               ) : pendingState.isError ? (
                 <div role="alert">
                   <p>{errorText(pendingState.error)}</p>
@@ -433,26 +433,7 @@ export function AgentProvider({ children }: { children: ReactNode }) {
                         Proponer cambio de umbral
                       </Button>
                     )}
-                    {!pendingState.data.pending.length && (
-                      <p className="text-sm text-muted-foreground">
-                        No tienes acciones pendientes.
-                      </p>
-                    )}
-                    <ConvBlocks
-                      blocks={replyBlocks("", pendingState.data.pending)}
-                      busy={deciding || busy}
-                      onChip={(v) => {
-                        const intent = chipIntent(v);
-                        if (intent?.kind !== "action") return;
-                        const action = pendingState.data?.pending.find((a) => a.id === intent.id);
-                        if (action) onDecide("", action, intent.decision);
-                      }}
-                    />
-                    {deciding && (
-                      <p role="status" className="text-sm">
-                        Procesando acción…
-                      </p>
-                    )}
+                    <QueuePointer onOpen={() => setOpen(false)} />
                   </div>
                 )
               )}
@@ -521,34 +502,13 @@ export function AgentProvider({ children }: { children: ReactNode }) {
                         if (it?.kind === "say") submit(it.text, mode, convId);
                       }}
                     />
-                    {m.actions?.map((a) => (
-                      <div
-                        key={a.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3"
-                      >
-                        <span className="min-w-0 break-words text-sm">{a.summary}</span>
-                        {a.status === "pending" ? (
-                          <ConvBlocks
-                            blocks={replyBlocks("", [{ id: a.id, summary: "" }])}
-                            busy={deciding || busy}
-                            onChip={(v) => {
-                              const intent = chipIntent(v);
-                              if (intent?.kind === "action") onDecide(m.id, a, intent.decision);
-                            }}
-                          />
-                        ) : (
-                          <span
-                            className={`shrink-0 text-xs ${a.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}
-                          >
-                            {a.status === "confirmed"
-                              ? "Hecho"
-                              : a.status === "cancelled"
-                                ? "Cancelado"
-                                : a.result || "Error"}
-                          </span>
-                        )}
-                      </div>
-                    ))}
+                    {m.actions && (
+                      <ChatActions
+                        actions={m.actions}
+                        busy={deciding || busy}
+                        onDecide={(a, decision) => onDecide(m.id, a, decision)}
+                      />
+                    )}
                   </div>
                 )}
               </div>
