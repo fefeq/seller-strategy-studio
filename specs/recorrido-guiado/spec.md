@@ -33,6 +33,8 @@ Un recorrido de pasos guiados: un cartel (coachmark) anclado sobre cada acción 
 - **D5.** Los pasos dependen del rol (D19 de la cola): a un AE o SDR no se le muestra cómo aceptar cambios de
   estrategia.
 - **D6.** Recordar también hasta qué paso llegó, para retomar si cerró a la mitad («Saltar» ≠ «No mostrar más»).
+- **D7 (Marcelo, 2026-12-11).** Plan técnico aprobado: tabla nueva `user_tour_state`, una fila por persona.
+- **D8 (Marcelo, 2026-12-11).** A un invitado que nunca hizo la Puesta en marcha (AE, SDR…) el recorrido le arranca solo en su primera entrada, con los pasos de su rol.
 
 ## 5. Criterios de aceptación (borrador, los completa Elisa)
 
