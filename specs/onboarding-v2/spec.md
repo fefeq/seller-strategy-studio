@@ -50,6 +50,13 @@ Pasos: `src/routes/_authenticated/onboarding.tsx:39-47` (render `:137-237`); ord
 - **D12 (Marcelo, 2026-12-10).** Carril GRANDE, según S3 de Sergio.
 - **D13 (Marcelo, 2026-12-10).** Lo leído en el onboarding va a Conocimiento con scope `team`: lo ve todo el equipo, AE y SDR incluidos (responde S1).
 - **D14 (Marcelo, 2026-12-10): modo desatendido.** Esta spec queda autorizada para construir, mergear con la revisión independiente aprobada y publicar en Lovable. Sin migraciones: si aparece una, se frena. La dirección visual la elige Claude (la que recomiende Varo, sin cambiar `DESIGN.md`) y queda anotada para que Marcelo la revise.
+- **D15 (Marcelo, 2026-12-11).** Si la lectura no trae la cuota o el win rate, la tarjeta de Objetivos o de Segmentos los pide dentro de la revisión (con `set_quota` y `upsert_segment`, que ya existen), como el precio de un producto.
+- **D16 (técnica, 2026-12-11).** Una sesión con la lectura terminada abre el siguiente paso real, Líneas de negocio, no la revisión (corrige S6).
+- **D17 (técnica, 2026-12-11).** CA12 queda como defensa: el bloque Productos desactivado no tiene hoy un camino que lo muestre, porque sólo owner y sales_leader entran al recorrido completo. No cambia quién entra.
+- **D18 (Claude por delegación de Marcelo, D14, 2026-12-11).** Dirección visual **B · Tarjeta con la cuenta** de Varo (`docs/design/direcciones-onboarding-v2.html`, brief en `diseno.md`), pendiente de que Marcelo la mire. P15 y P16 quedan en esta feature, sin pasar a `DESIGN.md`. Con 0 puntos marcados, «Aprobar» queda desactivado con «Marca al menos un punto o salta el bloque» (E10).
+- **D19 (técnica, 2026-12-11).** «Seguir sin lectura» (E3) lleva a Líneas de negocio con la propuesta vacía; la revisión pide lo que falta (D15).
+- **D20 (técnica, 2026-12-11).** «El pipeline que necesitas» muestra cifras enteras en la moneda de la empresa (redondeo normal, sin decimales); el win rate pedido admite lo que ya admite `upsert_segment` (mayor que 0 y hasta 100, con decimales).
+- **D21 (técnica, 2026-12-11, S8).** Una entrada de Conocimiento cuenta como editada por una persona si tiene `updated_by` no nulo (Nokko escribe con `updated_by` nulo). El implementador verifica que la edición desde `/hub` setee `updated_by`; si no lo hace, Nokko nunca actualiza una entrada existente. Sin migración.
 
 ## 5. Criterios de aceptación
 
@@ -64,7 +71,8 @@ Pasos: `src/routes/_authenticated/onboarding.tsx:39-47` (render `:137-237`); ord
 - **CA9 (D4, D5).** Con tope en 0 el onboarding lee igual; su costo va como «aprox.» y no suma al gastado.
 - **CA10.** Sin datos reales de clientes en tests o fixtures; los tests actuales de onboarding y gasto, lint, typecheck, test y build en verde.
 - **CA11 (D11).** Todo texto visible llama al recorrido «Puesta en marcha».
-- **CA12 (D9).** Un rol sin permiso de precios (fuera de owner, sales_leader y deal_desk) ve el bloque Productos desactivado, con el motivo.
+- **CA12 (D9).** Un rol sin permiso de precios (fuera de owner, sales_leader y deal_desk) ve el bloque Productos desactivado, con el motivo (test de componente, D17).
+- **CA13 (D15).** Si la lectura no trae cuota, Objetivos la pide en la revisión y se guarda con `set_quota` para quien la carga en el trimestre actual; un segmento sin win rate (nuevo o existente) lo pide entre 1 y 100. Lo cargado aparece en «El pipeline que necesitas».
 
 ## 6. Datos y seguridad
 
@@ -82,7 +90,7 @@ Pasos: `src/routes/_authenticated/onboarding.tsx:39-47` (render `:137-237`); ord
 | Pisar un producto o una entrada de Conocimiento que editó una persona | No escribe si el nombre existe; sólo filas creadas dan undo; la re-lectura no pisa lo editado. Tests (S5, S8) |
 | El escritor admin deja entradas sin dueño o en otra empresa | `org_id` y `created_by` explícitos; test con fuente fallida y re-lectura (S8) |
 | Dos miembros leen a la vez y duplican Conocimiento | Aceptado en el plan: cerrarlo pide índice único (migración) |
-| Sesiones guardadas a mitad del recorrido se rompen | Campos jsonb opcionales, id `roadmap` conservado, `reading` terminado abre la revisión; `onboardingDone`, `guide.ts` y sus tests sin cambios (S6) |
+| Sesiones guardadas a mitad del recorrido se rompen | Campos jsonb opcionales, id `roadmap` conservado, `reading` terminado abre Líneas de negocio (D16); `onboardingDone`, `guide.ts` y sus tests sin cambios (S6) |
 | Cifras en una moneda no aprobada | Si la moneda propuesta difiere y «Empresa y moneda» no se aprobó, la tarjeta pide confirmarla (S7) |
 | Gasto nuevo | Ninguno (D8): si hiciera falta una llamada paga, se frena y se pregunta |
 
@@ -100,7 +108,16 @@ Respondidas: D13.
 
 ## 10. Validación (revisión de Sergio)
 
-Sergio: NO LISTA · 2026-12-10 · Plan: `specs/onboarding-v2/plan-tecnico.md`
+Sergio: LISTA CON CONDICIONES · 2026-12-11 · Plan: `specs/onboarding-v2/plan-tecnico.md` (actualizado con D15–D17)
+Maga: flujo propuesto · 3 pasos (antes 4) · 2026-12-10
+Varo: diseno.md · 19 estados · 2026-12-11 (dirección B «Tarjeta con la cuenta», D14)
+
+Re-veredicto 2026-12-11. Cerradas: S1 (§6), S2 (§7), S3 (D12), S4 (D9 descarta la opción B). S5, S7 y S8 siguen como condiciones y ya están en §6, §7 y CA5/CA7. S6 queda corregida por D16. D15 no pide migración ni permisos nuevos: `set_quota` y `upsert_segment` ya son de owner y sales_leader, los mismos que entran al recorrido.
+
+- **S10 (CONDICIÓN, D16).** La fila «Sesiones guardadas…» de §7 todavía dice «`reading` terminado abre la revisión». El orquestador la alinea con D16 antes de armar las tareas. Test: una sesión en `reading` con la lectura terminada abre Líneas de negocio.
+- **S11 (CONDICIÓN, D15).** D15 no tiene criterio de aceptación. Antes de pasarle la spec a Elisa, el orquestador suma un CA: si falta la cuota del trimestre (ni en la lectura ni en la base), Objetivos la pide; si un segmento no tiene win rate, su tarjeta lo pide; un campo vacío no cuenta en «Aprobar N» y no traba al resto.
+- **S12 (CONDICIÓN, D15 + CA7).** Cuando Objetivos pide la cuota, la guarda con `set_quota` sin `user_id` ni `period`. Así queda a nombre de quien aprueba y en el trimestre actual, que es justo lo que lee `firstNumber`. Test: la cuota cargada en la revisión aparece en el paso final. El win rate que se pide va entre 1 y 100, porque con 0 la cuenta divide por cero. Un segmento que ya existe sin win rate lo pide con su `segment_id` y sólo ese campo, sin pisar el resto (`protectManual`).
+- **S13 (NOTA, D17).** CA12 se verifica con un test de componente con un rol sin permiso de precios, no de punta a punta. Deshacer Objetivos no borra la cuota (`set_quota` no tiene undo, como hoy). El paso final igual lee la base.
 
 - **S1 (BLOQUEANTE).** Falta «Datos y seguridad»: escribe en `products` (precios, RLS de owner/sales_leader/deal_desk) y en `knowledge_docs` desde un job con cliente admin. La escriben el orquestador y Marcelo: quién puede crear productos, en qué sección y alcance queda lo leído, y que nada vaya a logs.
 - **S2 (BLOQUEANTE).** Falta «Riesgos y vuelta atrás» (qué queda escrito en Conocimiento y Productos si se revierte).
@@ -111,3 +128,4 @@ Sergio: NO LISTA · 2026-12-10 · Plan: `specs/onboarding-v2/plan-tecnico.md`
 - **S7 (CONDICIÓN).** «Tu primer número» lee de la base (`quotas` del trimestre y `segments.win_rate_target`), no de la propuesta, con la regla de varios segmentos del plan. Si la moneda propuesta difiere de la de la empresa y el bloque «Empresa y moneda» no se aprobó, las cifras no se aprueban: la tarjeta pide confirmar la moneda (D6).
 - **S8 (CONDICIÓN).** Las entradas de Conocimiento usan sección `company`, scope `team`, `org_id` y `created_by` explícitos; una re-lectura no pisa una entrada que editó una persona. Test con fuente fallida (sin entrada) y re-lectura (sin duplicado).
 - **S9 (NOTA).** Los productos entran en el mismo esquema de extracción: también aparecen en Configuración (ai-fill). Actualizar `AGENTS.md` (líneas 11, 36 y 63) al quitar confirmar/descartar hallazgos sueltos.
+- Elisa: escenarios.md · 25 escenarios (ALTA 22) · 2026-12-11

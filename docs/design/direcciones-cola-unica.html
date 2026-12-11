@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cola única: dos direcciones (Sugerencias) · Nokko</title>
+<!-- Página suelta de decisión. No entra al producto; se borra cuando se elige. Datos inventados. -->
+<!-- Fuentes de DESIGN.md; si no cargan, cae a la del sistema y la comparación sigue valiendo. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Tokens copiados de src/styles.css (tema claro). Nada fuera de tokens. */
+:root{
+  --paper:#f6f6f4;--paper-raised:#fff;--paper-sunk:#ebebe7;--paper-alarm:#fdecec;
+  --ink:#14161a;--ink-mid:#4b5058;--ink-faint:#646a74;--ink-reverse:#fff;
+  --hairline:#dddcd6;--hairline-firm:#c9cac3;
+  --brand:#3b45d6;--brand-soft:#e8eaff;--focus:#3b45d6;
+  --ok:#0f7a46;--watch:#8f5200;--alarm:#c4261b;
+  --s1:#14161a;--s2:#3b45d6;--s3:#0e7490;--s4:#c2410c;--s5:#7a7f89;--srest:#c9cac3;
+  --r-md:8px;--r-lg:12px;
+  --sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--sans);color:var(--ink);background:#e2e2dc;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.tab{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* ---------- Marco de la página de decisión (no es producto) ---------- */
+.wrap{max-width:1520px;margin:0 auto;padding:40px 40px 80px}
+.intro h1{font-family:var(--display);font-weight:600;font-size:40px;line-height:44px;letter-spacing:-.02em;margin:0 0 12px}
+.intro p{max-width:72ch;margin:0 0 8px;color:var(--ink-mid);font-size:15px;line-height:24px}
+.rec{margin:24px 0 0;padding:20px 24px;background:var(--paper-raised);border:1px solid var(--hairline);border-left:3px solid var(--brand);border-radius:var(--r-lg);max-width:960px}
+.rec b{font-weight:600}
+.rec ol{margin:8px 0 0;padding-left:20px;color:var(--ink-mid)}
+.dir{margin-top:72px}
+.dirhead{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;padding:28px;background:var(--paper-raised);border:1px solid var(--hairline);border-radius:var(--r-lg)}
+.dirhead .tag{font-size:12px;line-height:16px;font-weight:500;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.06em}
+.dirhead h2{font-family:var(--display);font-weight:600;font-size:32px;line-height:36px;letter-spacing:-.02em;margin:4px 0 8px}
+.dirhead .mandate{font-size:17px;line-height:26px;margin:0 0 12px}
+.dirhead h3{font-size:12px;line-height:16px;font-weight:500;color:var(--ink-faint);margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.dirhead ul{margin:0 0 16px;padding-left:18px;color:var(--ink-mid)}
+.dirhead li{margin-bottom:4px}
+.verdict{display:inline-block;margin-top:4px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.verdict.yes{background:var(--brand);color:#fff}
+.verdict.no{background:var(--paper-sunk);color:var(--ink-mid)}
+.label{margin:40px 0 12px;font-size:12px;line-height:16px;font-weight:600;color:var(--ink-mid);text-transform:uppercase;letter-spacing:.06em}
+.phones{display:flex;gap:28px;overflow-x:auto;padding-bottom:12px}
+.cap{font-size:12px;color:var(--ink-mid);margin:8px 0 0;max-width:375px}
+.deskscroll{overflow-x:auto;border-radius:var(--r-lg);box-shadow:0 1px 2px rgba(20,22,26,.08)}
+
+/* ---------- Piezas comunes del producto ---------- */
+.eyebrow{font-size:12px;line-height:16px;font-weight:500;color:var(--ink-faint);margin:0}
+.ptitle{font-family:var(--display);font-weight:600;font-size:28px;line-height:34px;letter-spacing:-.02em;margin:4px 0 0}
+.meta{font-size:12px;line-height:16px;color:var(--ink-mid)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--r-lg);border:1px solid transparent;font-weight:500;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--brand);color:#fff}
+.btn.outline{background:var(--paper-raised);border-color:var(--hairline-firm)}
+.btn.ghost{background:transparent;color:var(--ink-mid)}
+.btn.sm{height:32px;padding:0 10px;font-size:13px}
+.btn[disabled]{background:var(--paper-sunk);color:var(--ink-faint);border-color:transparent}
+kbd{font-family:var(--sans);font-size:12px;line-height:16px;padding:0 4px;border:1px solid currentColor;border-radius:4px;opacity:.7}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.d-alarm{background:var(--alarm)}.d-watch{background:var(--watch)}.d-faint{background:var(--ink-faint)}
+.w-alarm{color:var(--alarm)}.w-watch{color:var(--watch)}.w-faint{color:var(--ink-faint)}
+.urg{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:16px;font-weight:500}
+.tabs{display:inline-flex;padding:3px;background:var(--paper-sunk);border-radius:var(--r-lg);margin:20px 0 20px}
+.tabs span{padding:6px 12px;border-radius:9px;font-size:13px;color:var(--ink-mid)}
+.tabs span.on{background:var(--paper-raised);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(20,22,26,.08)}
+.why{background:var(--paper-sunk);border-radius:var(--r-lg);padding:14px 16px;margin-top:16px}
+.why h4{margin:0 0 4px;font-size:14px;font-weight:500}
+.why p{margin:0;color:var(--ink-mid)}
+.strip{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--paper-alarm);border:1px solid #f3c9c5;border-radius:var(--r-lg);margin-bottom:16px}
+.strip p{margin:0;flex:1}
+.strip b{color:var(--alarm);font-weight:600}
+.toast{position:absolute;right:24px;bottom:24px;width:360px;background:var(--paper-raised);border:1px solid var(--hairline);border-radius:var(--r-lg);box-shadow:0 8px 24px rgba(20,22,26,.12);padding:12px 14px;display:flex;align-items:center;gap:12px}
+.toast p{margin:0;flex:1}
+.toast .bar{position:absolute;left:0;bottom:0;height:3px;width:62%;background:var(--brand);border-radius:0 0 0 var(--r-lg)}
+.u{text-decoration:underline;text-underline-offset:4px}
+
+/* Teléfono 375 */
+.phone{flex:none;width:375px;height:800px;background:var(--paper);border:1px solid var(--hairline-firm);border-radius:28px;position:relative;overflow:hidden}
+.ptop{height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--hairline);background:var(--paper)}
+.ptop .brand{font-family:var(--display);font-weight:600;font-size:18px;flex:1}
+.ptop span:not(.brand){font-size:13px;color:var(--ink-mid)}
+.pbody{padding:16px 16px 0}
+.bnav{position:absolute;left:0;right:0;bottom:0;height:64px;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--hairline);background:var(--paper-raised)}
+.bnav span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--ink-mid)}
+.bnav span::before{content:"";width:18px;height:18px;border:1.75px solid currentColor;border-radius:5px}
+.bnav span.on{color:var(--brand);font-weight:600}
+.actbar{position:absolute;left:0;right:0;bottom:64px;padding:12px 16px;background:var(--paper-raised);border-top:1px solid var(--hairline);display:flex;gap:8px}
+.actbar .btn{height:44px;flex:1}
+.actbar .btn.primary{flex:1.6}
+.legend{display:flex;justify-content:space-between;align-items:center;margin:12px 0 10px;font-size:12px;line-height:16px;color:var(--ink-mid)}
+.legend b{color:var(--ink);font-weight:600}
+.ptoast{position:absolute;left:16px;right:16px;bottom:144px;background:var(--ink);color:var(--ink-reverse);border-radius:var(--r-lg);padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:13px}
+.ptoast p{margin:0;flex:1}
+.ptoast .btn{height:32px;background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+
+/* Escritorio 1440 */
+.desk{width:1440px;height:900px;display:grid;grid-template-columns:232px 1fr;background:var(--paper);position:relative;overflow:hidden}
+.side{background:var(--paper);border-right:1px solid var(--hairline);padding:16px 12px}
+.side .brand{font-family:var(--display);font-weight:600;font-size:20px;padding:4px 8px 20px}
+.side a{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:var(--r-md);color:var(--ink-mid);text-decoration:none;font-size:14px}
+.side a.on{background:var(--brand-soft);color:var(--ink);font-weight:500}
+.side .count{font-size:12px;font-weight:600;color:var(--brand)}
+.side .grp{margin-top:16px;padding:8px;font-size:12px;color:var(--ink-faint)}
+.dtop{height:56px;display:flex;align-items:center;gap:12px;padding:0 40px;border-bottom:1px solid var(--hairline)}
+.dtop .search{flex:1;max-width:420px;height:36px;border:1px solid var(--hairline-firm);border-radius:var(--r-lg);background:var(--paper-raised);display:flex;align-items:center;padding:0 12px;color:var(--ink-faint);font-size:13px}
+.dtop .sp{flex:1}
+.dpage{padding:40px 40px 0}
+.phead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+
+/* =================== Dirección A · Libro =================== */
+.A .md{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);background:var(--paper-raised);border:1px solid var(--hairline);border-radius:var(--r-lg);box-shadow:0 1px 2px rgba(20,22,26,.06);overflow:hidden;height:600px}
+.A .ledger{border-right:1px solid var(--hairline);overflow:auto}
+.A .lrow{display:grid;grid-template-columns:118px minmax(0,1fr) 150px 124px 52px;align-items:center;gap:12px;padding:0 16px;min-height:52px;border-bottom:1px solid var(--hairline);position:relative}
+.A .lhead{min-height:36px;color:var(--ink-faint);font-size:12px;font-weight:500;background:var(--paper-raised)}
+.A .lrow .t{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .lrow .o,.A .lrow .g,.A .lrow .h{font-size:13px;color:var(--ink-mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .lrow .g,.A .lrow .h{text-align:right}
+.A .lrow .g.spend{color:var(--ink);font-weight:500}
+.A .lrow.on{background:var(--paper-sunk)}
+.A .lrow.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand)}
+.A .lfoot{padding:12px 16px;font-size:12px;color:var(--ink-mid);display:flex;justify-content:space-between}
+.A .detail{padding:28px;overflow:auto}
+.A .detail h3{font-size:20px;line-height:28px;font-weight:600;margin:8px 0 0}
+.A .steps{margin-top:20px;border-top:1px solid var(--ink)}
+.A .steps .sh{display:flex;justify-content:space-between;padding:10px 0 6px;font-size:12px;font-weight:500;color:var(--ink-faint)}
+.A .step{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--hairline)}
+.A .step .n{font-size:12px;color:var(--ink-faint)}
+.A .step .c{font-weight:500;text-align:right}
+.A .step .c.nd{font-weight:400;color:var(--ink-mid)}
+.A .step.off .what,.A .step.off .c{color:var(--ink-faint);text-decoration:line-through}
+.A .step .src{display:block;font-size:12px;color:var(--ink-mid)}
+.A .total{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 0;border-top:1px solid var(--ink);margin-top:2px}
+.A .total b{font-family:var(--display);font-size:20px;font-weight:600}
+.A .acts{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+/* tarjeta del mazo A: ficha con filetes */
+.A .card{background:var(--paper-raised);border:1px solid var(--hairline);border-radius:var(--r-lg);box-shadow:0 1px 2px rgba(20,22,26,.06);padding:16px}
+.A .card h3{font-size:18px;line-height:24px;font-weight:600;margin:8px 0 12px}
+.A .ficha{margin:0;border-top:1px solid var(--hairline)}
+.A .ficha div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}
+.A .ficha dt{color:var(--ink-mid)}
+.A .ficha dd{margin:0;font-weight:500;text-align:right}
+.A .card .why{margin-top:12px}
+.A .card .step{grid-template-columns:minmax(0,1fr) auto auto}
+.A .hoy .sum{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--ink);border-bottom:1px solid var(--hairline)}
+.A .hoy .num{font-family:var(--display);font-weight:600;font-size:28px;line-height:34px}
+.A .hoy .row{display:flex;align-items:center;gap:12px;min-height:40px;padding:8px 4px;border-bottom:1px solid var(--hairline)}
+.A .hoy .row .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* =================== Dirección B · Cifra al frente =================== */
+.B .md{display:grid;grid-template-columns:22rem minmax(0,1fr);background:var(--paper-raised);border:1px solid var(--hairline);border-radius:var(--r-lg);box-shadow:0 1px 2px rgba(20,22,26,.06);overflow:hidden;height:600px}
+.B .rail{border-right:1px solid var(--hairline);overflow:auto}
+.B .ritem{padding:12px 16px;border-bottom:1px solid var(--hairline);position:relative}
+.B .ritem .top{display:flex;justify-content:space-between;font-size:12px;line-height:16px;color:var(--ink-mid)}
+.B .ritem .tt{display:block;margin-top:4px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.B .ritem.on{background:var(--paper-sunk)}
+.B .ritem.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand)}
+.B .detail{padding:40px 48px;overflow:auto}
+.B .detail h3{font-size:22px;line-height:28px;font-weight:600;margin:8px 0 0;max-width:40ch}
+.B .figs{display:flex;gap:40px;margin:28px 0 0;padding:20px 0;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline)}
+.B .fig .v{font-family:var(--display);font-weight:600;font-size:28px;line-height:34px;letter-spacing:-.02em}
+.B .fig .v.nd{font-family:var(--sans);font-weight:500;font-size:18px;line-height:34px;color:var(--ink-mid)}
+.B .steps{margin-top:24px}
+.B .step{display:flex;align-items:center;gap:16px;padding:14px 16px;border:1px solid var(--hairline);border-radius:var(--r-lg);margin-bottom:8px}
+.B .step .what{flex:1;min-width:0}
+.B .step .src{display:block;font-size:12px;color:var(--ink-mid)}
+.B .step .c{font-family:var(--display);font-weight:600;font-size:18px}
+.B .step .c.nd{font-family:var(--sans);font-weight:400;font-size:14px;color:var(--ink-mid)}
+.B .step.off{border-style:dashed;background:var(--paper)}
+.B .step.off .what,.B .step.off .c{color:var(--ink-faint)}
+.B .acts{display:flex;gap:8px;margin-top:24px}
+.B .card{background:var(--paper-raised);border:1px solid var(--hairline);border-radius:var(--r-lg);box-shadow:0 1px 2px rgba(20,22,26,.06);padding:20px 18px}
+.B .card h3{font-size:20px;line-height:26px;font-weight:600;margin:8px 0 0}
+.B .card .figs{gap:24px;margin-top:16px;padding:14px 0}
+.B .card .step{padding:12px;gap:10px}
+.B .hoy .sum{background:var(--paper-raised);border:1px solid var(--hairline);border-radius:var(--r-lg);padding:16px 18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center}
+.B .hoy .num{font-family:var(--display);font-weight:600;font-size:28px;line-height:34px}
+.B .hoy .row{display:flex;align-items:center;gap:12px;min-height:40px;padding:8px 4px;border-bottom:1px solid var(--hairline)}
+.B .hoy .row .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="intro">
+  <p class="eyebrow">Nokko · Cola única · Dirección visual · 2026-12-11 · Varo</p>
+  <h1>Sugerencias: dos maneras de leer una cola con cuatro tipos de ítem</h1>
+  <p>Las dos viven dentro de <b>DESIGN.md</b> (mismos tokens, Space Grotesk sólo en el titular y las cifras, un solo índigo por vista, punto y palabra para la urgencia). No cambian el flujo de Maga: master-detail en escritorio, mazo de a una carta en celular, la carta del piloto se decide con botones, deshacer de 5 s en los dos anchos.</p>
+  <p>Lo que cambia es <b>dónde se lee la decisión</b>: en la lista (A) o en el detalle (B). Caso normal arriba: un líder con 5 ítems. El error parcial se muestra aparte. Datos inventados.</p>
+  <div class="rec">
+    <b>Recomiendo A · Libro.</b>
+    <ol>
+      <li>El problema nuevo de esta pantalla es que junta cuatro tipos de ítem: A dice el tipo, el origen y el costo de cada uno en la misma fila, sin abrirlo. Así se responde «¿qué me queda?» de un vistazo.</li>
+      <li>B depende de una cifra que la mitad de los ítems no tiene (una acción del asistente, un cambio de estrategia), así que las cartas quedan desparejas y la tentación es rellenar el hueco con un número.</li>
+      <li>A queda en la calibración de Marcelo (más datos que Toggl, menos adorno que Deel) y en la densidad de Attio, que es el referente de DESIGN.md.</li>
+    </ol>
+  </div>
+</header>
+
+<!-- ============================================================ A ============================================================ -->
+<section class="dir A" id="A">
+  <div class="dirhead">
+    <div>
+      <p class="tag">Dirección A</p>
+      <h2>Libro</h2>
+      <p class="mandate">Toda la cola en una mirada: cada fila ya dice qué espera, de dónde viene y si gasta.</p>
+      <span class="verdict yes">Recomendada</span>
+    </div>
+    <div>
+      <h3>Referentes</h3>
+      <ul>
+        <li><b>Attio</b> (attio.com): listas densas con estado en palabra por fila. Tomamos las columnas fijas y legibles.</li>
+        <li><b>Tablero de partidas Solari</b> (aeropuertos y estaciones): cada fila es hora, destino y estado en palabras, y se lee desde lejos. Tomamos «una fila = una decisión completa».</li>
+        <li><b>Deel, aprobar en lote</b> (biblioteca de Marcelo): el contador dentro de la acción. Tomamos «Confirmar 2 pasos».</li>
+      </ul>
+      <h3>La decisión que la distingue</h3>
+      <p style="margin:0;color:var(--ink-mid)">La lista es una tabla sin rejilla con cinco columnas fijas (Urgencia · Qué espera · De dónde · Gasta · Hace). El detalle queda más angosto. El pie del piloto es un <i>ticket</i>: filete de tinta, pasos, total.</p>
+    </div>
+  </div>
+
+  <p class="label">Celular · 375 px</p>
+  <div class="phones">
+    <!-- A1: mazo, sugerencia -->
+    <div>
+      <div class="phone">
+        <div class="ptop"><span class="brand">Nokko</span><span>Buscar</span><span>Avisos</span><span>Menú</span></div>
+        <div class="pbody">
+          <p class="eyebrow">Sugerencias</p>
+          <p class="ptitle" style="font-size:24px;line-height:30px">5 esperan tu decisión, 1 urgente</p>
+          <div class="legend"><span><b>1 de 5</b></span><span>→ sí · ← no · ↑ más tarde</span></div>
+          <div class="card">
+            <span class="urg w-alarm"><span class="dot d-alarm"></span>Urgente</span>
+            <h3>Tandem Salud lleva 21 días sin respuesta en Propuesta</h3>
+            <dl class="ficha">
+              <div><dt>De dónde</dt><dd>Sugerencia</dd></div>
+              <div><dt>Gasta</dt><dd>No gasta</dd></div>
+              <div><dt>Hace</dt><dd>3 h</dd></div>
+            </dl>
+            <div class="why"><h4>Por qué ahora</h4><p>La propuesta no se abrió desde el 20 nov. Si apruebas, Nokko te crea la tarea de seguimiento con un borrador.</p></div>
+          </div>
+        </div>
+        <div class="actbar"><button class="btn ghost">Descartar</button><button class="btn outline">Más tarde</button><button class="btn primary">Aprobar y hacer</button></div>
+        <div class="bnav"><span>Inicio</span><span class="on">Sugerencias</span><span>Leads</span><span>Pipeline</span><span>Agente</span></div>
+      </div>
+      <p class="cap">Mazo de a una carta. Leyenda arriba, que cambia por tipo. Botones fijos sobre la barra inferior (CA8).</p>
+    </div>
+
+    <!-- A2: carta del piloto -->
+    <div>
+      <div class="phone">
+        <div class="ptop"><span class="brand">Nokko</span><span>Buscar</span><span>Avisos</span><span>Menú</span></div>
+        <div class="pbody">
+          <div class="legend"><span><b>2 de 4</b></span><span>Esta carta se decide con botones</span></div>
+          <div class="card">
+            <span class="urg w-watch"><span class="dot d-watch"></span>Importante</span>
+            <span class="meta"> · Piloto automático · Corvo Software</span>
+            <h3>Investigar Corvo Software antes de la demo del martes</h3>
+            <div class="steps" style="margin-top:0">
+              <div class="sh"><span>Pasos</span><span class="tab">2 de 3</span></div>
+              <div class="step"><span class="what">Buscar 4 contactos de compras<span class="src">Apollo</span></span><span class="c tab">0,12 USD</span><button class="btn ghost sm">Quitar</button></div>
+              <div class="step"><span class="what">Enriquecer los datos de la empresa<span class="src">Clay</span></span><span class="c nd">sin dato</span><button class="btn ghost sm">Quitar</button></div>
+              <div class="step off"><span class="what">Buscar noticias de 90 días<span class="src">Perplexity · quitado</span></span><span class="c tab">0,03 USD</span><button class="btn ghost sm">Devolver</button></div>
+              <div class="total"><span>Al menos</span><b class="tab">0,12 USD</b></div>
+              <p class="meta" style="margin:6px 0 0">1 paso no informa su costo: sin dato.</p>
+            </div>
+          </div>
+        </div>
+        <div class="ptoast"><p>Aprobado: tarea para Tandem Salud · 4 s</p><button class="btn sm">Deshacer</button></div>
+        <div class="actbar"><button class="btn outline">Cancelar todo</button><button class="btn primary">Confirmar 2 pasos</button></div>
+        <div class="bnav"><span>Inicio</span><span class="on">Sugerencias</span><span>Leads</span><span>Pipeline</span><span>Agente</span></div>
+      </div>
+      <p class="cap">No se desliza. «Quitar» tacha el paso y el botón principal recuenta. Arriba, el aviso de la decisión anterior con su cuenta regresiva.</p>
+    </div>
+
+    <!-- A3: error parcial -->
+    <div>
+      <div class="phone">
+        <div class="ptop"><span class="brand">Nokko</span><span>Buscar</span><span>Avisos</span><span>Menú</span></div>
+        <div class="pbody">
+          <p class="eyebrow">Sugerencias</p>
+          <p class="ptitle" style="font-size:24px;line-height:30px">Al menos 4 esperan tu decisión</p>
+          <div class="strip" style="margin-top:14px"><p><b>No pude leer las aprobaciones.</b> Lo demás está abajo.</p><button class="btn outline sm">Reintentar</button></div>
+          <div class="legend" style="margin-top:0"><span><b>1 de 4</b></span><span>→ sí · ← no · ↑ más tarde</span></div>
+          <div class="card">
+            <span class="urg w-alarm"><span class="dot d-alarm"></span>Urgente</span>
+            <h3>Tandem Salud lleva 21 días sin respuesta en Propuesta</h3>
+            <dl class="ficha">
+              <div><dt>De dónde</dt><dd>Sugerencia</dd></div>
+              <div><dt>Gasta</dt><dd>No gasta</dd></div>
+            </dl>
+          </div>
+        </div>
+        <div class="actbar"><button class="btn ghost">Descartar</button><button class="btn outline">Más tarde</button><button class="btn primary">Aprobar y hacer</button></div>
+        <div class="bnav"><span>Inicio</span><span class="on">Sugerencias</span><span>Leads</span><span>Pipeline</span><span>Agente</span></div>
+      </div>
+      <p class="cap">Caso límite, aparte. Titular con «Al menos» y la fuente nombrada. Nunca «Estás al día».</p>
+    </div>
+
+    <!-- A4: Inicio Hoy -->
+    <div>
+      <div class="phone">
+        <div class="ptop"><span class="brand">Nokko</span><span>Buscar</span><span>Avisos</span><span>Menú</span></div>
+        <div class="pbody hoy">
+          <p class="eyebrow">Inicio</p>
+          <p class="ptitle" style="font-size:24px;line-height:30px">5 decisiones te esperan y 2 reuniones hoy</p>
+          <p style="font-weight:600;margin:24px 0 8px">Hoy</p>
+          <a class="sum" href="#A" style="color:inherit;text-decoration:none;grid-template-columns:auto minmax(0,1fr)">
+            <span class="num tab">5</span>
+            <span style="min-width:0"><span style="display:block;font-weight:500">esperan tu decisión</span><span class="meta" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="w-alarm" style="font-weight:500">Urgente</span> · Tandem Salud lleva 21 días sin respuesta</span></span>
+          </a>
+          <p style="margin:8px 0 16px;text-align:right"><a class="u" href="#A" style="color:var(--brand);font-size:13px;font-weight:500">Ver todas en Sugerencias →</a></p>
+          <div class="row"><span class="dot" style="background:var(--s1)"></span><span class="tt">Demo con Corvo Software</span><span class="meta">Reunión · 11:30</span></div>
+          <div class="row"><span class="dot" style="background:var(--s1)"></span><span class="tt">Revisión de pipeline</span><span class="meta">Reunión · 16:00</span></div>
+          <div class="row"><span class="dot" style="background:var(--s3)"></span><span class="tt">Enviar caso de éxito a Grupo Arce</span><span class="meta" style="color:var(--brand)">Tarea · vence hoy</span></div>
+          <div class="row"><span class="dot" style="background:var(--s5)"></span><span class="tt">3 respuestas nuevas</span><span class="meta">Respuestas</span></div>
+        </div>
+        <div class="bnav"><span class="on">Inicio</span><span>Sugerencias</span><span>Leads</span><span>Pipeline</span><span>Agente</span></div>
+      </div>
+      <p class="cap">Resumen sin botones de decidir: el número, la más urgente y «Ver todas». Abajo, lo que se atiende pero no se decide, fuera del número.</p>
+    </div>
+  </div>
+
+  <p class="label">Escritorio · 1440 px · /inbox con el piloto seleccionado</p>
+  <div class="deskscroll">
+    <div class="desk">
+      <aside class="side">
+        <div class="brand">Nokko</div>
+        <a>Inicio</a><a class="on">Sugerencias <span class="count tab">5</span></a><a>Cuentas</a><a>Leads</a><a>Pipeline</a><a>Métricas</a>
+        <div class="grp">Estrategia ›</div><div class="grp" style="margin-top:0">Más ›</div>
+      </aside>
+      <div>
+        <div class="dtop"><div class="search">Buscar · ⌘K</div><span class="sp"></span><button class="btn outline sm">Avisos</button><button class="btn outline sm">Agente ⌘J</button></div>
+        <div class="dpage">
+          <p class="eyebrow">Sugerencias</p>
+          <div class="phead"><p class="ptitle">5 esperan tu decisión, 1 urgente</p><button class="btn outline">Informe de la semana ahora</button></div>
+          <div class="tabs"><span class="on">Para mí</span><span>Equipo</span></div>
+          <div class="md">
+            <div class="ledger" role="listbox" aria-label="Esperan tu decisión">
+              <div class="lrow lhead"><span>Urgencia</span><span>Qué espera tu decisión</span><span>De dónde</span><span style="text-align:right">Gasta</span><span style="text-align:right">Hace</span></div>
+              <div class="lrow"><span class="urg w-alarm"><span class="dot d-alarm"></span>Urgente</span><span class="t">Tandem Salud lleva 21 días sin respuesta en Propuesta</span><span class="o">Sugerencia</span><span class="g">No gasta</span><span class="h tab">3 h</span></div>
+              <div class="lrow on"><span class="urg w-watch"><span class="dot d-watch"></span>Importante</span><span class="t">Investigar Corvo Software antes de la demo</span><span class="o">Piloto automático</span><span class="g spend tab">0,12 USD +</span><span class="h tab">1 h</span></div>
+              <div class="lrow"><span class="urg w-watch"><span class="dot d-watch"></span>Importante</span><span class="t">Descuento del 15 % para Lumen Logística</span><span class="o">Aprobación · Ana R.</span><span class="g">No gasta</span><span class="h">ayer</span></div>
+              <div class="lrow"><span class="urg w-watch"><span class="dot d-watch"></span>Importante</span><span class="t">Crear tarea: llamar a Grupo Arce el jueves 10:00</span><span class="o">Asistente de IA</span><span class="g">No gasta</span><span class="h tab">2 h</span></div>
+              <div class="lrow"><span class="urg w-faint"><span class="dot d-faint"></span>Cuando puedas</span><span class="t">Sumar «Logística 3PL» como segmento del ICP</span><span class="o">Cambio de estrategia</span><span class="g">No gasta</span><span class="h tab">2 d</span></div>
+              <div class="lfoot"><span>↑↓ para moverte · ↵ la principal · E no</span><span>Se actualiza solo cada 30 s</span></div>
+            </div>
+            <section class="detail" aria-label="Detalle">
+              <p class="eyebrow"><span class="urg w-watch"><span class="dot d-watch"></span>Importante</span> · Piloto automático · Corvo Software</p>
+              <h3>Investigar Corvo Software antes de la demo del martes</h3>
+              <div class="why"><h4>Por qué ahora</h4><p>Corvo pasó a Demo ayer y no hay ningún contacto de compras. El piloto preparó estos pasos; nada se ejecuta sin tu sí.</p></div>
+              <div class="steps">
+                <div class="sh"><span>Pasos que gastan</span><span class="tab">2 de 3</span></div>
+                <div class="step"><span class="n tab">1</span><span class="what">Buscar 4 contactos de compras<span class="src">Apollo</span></span><span class="c tab">0,12 USD</span><button class="btn ghost sm">Quitar</button></div>
+                <div class="step"><span class="n tab">2</span><span class="what">Enriquecer los datos de la empresa<span class="src">Clay</span></span><span class="c nd">sin dato</span><button class="btn ghost sm">Quitar</button></div>
+                <div class="step off"><span class="n tab">3</span><span class="what">Buscar noticias de los últimos 90 días<span class="src">Perplexity · quitado, se cancela al confirmar</span></span><span class="c tab">0,03 USD</span><button class="btn ghost sm">Devolver</button></div>
+                <div class="total"><span>Al menos · 1 paso sin dato</span><b class="tab">0,12 USD</b></div>
+              </div>
+              <div class="acts"><button class="btn primary">Confirmar 2 pasos <kbd>↵</kbd></button><button class="btn outline">Cancelar todo <kbd>E</kbd></button></div>
+              <p class="meta" style="margin-top:10px">Lo que gasta empieza cuando vencen los 5 s para deshacer.</p>
+            </section>
+          </div>
+        </div>
+        <div class="toast"><p><b style="font-weight:600">Aprobado</b> · tarea para Tandem Salud<br><span class="meta">Se aplica en 4 s</span></p><button class="btn outline sm">Deshacer <kbd>Z</kbd></button><span class="bar"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="label">Escritorio · 1440 px · error parcial (arriba) e Inicio «Hoy» (abajo), recortados</p>
+  <div class="deskscroll">
+    <div class="desk" style="height:auto;grid-template-columns:232px 1fr">
+      <aside class="side"><div class="brand">Nokko</div><a>Inicio</a><a class="on">Sugerencias <span class="count tab">4+</span></a></aside>
+      <div class="dpage" style="padding-bottom:40px">
+        <p class="eyebrow">Sugerencias</p>
+        <div class="phead"><p class="ptitle">Al menos 4 esperan tu decisión, 1 urgente</p><button class="btn outline">Informe de la semana ahora</button></div>
+        <div class="strip" style="margin-top:20px"><p><b>No pude leer las aprobaciones.</b> Lo demás está abajo; el número puede ser mayor.</p><button class="btn outline sm">Reintentar</button></div>
+        <div class="md" style="height:auto;grid-template-columns:1fr">
+          <div class="ledger" style="border-right:0">
+            <div class="lrow lhead"><span>Urgencia</span><span>Qué espera tu decisión</span><span>De dónde</span><span style="text-align:right">Gasta</span><span style="text-align:right">Hace</span></div>
+            <div class="lrow"><span class="urg w-alarm"><span class="dot d-alarm"></span>Urgente</span><span class="t">Tandem Salud lleva 21 días sin respuesta en Propuesta</span><span class="o">Sugerencia</span><span class="g">No gasta</span><span class="h tab">3 h</span></div>
+            <div class="lrow" style="border-bottom:0"><span class="urg w-watch"><span class="dot d-watch"></span>Importante</span><span class="t">Investigar Corvo Software antes de la demo</span><span class="o">Piloto automático</span><span class="g spend tab">0,12 USD +</span><span class="h tab">1 h</span></div>
+          </div>
+        </div>
+        <div class="hoy" style="margin-top:56px;max-width:880px">
+          <p class="eyebrow">Inicio</p>
+          <p class="ptitle">5 decisiones te esperan y 2 reuniones hoy</p>
+          <p style="font-weight:600;margin:28px 0 8px">Hoy</p>
+          <div class="sum"><span class="num tab">5</span><span><span style="font-weight:500">esperan tu decisión</span> <span class="meta">· la más urgente: </span><span class="w-alarm" style="font-weight:500;font-size:13px">Urgente</span> <span>Tandem Salud lleva 21 días sin respuesta</span></span><a class="u" href="#A" style="color:var(--brand);font-weight:500">Ver todas →</a></div>
+          <div class="row"><span class="dot" style="background:var(--s1)"></span><span class="tt">Demo con Corvo Software</span><span class="meta">Reunión · 11:30</span></div>
+          <div class="row"><span class="dot" style="background:var(--s3)"></span><span class="tt">Enviar caso de éxito a Grupo Arce</span><span class="meta" style="color:var(--brand)">Tarea · vence hoy</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ B ============================================================ -->
+<section class="dir B" id="B">
+  <div class="dirhead">
+    <div>
+      <p class="tag">Dirección B</p>
+      <h2>Cifra al frente</h2>
+      <p class="mandate">Una decisión por vez, y cada una abre con el número que la decide.</p>
+      <span class="verdict no">Alternativa</span>
+    </div>
+    <div>
+      <h3>Referentes</h3>
+      <ul>
+        <li><b>Gráficos de The Economist</b> (lecciones verificadas en DESIGN.md): el título dice la conclusión y un dato manda. Tomamos «la cifra al frente».</li>
+        <li><b>Superhuman</b> (superhuman.com, blog «Keyboard vs. mouse»): triage de a un mail, con teclado, hasta vaciar. Tomamos el detalle grande y la lista como riel.</li>
+        <li><b>Toggl Track, aprobaciones</b> (biblioteca de Marcelo): el piso de densidad. Tomamos poco texto por fila en el riel.</li>
+      </ul>
+      <h3>La decisión que la distingue</h3>
+      <p style="margin:0;color:var(--ink-mid)">La lista se achica a un riel de dos líneas y el detalle manda. Cada ítem abre con una franja de cifras en Space Grotesk (<code>metric</code>) cuando la tiene. Los pasos del piloto son filas con borde, y un paso quitado queda punteado.</p>
+    </div>
+  </div>
+
+  <p class="label">Celular · 375 px</p>
+  <div class="phones">
+    <div>
+      <div class="phone">
+        <div class="ptop"><span class="brand">Nokko</span><span>Buscar</span><span>Avisos</span><span>Menú</span></div>
+        <div class="pbody">
+          <p class="eyebrow">Sugerencias</p>
+          <p class="ptitle" style="font-size:24px;line-height:30px">5 esperan tu decisión, 1 urgente</p>
+          <div class="legend"><span><b>1 de 5</b></span><span>→ sí · ← no · ↑ más tarde</span></div>
+          <div class="card">
+            <p class="eyebrow"><span class="urg w-alarm"><span class="dot d-alarm"></span>Urgente</span> · Sugerencia · hace 3 h</p>
+            <h3>Tandem Salud lleva 21 días sin respuesta en Propuesta</h3>
+            <div class="figs"><div class="fig"><p class="eyebrow">Sin respuesta</p><p class="v tab" style="margin:0">21 días</p></div><div class="fig"><p class="eyebrow">Gasta</p><p class="v nd" style="margin:0">No gasta</p></div></div>
+            <p style="margin:14px 0 0;color:var(--ink-mid)">La propuesta no se abrió desde el 20 nov. Si apruebas, Nokko te crea la tarea de seguimiento con un borrador.</p>
+          </div>
+        </div>
+        <div class="actbar"><button class="btn ghost">Descartar</button><button class="btn outline">Más tarde</button><button class="btn primary">Aprobar y hacer</button></div>
+        <div class="bnav"><span>Inicio</span><span class="on">Sugerencias</span><span>Leads</span><span>Pipeline</span><span>Agente</span></div>
+      </div>
+      <p class="cap">La cifra que decide, grande. Cuando el ítem no la tiene, la franja muestra sólo «Gasta».</p>
+    </div>
+
+    <div>
+      <div class="phone">
+        <div class="ptop"><span class="brand">Nokko</span><span>Buscar</span><span>Avisos</span><span>Menú</span></div>
+        <div class="pbody">
+          <div class="legend"><span><b>2 de 4</b></span><span>Esta carta se decide con botones</span></div>
+          <div class="card">
+            <p class="eyebrow"><span class="urg w-watch"><span class="dot d-watch"></span>Importante</span> · Piloto automático</p>
+            <h3>Investigar Corvo Software antes de la demo del martes</h3>
+            <div class="figs"><div class="fig"><p class="eyebrow">Al menos</p><p class="v tab" style="margin:0">0,12 USD</p></div><div class="fig"><p class="eyebrow">Pasos</p><p class="v tab" style="margin:0">2 de 3</p></div></div>
+            <div class="steps" style="margin-top:14px">
+              <div class="step"><span class="what">Buscar 4 contactos<span class="src">Apollo</span></span><span class="c tab">0,12</span><button class="btn ghost sm">Quitar</button></div>
+              <div class="step"><span class="what">Enriquecer la empresa<span class="src">Clay</span></span><span class="c nd">sin dato</span><button class="btn ghost sm">Quitar</button></div>
+              <div class="step off"><span class="what">Buscar noticias<span class="src">Perplexity · quitado</span></span><span class="c tab">0,03</span><button class="btn ghost sm">Devolver</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="ptoast"><p>Aprobado: tarea para Tandem Salud · 4 s</p><button class="btn sm">Deshacer</button></div>
+        <div class="actbar"><button class="btn outline">Cancelar todo</button><button class="btn primary">Confirmar 2 pasos</button></div>
+        <div class="bnav"><span>Inicio</span><span class="on">Sugerencias</span><span>Leads</span><span>Pipeline</span><span>Agente</span></div>
+      </div>
+      <p class="cap">El total va arriba como cifra. Tres pasos con borde ya empujan la carta al límite del alto útil.</p>
+    </div>
+
+    <div>
+      <div class="phone">
+        <div class="ptop"><span class="brand">Nokko</span><span>Buscar</span><span>Avisos</span><span>Menú</span></div>
+        <div class="pbody">
+          <p class="eyebrow">Sugerencias</p>
+          <p class="ptitle" style="font-size:24px;line-height:30px">Al menos 4 esperan tu decisión</p>
+          <div class="strip" style="margin-top:14px"><p><b>No pude leer las aprobaciones.</b> Lo demás está abajo.</p><button class="btn outline sm">Reintentar</button></div>
+          <div class="legend" style="margin-top:0"><span><b>1 de 4</b></span><span>→ sí · ← no · ↑ más tarde</span></div>
+          <div class="card">
+            <p class="eyebrow"><span class="urg w-alarm"><span class="dot d-alarm"></span>Urgente</span> · Sugerencia</p>
+            <h3>Tandem Salud lleva 21 días sin respuesta en Propuesta</h3>
+            <div class="figs"><div class="fig"><p class="eyebrow">Sin respuesta</p><p class="v tab" style="margin:0">21 días</p></div></div>
+          </div>
+        </div>
+        <div class="actbar"><button class="btn ghost">Descartar</button><button class="btn outline">Más tarde</button><button class="btn primary">Aprobar y hacer</button></div>
+        <div class="bnav"><span>Inicio</span><span class="on">Sugerencias</span><span>Leads</span><span>Pipeline</span><span>Agente</span></div>
+      </div>
+      <p class="cap">Mismo contrato que A: «Al menos», la fuente nombrada y «Reintentar».</p>
+    </div>
+
+    <div>
+      <div class="phone">
+        <div class="ptop"><span class="brand">Nokko</span><span>Buscar</span><span>Avisos</span><span>Menú</span></div>
+        <div class="pbody hoy">
+          <p class="eyebrow">Inicio</p>
+          <p class="ptitle" style="font-size:24px;line-height:30px">5 decisiones te esperan y 2 reuniones hoy</p>
+          <p style="font-weight:600;margin:24px 0 8px">Hoy</p>
+          <a class="sum" href="#B" style="color:inherit;text-decoration:none;grid-template-columns:minmax(0,1fr);gap:8px">
+            <span><span class="num tab">5</span> <span style="font-weight:500">esperan tu decisión</span></span>
+            <span class="meta"><span class="w-alarm" style="font-weight:500">Urgente</span> · Tandem Salud lleva 21 días sin respuesta</span>
+            <span class="u" style="color:var(--brand);font-weight:500;font-size:13px">Ver todas en Sugerencias →</span>
+          </a>
+          <div style="height:12px"></div>
+          <div class="row"><span class="dot" style="background:var(--s1)"></span><span class="tt">Demo con Corvo Software</span><span class="meta">Reunión · 11:30</span></div>
+          <div class="row"><span class="dot" style="background:var(--s1)"></span><span class="tt">Revisión de pipeline</span><span class="meta">Reunión · 16:00</span></div>
+          <div class="row"><span class="dot" style="background:var(--s3)"></span><span class="tt">Enviar caso de éxito a Grupo Arce</span><span class="meta" style="color:var(--brand)">Tarea · vence hoy</span></div>
+        </div>
+        <div class="bnav"><span class="on">Inicio</span><span>Sugerencias</span><span>Leads</span><span>Pipeline</span><span>Agente</span></div>
+      </div>
+      <p class="cap">El resumen es un bloque propio (tarjeta) en lugar de una fila: se ve más, pero compite con la tarjeta «Ahora» que tiene encima.</p>
+    </div>
+  </div>
+
+  <p class="label">Escritorio · 1440 px · /inbox con el piloto seleccionado y la franja de error parcial (las aprobaciones no se leyeron)</p>
+  <div class="deskscroll">
+    <div class="desk">
+      <aside class="side">
+        <div class="brand">Nokko</div>
+        <a>Inicio</a><a class="on">Sugerencias <span class="count tab">4+</span></a><a>Cuentas</a><a>Leads</a><a>Pipeline</a><a>Métricas</a>
+        <div class="grp">Estrategia ›</div><div class="grp" style="margin-top:0">Más ›</div>
+      </aside>
+      <div>
+        <div class="dtop"><div class="search">Buscar · ⌘K</div><span class="sp"></span><button class="btn outline sm">Avisos</button><button class="btn outline sm">Agente ⌘J</button></div>
+        <div class="dpage">
+          <p class="eyebrow">Sugerencias</p>
+          <div class="phead"><p class="ptitle">Al menos 4 esperan tu decisión, 1 urgente</p><button class="btn outline">Informe de la semana ahora</button></div>
+          <div class="strip" style="margin:20px 0 0">
+            <p><b>No pude leer las aprobaciones.</b> Lo demás está abajo; el número puede ser mayor.</p><button class="btn outline sm">Reintentar</button>
+          </div>
+          <div class="tabs"><span class="on">Para mí</span><span>Equipo</span></div>
+          <div class="md" style="height:540px">
+            <div class="rail" role="listbox" aria-label="Esperan tu decisión">
+              <div class="ritem"><div class="top"><span class="urg w-alarm"><span class="dot d-alarm"></span>Urgente · Sugerencia</span><span class="tab">3 h</span></div><span class="tt">Tandem Salud lleva 21 días sin respuesta</span></div>
+              <div class="ritem on"><div class="top"><span class="urg w-watch"><span class="dot d-watch"></span>Importante · Piloto automático</span><span class="tab">1 h</span></div><span class="tt">Investigar Corvo Software antes de la demo</span></div>
+              <div class="ritem"><div class="top"><span class="urg w-watch"><span class="dot d-watch"></span>Importante · Asistente de IA</span><span class="tab">2 h</span></div><span class="tt">Crear tarea: llamar a Grupo Arce el jueves</span></div>
+              <div class="ritem"><div class="top"><span class="urg w-faint"><span class="dot d-faint"></span>Cuando puedas · Estrategia</span><span class="tab">2 d</span></div><span class="tt">Sumar «Logística 3PL» como segmento del ICP</span></div>
+            </div>
+            <section class="detail" aria-label="Detalle">
+              <p class="eyebrow">Piloto automático · Corvo Software · hace 1 h</p>
+              <h3>Investigar Corvo Software antes de la demo del martes</h3>
+              <div class="figs">
+                <div class="fig"><p class="eyebrow">Gasta al menos</p><p class="v tab" style="margin:0">0,12 USD</p></div>
+                <div class="fig"><p class="eyebrow">Pasos</p><p class="v tab" style="margin:0">2 de 3</p></div>
+                <div class="fig"><p class="eyebrow">Sin dato</p><p class="v tab" style="margin:0">1 paso</p></div>
+              </div>
+              <p style="margin:20px 0 0;color:var(--ink-mid);max-width:64ch">Corvo pasó a Demo ayer y no hay ningún contacto de compras. El piloto preparó estos pasos; nada se ejecuta sin tu sí.</p>
+              <div class="steps">
+                <div class="step"><span class="what">Buscar 4 contactos de compras<span class="src">Apollo</span></span><span class="c tab">0,12 USD</span><button class="btn ghost sm">Quitar</button></div>
+                <div class="step"><span class="what">Enriquecer los datos de la empresa<span class="src">Clay</span></span><span class="c nd">sin dato</span><button class="btn ghost sm">Quitar</button></div>
+                <div class="step off"><span class="what">Buscar noticias de los últimos 90 días<span class="src">Perplexity · quitado, se cancela al confirmar</span></span><span class="c tab">0,03 USD</span><button class="btn ghost sm">Devolver</button></div>
+              </div>
+              <div class="acts"><button class="btn primary">Confirmar 2 pasos <kbd>↵</kbd></button><button class="btn outline">Cancelar todo <kbd>E</kbd></button></div>
+            </section>
+          </div>
+        </div>
+        <div class="toast"><p><b style="font-weight:600">Aprobado</b> · tarea para Tandem Salud<br><span class="meta">Se aplica en 4 s</span></p><button class="btn outline sm">Deshacer <kbd>Z</kbd></button><span class="bar"></span></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap" style="max-width:none">El riel no dice si un ítem gasta: hay que abrirlo. Con la cola completa (5 ítems) se ve igual, más la fila de la aprobación.</p>
+
+  <p class="label">Escritorio · 1440 px · Inicio «Hoy», recortado</p>
+  <div class="deskscroll">
+    <div class="desk" style="height:auto">
+      <aside class="side"><div class="brand">Nokko</div><a class="on">Inicio</a><a>Sugerencias <span class="count tab">5</span></a></aside>
+      <div class="dpage hoy" style="padding-bottom:40px;max-width:960px">
+        <p class="eyebrow">Inicio</p>
+        <p class="ptitle">5 decisiones te esperan y 2 reuniones hoy</p>
+        <p style="font-weight:600;margin:28px 0 8px">Hoy</p>
+        <div class="sum"><span class="num tab">5</span><span><span style="font-weight:500;display:block">esperan tu decisión</span><span class="meta"><span class="w-alarm" style="font-weight:500">Urgente</span> · Tandem Salud lleva 21 días sin respuesta · <span class="tab">21 días</span></span></span><a class="u" href="#B" style="color:var(--brand);font-weight:500">Ver todas →</a></div>
+        <div style="height:12px"></div>
+        <div class="row"><span class="dot" style="background:var(--s1)"></span><span class="tt">Demo con Corvo Software</span><span class="meta">Reunión · 11:30</span></div>
+        <div class="row"><span class="dot" style="background:var(--s3)"></span><span class="tt">Enviar caso de éxito a Grupo Arce</span><span class="meta" style="color:var(--brand)">Tarea · vence hoy</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

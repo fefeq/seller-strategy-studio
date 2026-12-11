@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nokko · Puesta en marcha — dos direcciones (onboarding-v2)</title>
+<!-- Las dos familias del sistema (DESIGN.md §3). Sin conexión cae a la del sistema; el resto es autocontenido. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Tokens de src/styles.css (tema claro). Nada fuera de acá. */
+:root{
+  --paper:#f6f6f4;--raised:#ffffff;--sunk:#ebebe7;
+  --ink:#14161a;--ink-mid:#4b5058;--ink-faint:#646a74;
+  --hair:#dddcd6;--hair-firm:#c9cac3;
+  --brand:#3b45d6;--brand-soft:#e8eaff;
+  --ok:#0f7a46;--watch:#8f5200;--alarm:#c4261b;
+  --sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --disp:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --shadow-xs:0 1px 2px rgba(20,22,26,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);font-size:14px;line-height:20px;color:var(--ink);background:var(--sunk);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0}
+ol,ul{list-style:none}
+.tab{font-variant-numeric:tabular-nums}
+
+/* ------- Página de presentación (no es producto) ------- */
+.doc{max-width:1480px;margin:0 auto;padding:40px 24px 96px}
+.doc h1{font:600 32px/38px var(--disp);letter-spacing:-.02em;max-width:30ch}
+.doc .intro{margin-top:12px;max-width:80ch;color:var(--ink-mid)}
+.reco{margin-top:24px;background:var(--raised);border:1px solid var(--hair);border-left:3px solid var(--brand);border-radius:12px;padding:20px 24px;max-width:960px}
+.reco h2{font:600 18px/24px var(--sans)}
+.reco ol{margin-top:8px;list-style:decimal;padding-left:20px;display:grid;gap:4px}
+.jump{margin-top:16px;display:flex;gap:16px;font-weight:500}
+.jump a{color:var(--brand)}
+.dir{margin-top:64px;border-top:3px solid var(--ink);padding-top:24px}
+.dir-head{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1000px){.dir-head{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.dir-head .tag{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.dir-head h2{font:600 28px/34px var(--disp);letter-spacing:-.02em;margin-top:4px}
+.dir-head .mand{margin-top:8px;font-size:16px;line-height:24px}
+.dir-head dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px}
+.dir-head dt{font-weight:600}
+.dir-head dd{color:var(--ink-mid)}
+.dir-head .rec{display:inline-block;margin-top:12px;font-weight:600;color:var(--brand)}
+.screen-name{margin-top:40px;font:600 18px/24px var(--sans)}
+.screen-name span{font-weight:400;color:var(--ink-mid)}
+.pair{margin-top:12px;display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.pair figcaption{font:500 12px/16px var(--sans);color:var(--ink-faint);margin-bottom:8px}
+.phone-wrap{flex:none;width:377px}
+.phone{width:377px;height:780px;overflow:auto;border:1px solid var(--hair-firm);border-radius:24px;background:var(--paper);box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.desk-wrap{flex:1;min-width:480px}
+.desk{width:100%;overflow:hidden;border:1px solid var(--hair-firm);border-radius:12px;background:var(--paper);cursor:zoom-in;box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.desk-in{width:1440px;height:900px;overflow:auto;transform-origin:0 0}
+.desk.real{overflow:auto;cursor:zoom-out}
+.desk.real .desk-in{transform:none!important}
+.edge{margin-top:32px}
+.edge p.note{color:var(--ink-mid);max-width:70ch;margin-bottom:12px}
+
+/* ------- Producto: shell (Page + nav), con container queries: 375 = celular, 1440 = escritorio ------- */
+.cq{container-type:inline-size;background:var(--paper);min-height:100%;display:flex}
+.app{flex:1;display:flex}
+.side{display:none}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;min-height:100%}
+.brand{font:600 18px/24px var(--disp);letter-spacing:-.02em}
+.brand i{font-style:normal;color:#0e7490;margin-right:2px}
+.top-m{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 16px;background:var(--raised);border-bottom:1px solid var(--hair)}
+.top-m .tm{display:flex;gap:4px}
+.top-m .tm span{display:inline-flex;align-items:center;height:44px;padding:0 8px;font-weight:500;color:var(--ink-mid)}
+.top-d{display:none}
+.pg{flex:1;padding:24px 16px 32px}
+.eyebrow{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.ptitle{margin-top:4px;font:600 24px/30px var(--disp);letter-spacing:-.02em;max-width:48ch;text-wrap:balance}
+.steps{margin:16px 0 24px;display:flex;flex-wrap:wrap;gap:4px 16px;border-bottom:1px solid var(--hair);padding-bottom:12px;font-size:14px}
+.steps li{color:var(--ink-mid)}
+.steps li.next{color:var(--ink-faint)}
+.steps li.cur{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.bar{position:sticky;bottom:56px;z-index:3;display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--raised);border-top:1px solid var(--hair)}
+.bar.stack{flex-direction:column;align-items:stretch}
+.bar .sum{font-size:12px;line-height:16px;color:var(--ink-mid);width:100%}
+.bar.wrap{flex-wrap:wrap}
+.bottom{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(5,1fr);height:56px;background:var(--raised);border-top:1px solid var(--hair)}
+.bottom a{display:flex;align-items:center;justify-content:center;font:500 12px/16px var(--sans);color:var(--ink-mid)}
+kbd{font:500 12px/16px var(--sans);color:var(--ink-faint);margin-left:6px}
+
+/* Botones: ui/button.tsx */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;font:600 14px/20px var(--sans);white-space:nowrap;cursor:pointer}
+.btn.pri{background:var(--brand);color:#fff;box-shadow:var(--shadow-xs)}
+.btn.out{background:var(--raised);border:1px solid var(--hair);box-shadow:var(--shadow-xs)}
+.btn.ink{background:var(--ink);color:#fff}
+.btn.ghost{background:transparent}
+.btn.sm{height:44px;padding:0 12px;border-radius:8px;font-size:12px;line-height:16px}
+.btn.off{background:var(--sunk);color:var(--ink-faint);box-shadow:none}
+.grow{flex:1}
+
+/* Casilla: ui/checkbox.tsx (16 px, tinta). El destino táctil es la fila entera. */
+.cb{flex:none;width:16px;height:16px;margin-top:2px;border:1px solid var(--ink);border-radius:4px;position:relative;background:var(--raised)}
+.cb.on{background:var(--ink)}
+.cb.on::after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.dot.ok{background:var(--ok)}
+.dot.watch{background:var(--watch)}
+.chip{display:inline-block;padding:0 8px;border-radius:999px;background:var(--sunk);font:500 12px/20px var(--sans);color:var(--ink-mid);margin-left:6px;vertical-align:1px}
+.meta{font-size:12px;line-height:16px;color:var(--ink-faint)}
+.mid{color:var(--ink-mid)}
+.sd{color:var(--ink-mid)} /* «sin dato»: palabra, nunca guion ni 0 */
+/* Campo que falta: borde punteado ink-faint (≥ 3:1 sobre blanco, AA de componente) */
+.dash{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 12px;border:1px dashed var(--ink-faint);border-radius:8px;background:var(--raised);font-weight:500}
+.dash .in{display:inline-block;width:48px;height:28px;border-bottom:1px solid var(--ink-faint);font-size:16px}
+.mobile-only{display:block}
+.desk-only{display:none}
+
+@container (min-width:768px){
+  .side{display:flex;flex-direction:column;gap:2px;width:240px;flex:none;background:var(--raised);border-right:1px solid var(--hair);padding:16px 12px}
+  .side .brand{padding:4px 8px 16px}
+  .side a{display:block;padding:6px 8px;border-radius:8px;font-weight:500;color:var(--ink-mid)}
+  .side .grp{margin-top:12px;padding:6px 8px;font-weight:600;color:var(--ink)}
+  .top-m,.bottom,.bar{display:none}
+  .top-d{display:flex;align-items:center;gap:8px;height:56px;padding:0 40px;border-bottom:1px solid var(--hair)}
+  .top-d .search{display:flex;align-items:center;width:360px;height:36px;padding:0 12px;border:1px solid var(--hair);border-radius:10px;background:var(--raised);color:var(--ink-faint)}
+  .top-d .sp{flex:1}
+  .top-d .btn{height:36px}
+  .pg{padding:40px 40px 64px;max-width:1280px;width:100%}
+  .ptitle{font-size:28px;line-height:34px}
+  .steps{margin:24px 0 32px}
+  .btn{height:36px}
+  .btn.sm{height:28px}
+  .dash{height:36px}
+  .dash .in{font-size:14px}
+  .mobile-only{display:none}
+  .desk-only{display:block}
+  .cq .m-btn{display:none}
+}
+
+/* ================= Dirección A · Informe anotado ================= */
+.A .src{color:var(--ink-mid);margin-bottom:16px}
+.A .src b{color:var(--ink);font-weight:600}
+.A .acc>li{border-top:1px solid var(--hair)}
+.A .acc>li:last-child{border-bottom:1px solid var(--hair)}
+.A .row{display:flex;align-items:center;gap:12px;min-height:52px}
+.A .n{width:20px;font:600 14px/20px var(--disp);color:var(--ink-faint);font-variant-numeric:tabular-nums}
+.A .row .t{flex:1;font-weight:600}
+.A .row .st{font-size:12px;line-height:16px;color:var(--ink-mid)}
+.A .acc>li.open{border-top:3px solid var(--brand);padding:16px 0 24px}
+.A .ohead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.A .ohead h2{font:600 18px/24px var(--sans);letter-spacing:-.01em;margin-top:2px}
+.A .ogrid{margin-top:12px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.A .pts li{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--hair)}
+.A .pts li:first-child{border-top:0}
+.A .pts li.x{opacity:.6}
+.A .pts .body{flex:1;min-width:0}
+.A .pts .name{font-weight:600}
+.A .pts .det{margin-top:2px;color:var(--ink-mid)}
+.A .pts .fix{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.A .read-m{display:flex;margin-top:0;justify-content:space-between;align-items:center;min-height:44px;border-top:1px solid var(--hair);font-weight:600}
+.A .read-m span{font-weight:400;color:var(--ink-mid)}
+.A .read{border-left:1px solid var(--hair);padding-left:24px}
+.A .read li{margin-top:16px}
+.A .read li p:first-child{color:var(--ink)}
+.A .oact{display:none}
+/* Final A: titular de firma + tabla de la cuenta */
+.A .lede{font-size:28px;line-height:34px;max-width:none}
+.A .why{max-width:64ch;color:var(--ink-mid);font-size:16px;line-height:24px}
+.A .tbl{width:100%;margin-top:24px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.A .tbl caption{text-align:left;padding-bottom:8px}
+.A .tbl th{font:500 12px/16px var(--sans);color:var(--ink-faint);text-align:left;padding:8px 0;border-bottom:1px solid var(--hair-firm)}
+.A .tbl td{padding:12px 0;border-bottom:1px solid var(--hair);vertical-align:top}
+.A .tbl .r{text-align:right}
+.A .tbl .big{font:600 18px/24px var(--disp);letter-spacing:-.02em}
+.A .tbl .c-math,.A .tbl .c-wr{display:none}
+.A .lists{margin-top:40px;display:grid;gap:24px}
+.A .lists h3,.B .lists h3{font:600 14px/20px var(--sans);padding-top:12px;border-top:2px solid var(--hair-firm)}
+.A .lists li,.B .lists li{margin-top:8px;display:flex;justify-content:space-between;gap:12px}
+.lists a{text-decoration:underline;text-underline-offset:2px}
+.A .fin-act{display:none}
+@container (min-width:768px){
+  .A .ogrid{grid-template-columns:minmax(0,1fr) 340px;gap:48px}
+  .A .read-m{display:none}
+  .A .oact{display:flex;align-items:center;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--hair)}
+  .A .oact .sum{flex:1;color:var(--ink-mid)}
+  .A .lede{font-size:38px;line-height:46px;max-width:22ch}
+  .A .tbl .c-math,.A .tbl .c-wr{display:table-cell}
+  .A .tbl .m-math{display:none}
+  .A .lists{grid-template-columns:1fr 1fr;gap:48px}
+  .A .fin-act{display:flex;gap:8px;margin-top:24px}
+}
+
+/* ================= Dirección B · Tarjeta con la cuenta ================= */
+.B .src{color:var(--ink-mid);margin-bottom:16px}
+.B .src b{color:var(--ink);font-weight:600}
+.B .row{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 4px;border-bottom:1px solid var(--hair)}
+.B .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:999px;background:var(--sunk);font:600 12px/16px var(--disp);color:var(--ink-mid)}
+.B .n.ok{background:var(--ok);color:#fff}
+.B .row .t{flex:1;font-weight:600}
+.B .row .st{font-size:12px;line-height:16px;color:var(--ink-mid)}
+.B .card{margin:12px 0;background:var(--raised);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--shadow-xs)}
+.B .chead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--hair)}
+.B .chead h2{font:600 18px/24px var(--sans);letter-spacing:-.01em;margin-top:2px}
+.B .tot{text-align:right;line-height:16px}
+.B .tot b{display:block;font:600 28px/34px var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.B .tot span{font-size:12px;color:var(--ink-mid)}
+.B .cgrid{display:grid;grid-template-columns:minmax(0,1fr)}
+.B .pts li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:4px 12px;padding:12px 16px;border-top:1px solid var(--hair)}
+.B .pts li:first-child{border-top:0}
+.B .pts li.x{opacity:.6}
+.B .pts .name{font-weight:600}
+.B .pts .vals{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--ink-mid);font-variant-numeric:tabular-nums}
+.B .pts .vals b{font-weight:600;color:var(--ink)}
+.B .pts .ed{display:none}
+.B .read{margin:0 16px 16px;padding:12px 16px;background:var(--sunk);border-radius:8px}
+.B .read summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:28px;font-weight:600}
+.B .read summary span{font-weight:400;color:var(--ink-mid)}
+.B .read li{margin-top:12px}
+.B .cfoot{display:none}
+/* Final B: la cuenta en vertical */
+.B .calc{margin-top:8px}
+.B .q{padding:16px;border-bottom:1px solid var(--hair)}
+.B .q .v{font:600 28px/34px var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
+.B .eq{display:grid;grid-template-columns:20px minmax(0,1fr) 20px auto;align-items:baseline;gap:4px 8px;padding:12px 16px;border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums}
+.B .eq .op{font:600 20px/24px var(--disp);color:var(--ink-faint)}
+.B .eq .wr{font:600 20px/24px var(--disp);letter-spacing:-.02em}
+.B .eq .seg{display:block;font-size:12px;line-height:16px;color:var(--ink-mid);margin-top:2px}
+.B .eq .res{text-align:right;font:600 24px/30px var(--disp);letter-spacing:-.02em}
+.B .eq .res small{display:block;font:500 12px/16px var(--sans);color:var(--ink-faint);letter-spacing:0}
+.B .calc .foot{padding:12px 16px}
+.B .fin-act{display:none}
+.B .lists{margin-top:32px;display:grid;gap:24px}
+@container (min-width:768px){
+  .B .card{margin:16px 0}
+  .B .chead{padding:20px 24px}
+  .B .cgrid{grid-template-columns:minmax(0,1fr) 340px}
+  .B .pts{padding:8px 0}
+  .B .pts li{grid-template-columns:16px minmax(0,1fr) 200px 140px 64px;align-items:start;padding:12px 24px}
+  .B .pts .vals{display:contents}
+  .B .pts .vals>span:not(.dash){display:block}
+  .B .pts .vals>.dash{width:max-content}
+  .B .pts .ed{display:block;text-align:right}
+  .B .read{margin:20px 24px 20px 0;padding:16px 20px}
+  .B .read summary span.m{display:none}
+  .B .cfoot{display:flex;align-items:center;gap:8px;padding:12px 24px;border-top:1px solid var(--hair)}
+  .B .cfoot .sum{flex:1;color:var(--ink-mid)}
+  .B .calc{max-width:720px}
+  .B .q{padding:20px 24px}
+  .B .eq{grid-template-columns:24px minmax(0,1fr) 24px 200px;padding:16px 24px}
+  .B .eq .res{font-size:28px;line-height:34px}
+  .B .calc .foot{padding:16px 24px}
+  .B .fin-act{display:flex;gap:8px;margin-top:24px;max-width:720px;justify-content:flex-end}
+  .B .lists{grid-template-columns:1fr 1fr;gap:48px;max-width:960px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="doc">
+  <p class="eyebrow">onboarding-v2 · Varo · 2026-12-11 · datos inventados, ningún cliente real</p>
+  <h1>Puesta en marcha: la revisión por bloque y «El pipeline que necesitas», en dos direcciones</h1>
+  <p class="intro">Misma pantalla, mismo contenido y mismo flujo (Maga), dentro de <b>DESIGN.md</b>: tokens de <code>styles.css</code>, Space Grotesk para títulos y cifras, DM Sans para el resto, y Button, Checkbox, Card, Accordion y DropdownMenu que ya existen. Lo que cambia es <b>dónde se pone el foco y cómo se muestra la cuenta</b>. Cada pantalla, a 375 px y a 1440 px (escalada: clic para verla a tamaño real). Caso normal arriba; el caso límite «sin cuota», aparte.</p>
+  <div class="reco">
+    <h2>Recomiendo B · «Tarjeta con la cuenta»</h2>
+    <ol>
+      <li>Lo que falta (precio, win rate, cuota: D9 y D15) es un campo punteado dentro de la tarjeta abierta. Es el mecanismo de Remote que marcaste como «fácil de usar y editar».</li>
+      <li>El contador «2 de 4 se guardan» arriba y «Aprobar 2 y seguir» abajo dicen lo mismo, así que se sabe qué se guarda sin texto de ayuda (U5).</li>
+      <li>La cuenta (D10) se lee de arriba abajo, como una división: cuota ÷ win rate = pipeline. A 375 px no hay que leer una frase para llegar al número.</li>
+    </ol>
+  </div>
+  <p class="jump"><a href="#a">A · Informe anotado</a><a href="#b">B · Tarjeta con la cuenta (recomendada)</a></p>
+
+  <!-- ====================== A ====================== -->
+  <section class="dir" id="a">
+    <div class="dir-head">
+      <div>
+        <p class="tag">Dirección A</p>
+        <h2>Informe anotado</h2>
+        <p class="mand">Se lee como un informe que ya hizo la cuenta: lo que decides va en la columna y la fuente, al margen.</p>
+      </div>
+      <dl>
+        <dt>Referentes</dt>
+        <dd><b>Gráficos de The Economist</b>: el título dice la conclusión, y el número va dentro de la frase. · <b>Notas al margen de Tufte</b> (edwardtufte.github.io/tufte-css): la fuente al lado del dato; en pantalla angosta se pliega. · <b>Attio</b>: densidad de herramienta.</dd>
+        <dt>Qué la distingue</dt>
+        <dd>Sin cajas: todo apoya sobre el papel. El bloque abierto lleva el filete índigo de 3 px (<code>rule-major</code>) y las fuentes van como nota al margen. El final es un titular de 38 px (<code>lede-m</code>, que hoy no tiene rol, X2) con una tabla de la cuenta.</dd>
+        <dt>Riesgo</dt>
+        <dd>A 375 px, sin un contenedor, la lista de casillas se lee como un formulario de ajustes (el antagonista de §1). Además, el bloque abierto se distingue sólo por un filete.</dd>
+      </dl>
+    </div>
+    <h3 class="screen-name">Revisión por bloque <span>· paso 6 de 7, bloque 3 abierto</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-review"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-review"></div></div></figure>
+    </div>
+    <h3 class="screen-name">El pipeline que necesitas <span>· paso 7 de 7, tres segmentos aprobados</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-final"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-final"></div></div></figure>
+    </div>
+    <div class="edge">
+      <h3 class="screen-name">Caso límite, aparte <span>· sin cuota del trimestre</span></h3>
+      <div class="pair"><figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-noquota"></div></figure></div>
+    </div>
+  </section>
+
+  <!-- ====================== B ====================== -->
+  <section class="dir" id="b">
+    <div class="dir-head">
+      <div>
+        <p class="tag">Dirección B · recomendada</p>
+        <h2>Tarjeta con la cuenta</h2>
+        <p class="mand">Una sola tarjeta abierta: ves cuánto se guarda antes de aprobar, y lo que falta lo escribes ahí mismo.</p>
+        <span class="rec">Recomendada: resuelve D9, D15 y U5 con la forma, no con texto.</span>
+      </div>
+      <dl>
+        <dt>Referentes</dt>
+        <dd><b>Remote, carga de la semana</b> (Mobbin, tu biblioteca): la tarjeta con el total a la derecha, las filas adentro y lo vacío punteado. · <b>Calculadora de Wise</b> (wise.com/send-money): cada operando con su rótulo y el resultado en el mismo bloque. · <b>Gráficos de The Economist</b>: el titular-conclusión.</dd>
+        <dt>Qué la distingue</dt>
+        <dd>El bloque abierto es la única superficie blanca de la pantalla (Card), con «2 de 4 se guardan» arriba a la derecha y los valores en columnas, como en Attio. El final escribe la cuenta en vertical: la cuota arriba y una fila por segmento, «÷ win rate = pipeline».</dd>
+        <dt>Riesgo</dt>
+        <dd>A 375 px, la tarjeta ocupa 32 px de ancho. Se compensa con los valores en una sola línea y «Lo que leí» plegado.</dd>
+      </dl>
+    </div>
+    <h3 class="screen-name">Revisión por bloque <span>· paso 6 de 7, bloque 3 abierto</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-review"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-review"></div></div></figure>
+    </div>
+    <h3 class="screen-name">El pipeline que necesitas <span>· paso 7 de 7, tres segmentos aprobados</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-final"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-final"></div></div></figure>
+    </div>
+    <div class="edge">
+      <h3 class="screen-name">Caso límite, aparte <span>· sin cuota del trimestre</span></h3>
+      <div class="pair"><figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-noquota"></div></figure></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const STEPS=["Lo básico","Profundidad","Tus fuentes","Lectura","Líneas de negocio","Revisión","El pipeline que necesitas"];
+function shell(o){
+  const steps=STEPS.map((s,i)=>`<li class="${i+1<o.step?"done":i+1===o.step?"cur":"next"}">${i+1}. ${s}</li>`).join("");
+  return `<div class="cq ${o.dir}"><div class="app">
+  <aside class="side"><div class="brand"><i>{</i>Nokko</div>
+    <a>Inicio</a><a>Sugerencias</a><a>Cuentas</a><a>Leads</a><a>Pipeline</a><a>Métricas</a>
+    <p class="grp">Estrategia</p><p class="grp">Más</p></aside>
+  <div class="col">
+    <div class="top-m"><span class="brand"><i>{</i>Nokko</span><span class="tm"><span>Buscar</span><span>Avisos</span><span>Menú</span></span></div>
+    <div class="top-d"><span class="search">Buscar o ir a…<kbd>⌘K</kbd></span><span class="sp"></span><span class="btn out">Avisos</span><span class="btn ink">Agente<kbd style="color:#c9cac3">⌘J</kbd></span></div>
+    <main class="pg"><p class="eyebrow">Puesta en marcha</p><h1 class="ptitle ${o.tc||""}">${o.title}</h1><ol class="steps">${steps}</ol>${o.body}</main>
+    ${o.bar||""}
+    <nav class="bottom"><a>Inicio</a><a>Sugerencias</a><a>Leads</a><a>Pipeline</a><a>Agente</a></nav>
+  </div></div></div>`;
+}
+const READ=[
+  ["Tus casos de éxito son distribuidoras de 50 a 200 empleados.","Confirmado · rutalia-demo.com/clientes"],
+  ["Las cadenas regionales tardan de 4 a 6 meses en decidir.","Deducido · deck-comercial.pdf, p. 7"],
+  ["Los mayoristas pequeños llegan solos por la web.","Supuesto · Sin fuente atribuida"]];
+const readList=READ.map(([t,m])=>`<li><p>${t}</p><p class="meta">${m}</p></li>`).join("");
+const SRC=`<p class="src">Leí 3 de 4 fuentes. No pude leer <b>precios-2026.pdf</b>.</p>`;
+const REVIEW_TITLE="Entendí tu negocio en 7 bloques: te quedan 5 por revisar";
+
+/* ---------- A · revisión ---------- */
+const aPts=`<ul class="pts">
+  <li><span class="cb on"></span><div class="body"><p class="name">Distribuidoras medianas<span class="chip">Mid-market</span></p>
+    <p class="det tab">ACV 18.000 – 40.000 € · win rate 25 % · ciclo de 3 a 4 meses</p><p class="meta">Línea de negocio: Rutas urbanas</p></div><button class="btn ghost sm">Editar</button></li>
+  <li><span class="cb on"></span><div class="body"><p class="name">Cadenas regionales<span class="chip">Enterprise</span></p>
+    <p class="det tab">ACV 60.000 – 120.000 € · win rate 20 % · ciclo de 4 a 6 meses</p><p class="meta">Línea de negocio: Rutas interurbanas</p></div><button class="btn ghost sm">Editar</button></li>
+  <li><span class="cb on"></span><div class="body"><p class="name">Mayoristas pequeños<span class="chip">SMB</span></p>
+    <p class="det tab">ACV 6.000 – 12.000 € · ciclo de 3 a 6 semanas</p>
+    <div class="fix"><span class="dash">Win rate <span class="in"></span> %</span><span class="meta">Sin win rate no entra en la cuenta. Entre 1 y 100.</span></div></div><button class="btn ghost sm">Editar</button></li>
+  <li class="x"><span class="cb"></span><div class="body"><p class="name">Distribuidoras farmacéuticas<span class="chip">Mid-market</span></p>
+    <p class="det tab">ACV sin dato · win rate sin dato</p><p class="meta">No se guarda</p></div><button class="btn ghost sm">Editar</button></li>
+</ul>`;
+const aReview=shell({dir:"A",step:6,title:REVIEW_TITLE,body:`${SRC}
+<ol class="acc">
+  <li class="row"><span class="n">1</span><span class="t">Empresa y moneda</span><span class="st"><i class="dot ok"></i>Aprobado · 2 puntos</span><button class="btn ghost sm">Deshacer</button></li>
+  <li class="row"><span class="n">2</span><span class="t">ICP</span><span class="st"><i class="dot ok"></i>Aprobado · 3 puntos</span><button class="btn ghost sm">Deshacer</button></li>
+  <li class="open">
+    <div class="ohead"><div><p class="eyebrow">Bloque 3 de 7</p><h2>Segmentos</h2></div><button class="btn out sm">Más acciones</button></div>
+    <div class="ogrid">
+      <div>${aPts}<div class="read-m">Lo que leí (3)<span>Ver fuentes</span></div></div>
+      <aside class="read desk-only"><p class="eyebrow">Lo que leí (3)</p><ul>${readList}</ul></aside>
+    </div>
+    <div class="oact"><p class="sum">Se guardan 2 de 4 · 1 espera su win rate</p><button class="btn out">Saltar por ahora</button><button class="btn pri">Aprobar 2 y seguir</button></div>
+  </li>
+  <li class="row"><span class="n">4</span><span class="t">Posicionamiento</span><span class="st">Pendiente</span></li>
+  <li class="row"><span class="n">5</span><span class="t">Mensajes</span><span class="st">Pendiente</span></li>
+  <li class="row"><span class="n">6</span><span class="t">Objetivos y cuota</span><span class="st">Pendiente</span></li>
+  <li class="row"><span class="n">7</span><span class="t">Productos</span><span class="st">Pendiente</span></li>
+</ol>`,
+bar:`<div class="bar wrap"><p class="sum">Se guardan 2 de 4 · 1 espera su win rate</p><button class="btn out">Saltar por ahora</button><button class="btn pri grow">Aprobar 2 y seguir</button></div>`});
+
+/* ---------- A · final ---------- */
+const rowsA=[["Distribuidoras medianas","Mid-market","25 %","400.000 €"],["Cadenas regionales","Enterprise","20 %","500.000 €"],["Mayoristas pequeños","SMB","40 %","250.000 €"]];
+const lists=`<div class="lists">
+  <div><h3>Nokko hará solo</h3><ul><li>Buscar empresas que encajan con tu ICP cada semana</li><li>Investigar cada cuenta nueva y completar sus datos</li><li>Avisarte de cuentas que se enfrían y deals en riesgo</li></ul></div>
+  <div><h3>Te toca a ti</h3><ul><li><a>Importar leads o cuentas</a></li><li><a>Conectar herramientas</a></li><li><a>Invitar al equipo</a></li></ul></div></div>`;
+const aFinal=shell({dir:"A",step:7,tc:"lede tab",title:"Necesitas entre 250.000 € y 500.000 € de pipeline este trimestre",body:`
+<p class="why">Es tu cuota del trimestre dividida por el win rate de cada segmento que aprobaste. Cada fila supone que todo vendría de ese segmento: no promedio ni reparto.</p>
+<table class="tbl"><caption class="meta">Cuota de oct – dic 2026: <b class="tab" style="color:#14161a">100.000 €</b> · la cargaste en Objetivos y cuota</caption>
+<thead><tr><th>Segmento</th><th class="c-wr">Win rate</th><th class="c-math">La cuenta</th><th class="r">Pipeline necesario</th></tr></thead>
+<tbody>${rowsA.map(([n,t,w,p])=>`<tr><td><b>${n}</b> <span class="mid">· ${t}</span><div class="meta m-math tab">100.000 € ÷ ${w}</div></td><td class="c-wr tab">${w}</td><td class="c-math tab mid">100.000 € ÷ ${w}</td><td class="r big">${p}</td></tr>`).join("")}</tbody></table>
+<div class="fin-act"><button class="btn out">Buscar empresas por ICP ahora</button><button class="btn pri">Ir a Inicio</button></div>
+${lists}`,
+bar:`<div class="bar stack"><button class="btn pri">Ir a Inicio</button><button class="btn out">Buscar empresas por ICP ahora</button></div>`});
+
+const aNoQuota=shell({dir:"A",step:7,tc:"lede",title:"Pipeline necesario: sin dato",body:`
+<p class="why">Falta tu cuota del trimestre. Con ella hago la cuenta con los win rates que ya aprobaste.</p>
+<table class="tbl"><caption class="meta">Cuota de oct – dic 2026: <span class="sd">sin dato</span></caption>
+<thead><tr><th>Segmento</th><th class="r">Pipeline necesario</th></tr></thead>
+<tbody>${rowsA.map(([n,t,w])=>`<tr><td><b>${n}</b> <span class="mid">· ${t}</span><div class="meta tab">cuota ÷ ${w}</div></td><td class="r sd">sin dato</td></tr>`).join("")}</tbody></table>`,
+bar:`<div class="bar stack"><button class="btn pri">Completar tu cuota</button><button class="btn out">Ir a Inicio</button></div>`});
+
+/* ---------- B · revisión ---------- */
+const bPts=`<ul class="pts">
+  <li><span class="cb on"></span><div><p class="name">Distribuidoras medianas<span class="chip">Mid-market</span></p><p class="meta">Línea: Rutas urbanas · ciclo de 3 a 4 meses</p></div>
+    <div class="vals"><span>ACV <b>18.000 – 40.000 €</b></span><span>Win rate <b>25 %</b></span></div><span class="ed"><button class="btn ghost sm">Editar</button></span></li>
+  <li><span class="cb on"></span><div><p class="name">Cadenas regionales<span class="chip">Enterprise</span></p><p class="meta">Línea: Rutas interurbanas · ciclo de 4 a 6 meses</p></div>
+    <div class="vals"><span>ACV <b>60.000 – 120.000 €</b></span><span>Win rate <b>20 %</b></span></div><span class="ed"><button class="btn ghost sm">Editar</button></span></li>
+  <li><span class="cb on"></span><div><p class="name">Mayoristas pequeños<span class="chip">SMB</span></p><p class="meta">Sin win rate no entra en la cuenta</p></div>
+    <div class="vals"><span>ACV <b>6.000 – 12.000 €</b></span><span class="dash">Win rate <span class="in"></span> %</span></div><span class="ed"><button class="btn ghost sm">Editar</button></span></li>
+  <li class="x"><span class="cb"></span><div><p class="name">Distribuidoras farmacéuticas<span class="chip">Mid-market</span></p><p class="meta">No se guarda</p></div>
+    <div class="vals"><span>ACV <span class="sd">sin dato</span></span><span>Win rate <span class="sd">sin dato</span></span></div><span class="ed"><button class="btn ghost sm">Editar</button></span></li>
+</ul>`;
+const bReview=shell({dir:"B",step:6,title:REVIEW_TITLE,body:`${SRC}
+<ol>
+  <li class="row"><span class="n ok">1</span><span class="t">Empresa y moneda</span><span class="st">Aprobado · 2 puntos</span><button class="btn ghost sm">Deshacer</button></li>
+  <li class="row"><span class="n ok">2</span><span class="t">ICP</span><span class="st">Aprobado · 3 puntos</span><button class="btn ghost sm">Deshacer</button></li>
+  <li class="card">
+    <div class="chead"><div><p class="eyebrow">Bloque 3 de 7</p><h2>Segmentos</h2><button class="btn out sm m-btn" style="margin-top:8px">Más acciones</button></div>
+      <div class="tot"><b>2 de 4</b><span>se guardan</span></div></div>
+    <div class="cgrid">
+      <div>${bPts}</div>
+      <details class="read" open><summary>Lo que leí (3)<span class="m">Ver fuentes</span></summary>
+        <ul class="full">${readList}</ul></details>
+    </div>
+    <div class="cfoot"><p class="sum">1 espera su win rate · Editar un punto se hace en su fila</p><button class="btn out">Más acciones</button><button class="btn out">Saltar por ahora</button><button class="btn pri">Aprobar 2 y seguir</button></div>
+  </li>
+  <li class="row"><span class="n">4</span><span class="t">Posicionamiento</span><span class="st">Pendiente</span></li>
+  <li class="row"><span class="n">5</span><span class="t">Mensajes</span><span class="st">Pendiente</span></li>
+  <li class="row"><span class="n">6</span><span class="t">Objetivos y cuota</span><span class="st">Pendiente</span></li>
+  <li class="row"><span class="n">7</span><span class="t">Productos</span><span class="st">Pendiente</span></li>
+</ol>`,
+bar:`<div class="bar"><button class="btn out">Saltar por ahora</button><button class="btn pri grow">Aprobar 2 y seguir</button></div>`});
+
+/* ---------- B · final ---------- */
+const eqB=[["25 %","Distribuidoras medianas · Mid-market","400.000 €",""],["20 %","Cadenas regionales · Enterprise","500.000 €","el más alto"],["40 %","Mayoristas pequeños · SMB","250.000 €","el más bajo"]];
+const bFinal=shell({dir:"B",step:7,tc:"tab",title:"Necesitas entre 250.000 € y 500.000 € de pipeline este trimestre",body:`
+<div class="card calc">
+  <div class="q"><p class="eyebrow">Cuota del trimestre · oct – dic 2026</p><p class="v">100.000 €</p><p class="meta">La cargaste en Objetivos y cuota</p></div>
+  ${eqB.map(([w,s,r,t])=>`<div class="eq"><span class="op">÷</span><span><span class="wr">${w}</span><span class="seg">win rate · ${s}</span></span><span class="op">=</span><span class="res">${r}${t?`<small>${t}</small>`:""}</span></div>`).join("")}
+  <p class="foot meta">Cada fila supone que todo el pipeline vendría de ese segmento. No promedio ni reparto.</p>
+</div>
+<div class="fin-act"><button class="btn out">Buscar empresas por ICP ahora</button><button class="btn pri">Ir a Inicio</button></div>
+${lists}`,
+bar:`<div class="bar stack"><button class="btn pri">Ir a Inicio</button><button class="btn out">Buscar empresas por ICP ahora</button></div>`});
+
+const bNoQuota=shell({dir:"B",step:7,title:"Pipeline necesario: sin dato",body:`
+<div class="card calc">
+  <div class="q"><p class="eyebrow">Cuota del trimestre · oct – dic 2026</p><p style="margin-top:8px"><span class="dash" style="width:100%">sin dato · falta tu cuota del trimestre</span></p></div>
+  ${eqB.map(([w,s])=>`<div class="eq"><span class="op">÷</span><span><span class="wr">${w}</span><span class="seg">win rate · ${s}</span></span><span class="op">=</span><span class="res sd" style="font:500 14px/20px var(--sans)">sin dato</span></div>`).join("")}
+  <p class="foot meta">Con tu cuota hago la cuenta con los win rates que ya aprobaste.</p>
+</div>`,
+bar:`<div class="bar stack"><button class="btn pri">Completar tu cuota</button><button class="btn out">Ir a Inicio</button></div>`});
+
+const T={"a-review":aReview,"a-final":aFinal,"a-noquota":aNoQuota,"b-review":bReview,"b-final":bFinal,"b-noquota":bNoQuota};
+document.querySelectorAll("[data-tpl]").forEach(el=>{el.innerHTML=T[el.dataset.tpl]});
+/* B a 375: «Lo que leí» plegado (Collapsible); en escritorio, abierto al lado. */
+document.querySelectorAll(".phone .B details.read").forEach(d=>{d.open=false});
+function fit(){document.querySelectorAll(".desk").forEach(d=>{
+  const inner=d.querySelector(".desk-in");
+  if(d.classList.contains("real")){d.style.height="900px";return}
+  const s=d.clientWidth/1440;inner.style.transform=`scale(${s})`;d.style.height=(900*s)+"px";})}
+document.querySelectorAll(".desk").forEach(d=>d.addEventListener("click",e=>{if(e.target.closest("details"))return;d.classList.toggle("real");fit()}));
+addEventListener("resize",fit);fit();
+</script>
+</body>
+</html>
