@@ -88,6 +88,11 @@ publicado.
   3. La dirección visual la elige Claude: la que recomiende Varo, sin cambiar `DESIGN.md`, anotada en la spec para que
      Marcelo la revise después.
 
+## UAT de Fede · ronda 1 (2026-12-11, `specs/uat-fede-1/`)
+
+- Bugs F-007 a F-011 de la Puesta en marcha en **modo desatendido** (D1, sin migración); F-012 (win rate por
+  benchmark con fuente, D2) va después en su spec. Clay sin cupo: gasto de tercero, decide Marcelo.
+
 ## Tanda de hallazgos medianos (2026-12-11)
 
 - Verificados los 33 🟡 contra el código: 12 ya estaban resueltos (cola única, Puesta en marcha) y quedan cerrados en
