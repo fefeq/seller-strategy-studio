@@ -209,6 +209,16 @@ describe("AI this month, in USD", () => {
     });
   });
 
+  // tope-puesta-en-marcha D11: «1.500» could be fifteen hundred or one and a half, so it is not saved.
+  it("refuses an amount with a thousands separator", async () => {
+    withAi({});
+    show();
+    const input = await screen.findByLabelText("Tope mensual de IA en US$");
+    fireEvent.change(input, { target: { value: "1.500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar tope de IA" }));
+    expect(h.upsert).not.toHaveBeenCalled();
+  });
+
   it("members see it and cannot change it", async () => {
     h.roles = ["ae"];
     withAi({});

@@ -99,7 +99,12 @@ Owner; columna de 0120). Sin tablas, columnas, políticas, grants ni server func
 S1 resuelto (§5, §6), S4 en D9, S5 en los textos: **LISTA CON CONDICIONES** (S2–S7 para el build).
 Varo: `diseno.md` · 8 estados (E1–E8) · 2026-12-11.
 Elisa: `escenarios.md` · 10 escenarios (ALTA 8) · 2026-12-11.
-Pendiente: build → revisión independiente → merge → publicar.
+Build (2026-12-11, rama `feat/tope-puesta-en-marcha`): helper `src/components/orchestrator/ai-limit.ts` (S3, D11),
+bloque en `pipeline.tsx`, ancla `tope-ia` en `AiMonth`. T1–T7 y T9 en `pipeline.test.tsx` (rojo antes de construir) y
+un caso D11 en `budget-panel.test.tsx` (los previos sin tocar). Los montos se muestran con `usd()` («US$ 20,00»), igual
+que en Gasto. Lint (0 errores), `tsc`, test (7588) y build en verde.
+Sin probar a mano: T1 a 375 y 1440 px, T5 invitado y demo, T8 (Gasto sin recargar), T9 (el ancla), T10.
+Pendiente: revisión independiente → merge → publicar.
 
 ### Revisión de Sergio
 
