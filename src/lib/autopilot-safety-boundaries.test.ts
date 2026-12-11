@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { aiUsage } from "@/test/ai-usage-stub";
+import { fakeDb } from "@/test/fake-db";
 import { expect, it, vi } from "vitest";
 import { ask } from "@/lib/ai-gateway";
 import { autopilotForOrg } from "@/lib/autopilot.server";
@@ -20,11 +22,16 @@ it("a completed paid response with failed ledger persistence never calls a fallb
   try {
     await expect(
       ask("synthetic", "example.com", {
-        onCost: async () => {
-          throw new Error("Synthetic ledger failure");
+        usage: {
+          ...aiUsage(),
+          db: fakeDb(
+            {},
+            { fail: (o) => (o.op === "insert" ? { message: "Synthetic ledger failure" } : null) },
+          ).db,
+          required: true,
         },
       }),
-    ).rejects.toThrow("Synthetic ledger failure");
+    ).rejects.toThrow("No se pudo registrar el coste de IA");
     expect(fetcher).toHaveBeenCalledOnce();
   } finally {
     vi.unstubAllGlobals();

@@ -10,6 +10,8 @@ import {
 } from "@/lib/gemini";
 import { askOwn, ProviderError, withFallback } from "@/lib/ai-gateway";
 import { timedFetch } from "@/lib/timed-fetch";
+import { assertAiAllowed } from "@/lib/ai-budget";
+import { logAiCall, type AiUsage } from "@/lib/ai-usage";
 
 export class JevError extends Error {
   constructor(
@@ -20,15 +22,15 @@ export class JevError extends Error {
   }
 }
 
-export async function askJev(request: {
-  model: string;
-  state: unknown;
-  questions: Record<string, unknown>;
-}): Promise<unknown> {
+export async function askJev(
+  request: { model: string; state: unknown; questions: Record<string, unknown> },
+  usage: AiUsage,
+): Promise<unknown> {
+  await assertAiAllowed(usage);
   // Own keys first (Gemini, OpenRouter) with structured output; Jev on the Lovable AI Gateway as last resort.
   try {
     return await withFallback(aiProviders(process.env), (p) =>
-      p === "lovable" ? askLovableJev(request) : askOwnJudgments(p, request),
+      p === "lovable" ? askLovableJev(request, usage) : askOwnJudgments(p, request, usage),
     );
   } catch (e) {
     if (e instanceof ProviderError) throw new JevError(e.message, e.status || 502);
@@ -36,11 +38,10 @@ export async function askJev(request: {
   }
 }
 
-async function askLovableJev(request: {
-  model: string;
-  state: unknown;
-  questions: Record<string, unknown>;
-}): Promise<unknown> {
+async function askLovableJev(
+  request: { model: string; state: unknown; questions: Record<string, unknown> },
+  usage: AiUsage,
+): Promise<unknown> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new JevError("La IA no está configurada en este proyecto.", 401);
   const res = await timedFetch(
@@ -56,8 +57,14 @@ async function askLovableJev(request: {
       body: JSON.stringify(request),
     },
     60_000,
-  );
-  if (res.ok) return res.json();
+  ).catch(async (e: unknown) => {
+    await logAiCall(usage, null);
+    throw e;
+  });
+  if (res.ok) {
+    await logAiCall(usage, null);
+    return res.json();
+  }
   const body = await res.text().catch(() => "");
   console.error(`Jev request failed [${res.status}] (body ${body.length} chars)`);
   let msg = "";
@@ -95,8 +102,10 @@ async function askLovableJev(request: {
 async function askOwnJudgments(
   provider: "gemini" | "openrouter",
   request: { state: unknown; questions: Record<string, unknown> },
+  usage: AiUsage,
 ): Promise<unknown> {
   const text = await askOwn(provider, JEV_SYSTEM, jevPrompt(request), {
+    usage,
     effort: "low",
     schema: { name: "qualification", schema: jevAnswerSchema(request.questions) },
   });

@@ -52,6 +52,8 @@ import { syncReplies } from "@/lib/reply-inbox/sync.server";
 import { classifyReplies } from "@/lib/reply-inbox/classify-pass.server";
 import { pollTaskRun } from "@/lib/parallel-gateway";
 import { checkRun } from "@/lib/parallel-core";
+import { monthAiBudget } from "@/lib/ai-budget";
+import { monthBudget } from "@/lib/orchestrator/runner";
 
 beforeEach(() => {
   h.queries.length = 0;
@@ -156,6 +158,19 @@ describe("classification receipts", () => {
         cost_kind: "measured",
       }),
     ]);
+  });
+
+  // G2: a classification is AI. Saved either way, it shows once in the AI month and never in the EUR one.
+  it.each([
+    ["its receipt", [] as string[]],
+    ["the ledger, when the receipt is refused", ["inbox_reply_receipts"]],
+  ])("the charge saved in %s counts as AI, not as an integration", async (_where, refused) => {
+    const { db } = refuse(...refused);
+    await classifyReplies(db);
+    expect((await monthAiBudget({ db, orgId: "o1" })).spent).toBeCloseTo(0.03, 6);
+    expect(
+      await monthBudget({ db, orgId: "o1", userId: "u1", roles: [], currency: "EUR" }),
+    ).toMatchObject({ spent: 0, unknown: 0, complete: true, otherCurrencies: {}, rows: [] });
   });
 
   it("when the ledger refuses it too, the cost is still said in the log", async () => {

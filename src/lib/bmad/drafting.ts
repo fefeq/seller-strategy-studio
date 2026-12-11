@@ -146,7 +146,7 @@ export async function draftArtifactCore(
         datos: extra,
         notas_del_usuario: data.notes || null,
       }),
-      { effort: "medium" },
+      { effort: "medium", usage: { ...ctx, trigger: "manual", need: "gtm_artifact" } },
     )
   ).trim();
   if (!content) throw new Error("La IA no devolvió el documento. Inténtalo de nuevo.");

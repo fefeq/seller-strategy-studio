@@ -3,6 +3,7 @@
 // because Telegram and jobs run with the privileged client.
 import type { ToolCtx } from "@/lib/agent/tool-kit";
 import { ask } from "@/lib/ai-gateway";
+import { AiPausedError } from "@/lib/ai-budget";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import {
   decisionMemory,
@@ -163,7 +164,13 @@ export async function learnFrom(
     const raw = await ask(
       SYSTEM,
       `${acc}\nRecuerdos actuales:\n${list}\n\nTexto (${a.source}):\n${text.slice(0, 8000)}`,
-      { schema: SCHEMA, effort: "low" },
+      {
+        schema: SCHEMA,
+        effort: "low",
+        // tope-ia-usd D9: nobody asks Nokko to learn from the chat, so the cap stops that; meeting notes and
+        // decisions are the person's own and keep being learned.
+        usage: { ...c, trigger: a.source === "chat" ? "automatic" : "manual", need: "memory" },
+      },
     );
     const facts = ((JSON.parse(raw) as { facts: Fact[] }).facts ?? []).map((f) => ({
       ...f,
@@ -176,6 +183,8 @@ export async function learnFrom(
       existing,
     );
   } catch (e) {
+    // Waiting for the AI cap is not a failure.
+    if (e instanceof AiPausedError) return { paused: true as const };
     console.error("memory learn failed", safeErrorLog(e));
     return { added: 0, replaced: 0 };
   }

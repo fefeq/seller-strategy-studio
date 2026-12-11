@@ -476,6 +476,7 @@ export const CORE_WRITE_TOOLS: AgentTool[] = [
           // The company's voice is data for the model, never part of the system text (NK-0128).
           ...(voice.examples.length ? { voz_de_la_empresa: voice.examples } : {}),
         }),
+        { usage: { ...c, trigger: "manual", need: "call_prep" } },
       );
       ok(
         await c.db

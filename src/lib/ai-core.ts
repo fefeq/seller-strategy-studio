@@ -1,6 +1,7 @@
 // AI generations shared by the screens (server functions in ai.functions.ts, user client with RLS) and the
 // agent tools (also run with the privileged client from Telegram). With a scope, every query filters by
 // the company and team knowledge, so the privileged path reads exactly what the user could read in the app.
+import type { AiUsage } from "@/lib/ai-usage";
 import { ask } from "@/lib/ai-gateway";
 import {
   loadAgentRules,
@@ -22,7 +23,12 @@ import type { Db } from "@/lib/org-data";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 
 /** Company and user the generation runs for; null = the caller's RLS client already limits the rows. */
-export type AiScope = { orgId: string; userId: string } | null;
+export type AiScope = {
+  orgId: string;
+  userId: string;
+  /** Who asked, for the AI cap; absent = a person when there is a userId, else a job. */
+  trigger?: "manual" | "automatic";
+} | null;
 /** Any PostgREST filter builder on a table with org_id: with a scope it adds the company filter, else it is left as is. */
 const inOrg = <Q extends { eq(column: "org_id", value: string): Q }>(q: Q, scope: AiScope): Q =>
   scope ? q.eq("org_id", scope.orgId) : q;
@@ -55,8 +61,32 @@ type Guidance = LoadedRules & { voice: LoadedVoice; withPerson: boolean };
 /** withPerson: a person reads the answer now (see rulesFor). */
 export type AiOptions = {
   withPerson?: boolean;
-  onCost?: (cost: number | null, provider: string) => Promise<void>;
+  /** Who asked, when there is no scope (a screen). */
+  userId?: string;
+  /** «automatic» only when nobody asked for it (the pilot): the monthly AI cap stops it. */
+  trigger?: "manual" | "automatic";
+  /** The pilot's action, whose cost row is required and estimates the next one. */
+  tool?: string;
+  /** The caller already passed the AI cap check (the pilot, before reserving). */
+  capChecked?: boolean;
 };
+
+/** Whose AI call this is: the scope's company, else the one of the row read under RLS. */
+const usageFor = (
+  db: Db,
+  scope: AiScope,
+  rowOrg: unknown,
+  need: string,
+  opts: AiOptions,
+): AiUsage => ({
+  db,
+  orgId: scope ? scope.orgId : typeof rowOrg === "string" ? rowOrg : null,
+  userId: scope?.userId || opts.userId || null,
+  trigger: opts.trigger ?? scope?.trigger ?? "manual",
+  need,
+  ...(opts.tool ? { tool: opts.tool, required: true } : {}),
+  ...(opts.capChecked ? { capChecked: true } : {}),
+});
 
 /**
  * The system text with the rules block after it; without rules, the system text as it was. With voice examples it adds the one
@@ -175,7 +205,7 @@ export async function meetingBriefCore(
       `Reunión: ${JSON.stringify({ titulo: m.title, objetivo: m.objective, asistentes: m.attendees, agenda: m.agenda, resultado_deseado: m.desired_outcome })}\n\nContexto del equipo:\n${ctx}`,
       rules,
     ),
-    { onCost: opts.onCost },
+    { usage: usageFor(db, scope, m.org_id, "meeting_brief", opts) },
   );
   const brief = warned(text, rules);
   await inOrg(db.from("meetings").update({ ai_brief: brief }).eq("id", m.id), scope);
@@ -235,7 +265,7 @@ export async function callTeardownCore(
         `Reunión:\n${JSON.stringify(reunion)}\n\nDeal:\n${JSON.stringify(deal.data ?? null)}\n\nContexto de la cuenta:\n${ctx}`,
         rules,
       ),
-      { effort: "medium" },
+      { effort: "medium", usage: usageFor(db, scope, m.org_id, "call_teardown", opts) },
     ),
     rules,
   );
@@ -255,15 +285,17 @@ export async function proposalCore(
   opts: AiOptions = {},
 ) {
   // Without a scope, the account's org_id (read under RLS) says whose rules apply; not found = no org = failure.
+  let accountOrg: unknown = null;
   const [ctx, rules] = await Promise.all([
     accountContext(db, accountId, scope),
     scope
       ? rulesFor(db, scope, null, opts)
       : inOrg(db.from("accounts").select("org_id").eq("id", accountId), scope)
           .maybeSingle()
-          .then((r: { data: { org_id?: unknown } | null }) =>
-            rulesFor(db, scope, r.data?.org_id, opts),
-          ),
+          .then((r: { data: { org_id?: unknown } | null }) => {
+            accountOrg = r.data?.org_id;
+            return rulesFor(db, scope, accountOrg, opts);
+          }),
   ]);
   const text = await ask(
     withRules(
@@ -271,6 +303,7 @@ export async function proposalCore(
       rules,
     ),
     withVoice(ctx, rules),
+    { usage: usageFor(db, scope, accountOrg, "proposal", opts) },
   );
   return { text: warned(text, rules), rulesRead: rules.ok };
 }
@@ -346,6 +379,7 @@ export async function researchStakeholderCore(
       `Persona: ${JSON.stringify({ nombre: s.name, cargo: s.title, empresa: acc?.name ?? null, linkedin: s.linkedin_url, rol: s.buying_role, apoyo: s.support, notas: s.priorities })}\n\nresultados_web: ${JSON.stringify(web.map((w) => ({ titulo: w.title, url: w.url, extracto: w.snippet, fecha: w.date })))}\n\npublicaciones_linkedin: ${JSON.stringify(posts.map((p) => ({ url: p.url, fecha: p.date, compartida: p.repost, texto: p.text })))}\n\nContexto:\n${ctx}`,
       rules,
     ),
+    { usage: usageFor(db, scope, s.org_id, "research_stakeholder", opts) },
   );
   // The rules warning goes before the web note.
   const text = `${notices(rules)}${webNote ? `_${webNote}_\n\n` : ""}${body}${sourcesMarkdown([...web, ...posts.map((p) => ({ title: `LinkedIn · ${p.text.slice(0, 80)}`, url: p.url, snippet: "", date: p.date, source: "LinkedIn" }))])}`;
@@ -394,6 +428,7 @@ export async function listeningCoachingCore(
         JSON.stringify({ ...m, call_notes: undefined, notas_en_5_lineas: callNotesText(lines) }),
         rules,
       ),
+      { usage: usageFor(db, scope, org_id, "listening_coaching", opts) },
     ),
     rules,
   );

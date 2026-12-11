@@ -135,6 +135,14 @@ export const SOURCE_REGISTRY: Record<
   posthog: { label: "PostHog de la empresa", service: "posthog", returns: ["active_users"] },
 };
 
+/** Sources that only bring data. Every other one brings signals, which a model selects (selectSignals). */
+export const DATA_ONLY_SOURCES: readonly SourceKey[] = [
+  "competitors",
+  "people",
+  "company",
+  "posthog",
+];
+
 export type SourceContext = { services: Service[]; posthog: boolean; driveFolder: boolean };
 export function checkSources(sources: SourceKey[], c: SourceContext): Check {
   for (const k of sources) {

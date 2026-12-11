@@ -1,4 +1,5 @@
 // NK-0174 SDD 3 U-2: wires runClassifyPass to the privileged client, Gmail getBody and the private Opus 5.5 ports.
+import { aiPaused } from "@/lib/ai-budget";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { runClassifyPass, type PendingReply } from "./classify-pass";
@@ -19,7 +20,10 @@ export async function classifyReplies(db: Admin, now = new Date()) {
           .from("mailbox_links")
           .select("org_id")
           .eq("status", "active");
-        const orgs = (links ?? []).map((l) => l.org_id);
+        // The AI cap is checked before reserving, so a paused company's replies stay pending.
+        const orgs: string[] = [];
+        for (const l of links ?? [])
+          if (!(await aiPaused({ db, orgId: l.org_id }))) orgs.push(l.org_id);
         if (!orgs.length) return [];
         const { data } = await db
           .from("inbox_replies")

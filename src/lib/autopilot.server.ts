@@ -8,7 +8,8 @@ import { accountsToResearch, coolingAccounts, meetingsToPrep, weekKey } from "@/
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { autopilotSpendProposals } from "@/lib/autopilot";
 import { errorText, noteErrorText } from "@/lib/errors";
-import { runAutopilotAction } from "@/lib/autopilot-threshold";
+import { autopilotDecision, runAutopilotAction } from "@/lib/autopilot-threshold";
+import { aiPaused } from "@/lib/ai-budget";
 import { spendEstimateLine, spendEstimate, withEstimate } from "@/lib/agent/spend-confirm";
 import { decidePending } from "@/lib/agent.functions";
 import type { Json } from "@/integrations/supabase/types";
@@ -51,7 +52,12 @@ export async function autopilotForOrg(db: Admin, orgId: string, now = new Date()
     // spendEstimateLine is the same visible estimate used by the new-account proposals.
     const line = await spendEstimateLine(db, orgId, tool);
     const estimate = await spendEstimate(db, orgId, tool, ctx.currency);
-    return runAutopilotAction(estimate.value, threshold, {
+    // With the AI cap reached, an action that needs the AI is left for a person to confirm: theirs still runs.
+    const paused =
+      tool !== "complete_account" &&
+      autopilotDecision(estimate.value, threshold) !== "propose" &&
+      (await aiPaused({ db, orgId })) !== null;
+    return runAutopilotAction(paused ? null : estimate.value, threshold, {
       propose: async () => {
         const { data, error } = await db
           .from("agent_pending_actions")
@@ -79,7 +85,7 @@ export async function autopilotForOrg(db: Admin, orgId: string, now = new Date()
         if (roles.error || !roles.data?.length)
           throw new Error("La persona ya no pertenece a esta empresa.");
         const result = await decidePending(
-          { ...ctx, userId, roles: roles.data.map((r) => r.role) },
+          { ...ctx, userId, roles: roles.data.map((r) => r.role), trigger: "automatic" },
           id,
           "confirm",
         );

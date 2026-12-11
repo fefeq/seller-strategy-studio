@@ -68,7 +68,11 @@ export async function deepReviewCore(
   const raw = await ask(
     `Eres un revisor GTM senior. Aplica este método al documento: ${method} Devuelve de 3 a 7 hallazgos ordenados por severidad y el documento completo revisado. ${STYLE} ${MANDATORY_RULE} Si el documento contradice alguna regla obligatoria, ese es un hallazgo de severidad alta.`,
     JSON.stringify({ documento: art, contexto: cc }),
-    { effort: "medium", schema: { name: "deep_review", schema: REVIEW_SCHEMA } },
+    {
+      effort: "medium",
+      schema: { name: "deep_review", schema: REVIEW_SCHEMA },
+      usage: { ...ctx, trigger: "manual", need: "deep_review" },
+    },
   );
   try {
     return JSON.parse(raw) as DeepReview;
@@ -133,7 +137,7 @@ export async function runDebateCore(
     return ask(
       `Eres ${p.name} (${p.title}), personaje inspirado en ${p.inspiredBy}, en una mesa de debate "${DEBATE_LEVELS[data.level].label}" de Nokko. ${p.tone} Tu foco: ${p.focus} ${round} Máximo 120 palabras, en primera persona, sin saludos. ${STYLE} ${MANDATORY_RULE}`,
       shared,
-      { effort: "low" },
+      { effort: "low", usage: { ...ctx, trigger: "manual", need: "debate_turn" } },
     ).then((t) => ({ persona: pid, round: round.startsWith("Ronda 1") ? 1 : 2, text: t.trim() }));
   };
   await step("Ronda 1");
@@ -167,7 +171,11 @@ export async function runDebateCore(
         texto: t.text,
       })),
     }),
-    { effort: "low", schema: { name: "debate_synthesis", schema: SYNTH_SCHEMA } },
+    {
+      effort: "low",
+      schema: { name: "debate_synthesis", schema: SYNTH_SCHEMA },
+      usage: { ...ctx, trigger: "manual", need: "debate_synthesis" },
+    },
   );
   let synthesis: { summary?: string; actions?: unknown[] };
   try {

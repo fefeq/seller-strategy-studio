@@ -42,9 +42,7 @@ export const requestStrategyReview = createServerFn({ method: "POST" })
       import("@/lib/strategy-review-db"),
       import("@/lib/ai-gateway"),
     ]);
-    const out = await executeReview(ctx, data, (system, user, opts) =>
-      ask(system, user, opts as never),
-    );
+    const out = await executeReview(ctx, data, ask);
     return {
       status: out.status,
       notice: out.notice,

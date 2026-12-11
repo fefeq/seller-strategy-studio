@@ -42,7 +42,10 @@ export const qualifyLeads = createServerFn({ method: "POST" })
     const out = { done: 0, failed: 0, error: null as string | null };
     for (const id of ids) {
       try {
-        await qualifyLeadCore(supabase, orgId, id);
+        await qualifyLeadCore(supabase, orgId, id, new Date(), {
+          userId: context.userId,
+          trigger: "manual",
+        });
         out.done += 1;
       } catch (e) {
         out.failed += 1;

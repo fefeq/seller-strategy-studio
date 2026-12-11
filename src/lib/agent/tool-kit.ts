@@ -7,7 +7,15 @@ import type { Role } from "@/lib/roles";
 import { sortStages, stageByLabel, type Stage } from "@/lib/stages";
 import { DISQUALIFIED, LEAD_STAGES } from "@/lib/lead-funnel";
 
-export type ToolCtx = { db: Db; orgId: string; userId: string; roles: string[]; currency: string };
+export type ToolCtx = {
+  db: Db;
+  orgId: string;
+  userId: string;
+  roles: string[];
+  currency: string;
+  /** Set when nobody asked (the pilot runs an action by itself): the monthly AI cap stops its AI calls. */
+  trigger?: "automatic";
+};
 
 export type AgentTool<S extends z.ZodTypeAny = z.ZodTypeAny> = {
   name: string;

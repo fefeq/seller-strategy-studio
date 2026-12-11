@@ -48,6 +48,7 @@ mano en producción.
   Sigue: build en workers de Orca, revisión independiente + Oli (cola), merge y publicar.
 - `tope-usd-build`: ronda 2 hecha (D9 memoria: chat automático, notas manual; D10 sin tope por defecto); falta la
   revisión del delta y la salida: merge → control → 0120 por Lovable → foto → tipos → publicar.
+  PR #198 construido y sin mergear: revisión del delta aprobada con menores, D11 anotada y `main` integrado.
 - **Decisiones de Marcelo (2026-12-10, tarde):**
   1. El modo desatendido se amplía a `cola-unica` y `onboarding-v2`: construir, mergear con revisión independiente
      aprobada y publicar en Lovable. Ninguna de las dos puede llevar migración; si aparece una, se frena.
@@ -95,13 +96,12 @@ mano en producción.
 
 ## Pendientes
 
-| Qué                                                                                                                                     | Quién                            |
-| --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Construir el tope de IA en USD (`specs/tope-ia-usd/spec.md`, D1–D8)                                                                     | Nosotros (worktree aparte, Opus) |
-| Ver qué proveedor de IA usa producción (Lovable Cloud → Secrets: `AI_PROVIDER`, `OPENROUTER_API_KEY`). Sólo OpenRouter informa el costo | Marcelo (Admin)                  |
-| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                                                        | Marcelo con Fede                 |
-| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                                                  | Nosotros, con OK                 |
-| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                                                                | Marcelo (Admin)                  |
+| Qué                                                                                                                     | Quién            |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Tope de IA en USD: revisar y mergear el PR de `feat/tope-ia-usd`, aplicar la migración 0120, publicar y regenerar tipos | Nosotros         |
+| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                                        | Marcelo con Fede |
+| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                                  | Nosotros, con OK |
+| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                                                | Marcelo (Admin)  |
 
 ## Cosas útiles
 

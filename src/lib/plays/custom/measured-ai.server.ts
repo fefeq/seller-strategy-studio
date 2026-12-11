@@ -25,6 +25,24 @@ export async function selectSignals(
   const model = openrouterModels(env)[0];
   if (!key || !model)
     throw new Error("La IA no está configurada. Revisa la conexión de OpenRouter.");
+  // A request that left and got no usable answer may have been charged: it is recorded as «sin dato».
+  const unknown: PlayCost = {
+    provider: model,
+    amount: 0,
+    cost_kind: "ai_sin_dato",
+    currency: "USD",
+    input_tokens: null,
+    output_tokens: null,
+  };
+  const unanswered = (cause: unknown): never => {
+    throw Object.assign(
+      new Error("No se pudo comprobar la selección de señales. Revisa el play."),
+      {
+        playCost: unknown,
+        cause,
+      },
+    );
+  };
   const res = await fetcher(`${OPENROUTER_BASE}/chat/completions`, {
     method: "POST",
     headers: {
@@ -58,44 +76,47 @@ export async function selectSignals(
         },
       },
     }),
-  });
-  const body = await res.text();
+  }).catch(unanswered);
+  const body = await res.text().catch(unanswered);
   if (!res.ok)
     throw new ProviderError(openrouterErrorMessage(res.status), res.status, body, "openrouter");
-  const raw = z
-    .object({
-      model: z.string().optional(),
-      error: z.object({ code: z.coerce.number() }).optional(),
-      choices: z
-        .array(
-          z.object({
-            finish_reason: z.string().nullable().optional(),
-            message: z.object({
-              content: z.string().nullable().optional(),
-              refusal: z.string().nullable().optional(),
-            }),
+  const answer = z.object({
+    model: z.string().optional(),
+    error: z.object({ code: z.coerce.number() }).optional(),
+    choices: z
+      .array(
+        z.object({
+          finish_reason: z.string().nullable().optional(),
+          message: z.object({
+            content: z.string().nullable().optional(),
+            refusal: z.string().nullable().optional(),
           }),
-        )
-        .optional(),
-      usage: z
-        .object({
-          is_byok: z.boolean().optional(),
-          cost: z.number().nullable().optional(),
-          cost_details: z
-            .object({ upstream_inference_cost: z.number().nullable().optional() })
-            .optional(),
-          prompt_tokens: z.number().optional(),
-          completion_tokens: z.number().optional(),
-        })
-        .optional(),
-    })
-    .parse(JSON.parse(body));
+        }),
+      )
+      .optional(),
+    usage: z
+      .object({
+        is_byok: z.boolean().optional(),
+        cost: z.number().nullable().optional(),
+        cost_details: z
+          .object({ upstream_inference_cost: z.number().nullable().optional() })
+          .optional(),
+        prompt_tokens: z.number().optional(),
+        completion_tokens: z.number().optional(),
+      })
+      .optional(),
+  });
+  let raw: z.infer<typeof answer>;
+  try {
+    raw = answer.parse(JSON.parse(body));
+  } catch (e) {
+    return unanswered(e);
+  }
+  // An error inside a 200 is not an HTTP rejection: the request ran, so it keeps a «sin dato» cost.
   if (raw.error)
-    throw new ProviderError(
-      openrouterErrorMessage(raw.error.code),
-      raw.error.code,
-      "",
-      "openrouter",
+    throw Object.assign(
+      new ProviderError(openrouterErrorMessage(raw.error.code), raw.error.code, "", "openrouter"),
+      { playCost: unknown },
     );
   const choice = raw.choices?.[0];
   const usage = raw.usage;

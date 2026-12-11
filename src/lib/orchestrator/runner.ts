@@ -30,6 +30,7 @@ import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { logUsage, type Trigger, type Used } from "./usage";
 import { fetchAll } from "@/lib/fetch-all";
 import { spendTotals, type CostKind } from "@/lib/spend";
+import { isAiCharge } from "@/lib/ai-budget";
 
 export type { Trigger, Used } from "./usage";
 export { logUsage } from "./usage";
@@ -60,7 +61,7 @@ export async function monthBudget(c: ToolCtx) {
   start.setUTCDate(1);
   start.setUTCHours(0, 0, 0, 0);
   try {
-    const [limitRead, usage, receipts] = await Promise.all([
+    const [limitRead, usage] = await Promise.all([
       c.db.from("org_budgets").select("monthly_limit").eq("org_id", c.orgId).maybeSingle(),
       fetchAll(
         (from, to) =>
@@ -73,33 +74,19 @@ export async function monthBudget(c: ToolCtx) {
             .range(from, to),
         MAX_SPEND_ROWS,
       ),
-      // Email classification charges (NK-0174) live in their own receipts, measured in USD.
-      fetchAll(
-        (from, to) =>
-          c.db
-            .from("inbox_reply_receipts")
-            .select("cost_usd")
-            .eq("org_id", c.orgId)
-            .gte("created_at", start.toISOString())
-            .order("id")
-            .range(from, to),
-        MAX_SPEND_ROWS,
-      ),
     ]);
     if (limitRead.error) throw new Error(limitRead.error.message);
-    if (usage.truncated || receipts.truncated) throw new Error("spend rows truncated");
-    const t = spendTotals([
-      ...usage.rows.map((r) => ({
+    if (usage.truncated) throw new Error("spend rows truncated");
+    // AI charges, the inbox receipts among them, have their own cap in USD (ai-budget.ts): they are not part of
+    // the integrations month.
+    const integrations = usage.rows.filter((r) => !isAiCharge(r));
+    const t = spendTotals(
+      integrations.map((r) => ({
         cost: r.cost == null ? null : Number(r.cost),
         currency: r.currency,
         cost_kind: r.cost_kind as CostKind,
       })),
-      ...receipts.rows.map((r) => ({
-        cost: r.cost_usd == null ? null : Number(r.cost_usd),
-        currency: "USD",
-        cost_kind: (r.cost_usd == null ? "unknown" : "measured") as CostKind,
-      })),
-    ]);
+    );
     // The limit is in EUR. Without a verified exchange rate, other currencies are never converted: they are shown
     // as their own subtotal and the consumption is marked incomplete (decision of Fede, SDD pieza B.5).
     const spent = t.totals["EUR"] ?? 0;
@@ -120,7 +107,7 @@ export async function monthBudget(c: ToolCtx) {
       unknown: t.unknown,
       complete,
       readFailed: false,
-      rows: usage.rows,
+      rows: integrations,
       ...budgetState(counted, limit),
     };
   } catch (e) {
@@ -207,6 +194,7 @@ async function webFallback(
   c: ToolCtx,
   accountId: string,
   fields: EnrichField[],
+  trigger: Trigger,
 ): Promise<SourcedChange[]> {
   const { data: acc } = await c.db
     .from("accounts")
@@ -224,7 +212,11 @@ async function webFallback(
   const raw = await ask(
     "Extraes datos de empresa SOLO de su web. Para cada campo copia literalmente la frase que lo demuestra. Si la web no lo dice, deja valor y cita vacíos. Nunca deduzcas ni inventes. industry = sector en español; size = nº de empleados o rango; country = país de la sede; notes = qué hace la empresa en 1-2 frases en español.",
     site.text,
-    { effort: "low", schema: { name: "web_company", schema: WEB_SCHEMA } },
+    {
+      effort: "low",
+      schema: { name: "web_company", schema: WEB_SCHEMA },
+      usage: { ...c, trigger: c.trigger ?? trigger, need: "web_company" },
+    },
   );
   let parsed: Record<string, { value: string; quote: string }> = {};
   try {
@@ -307,7 +299,7 @@ export async function completeAccount(
     );
     if (left.length) {
       try {
-        const web = await webFallback(c, accountId, left);
+        const web = await webFallback(c, accountId, left, trigger);
         used.push({ service: "firecrawl", cost: webStep.cost });
         tried.push("firecrawl");
         if (web.length) found = true;

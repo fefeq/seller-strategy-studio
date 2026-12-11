@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { Db } from "@/lib/org-data";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ask } from "@/lib/ai-gateway";
 import {
@@ -27,7 +28,9 @@ export const generateMeetingBrief = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { meetingId: string }) => d)
   .handler(async ({ data, context }) => {
-    const { brief } = await meetingBriefCore(context.supabase, data.meetingId);
+    const { brief } = await meetingBriefCore(context.supabase, data.meetingId, null, {
+      userId: context.userId,
+    });
     return { brief };
   });
 
@@ -36,19 +39,27 @@ export const callTeardown = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { meetingId: string }) => ({ meetingId: String(d?.meetingId ?? "") }))
   .handler(async ({ data, context }) => ({
-    text: (await callTeardownCore(context.supabase, data.meetingId)).text,
+    text: (
+      await callTeardownCore(context.supabase, data.meetingId, null, { userId: context.userId })
+    ).text,
   }));
 
 export const generateProposal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { accountId: string }) => d)
-  .handler(async ({ data, context }) => proposalCore(context.supabase, data.accountId));
+  .handler(async ({ data, context }) =>
+    proposalCore(context.supabase, data.accountId, null, { userId: context.userId }),
+  );
 
 export const researchStakeholder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { stakeholderId: string }) => d)
   .handler(async ({ data, context }) => ({
-    text: (await researchStakeholderCore(context.supabase, data.stakeholderId)).text,
+    text: (
+      await researchStakeholderCore(context.supabase, data.stakeholderId, null, {
+        userId: context.userId,
+      })
+    ).text,
   }));
 
 // ---------- ICP ----------
@@ -60,12 +71,22 @@ export const structureIcp = createServerFn({ method: "POST" })
     icp: d.icp ?? {},
     note: String(d.note ?? "").slice(0, 4000),
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { icpBrief, ICP_STRUCTURE_SCHEMA, parseIcpStructure } = await import("@/lib/icp");
     const raw = await ask(
       "Eres experto en prospección B2B. Conviertes un perfil de cliente ideal (ICP) en criterios para bases de datos de empresas y personas (Apollo, Clay, LinkedIn Sales Navigator). search_keywords: hasta 6 palabras clave cortas en inglés del tipo de empresa o sector, como aparecen en LinkedIn. countries: códigos ISO de 2 letras. min_employees y max_employees: rango de empleados si se deduce, si no null. target_titles: hasta 8 cargos en inglés de quien decide o usa el producto. seniorities: niveles entre founder, c_suite, vp, head, director, manager. pains: los dolores principales que resolvemos, en español, en 1-3 frases. No inventes lo que no se deduce: deja arrays vacíos o null.",
       `${icpBrief(data.icp as never)}${data.note ? `\n\nNotas del usuario: ${data.note}` : ""}`,
-      { effort: "low", schema: { name: "icp", schema: ICP_STRUCTURE_SCHEMA as never } },
+      {
+        effort: "low",
+        schema: { name: "icp", schema: ICP_STRUCTURE_SCHEMA as never },
+        usage: {
+          db: context.supabase as Db,
+          orgId: null,
+          userId: context.userId,
+          trigger: "manual",
+          need: "structure_icp",
+        },
+      },
     );
     return parseIcpStructure(raw);
   });
@@ -149,6 +170,15 @@ export const synthesizeJourney = createServerFn({ method: "POST" })
         prototipos: exps.data,
         estrategia_actual: strat,
       }),
+      {
+        usage: {
+          db: context.supabase as Db,
+          orgId: null,
+          userId: context.userId,
+          trigger: "manual",
+          need: "u_journey_synthesis",
+        },
+      },
     );
     await supabase.from("u_journeys").update({ ai_synthesis: text }).eq("id", j.id);
     return { text };
@@ -173,6 +203,15 @@ export const sensingPatterns = createServerFn({ method: "POST" })
     const text = await ask(
       `${U_SYSTEM} Analiza las notas de sensing con clientes. Estructura: 1) Temas recurrentes (con nº de menciones) 2) Sorpresas que contradicen nuestros supuestos o posicionamiento actual 3) Señales débiles emergentes 4) Implicaciones para mensajes, ICP y producto 5) Calidad de la escucha del equipo (según los niveles registrados) y cómo profundizarla 6) A quién deberíamos escuchar a continuación.`,
       JSON.stringify({ notas: notes, estrategia_actual: strat }),
+      {
+        usage: {
+          db: context.supabase as Db,
+          orgId: null,
+          userId: context.userId,
+          trigger: "manual",
+          need: "sensing_patterns",
+        },
+      },
     );
     return { text };
   });
@@ -181,7 +220,11 @@ export const listeningCoaching = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { meetingId: string }) => d)
   .handler(async ({ data, context }) => ({
-    text: (await listeningCoachingCore(context.supabase, data.meetingId)).text,
+    text: (
+      await listeningCoachingCore(context.supabase, data.meetingId, null, {
+        userId: context.userId,
+      })
+    ).text,
   }));
 
 // ---------- GTM Advisor (Owner / Sales Leader) ----------
@@ -251,7 +294,11 @@ export const generateGtmAdvice = createServerFn({ method: "POST" })
         datos: snapshot,
         estrategia: strat,
       }),
-      { effort: "medium", schema: { name: "gtm_advice", schema: ADVISOR_SCHEMA } },
+      {
+        effort: "medium",
+        schema: { name: "gtm_advice", schema: ADVISOR_SCHEMA },
+        usage: { db: supabase as Db, orgId, userId, trigger: "manual", need: "gtm_advice" },
+      },
     );
     let result: AdvisorResult;
     try {

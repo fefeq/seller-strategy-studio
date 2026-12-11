@@ -2,6 +2,7 @@
 // NK-0104 + NK-0117: memory.server, jev.server and setup-extract.server logged the whole error, the provider's body or
 // the model's output. A witness text that sits in the error message, the provider body or the model output must not
 // reach any console.* argument. Fictional witness, no customer data.
+import { aiUsage } from "@/test/ai-usage-stub";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -105,7 +106,7 @@ describe("jev.server logs status and length, not the provider body (NK-0104 CA-2
       "fetch",
       vi.fn(async () => new Response(`{"error":"echo ${WITNESS}"}`, { status: 500 })),
     );
-    await askJev({ model: "m", state: {}, questions: {} }).catch(() => undefined);
+    await askJev({ model: "m", state: {}, questions: {} }, aiUsage()).catch(() => undefined);
     const out = serialized(logs.flat());
     expect(logs.length).toBeGreaterThan(0);
     expect(out).toContain("500");
@@ -117,7 +118,11 @@ describe("setup-extract.server logs length and error name, not the model output 
   it("invalid JSON output quoting the witness", async () => {
     h.askImpl = async () => `not json ${WITNESS}`;
     await expect(
-      extractSetupCore({ orgName: "Acme", currency: "EUR" }, { url: "", site: "", text: "x" }),
+      extractSetupCore({ ...aiUsage(), orgName: "Acme", currency: "EUR" } as never, {
+        url: "",
+        site: "",
+        text: "x",
+      }),
     ).rejects.toThrow();
     expect(logs.length).toBeGreaterThan(0);
     expect(serialized(logs.flat())).not.toContain(WITNESS);
@@ -130,7 +135,11 @@ describe("setup-extract.server logs length and error name, not the model output 
     // Precondition: the SyntaxError message really contains the prefix, so logging e.message would leak it.
     expect(() => JSON.parse(`${WITNESS} not json`)).toThrow(prefix);
     await expect(
-      extractSetupCore({ orgName: "Acme", currency: "EUR" }, { url: "", site: "", text: "x" }),
+      extractSetupCore({ ...aiUsage(), orgName: "Acme", currency: "EUR" } as never, {
+        url: "",
+        site: "",
+        text: "x",
+      }),
     ).rejects.toThrow();
     expect(logs.length).toBeGreaterThan(0);
     expect(serialized(logs.flat())).not.toContain(prefix);

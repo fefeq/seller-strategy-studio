@@ -80,3 +80,12 @@ describe("NEED_KEYS", () => {
     for (const n of none) expect(NEED_KEYS[n]).toBeNull();
   });
 });
+
+// tope-ia-usd: complete_account uses no AI, so the pilot runs it over the AI cap. Its only AI step is the web
+// fallback of completeAccount, reached with a firecrawl option. Adding one here means letting AiPausedError out of
+// that step's catch (orchestrator/runner.ts) and checking the cap in the pilot (autopilot.server.ts).
+describe("completing an account never reads the web with AI", () => {
+  it("enrich_account offers no firecrawl", () => {
+    expect(CAPABILITIES.enrich_account.options.map((o) => o.service)).not.toContain("firecrawl");
+  });
+});

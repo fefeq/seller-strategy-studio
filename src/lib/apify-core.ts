@@ -466,7 +466,16 @@ export async function battlecardCore(
         motivo_cambio: x.switchedReason || undefined,
       })),
     }),
-    { effort: "low" },
+    {
+      effort: "low",
+      usage: {
+        db,
+        orgId: scope?.orgId ?? null,
+        userId: scope?.userId || null,
+        trigger,
+        need: "battlecard",
+      },
+    },
   );
   const title = `Battlecard: ${r.product.name}`;
   const markdown = `${body.trim()}\n\nFuente: ${r.reviews.length} reseñas recientes de [G2](${r.product.url})${r.average !== null ? `, nota media ${r.average.toLocaleString("es-ES")}/5` : ""}, leídas el ${new Date().toLocaleDateString("es-ES")}.`;

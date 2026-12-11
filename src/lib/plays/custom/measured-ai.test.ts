@@ -66,6 +66,21 @@ describe("NK-0171 CA-4 measured selection", () => {
     ).rejects.toMatchObject({ status: 403 });
     expect(calls).toBe(1);
   });
+  // tope-ia-usd CA2: a request that left and got no usable answer is still a call, with an unknown cost.
+  it.each([
+    [
+      "no answer",
+      async () => {
+        throw new TypeError("socket hang up");
+      },
+    ],
+    ["an unreadable body", async () => new Response("<html>")],
+    ["an error inside a 200", async () => Response.json({ error: { code: 502 } })],
+  ])("%s leaves a «sin dato» cost", async (_name, fetcher) => {
+    await expect(
+      selectSignals("Evento", [], { OPENROUTER_API_KEY: "synthetic" }, fetcher as typeof fetch),
+    ).rejects.toMatchObject({ playCost: { cost_kind: "ai_sin_dato", currency: "USD" } });
+  });
   it("empty text or refusal never counts as a successful selection", async () => {
     await expect(
       selectSignals("Evento", [], { OPENROUTER_API_KEY: "synthetic" }, async () =>

@@ -1,5 +1,6 @@
 // The AI proposal of a GTM setup from a company's web, texts and documents. Shared by «Proponer mi estrategia»
 // (Configuración) and the onboarding background reading, so both ask the same thing.
+import type { Db } from "@/lib/org-data";
 import { ask } from "@/lib/ai-gateway";
 import { SETUP_EXTRACTION_SCHEMA, type SetupProposal } from "@/lib/setup-extraction";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
@@ -50,8 +51,16 @@ const PROMPT =
   " En competidores y alternativas nombra solo empresas que aparezcan en las fuentes (web, documentos, notas o mercado); si no aparece ninguna, describe el tipo de alternativa sin inventar nombres." +
   " En basis pon, para cada bloque (company = empresa y moneda, icp, segments, positioning, messages = pilares, goals = cuota), su nivel: confirmed si la fuente lo dice tal cual, inferred si lo deduces de las fuentes, assumed si es un supuesto tuyo sin base directa; y en source de dónde sale en pocas palabras (por ejemplo «Web · precios», «Business plan», «Texto pegado» o null si es un supuesto).";
 
+type SetupCtx = {
+  db: Db;
+  orgId: string;
+  userId: string;
+  orgName: string;
+  currency: string;
+};
+
 export async function extractSetupCore(
-  ctx: { orgName: string; currency: string },
+  ctx: SetupCtx,
   data: {
     url: string;
     site: string;
@@ -74,6 +83,7 @@ export async function extractSetupCore(
       effort: "low",
       schema: { name: "gtm_setup", schema: SETUP_EXTRACTION_SCHEMA },
       files: data.files,
+      usage: { ...ctx, trigger: "manual", need: "setup_extract" },
     },
   );
   try {
@@ -89,7 +99,7 @@ export async function extractSetupCore(
 
 /** «Rehacer con IA» one block: the whole proposal goes back with the person's hint; only that block is kept (mergeBlock). */
 export async function redoBlockCore(
-  ctx: { orgName: string; currency: string },
+  ctx: SetupCtx,
   proposal: SetupProposal,
   block: string,
   hint: string,
@@ -104,7 +114,11 @@ export async function redoBlockCore(
       bloque: block,
       indicacion: hint,
     }),
-    { effort: "low", schema: { name: "gtm_setup", schema: SETUP_EXTRACTION_SCHEMA } },
+    {
+      effort: "low",
+      schema: { name: "gtm_setup", schema: SETUP_EXTRACTION_SCHEMA },
+      usage: { ...ctx, trigger: "manual", need: "setup_redo_block" },
+    },
   );
   try {
     return JSON.parse(raw) as SetupProposal;
