@@ -95,6 +95,11 @@ bloque de Estrategia y se retome en el informe siguiente.
   después; edítalo en Estrategia» (T17). (2) Si la revisión del lunes falla por el proveedor, el job horario reintenta
   hasta las 12 UTC; después queda «no corrió» con el motivo (T3b). (3) La línea «NO LISTA» de Sergio queda como
   historial; S1 y S2 se resolvieron en §5–§8 y el estado vigente es LISTA CON CONDICIONES (S3–S12).
+- **D18 — S3 también en la base** (Marcelo, 2026-12-11; O1 de Oli). Una migración agrega una política RESTRICTIVE de
+  SELECT y UPDATE en `suggestions` para las filas `action_type = 'strategy_change'` con `strategy->'change'` (no
+  experimento): sólo Owner o Sales Leader, o Deal Desk si la tabla del change es `products`; y
+  `decide_strategy_suggestion` chequea el rol para aceptar, descartar y posponer. Excepción a D2 (sin migración):
+  autorizada por Marcelo; se aplica por Lovable con control antes y foto después, antes de publicar.
 
 ## 4. Criterios de aceptación
 
@@ -216,3 +221,9 @@ proveedor se reintenta, hasta 12 UTC y máx. 3 intentos por empresa y lunes (`at
 una respuesta ilegible queda «no corrió». R6: gasto sin leer se reintenta hasta 12 UTC y después «no corrió esta semana:
 no pude leer el gasto de IA». R5: las sugerencias se escriben antes de guardar la revisión. O1 (RLS restrictiva) queda
 fuera de este PR.
+
+Ronda 3: O1 en la base (migración 0126, `0126_strategy_proposals_visibility.sql`, D18). Dos políticas RESTRICTIVE
+(`strategy proposals read` / `strategy proposals update`) y `decide_strategy_suggestion` con chequeo de rol para las tres
+decisiones cuando la fila trae `change`; SECURITY INVOKER y grants como en 0122. PGlite:
+`src/lib/strategy-proposals-visibility.pg.test.ts` (16 casos, re-ejecutable). Falta aplicarla por Lovable con la consulta
+de control antes y la foto después (cuerpo del PR #230), antes de publicar.

@@ -869,6 +869,13 @@
       "when": 1796990194281,
       "tag": "0125_user_tour_state_comment",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796991000000,
+      "tag": "0126_strategy_proposals_visibility",
+      "breakpoints": true
     }
   ]
 }
