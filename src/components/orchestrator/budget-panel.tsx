@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { orchestratorStatus } from "@/lib/orchestrator.functions";
 import { errorText } from "@/lib/errors";
 import { useMe } from "@/hooks/use-me";
-import type { TablesInsert } from "@/integrations/supabase/types";
+import { parseAiLimit, saveAiLimit, usd } from "./ai-limit";
 
 export const NAMES: Record<string, string> = {
   apollo: "Apollo",
@@ -20,9 +20,6 @@ export const NAMES: Record<string, string> = {
   drive: "Google Drive",
 };
 export const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
-/** AI is billed in USD and never converted; a charge under a cent is not shown as zero. */
-const usd = (n: number) =>
-  n > 0 && n < 0.01 ? "menos de US$ 0,01" : `US$ ${n.toFixed(2).replace(".", ",")}`;
 
 /** Owner sets the monthly limit; everyone sees this month's spend by service. */
 export function BudgetPanel() {
@@ -219,27 +216,15 @@ function AiMonth({ ai, isOwner, retry }: { ai: AiStatus; isOwner: boolean; retry
   const [limit, setLimit] = useState<string | null>(null);
 
   async function save() {
-    const v = (limit ?? "").trim().replace(",", ".");
-    const n = v === "" ? null : Number(v);
-    if (n !== null && (!Number.isFinite(n) || n < 0))
-      return toast.error("Escribe un importe en US$, por ejemplo 20.");
-    // The column (migration 0120) is not in the generated types until they are regenerated.
-    const row = {
-      ai_monthly_limit_usd: n,
-      updated_at: new Date().toISOString(),
-    } as unknown as TablesInsert<"org_budgets">;
-    const { error } = await supabase.from("org_budgets").upsert(row, { onConflict: "org_id" });
-    if (error) return toast.error(errorText(error));
-    toast.success(
-      n === null ? "Sin tope de IA: no habrá avisos ni pausa." : `Tope mensual de IA: ${usd(n)}.`,
-    );
-    setLimit(null);
-    qc.invalidateQueries({ queryKey: ["orchestrator-status"] });
+    const parsed = parseAiLimit(limit ?? "");
+    if ("error" in parsed) return toast.error(parsed.error);
+    if (await saveAiLimit(qc, parsed.value)) setLimit(null);
   }
 
   const state = ai.paused ? "En pausa" : ai.warn ? "Cerca del tope" : "Dentro del tope";
   return (
-    <div className="mt-8 border-t pt-4">
+    // The anchor the Puesta en marcha links to (specs/tope-puesta-en-marcha S5).
+    <div id="tope-ia" className="mt-8 scroll-mt-20 border-t pt-4">
       <h3 className="text-2xl">IA este mes</h3>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         Se mide en US$ y tiene su propio tope: no se convierte ni se suma a lo de arriba. Al 80 %
