@@ -87,6 +87,14 @@ publicado.
   3. La dirección visual la elige Claude: la que recomiende Varo, sin cambiar `DESIGN.md`, anotada en la spec para que
      Marcelo la revise después.
 
+## Tanda de hallazgos medianos (2026-12-11)
+
+- Verificados los 33 🟡 contra el código: 12 ya estaban resueltos (cola única, Puesta en marcha) y quedan cerrados en
+  el registro; O-001 también figuraba abierto por error.
+- **Decisión de Marcelo (2026-12-11):** `specs/tanda-hallazgos/` (O-002, O-004, M-004, P-016, P-010) en **modo
+  desatendido** (construir, revisión independiente + Oli, mergear, publicar; sin migración). `specs/o-005-invitaciones/`
+  antes de la UAT: construir y PR autorizados; **aplicar la migración, con su sí**.
+
 ## Versión completa para Fede (2026-12-11, en curso, desatendido)
 
 - **Tope en la Puesta en marcha** (`specs/tope-puesta-en-marcha/`): spec mergeada (#226); build mergeado en PR #227
