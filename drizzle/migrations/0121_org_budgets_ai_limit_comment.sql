@@ -1,0 +1,1 @@
+COMMENT ON COLUMN public.org_budgets.ai_monthly_limit_usd IS 'Monthly AI cap in USD per company; null = no cap (specs/tope-ia-usd).';

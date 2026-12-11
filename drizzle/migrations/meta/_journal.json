@@ -834,6 +834,13 @@
       "when": 1796930027370,
       "tag": "0120_org_budgets_ai_limit_usd",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796979302401,
+      "tag": "0121_org_budgets_ai_limit_comment",
+      "breakpoints": true
     }
   ]
 }

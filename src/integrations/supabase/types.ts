@@ -4373,6 +4373,7 @@ export type Database = {
       }
       org_budgets: {
         Row: {
+          ai_monthly_limit_usd: number | null
           monthly_limit: number | null
           org_id: string
           updated_at: string
@@ -4381,6 +4382,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_monthly_limit_usd?: number | null
           monthly_limit?: number | null
           org_id?: string
           updated_at?: string
@@ -4388,6 +4390,7 @@ export type Database = {
           warn_pct?: number
         }
         Update: {
+          ai_monthly_limit_usd?: number | null
           monthly_limit?: number | null
           org_id?: string
           updated_at?: string
