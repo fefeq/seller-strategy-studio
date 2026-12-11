@@ -89,3 +89,7 @@ Sergio: NO LISTA · 2026-12-11 · Plan: `specs/recorrido-guiado/plan-tecnico.md`
 - **S6 CONDICIÓN:** el filtro por rol reusa `canApplyChange` / `canDecideApprovals` / `canUseAdvisor`; un paso sin
   ancla visible en 2 s se salta (CA2), también a 375 px.
 - **S7 NOTA:** `last_step` guarda el id del paso, no el índice; «Ver recorrido» reinicia sin borrar «No mostrar más».
+
+## Validación
+
+Maga: flujo propuesto · 5 pasos (antes 4) · 2026-12-11
