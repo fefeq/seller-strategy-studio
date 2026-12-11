@@ -44,6 +44,10 @@ mano en producción.
   escenarios (Elisa) hechos; Sergio: LISTA CON CONDICIONES en las dos. Direcciones elegidas por Claude (delegado):
   cola A · Libro, onboarding B · Tarjeta con la cuenta (`docs/design/direcciones-*.html`, para que Marcelo las mire).
   Sigue: build en workers de Orca, revisión independiente + Oli (cola), merge y publicar.
+- `onboarding-build`: **construido, PR abierto** (2026-12-11, rama `feat/onboarding-v2`), sin migración. Pendiente:
+  revisión independiente, merge, publicar y la «Prueba antes del merge» de `specs/onboarding-v2/escenarios.md`.
+  Para que lo mire Marcelo: un punto que espera un dato (por ejemplo un segmento nuevo sin win rate) no se guarda
+  hasta que se escribe.
 - `tope-usd-build`: **hecho y publicado** (2026-12-11). PR #198 mergeado (`3923ea5a`) tras tres rondas. Control
   previo OK, Lovable aplicó 0120 (con 0121 de comentario), foto OK (columna opcional, CHECK ≥ 0, permisos sin cambio,
   0 empresas con tope), tipos regenerados (`ada9cf13`), nokko.ai ya sirve el bloque «IA este mes». Menores en
