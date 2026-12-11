@@ -1,12 +1,16 @@
-import { type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScreenState } from "@/components/page";
 import { IcpCompaniesButton } from "@/components/orchestrator/icp-companies";
+import { parseAiLimit, saveAiLimit, usd } from "@/components/orchestrator/ai-limit";
+import { orchestratorStatus } from "@/lib/orchestrator.functions";
 import { useCurrency, useMe } from "@/hooks/use-me";
 import { useSetup } from "@/hooks/use-setup";
 import {
@@ -103,9 +107,162 @@ export function PipelineMath({
   );
 }
 
+const conexiones = (label: string) => (
+  <Link
+    to="/integrations"
+    hash="tope-ia"
+    className="underline underline-offset-2 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+  >
+    {label}
+  </Link>
+);
+
 /**
- * «El pipeline que necesitas» (specs/onboarding-v2 CA7, D10): read from the database, never from the proposal, and
- * nothing is written here. It keeps the id «roadmap» (S6).
+ * «Tope mensual de IA» (specs/tope-puesta-en-marcha D3–D10), only for the Owner. It never suggests an amount, and
+ * while the cap cannot be read it shows nothing, so it never holds up the end of the Puesta en marcha.
+ */
+function AiCapBlock() {
+  const { data: me } = useMe();
+  const isOwner = !!me?.roles?.includes("owner");
+  const status = useServerFn(orchestratorStatus);
+  const qc = useQueryClient();
+  // Same key as Gasto (S2), so saving here refreshes it there.
+  const { data, isError } = useQuery({
+    queryKey: ["orchestrator-status"],
+    enabled: isOwner,
+    queryFn: () => status(),
+  });
+  const [text, setText] = useState("");
+  const [invalid, setInvalid] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<number | null>(null);
+  const [skipped, setSkipped] = useState(false);
+  const line = useRef<HTMLParagraphElement>(null);
+  const notice = useRef<HTMLDivElement>(null);
+  // The block changes shape: focus follows, so a screen reader announces what is there now.
+  useEffect(() => {
+    if (saved != null) line.current?.focus();
+  }, [saved]);
+  useEffect(() => {
+    if (skipped) notice.current?.focus();
+  }, [skipped]);
+
+  const ai = !isError && data?.ai && !data.ai.readFailed ? data.ai : null;
+  if (!isOwner || (saved == null && !ai)) return null;
+  // The refreshed read wins; what was just saved covers the time until it arrives.
+  const limit = ai?.limit ?? saved;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const parsed = parseAiLimit(text);
+    if ("error" in parsed) return setInvalid(parsed.error);
+    // Empty is not saved from here (D7).
+    if (parsed.value === null) return;
+    setSaving(true);
+    try {
+      if (await saveAiLimit(qc, parsed.value)) setSaved(parsed.value);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (limit != null)
+    return (
+      <p
+        ref={line}
+        tabIndex={-1}
+        className="max-w-[720px] border-t border-hairline pt-4 text-sm text-ink-mid"
+      >
+        Tope mensual de IA: <span className="font-medium tabular-nums">{usd(limit)}</span>
+        {limit === 0 && " · la IA automática queda en pausa"} ·{" "}
+        {conexiones("Cambiarlo en Conexiones")}
+      </p>
+    );
+
+  if (skipped)
+    return (
+      <div
+        ref={notice}
+        tabIndex={-1}
+        role="status"
+        className="max-w-[720px] rounded-lg bg-muted p-3 text-sm"
+      >
+        Sin tope, la IA automática no tiene freno. Puedes ponerlo cuando quieras en{" "}
+        {conexiones("Conexiones")}.
+      </div>
+    );
+
+  return (
+    <section
+      aria-labelledby="ai-cap-title"
+      aria-busy={saving}
+      className="max-w-[720px] space-y-3 border-t border-hairline pt-4"
+    >
+      <h2 id="ai-cap-title" className="section-title">
+        Tope mensual de IA
+      </h2>
+      <p className="measure-body text-sm text-ink-mid">
+        Nokko usa IA por su cuenta: el piloto, las lecturas programadas y la revisión de los lunes.
+        Al llegar al tope, esa IA se pausa hasta el mes siguiente; lo que pidas tú, también en el
+        chat, sigue funcionando. Tú eliges el monto.
+      </p>
+      <form onSubmit={(e) => void save(e)} noValidate>
+        <label htmlFor="ai-cap" className="eyebrow">
+          Monto por mes
+        </label>
+        <div className="mt-1 flex flex-col items-start gap-2 md:flex-row md:items-center md:gap-4">
+          <div className="flex w-full items-center gap-2 md:w-auto">
+            <span aria-hidden="true" className="text-sm text-ink-mid">
+              US$
+            </span>
+            <Input
+              id="ai-cap"
+              aria-label="Tope mensual de IA en US$"
+              aria-invalid={!!invalid}
+              aria-describedby={invalid ? "ai-cap-error" : undefined}
+              inputMode="decimal"
+              autoComplete="off"
+              className="min-w-0 flex-1 max-md:scroll-mb-48 md:w-40 md:flex-none"
+              readOnly={saving}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setInvalid(null);
+              }}
+            />
+            <Button type="submit" variant="outline" size="sm" disabled={saving || !text.trim()}>
+              {saving ? "Guardando…" : "Guardar tope"}
+            </Button>
+          </div>
+          <Button
+            type="button"
+            variant="link"
+            className="max-md:min-h-11 max-md:scroll-mb-48"
+            disabled={saving}
+            onClick={() => setSkipped(true)}
+          >
+            Seguir sin tope
+          </Button>
+        </div>
+        {invalid && (
+          <p id="ai-cap-error" role="alert" className="mt-2 text-sm text-destructive">
+            {invalid}
+          </p>
+        )}
+        <p
+          aria-live="polite"
+          className={`mt-2 text-meta ${text.trim() === "0" ? "font-medium text-foreground" : "text-ink-mid"}`}
+        >
+          Con 0 se pausa toda la IA automática.
+        </p>
+      </form>
+    </section>
+  );
+}
+
+/**
+ * «El pipeline que necesitas» (specs/onboarding-v2 CA7, D10): read from the database, never from the proposal. The
+ * only thing written here is the Owner's AI cap (specs/tope-puesta-en-marcha D3, D7). It keeps the id «roadmap» (S6).
  */
 export function PipelineStep({
   diagnosis,
@@ -186,6 +343,7 @@ export function PipelineStep({
         quarter={quarter}
         money={(n) => money(n)}
       />
+      <AiCapBlock />
       <div className="flex max-w-[720px] flex-col-reverse gap-2 bg-background py-2 max-md:sticky max-md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:flex-row md:justify-end">
         {ok ? (
           <>
