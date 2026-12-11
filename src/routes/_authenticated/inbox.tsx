@@ -9,6 +9,7 @@ import { suggestionsHeadline } from "@/lib/headlines";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
+import { queueCount } from "@/lib/decision-queue";
 import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
@@ -33,24 +34,23 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 });
 
 function Inbox() {
-  const { data } = useDecisionQueue({ live: true });
+  const { data, isError } = useDecisionQueue({ live: true });
   const { data: me } = useMe();
   const qc = useQueryClient();
   const weekly = useJob("weekly_report", {
     onDone: () => qc.invalidateQueries({ queryKey: ["suggestions"] }),
   });
   const canReport = (me?.roles ?? []).some((r) => r === "owner" || r === "sales_leader");
-  const allFailed = !!data && data.failed.length >= data.asked.length && data.asked.length > 0;
   return (
     <Page
       eyebrow="Sugerencias"
       title={
-        !data || allFailed
+        !data
           ? "Sugerencias"
           : suggestionsHeadline({
-              pending: data.items.length,
+              pending: queueCount(data.items),
               urgent: data.items.filter((i) => i.priority === 1).length,
-              partial: data.failed.length > 0,
+              partial: isError || data.failed.length > 0,
             })
       }
       actions={

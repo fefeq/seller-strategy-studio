@@ -7,6 +7,7 @@ import { useStages } from "@/components/stage-settings";
 import { autoWork, briefingSince, todayItems, type BriefItem } from "@/lib/briefing";
 import { fetchAll } from "@/lib/fetch-all";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
+import { queueCount } from "@/lib/decision-queue";
 
 const localDay = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -134,7 +135,7 @@ export function Briefing() {
         })
       : [];
   const { data: queue } = useDecisionQueue();
-  const waiting = queue?.items.length ?? 0;
+  const waiting = queueCount(queue?.items ?? []);
   const others: BriefItem[] = waiting
     ? [
         {

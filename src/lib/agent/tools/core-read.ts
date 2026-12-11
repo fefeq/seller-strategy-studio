@@ -451,9 +451,10 @@ export const CORE_READ_TOOLS: AgentTool[] = [
       // Price suggestions are only for roles that may see prices (CA-19).
       const { canViewStrategy } = await import("@/lib/strategy-suggestions");
       const { loadDecisionQueue } = await import("@/lib/decision-queue-data");
+      const { queueCount } = await import("@/lib/decision-queue");
       const queue = await loadDecisionQueue(c.db, c);
       return {
-        total_pendientes_de_decision: queue.items.length,
+        total_pendientes_de_decision: queueCount(queue.items),
         incompleto: queue.failed.length > 0,
         sugerencias: (ok(r) ?? [])
           .filter((x) => canViewStrategy(x, c.roles))

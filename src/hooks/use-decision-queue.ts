@@ -11,6 +11,8 @@ export const QUEUE_KEY = ["suggestions", "decision-queue"] as const;
 /** S9: with no realtime, the open queue asks again on focus and every 30 s. */
 export const QUEUE_REFRESH_MS = 30_000;
 
+class NothingRead extends Error {}
+
 export function useDecisionQueue({ live = false }: { live?: boolean } = {}) {
   const { data: me } = useMe();
   const orgId = me?.currentOrg?.org_id;
@@ -19,12 +21,17 @@ export function useDecisionQueue({ live = false }: { live?: boolean } = {}) {
   return useQuery({
     queryKey: [...QUEUE_KEY, orgId, userId, roles.join(",")],
     enabled: !!orgId && !!userId,
-    retry: retryWhileOpen(1),
+    // Each source already answered with its error: asking again at once only delays saying so.
+    retry: (count, error) => !(error instanceof NothingRead) && retryWhileOpen(1)(count, error),
     refetchOnWindowFocus: "always",
     refetchInterval: live ? QUEUE_REFRESH_MS : false,
-    queryFn: () => {
+    queryFn: async () => {
       assertSessionOpen(); // NK-0169
-      return loadDecisionQueue(supabase, { orgId: orgId!, userId: userId!, roles });
+      const queue = await loadDecisionQueue(supabase, { orgId: orgId!, userId: userId!, roles });
+      // Nothing could be read: that is a failed refresh, so what was already on screen stays.
+      if (queue.asked.length && queue.failed.length >= queue.asked.length)
+        throw new NothingRead("No pude leer lo que espera tu decisión. Vuelve a intentarlo.");
+      return queue;
     },
   });
 }

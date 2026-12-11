@@ -37,6 +37,7 @@ import { useSetup } from "@/hooks/use-setup";
 import { useSetupGuide } from "@/hooks/use-setup-guide";
 import { useDetectOnOpen } from "@/components/suggestions";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
+import { queueCount } from "@/lib/decision-queue";
 import { useLivePipeline } from "@/hooks/use-live-pipeline";
 import { Isotipo, Lockup } from "@/components/brand";
 import { AppPending } from "@/components/app-pending";
@@ -110,7 +111,7 @@ function Shell() {
   const leader = canUseAdvisor(me?.roles ?? []);
   const [advanced, setAdvanced] = useNavAdvanced(me?.user.id);
   useDetectOnOpen();
-  const pendingDecisions = useDecisionQueue().data?.items.length ?? 0;
+  const pendingDecisions = queueCount(useDecisionQueue().data?.items ?? []);
 
   // Close the mobile menu whenever the route changes (links, back button, redirects).
   useEffect(() => setNavOpen(false), [path]);
@@ -429,7 +430,7 @@ function useCollapsedSidebar() {
 /** Mobile bottom bar: the four places used most plus the agent, one thumb away (icon over label, 60 px tall). */
 function BottomBar() {
   const { open } = useAgent();
-  const pendingDecisions = useDecisionQueue().data?.items.length ?? 0;
+  const pendingDecisions = queueCount(useDecisionQueue().data?.items ?? []);
   const tabs = [
     { to: "/home", label: "Inicio", badge: 0 },
     { to: "/inbox", label: "Sugerencias", badge: pendingDecisions },

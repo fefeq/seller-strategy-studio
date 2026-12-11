@@ -88,3 +88,20 @@ describe("no old names in visible text (CA10)", () => {
     for (const f of QUEUE_FILES) expect(code(f), f).not.toMatch(/\bBandeja\b/);
   });
 });
+
+describe("one number everywhere (CA5, T3)", () => {
+  it.each([
+    "src/routes/_authenticated/route.tsx",
+    "src/routes/_authenticated/home.tsx",
+    "src/routes/_authenticated/inbox.tsx",
+    "src/components/briefing.tsx",
+    "src/components/agent-queue.tsx",
+    "src/components/home/queue-summary.tsx",
+    "src/lib/daily-email.server.ts",
+    "src/lib/agent/tools/core-read.ts",
+  ])("%s counts with queueCount, not by its own", (file) => {
+    const s = code(file);
+    expect(s).toMatch(/\bqueueCount\(/);
+    expect(s).not.toMatch(/\b(queue|data|q)\??\.items\??\.length\b/);
+  });
+});

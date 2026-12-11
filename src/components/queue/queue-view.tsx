@@ -15,6 +15,8 @@ import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { SOURCE_NOUN, type QueueItem, type QueueSource } from "@/lib/decision-queue";
 
+const GONE_MS = 8_000;
+
 const SOURCE_OF: Record<QueueItem["kind"], QueueSource> = {
   suggestion: "suggestions",
   action: "actions",
@@ -25,13 +27,15 @@ const SOURCE_OF: Record<QueueItem["kind"], QueueSource> = {
 
 /** S10: says which source could not be read. Goes between the header and the tabs. */
 export function PartialErrorStrip() {
-  const { data, refetch } = useDecisionQueue({ live: true });
-  if (!data?.failed.length || data.failed.length >= data.asked.length) return null;
+  const { data, isError, refetch } = useDecisionQueue({ live: true });
+  if (!data || (!isError && !data.failed.length)) return null;
   const nouns = new Intl.ListFormat("es").format(data.failed.map((s) => SOURCE_NOUN[s]));
   return (
     <Alert className="mb-4 flex flex-wrap items-center justify-between gap-3 bg-paper-alarm">
       <p className="text-sm font-semibold text-state-alarm">
-        No pude leer {nouns}. Lo demás está abajo.
+        {isError
+          ? "No pude actualizar. Ves lo último que leí."
+          : `No pude leer ${nouns}. Lo demás está abajo.`}
       </p>
       <Button size="sm" variant="outline" onClick={() => refetch()}>
         Reintentar
@@ -41,7 +45,9 @@ export function PartialErrorStrip() {
 }
 
 export function QueueView() {
-  const { data, isPending, error, refetch } = useDecisionQueue({ live: true });
+  const { data, dataUpdatedAt, isPending, isError, error, refetch } = useDecisionQueue({
+    live: true,
+  });
   const mobile = useIsMobile();
   const recheck = useRecheckSuggestions();
   const [selected, setSelected] = useState<string | null>(null);
@@ -66,13 +72,31 @@ export function QueueView() {
 
   // E15: what was open and left without being decided here was decided somewhere else.
   const open = useRef<QueueItem | null>(null);
+  const seen = useRef(data);
   useEffect(() => {
     const was = open.current;
     open.current = current ?? null;
-    if (!was || !data || data.items.some((i) => i.key === was.key)) return;
-    if (engine.decidedHere(was.key) || data.failed.includes(SOURCE_OF[was.kind])) return;
-    setGone(was.title);
+    // The notice belongs to one read: the next different one takes it away.
+    const changed = seen.current !== data;
+    seen.current = data;
+    if (!changed) return;
+    const left =
+      !!was &&
+      !!data &&
+      !data.items.some((i) => i.key === was.key) &&
+      !engine.decidedHere(was.key) &&
+      !data.failed.includes(SOURCE_OF[was.kind]);
+    setGone(left ? was.title : null);
   }, [current, data, engine]);
+  useEffect(() => {
+    if (!gone) return;
+    const t = setTimeout(() => setGone(null), GONE_MS);
+    return () => clearTimeout(t);
+  }, [gone]);
+
+  // A decision whose refresh failed stays out until a good read says how it ended.
+  const { settle } = engine;
+  useEffect(() => settle(), [dataUpdatedAt, settle]);
 
   // Z undoes the last decision still in its window, at both widths and also when the list is already empty.
   useEffect(() => {
@@ -90,20 +114,10 @@ export function QueueView() {
   const whereOf = (i: QueueItem) =>
     i.kind === "suggestion" ? names(i.row) : i.kind === "pilot" ? i.accountName : null;
 
-  const allFailed = !!data && data.asked.length > 0 && data.failed.length >= data.asked.length;
-  const complete = !!data && !data.failed.length;
+  const complete = !!data && !data.failed.length && !isError;
 
   return (
-    <ScreenState
-      isPending={isPending}
-      error={
-        error ??
-        (allFailed
-          ? new Error("No pude leer lo que espera tu decisión. Vuelve a intentarlo.")
-          : null)
-      }
-      refetch={refetch}
-    >
+    <ScreenState isPending={isPending} error={data ? null : error} refetch={refetch}>
       {engine.results.map((r) => (
         <section
           key={r.id}

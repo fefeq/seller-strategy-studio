@@ -192,3 +192,76 @@ describe("loadDecisionQueue scopes every source explicitly", () => {
     expect(q.asked.sort()).toEqual(["actions", "approvals", "strategy", "suggestions"]);
   });
 });
+
+describe("D22: who proposed a strategy change", () => {
+  const change = {
+    ...base,
+    id: "c9",
+    suggestion_id: "s-acc",
+    element: "icp",
+    op: "manual",
+    target_table: null,
+  };
+  const load = async (created_by: string | null, accepted: Row[]) => {
+    const { db, log } = recorder({
+      strategy_changes: [{ ...change, created_by }],
+      strategy_decisions: accepted,
+      profiles: [{ id: "u-other", full_name: "Ana Ruiz" }],
+    });
+    const q = await loadDecisionQueue(db, { orgId: ORG, userId: ME, roles: ["owner"] });
+    return { item: q.items[0] as { proposedBy?: string | null }, log };
+  };
+  const accepted = (by: string) => [
+    { org_id: ORG, suggestion_id: "s-acc", decision: "accepted", decided_by: by },
+  ];
+  it("names the person when it is not who accepted the suggestion", async () => {
+    const { item, log } = await load("u-other", accepted(ME));
+    expect(item.proposedBy).toBe("Ana R.");
+    expect(log.find((q) => q.table === "strategy_decisions")!.filters).toContain(`org_id=${ORG}`);
+  });
+  it("says nothing when it is the same person", async () => {
+    expect((await load("u-other", accepted("u-other"))).item.proposedBy).toBeNull();
+  });
+  it("nobody accepted it: names who inserted it, even without a name", async () => {
+    expect((await load("u-unknown", [])).item.proposedBy).toBe("otra persona");
+  });
+});
+
+describe("D23: a stage change says which deal moves and where", () => {
+  const approval = (evidence: string) => ({
+    ...base,
+    id: "ap9",
+    kind: "stage_change",
+    title: "Un título cualquiera",
+    evidence,
+    created_by: null,
+  });
+  const load = async (
+    evidence: string,
+    seed: Record<string, Row[]> = {},
+    failing: string[] = [],
+  ) => {
+    const { db, log } = recorder({ approvals: [approval(evidence)], ...seed }, failing);
+    const q = await loadDecisionQueue(db, { orgId: ORG, userId: ME, roles: ["owner"] });
+    return { item: q.items[0] as { move?: unknown }, log };
+  };
+  const ok = JSON.stringify({ deal_id: "d1", stage: "won" });
+  const deals = [{ org_id: ORG, id: "d1", name: "Acme · renovación" }];
+  it("reads the deal and the destination stage of this company", async () => {
+    const { item, log } = await load(ok, { deals });
+    expect(item.move).toEqual({ dealId: "d1", deal: "Acme · renovación", stage: "Ganado" });
+    for (const table of ["deals", "deal_stages"])
+      expect(log.find((q) => q.table === table)!.filters).toContain(`org_id=${ORG}`);
+  });
+  it("a deal of another company or a stage that does not exist stays unknown", async () => {
+    const other = await load(ok, { deals: [{ ...deals[0]!, org_id: "org-2" }] });
+    expect(other.item.move).toMatchObject({ deal: null });
+    const bad = await load(JSON.stringify({ deal_id: "d1", stage: "inventada" }), { deals });
+    expect(bad.item.move).toMatchObject({ stage: null });
+    const failed = await load(ok, { deals }, ["deal_stages"]);
+    expect(failed.item.move).toMatchObject({ stage: null });
+  });
+  it("evidence that moves nothing has no move", async () => {
+    expect((await load("texto libre")).item.move).toBeNull();
+  });
+});

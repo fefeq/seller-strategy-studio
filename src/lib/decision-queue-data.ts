@@ -5,6 +5,7 @@ import { SPEND_TOOLS, spendAmounts } from "@/lib/agent/spend-confirm";
 import {
   decisionQueue,
   emptyRows,
+  stageMoveOf,
   type QueueItem,
   type QueueRows,
   type QueueSource,
@@ -12,6 +13,7 @@ import {
 import { fetchAll } from "@/lib/fetch-all";
 import type { Db } from "@/lib/org-data";
 import { canDecideApprovals } from "@/lib/roles";
+import { sortStages, stageByLabel, stageLabel, type Stage } from "@/lib/stages";
 import { canApplyChange } from "@/lib/strategy-execute";
 import { canSeeTeam } from "@/lib/suggestion-board";
 
@@ -48,6 +50,38 @@ async function lookup<T>(
     return out;
   } catch {
     return [];
+  }
+}
+
+/** D23: the deal and the destination of every stage change, so «Aplicar» is pressed knowing what moves. */
+async function loadMoves(db: Db, orgId: string, rows: QueueRows) {
+  const moves = rows.approvals.flatMap((a) => {
+    const m = stageMoveOf(a);
+    return m ? [{ id: a.id, ...m }] : [];
+  });
+  if (!moves.length) return;
+  const [deals, stages] = await Promise.all([
+    lookup(unique(moves.map((m) => m.dealId)), (ids) =>
+      db.from("deals").select("id,name").eq("org_id", orgId).in("id", ids),
+    ),
+    // A failed read is not «the default stages»: the destination stays unknown.
+    Promise.resolve(
+      db
+        .from("deal_stages")
+        .select("key,label,position,kind,board_group,probability")
+        .eq("org_id", orgId),
+    ).then(
+      (r) => (r.error ? null : sortStages((r.data ?? []) as Stage[])),
+      () => null,
+    ),
+  ]);
+  for (const m of moves) {
+    const key = stages && stageByLabel(m.stage, stages);
+    rows.moves[m.id] = {
+      dealId: m.dealId,
+      deal: deals.find((d) => d.id === m.dealId)?.name ?? null,
+      stage: key ? stageLabel(key, stages) : null,
+    };
   }
 }
 
@@ -124,7 +158,9 @@ export async function loadDecisionQueue(db: Db, scope: QueueScope): Promise<Deci
             await fetchAll((a, b) => {
               let q = db
                 .from("strategy_changes")
-                .select("id,suggestion_id,element,op,target_table,values,base,created_at")
+                .select(
+                  "id,suggestion_id,element,op,target_table,values,base,created_by,created_at",
+                )
                 .eq("org_id", orgId)
                 .eq("status", "pending");
               if (!everyTable) q = q.eq("target_table", "products");
@@ -151,8 +187,12 @@ export async function loadDecisionQueue(db: Db, scope: QueueScope): Promise<Deci
     lookup(accountIds, (ids) =>
       db.from("accounts").select("id,name").eq("org_id", orgId).in("id", ids),
     ),
-    lookup(unique(rows.approvals.map((a) => a.created_by)), (ids) =>
-      db.from("profiles").select("id,full_name").in("id", ids),
+    lookup(
+      unique([
+        ...rows.approvals.map((a) => a.created_by),
+        ...rows.changes.map((c) => c.created_by),
+      ]),
+      (ids) => db.from("profiles").select("id,full_name").in("id", ids),
     ),
     lookup(unique(rows.changes.map((c) => c.suggestion_id)), (ids) => {
       const q = db.from("suggestions").select("id,title").eq("org_id", orgId).in("id", ids);
@@ -168,6 +208,17 @@ export async function loadDecisionQueue(db: Db, scope: QueueScope): Promise<Deci
   for (const p of people as { id: string; full_name: string | null }[])
     if (p.full_name) rows.people[p.id] = p.full_name;
   for (const t of titles as { id: string; title: string }[]) rows.changeTitles[t.id] = t.title;
+
+  const decisions = await lookup(unique(rows.changes.map((c) => c.suggestion_id)), (ids) =>
+    db
+      .from("strategy_decisions")
+      .select("suggestion_id,decided_by")
+      .eq("org_id", orgId)
+      .eq("decision", "accepted")
+      .in("suggestion_id", ids),
+  );
+  for (const d of decisions) (rows.acceptedBy[d.suggestion_id] ??= []).push(d.decided_by);
+  await loadMoves(db, orgId, rows);
 
   return { items: decisionQueue(rows, scope), failed, asked };
 }

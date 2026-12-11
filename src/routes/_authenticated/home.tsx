@@ -7,6 +7,7 @@ import { NowCard } from "@/components/home/guide-card";
 import { TodayInbox } from "@/components/home/today-inbox";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
+import { queueCount } from "@/lib/decision-queue";
 import { NewDealButton } from "@/components/new-deal";
 import { showRoadmapCard } from "@/lib/onboarding";
 import { Button } from "@/components/ui/button";
@@ -68,7 +69,7 @@ function HomePage() {
   const hello = firstName ? `Hola, ${firstName}` : "Inicio";
   const headline = homeHeadline({
     ...scope,
-    decisions: queue?.items.length ?? 0,
+    decisions: queueCount(queue?.items ?? []),
     partial: !!queue?.failed.length,
     meetingsToday: meetings.filter((m) => m.scheduled_at?.slice(0, 10) === today).length,
     money: fmt,

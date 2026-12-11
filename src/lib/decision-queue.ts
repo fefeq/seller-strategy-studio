@@ -55,8 +55,25 @@ export type ChangeRow = {
   target_table: string | null;
   values: unknown;
   base: unknown;
+  created_by?: string | null;
   created_at: string;
 };
+
+/** The deal a stage change moves and where to, in words; null in either means it could not be read (D23). */
+export type StageMove = { dealId: string; deal: string | null; stage: string | null };
+
+/** What applying a stage_change would move, read exactly as decide_approval reads it. */
+export function stageMoveOf(a: Pick<ApprovalItemRow, "kind" | "evidence">) {
+  if (a.kind !== "stage_change") return null;
+  try {
+    const p = JSON.parse(a.evidence ?? "{}") as { deal_id?: unknown; stage?: unknown };
+    return p && typeof p.deal_id === "string" && p.deal_id && typeof p.stage === "string" && p.stage
+      ? { dealId: p.deal_id, stage: p.stage }
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /** One estimate per currency; currencies are never converted or added together. */
 export type Cost = { currency: string; value: number };
@@ -70,6 +87,10 @@ export type QueueRows = {
   /** meeting id → account id, so a meeting step joins its account's item (D13). */
   meetingAccounts: Record<string, string>;
   people: Record<string, string>;
+  /** approval id → what its stage change would move. */
+  moves: Record<string, StageMove>;
+  /** suggestion id → who accepted it. */
+  acceptedBy: Record<string, string[]>;
   /** suggestion id → title of the strategic suggestion a change came from. */
   changeTitles: Record<string, string>;
   /** tool → what the company's own measured history says it costs. */
@@ -85,6 +106,8 @@ export const emptyRows = (): QueueRows => ({
   meetingAccounts: {},
   people: {},
   changeTitles: {},
+  moves: {},
+  acceptedBy: {},
   costs: {},
 });
 
@@ -122,8 +145,9 @@ export type QueueItem = Base &
     | { kind: "suggestion"; row: SuggestionRow }
     | { kind: "action"; action: ActionRow }
     | { kind: "pilot"; accountName: string | null; steps: PilotStep[] }
-    | { kind: "approval"; approval: ApprovalItemRow }
-    | { kind: "change"; change: ChangeRow }
+    | { kind: "approval"; approval: ApprovalItemRow; move: StageMove | null }
+    /** proposedBy: set when whoever saved the proposal is not who accepted the suggestion (D22). */
+    | { kind: "change"; change: ChangeRow; proposedBy: string | null }
   );
 
 export type QueueKind = QueueItem["kind"];
@@ -303,6 +327,9 @@ export function decisionQueue(
           createdAt: a.created_at,
           spend: NO_SPEND,
           approval: a,
+          move: stageMoveOf(a)
+            ? (rows.moves[a.id] ?? { dealId: stageMoveOf(a)!.dealId, deal: null, stage: null })
+            : null,
         };
       })
     : [];
@@ -320,6 +347,12 @@ export function decisionQueue(
       createdAt: c.created_at,
       spend: NO_SPEND,
       change: c,
+      proposedBy:
+        c.created_by && !rows.acceptedBy[c.suggestion_id]?.includes(c.created_by)
+          ? rows.people[c.created_by]
+            ? shortName(rows.people[c.created_by]!)
+            : "otra persona"
+          : null,
     }));
   return [
     ...suggestionItems(rows.suggestions, who, now),

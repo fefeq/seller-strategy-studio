@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ConvBlocks } from "@/components/conv-blocks";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
+import { queueCount } from "@/lib/decision-queue";
 import { supabase } from "@/integrations/supabase/client";
 import { chipIntent, replyBlocks } from "@/lib/conversation";
 
@@ -77,9 +78,9 @@ export function ChatActions({
 }
 
 export function QueuePointer({ onOpen }: { onOpen?: () => void }) {
-  const { data } = useDecisionQueue();
-  const n = data?.items.length ?? 0;
-  const partial = !data || data.failed.length > 0;
+  const { data, isError } = useDecisionQueue();
+  const n = queueCount(data?.items ?? []);
+  const partial = !data || isError || data.failed.length > 0;
   if (!n && !partial)
     return <p className="text-sm text-muted-foreground">No tienes nada pendiente.</p>;
   return (

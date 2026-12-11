@@ -29,13 +29,25 @@ const since = (iso: string) => {
   return age === "ahora" ? "ahora mismo" : `hace ${age}`;
 };
 
+const proposer = (i: QueueItem) =>
+  i.kind === "change" && i.proposedBy ? `Propuesto por ${i.proposedBy}` : null;
+
 function QueueRow({ item, on, onSelect }: { item: QueueItem; on: boolean; onSelect: () => void }) {
   return (
     <div
       id={optionId(item.key)}
       role="option"
       aria-selected={on}
-      aria-label={`${PRIORITY_LABEL[item.priority]}, ${item.title}, ${item.origin}, ${spokenSpend(item)}, ${since(item.createdAt)}`}
+      aria-label={[
+        PRIORITY_LABEL[item.priority],
+        item.title,
+        item.origin,
+        proposer(item),
+        spokenSpend(item),
+        since(item.createdAt),
+      ]
+        .filter(Boolean)
+        .join(", ")}
       onClick={onSelect}
       className={`${COLS} relative min-h-13 cursor-pointer border-b border-hairline py-1 text-sm last:border-b-0 ${on ? "bg-paper-sunk" : "hover:bg-paper-sunk/60"}`}
     >
@@ -52,6 +64,7 @@ function QueueRow({ item, on, onSelect }: { item: QueueItem; on: boolean; onSele
       <span className="min-w-0">
         <span className="block truncate font-medium">{item.title}</span>
         <span className="block truncate text-meta @[40rem]:hidden">{item.origin}</span>
+        {proposer(item) && <span className="block truncate text-meta">{proposer(item)}</span>}
       </span>
       <span className={`${WIDE} truncate text-ink-mid`}>{item.origin}</span>
       <span

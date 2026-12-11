@@ -56,7 +56,7 @@ const SEED: Record<string, unknown[]> = {
 };
 
 /** Answers each table with its seeded rows, whatever the chain; `failing` tables answer with an error. */
-const db = (failing: string[] = []) =>
+const db = (failing: string[] = [], seed: Record<string, unknown[]> = SEED) =>
   ({
     from: (table: string) => {
       let single = false;
@@ -70,8 +70,8 @@ const db = (failing: string[] = []) =>
                   failing.includes(table)
                     ? { data: null, error: { message: "boom" } }
                     : {
-                        data: single ? (SEED[table]?.[0] ?? null) : (SEED[table] ?? []),
-                        count: (SEED[table] ?? []).length,
+                        data: single ? (seed[table]?.[0] ?? null) : (seed[table] ?? []),
+                        count: (seed[table] ?? []).length,
                         error: null,
                       },
                 ).then(ok, ko);
@@ -102,6 +102,21 @@ describe("one number everywhere", () => {
     expect(c.decisions).toHaveLength(4);
     expect(c.decisions[0]).toBe("Llamar a Acme");
     expect(c.decisions[3]).toBe("y 2 más en Sugerencias");
+  });
+
+  // D24: what anyone can write freely (an approval, a proposed action) does not travel by email.
+  it("approvals and agent actions go by their type only; suggestions keep their title", async () => {
+    const listed = async (seed: Record<string, unknown[]>) =>
+      (await buildDailyContent(db([], { ...SEED, ...seed }), ME, ORG, NOW, DEFAULT_DAILY))
+        .decisions;
+    const none = { suggestions: [], strategy_changes: [] };
+    const all = await listed(none);
+    expect(all.slice().sort()).toEqual([
+      "Acción del agente",
+      "Acción del agente",
+      "Aprobación pendiente",
+    ]);
+    expect((await listed({ agent_pending_actions: [], approvals: [] }))[0]).toBe("Llamar a Acme");
   });
 
   it("with a source unread the email says «al menos», and never «nada pendiente»", async () => {

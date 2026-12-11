@@ -19,16 +19,6 @@ const shown = (v: unknown) =>
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" ? (v as Record<string, unknown>) : {};
 
-/** The deal an approval of a stage change points at, when its evidence is structured. */
-function dealOf(evidence: string | null): string | null {
-  try {
-    const id = record(JSON.parse(evidence ?? "")).deal_id;
-    return typeof id === "string" ? id : null;
-  } catch {
-    return null;
-  }
-}
-
 const LINK = "mt-3 inline-block text-sm underline underline-offset-4 hover:text-foreground";
 
 export function QueueWhy({
@@ -138,16 +128,39 @@ export function QueueWhy({
         </>
       )}
       {item.kind === "approval" &&
-        (dealOf(item.approval.evidence) ? (
+        (item.move ? (
           <>
-            <p className={text}>Al aplicar, el deal cambia de etapa.</p>
-            <Link to="/deals" search={{ deal: dealOf(item.approval.evidence)! }} className={LINK}>
+            <dl className="mt-1 text-sm">
+              {[
+                ["Deal", item.move.deal],
+                ["Pasa a", item.move.stage],
+              ].map(([term, value]) => (
+                <div key={term} className="flex gap-2">
+                  <dt className="text-ink-mid">{term}:</dt>
+                  <dd className="min-w-0 break-words font-medium">{value ?? "sin dato"}</dd>
+                </div>
+              ))}
+            </dl>
+            {(!item.move.deal || !item.move.stage) && (
+              <p className="mt-2 text-sm text-state-alarm">
+                No puedo decirte qué se movería, así que no se puede aplicar desde aquí.
+              </p>
+            )}
+            <Link to="/deals" search={{ deal: item.move.dealId }} className={LINK}>
               Abrir el deal
             </Link>
           </>
         ) : (
-          <p className={text}>{item.approval.evidence || "Sin evidencia escrita."}</p>
+          <>
+            <p className={text}>{item.approval.evidence || "Sin evidencia escrita."}</p>
+            {item.approval.kind === "stage_change" && (
+              <p className="mt-1 text-meta">Aplicarla no mueve ningún deal.</p>
+            )}
+          </>
         ))}
+      {item.kind === "change" && item.proposedBy && (
+        <p className="mt-1 text-sm font-medium">Propuesto por {item.proposedBy}</p>
+      )}
       {item.kind === "change" &&
         (item.change.op === "manual" ? (
           <p className={text}>

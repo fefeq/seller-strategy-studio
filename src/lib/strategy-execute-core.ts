@@ -10,6 +10,7 @@ import {
   baseOf,
   canApplyChange,
   experimentDraftIssues,
+  matchesOrigin,
   planApply,
   planUndo,
   undoUntil,
@@ -42,7 +43,20 @@ async function readRow(ctx: Ctx, table: ChangeTable, id: string): Promise<Curren
 
 const CHANGE_COLS =
   "id,suggestion_id,element,op,target_table,target_id,values,base,previous,status,applied_at,undo_until";
-type ChangeRow = StoredChange & { id: string; suggestion_id: string };
+type ChangeRow = StoredChange & { id: string; suggestion_id: string; element: string };
+
+const BAD_ORIGIN =
+  "No puedo comprobar que esta propuesta coincida con la sugerencia de la que sale; no se ha modificado nada. Recházala o pídele a un Owner que la revise.";
+/** D22, read with the person's own client: a suggestion they cannot see is not an origin they can check. */
+async function fromItsSuggestion(ctx: Ctx, c: ChangeRow) {
+  const { data } = await ctx.db
+    .from("suggestions")
+    .select("strategy")
+    .eq("id", c.suggestion_id)
+    .eq("org_id", ctx.orgId)
+    .maybeSingle();
+  return matchesOrigin(c, parseStrategy((data as { strategy: unknown } | null)?.strategy));
+}
 async function readChange(ctx: Ctx, id: string): Promise<ChangeRow> {
   const { data } = await ctx.db
     .from("strategy_changes")
@@ -111,6 +125,14 @@ export async function applyChange(
 ): Promise<ApplyResult> {
   const now = opts.now ?? new Date();
   const c = await readChange(ctx, id);
+  // Before anything about the current value: a forged row never gets as far as «¿Sustituir?».
+  if (
+    c.op !== "manual" &&
+    c.status === "pending" &&
+    canApplyChange(ctx.roles, c.target_table) &&
+    !(await fromItsSuggestion(ctx, c))
+  )
+    return { ok: false, code: "origin", message: BAD_ORIGIN };
   const row =
     c.target_table && c.target_id ? await readRow(ctx, c.target_table, c.target_id) : null;
   const plan = planApply(c, row, ctx.roles, ctx.userId, now, opts.overwrite);
@@ -235,6 +257,12 @@ export async function markDoneByHand(ctx: Ctx, id: string, now = new Date()): Pr
 
 export async function undoChange(ctx: Ctx, id: string, now = new Date()): Promise<ApplyResult> {
   const c = await readChange(ctx, id);
+  if (
+    c.status === "applied" &&
+    canApplyChange(ctx.roles, c.target_table) &&
+    !(await fromItsSuggestion(ctx, c))
+  )
+    return { ok: false, code: "undo", message: BAD_ORIGIN };
   const row =
     c.target_table && c.target_id ? await readRow(ctx, c.target_table, c.target_id) : null;
   const plan = planUndo(c, row, ctx.roles, now);

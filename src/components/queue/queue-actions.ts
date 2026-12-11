@@ -101,10 +101,16 @@ export function useQueueActions(engine: QueueEngine) {
         no: { label: "Dejar el mío", run: () => engine.keepMine(item.key) },
         noShortcuts: true,
       };
+    // D23: a stage change moves a deal. Only a deliberate click, and only knowing which deal and where.
+    const stage = item.kind === "approval" && item.approval.kind === "stage_change";
+    const unreadable =
+      item.kind === "approval" && !!item.move && (!item.move.deal || !item.move.stage);
     const manual = item.kind === "change" && item.change.op === "manual";
     return {
+      noShortcuts: stage,
       primary: {
         label: manual ? "Lo hice a mano" : "Aplicar",
+        disabled: unreadable,
         run: () => decide(item, { verdict: "yes" }),
       },
       no: { label: "Rechazar", run: () => decide(item, { verdict: "no" }) },

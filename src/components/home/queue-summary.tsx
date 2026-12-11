@@ -3,12 +3,12 @@
 import { Link } from "@tanstack/react-router";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
-import { PRIORITY_LABEL } from "@/lib/decision-queue";
+import { queueCount, PRIORITY_LABEL } from "@/lib/decision-queue";
 
 const ROW = "flex min-h-16 items-center gap-4 border-t border-ink px-1 py-3";
 
 export function QueueSummary() {
-  const { data, isPending } = useDecisionQueue();
+  const { data, isPending, isError } = useDecisionQueue();
   if (isPending)
     return (
       <div role="status" aria-label="Cargando lo que espera tu decisión" className={ROW}>
@@ -17,8 +17,9 @@ export function QueueSummary() {
       </div>
     );
   const items = data?.items ?? [];
-  const partial = !data || data.failed.length > 0;
-  if (!items.length && !partial)
+  const count = queueCount(items);
+  const partial = !data || isError || data.failed.length > 0;
+  if (!count && !partial)
     return <p className={`${ROW} text-sm text-ink-mid`}>Nada espera tu decisión</p>;
   const first = items[0];
   return (
@@ -27,11 +28,11 @@ export function QueueSummary() {
         <>
           <span className="metric shrink-0">
             {partial && <span className="mr-1 text-sm font-normal text-ink-mid">Al menos </span>}
-            {items.length}
+            {count}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">
-              {items.length === 1 ? "espera tu decisión" : "esperan tu decisión"}
+              {count === 1 ? "espera tu decisión" : "esperan tu decisión"}
             </span>
             <span className="block truncate text-meta">
               <span className={first.priority === 1 ? "font-medium text-state-alarm" : ""}>

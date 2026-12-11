@@ -6,6 +6,7 @@ import type { Db } from "@/lib/org-data";
 import { autoWork, todayItems } from "@/lib/briefing";
 import { fetchAll } from "@/lib/fetch-all";
 import { loadDecisionQueue } from "@/lib/decision-queue-data";
+import { queueCount } from "@/lib/decision-queue";
 import { formatMoney } from "@/lib/money";
 import {
   DEFAULT_DAILY,
@@ -166,9 +167,18 @@ export async function buildDailyContent(
     userId,
     roles: (member.data ?? []).map((m) => m.role),
   });
-  const rest = queue.items.length - 3;
+  const rest = queueCount(queue.items) - 3;
   const decisions = [
-    ...queue.items.slice(0, 3).map((i) => i.title),
+    // specs/cola-unica D24: free text of approvals and agent actions stays in the app.
+    ...queue.items
+      .slice(0, 3)
+      .map((i) =>
+        i.kind === "approval"
+          ? "Aprobación pendiente"
+          : i.kind === "action" || i.kind === "pilot"
+            ? "Acción del agente"
+            : i.title,
+      ),
     ...(rest > 0 ? [`y ${rest} más en Sugerencias`] : []),
   ];
   return {
@@ -176,7 +186,7 @@ export async function buildDailyContent(
     orgName: org.data?.name ?? "Nokko",
     auto,
     decisions,
-    pending: queue.items.length,
+    pending: queueCount(queue.items),
     // A failed read of the roles also leaves the count short.
     partial: queue.failed.length > 0 || !!member.error,
     today,

@@ -1,11 +1,12 @@
 // One decision engine for both widths (specs/cola-unica CA7, S19): the item leaves at once, the server is only called
 // when the 5 s window closes, and leaving the screen inside the window decides nothing. Every kind goes to its usual
 // server decider; the browser never writes (ADR-002).
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { invalidateSetup } from "@/hooks/setup-invalidation";
+import { QUEUE_KEY } from "@/hooks/use-decision-queue";
 import { SPENDING_READS } from "@/lib/agent/spend-confirm";
 import { decideAgentAction, decideSuggestion } from "@/lib/agent.functions";
 import { decideApprovalNow } from "@/lib/approvals.functions";
@@ -86,9 +87,16 @@ function useRunDecision() {
     if (item.kind === "pilot") {
       const removed = new Set(c.verdict === "yes" ? c.removed : item.steps.map((s) => s.id));
       const outcomes: Outcome[] = [];
-      // What was taken out is cancelled first, so a failure half way never runs it.
-      for (const s of item.steps.filter((x) => removed.has(x.id)))
-        outcomes.push(await oneAction(s.id, null, s.label, "cancel"));
+      // D17: what was taken out is cancelled first; if one cannot be, nothing else is confirmed.
+      for (const s of item.steps.filter((x) => removed.has(x.id))) {
+        const cancelled = await oneAction(s.id, null, s.label, "cancel").catch(() => null);
+        if (cancelled?.tone !== "success")
+          return {
+            tone: "error",
+            message: `No pude quitar «${s.label}». No he confirmado ningún paso.`,
+          };
+        outcomes.push(cancelled);
+      }
       for (const s of item.steps.filter((x) => !removed.has(x.id)))
         outcomes.push(await oneAction(s.id, s.tool, s.label, "confirm"));
       const bad = outcomes.find((o) => o.tone === "error");
@@ -104,6 +112,7 @@ function useRunDecision() {
       const r = await approval({
         data: { id: item.id, decision: c.verdict === "yes" ? "apply" : "skip" },
       });
+      if (r.ya_decidida) return { tone: "info", message: ELSEWHERE };
       if (r.estado === "pending")
         return { tone: "error", message: r.mensaje ?? "No se pudo decidir la aprobación." };
       return {
@@ -149,6 +158,8 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
   const timers = useRef(new Map<string, { timer?: ReturnType<typeof setTimeout> }>());
   /** Keys decided here, so their leaving is not read as «decided elsewhere». */
   const mine = useRef(new Set<string>());
+  /** Decided and answered, but no good read since: they stay out. */
+  const unread = useRef(new Set<string>());
 
   const toggle = (set: typeof setHidden, key: string, on: boolean) =>
     set((prev) => {
@@ -205,8 +216,22 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     await qc.invalidateQueries(
       item.kind === "suggestion" ? { queryKey: ["suggestions"] } : undefined,
     );
-    toggle(setHidden, key, false);
+    const stale = qc
+      .getQueryCache()
+      .findAll({ queryKey: QUEUE_KEY, type: "active" })
+      .some((q) => q.state.status === "error");
+    // Given back items are already visible; hiding them again would lose them.
+    if (!mine.current.has(key) || !stale) toggle(setHidden, key, false);
+    else unread.current.add(key);
   }
+
+  /** Called after a good read: what was waiting for it shows whatever the read says. */
+  const settle = useCallback(() => {
+    if (!unread.current.size) return;
+    const keys = [...unread.current];
+    unread.current.clear();
+    setHidden((prev) => new Set([...prev].filter((k) => !keys.includes(k))));
+  }, []);
 
   function decide(item: QueueItem, choice: Choice) {
     const key = item.key;
@@ -262,6 +287,7 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     claim: (key: string) => void mine.current.add(key),
     decide,
     undo,
+    settle,
   };
 }
 

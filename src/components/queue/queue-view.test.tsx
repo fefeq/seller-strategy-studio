@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   roles: ["owner"],
   rows: null as unknown,
   failed: [] as string[],
+  /** The whole read throws (offline, session). */
+  down: false,
   decide: vi.fn(),
   agentAction: vi.fn(),
   approval: vi.fn(),
@@ -23,17 +25,20 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/decision-queue-data", () => ({
-  loadDecisionQueue: async () => ({
-    items: decisionQueue(h.rows as QueueRows, { userId: "u1", roles: h.roles }).filter(
-      (i) =>
-        !h.failed.includes(
-          { suggestion: "suggestions", action: "actions", pilot: "actions" }[i.kind as string] ??
-            (i.kind === "approval" ? "approvals" : "strategy"),
-        ),
-    ),
-    failed: [...h.failed],
-    asked: ["suggestions", "actions", "approvals", "strategy"],
-  }),
+  loadDecisionQueue: async () => {
+    if (h.down) throw new Error("Sin conexión");
+    return {
+      items: decisionQueue(h.rows as QueueRows, { userId: "u1", roles: h.roles }).filter(
+        (i) =>
+          !h.failed.includes(
+            { suggestion: "suggestions", action: "actions", pilot: "actions" }[i.kind as string] ??
+              (i.kind === "approval" ? "approvals" : "strategy"),
+          ),
+      ),
+      failed: [...h.failed],
+      asked: ["suggestions", "actions", "approvals", "strategy"],
+    };
+  },
 }));
 vi.mock("@/integrations/supabase/client", () => {
   const chain = (): object =>
@@ -209,9 +214,12 @@ beforeEach(() => {
   h.mobile = false;
   h.roles = ["owner"];
   h.failed = [];
+  h.down = false;
   rows({});
   for (const f of [h.decide, h.agentAction, h.approval, h.apply, h.reject, h.hand, h.openAgent])
     f.mockReset();
+  for (const f of [vi.mocked(toast), vi.mocked(toast.success), vi.mocked(toast.error)])
+    f.mockClear();
   h.decide.mockImplementation(async ({ data }: { data: { id: string } }) => {
     drop(data.id);
     return { message: "ok" };
@@ -680,5 +688,161 @@ describe("the deck (below md)", () => {
     rows({ suggestions: Array.from({ length: 10 }, (_, i) => strategic(`s${i}`)) });
     await open();
     expect(screen.getByText("1 de 7")).toBeInTheDocument();
+  });
+});
+
+// ─── round 2 of the review ───────────────────────────────────────────────────────────────────────
+describe("a refresh that fails never covers or revives the queue", () => {
+  it("with the queue on screen, a failed refresh warns and keeps it", async () => {
+    rows({ suggestions: [sug("a")] });
+    await open();
+    h.down = true;
+    await tick(33_000);
+    expect(options()).toHaveLength(1);
+    expect(screen.getByText(/No pude actualizar/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    h.down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await tick(10);
+    expect(screen.queryByText(/No pude actualizar/)).toBeNull();
+  });
+
+  it("a read where every source fails keeps what was already there", async () => {
+    rows({ suggestions: [sug("a")] });
+    await open();
+    h.failed = ["suggestions", "actions", "approvals", "strategy"];
+    await tick(33_000);
+    expect(options()).toHaveLength(1);
+  });
+
+  it("what was decided stays out until a good read says otherwise", async () => {
+    rows({ suggestions: [sug("a"), sug("b")] });
+    await open();
+    h.decide.mockImplementationOnce(async () => {
+      drop("a");
+      h.down = true;
+      return { message: "ok" };
+    });
+    await press("e");
+    await tick(8_000);
+    expect(options()).toHaveLength(1);
+    expect(list().textContent).not.toContain("Operativa a");
+    h.down = false;
+    await tick(33_000);
+    expect(options()).toHaveLength(1);
+  });
+
+  it("«Ya se decidió en otro lugar» goes away by itself", async () => {
+    rows({ suggestions: [sug("a"), sug("b")] });
+    await open();
+    drop("a");
+    await tick(30_100);
+    expect(screen.getByText(/Ya se decidió en otro lugar/)).toBeInTheDocument();
+    await tick(8_100);
+    expect(screen.queryByText(/Ya se decidió en otro lugar/)).toBeNull();
+  });
+});
+
+describe("round 2: deciding", () => {
+  const pilot = () =>
+    rows({
+      actions: [
+        step("p1", "complete_account", "Completar datos"),
+        step("p2", "research_account", "Investigar la web"),
+      ],
+    });
+
+  it.each([
+    ["throws", async () => Promise.reject(new Error("red"))],
+    ["answers «failed»", async () => ({ status: "failed", result: "no" })],
+    ["was already running", async () => ({ status: "confirmed", result: "" })],
+  ])("D17: if cancelling a removed step %s, nothing else is confirmed", async (_n, answer) => {
+    h.agentAction.mockImplementation(answer);
+    pilot();
+    await open();
+    fireEvent.click(button(/^Quitar paso: Investigar la web/));
+    await press("Enter");
+    await tick(8_000);
+    expect(h.agentAction.mock.calls.map((c) => c[0].data)).toEqual([
+      { id: "p2", decision: "cancel" },
+    ]);
+    expect(toast.error).toHaveBeenCalledWith(
+      "No pude quitar «Investigar la web». No he confirmado ningún paso.",
+    );
+  });
+
+  it("an approval someone else decided is not announced as «Aplicado»", async () => {
+    h.approval.mockImplementation(async () => {
+      drop("a1");
+      return {
+        estado: "applied",
+        mensaje: "Esa aprobación ya estaba decidida.",
+        ya_decidida: true,
+      };
+    });
+    rows({ approvals: [approval("a1")] });
+    await open();
+    await press("Enter");
+    await tick(5100);
+    expect(vi.mocked(toast).mock.calls.at(-1)![0]).toBe("Ya se decidió en otro lugar");
+    expect(toast.success).not.toHaveBeenCalledWith("Aplicado");
+  });
+});
+
+describe("D22 and D23 on screen", () => {
+  const stage = (move: { deal: string | null; stage: string | null }) =>
+    rows({
+      approvals: [
+        {
+          ...approval("a1"),
+          kind: "stage_change",
+          title: "Solo una nota",
+          evidence: JSON.stringify({ deal_id: "d1", stage: "won" }),
+        },
+      ],
+      moves: { a1: { dealId: "d1", ...move } },
+    });
+
+  it("a stage change shows deal and destination, with no shortcut", async () => {
+    stage({ deal: "Acme · renovación", stage: "Ganado" });
+    await open();
+    expect(detail().textContent).toContain("Acme · renovación");
+    expect(detail().textContent).toContain("Ganado");
+    expect(button("Aplicar")).not.toHaveAttribute("aria-keyshortcuts");
+    await press("Enter");
+    await press("e");
+    await tick(6_000);
+    expect(h.approval).not.toHaveBeenCalled();
+    fireEvent.click(button("Aplicar"));
+    await tick(5100);
+    expect(h.approval).toHaveBeenCalledWith({ data: { id: "a1", decision: "apply" } });
+  });
+
+  it("without the deal or the stage it cannot be applied, only rejected", async () => {
+    stage({ deal: null, stage: "Ganado" });
+    await open();
+    expect(button("Aplicar")).toBeDisabled();
+    expect(button("Rechazar")).toBeEnabled();
+  });
+
+  it("on the phone the card of a stage change is not swiped", async () => {
+    h.mobile = true;
+    stage({ deal: "Acme", stage: "Ganado" });
+    await open();
+    expect(screen.getByText("Esta carta se decide con botones")).toBeInTheDocument();
+    await press("ArrowRight");
+    await tick(6_000);
+    expect(h.approval).not.toHaveBeenCalled();
+  });
+
+  it("a change saved by someone other than who accepted it says who", async () => {
+    rows({
+      changes: [{ ...change("c1"), created_by: "u9" }],
+      people: { u9: "Ana Ruiz" },
+      acceptedBy: { x: ["u1"] },
+    });
+    await open();
+    expect(detail().textContent).toContain("Propuesto por Ana R.");
+    expect(options()[0]!).toHaveAccessibleName(/Propuesto por Ana R\./);
   });
 });

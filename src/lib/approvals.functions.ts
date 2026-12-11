@@ -11,10 +11,11 @@ export async function decideApprovalCore(
   ctx: ToolCtx,
   id: string,
   decision: "apply" | "skip",
-): Promise<{ estado: string; mensaje?: string }> {
+): Promise<{ estado: string; mensaje?: string; ya_decidida?: boolean }> {
   return (await executeTool(ctx, "decide_approval", { approval_id: id, decision })) as {
     estado: string;
     mensaje?: string;
+    ya_decidida?: boolean;
   };
 }
 
