@@ -2,6 +2,7 @@ import { aiPaused } from "@/lib/ai-budget";
 import { z } from "zod";
 import type { Db } from "@/lib/org-data";
 import type { Json, Tables } from "@/integrations/supabase/types";
+import { DATA_ONLY_SOURCES, type SourceKey } from "./model";
 import { executeCustomPlay, type ExecutionInput, type ExecutionPorts } from "./execution";
 import type { Proposal } from "./propose";
 import { jsonObject } from "@/lib/json";
@@ -516,6 +517,16 @@ export function createExecutionPorts(db: Db, token: string): ExecutionPorts {
   };
   return ports;
 }
+/** Whether any step of a stored definition calls a model; an unreadable one counts as if it did. */
+function needsAi(definition: Json) {
+  const steps = z
+    .array(z.object({ source: z.string() }))
+    .min(1)
+    .safeParse(jsonObject(definition)?.steps);
+  return (
+    !steps.success || steps.data.some((s) => !DATA_ONLY_SOURCES.includes(s.source as SourceKey))
+  );
+}
 /** One bounded hourly batch. It neither activates a play nor sends anything. */
 export async function runActiveCustomPlays(db: Db, orgId: string, now = new Date()) {
   const pause = checked(
@@ -530,12 +541,13 @@ export async function runActiveCustomPlays(db: Db, orgId: string, now = new Date
     checked(
       await db
         .from("custom_plays")
-        .select("id")
+        .select("id,definition")
         .eq("org_id", orgId)
         .eq("status", "activo")
         .is("execution_pause", null)
         .order("updated_at")
-        .limit(3),
+        // More than one batch: the plays waiting for the AI cap must not hide the ones that can run.
+        .limit(100),
     ) ?? [];
   const members = checked(
     await db
@@ -549,9 +561,12 @@ export async function runActiveCustomPlays(db: Db, orgId: string, now = new Date
   const userId = members?.[0]?.user_id;
   const total = { runs: 0, evidenceCount: 0, suggestionCount: 0, paused: 0 };
   if (!userId) return total;
-  // Checked before any step is paid or reserved; the plays stay active and run when the cap allows it.
-  if (rows.length && (await aiPaused({ db, orgId }))) return { ...total, paused: 1 };
-  for (const row of rows) {
+  // Checked before any step is paid or reserved. Only the plays with an AI step wait (D7); they stay active and run
+  // when the cap allows it.
+  const aiStopped = rows.length > 0 && (await aiPaused({ db, orgId })) !== null;
+  const due = aiStopped ? rows.filter((r) => !needsAi(r.definition)) : rows;
+  if (due.length < rows.length) total.paused = 1;
+  for (const row of due.slice(0, 3)) {
     const since = new Date(now);
     since.setUTCMinutes(0, 0, 0);
     // Recover an unfinished run even across the hour boundary; never lose uncertain reservations.

@@ -10,6 +10,14 @@ const h = vi.hoisted(() => ({
   briefs: 0,
   bodies: 0,
   briefOpts: null as unknown,
+  plays: [] as string[],
+}));
+// Which plays the batch hands to the runner; the runner itself has its own tests.
+vi.mock("@/lib/plays/custom/execution", () => ({
+  executeCustomPlay: async (_ports: unknown, input: { playId: string }) => {
+    h.plays.push(input.playId);
+    return { status: "done", completedSteps: 1, evidenceCount: 0, suggestionCount: 0 };
+  },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
@@ -82,6 +90,7 @@ const ctx = (db: never) => ({ db, orgId: "o1", userId: "u1", roles: ["owner"], c
 let fetcher: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   h.searches = h.briefs = h.bodies = 0;
+  h.plays = [];
   h.admin = fakeDb().db;
   fetcher = vi.fn();
   vi.stubGlobal("fetch", fetcher);
@@ -218,15 +227,45 @@ describe("automatic AI over the cap", () => {
     expect(h.bodies).toBe(0);
   });
 
-  it("custom plays wait without being paused or run", async () => {
+  // D7: only the plays with an AI step wait; one that just brings data keeps running, even behind older AI ones.
+  it("custom plays with an AI step wait, not paused; data-only plays run", async () => {
+    const play = (id: string, sources: string[], updated: number) => ({
+      id,
+      org_id: "o1",
+      status: "activo",
+      execution_pause: null,
+      updated_at: new Date(now.getTime() + updated).toISOString(),
+      definition: { steps: sources.map((source, i) => ({ n: i + 1, source, question: "x" })) },
+    });
     const { db, tables } = capped({
       custom_plays: [
-        { id: "p1", org_id: "o1", status: "activo", execution_pause: null, updated_at: soon },
+        play("news", ["news"], 1),
+        play("reviews", ["reviews"], 2),
+        play("mixed", ["competitors", "web"], 3),
+        play("unreadable", [], 4),
+        play("data", ["competitors", "people", "company", "posthog"], 5),
       ],
     });
-    expect(await runActiveCustomPlays(db, "o1", now)).toMatchObject({ runs: 0, paused: 1 });
-    expect(tables["custom_plays"]![0]!["status"]).toBe("activo");
-    expect(tables["custom_play_runs"]).toBeUndefined();
+    const r = await runActiveCustomPlays(db, "o1", now);
+    expect(h.plays).toEqual(["data"]);
+    expect(r).toMatchObject({ runs: 1, paused: 1 });
+    expect(tables["custom_plays"]!.map((p) => p["status"])).toEqual(Array(5).fill("activo"));
+  });
+
+  it("under the cap every custom play runs, three per batch", async () => {
+    const { db } = capped({
+      org_budgets: [{ org_id: "o1", ai_monthly_limit_usd: null }],
+      custom_plays: [1, 2, 3, 4].map((n) => ({
+        id: `p${n}`,
+        org_id: "o1",
+        status: "activo",
+        execution_pause: null,
+        updated_at: new Date(now.getTime() + n).toISOString(),
+        definition: { steps: [{ n: 1, source: "news", question: "x" }] },
+      })),
+    });
+    await runActiveCustomPlays(db, "o1", now);
+    expect(h.plays).toEqual(["p1", "p2", "p3"]);
   });
 
   it("the weekly discovery searches no companies or competitors and says why", async () => {

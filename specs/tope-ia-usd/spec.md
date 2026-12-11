@@ -110,3 +110,6 @@ producción (ver D8).
 - **El tope es aproximado con llamadas concurrentes:** se chequea antes de llamar, así que varias llamadas a la vez
   pueden pasar todas y superar el monto por lo que cuesten. Sumar el mes en SQL (y cerrar esa ventana) queda para
   R-015. El piloto chequea una sola vez, antes de reservar la acción.
+- **Plays a medida con el tope alcanzado (D7):** sólo esperan los que tienen un paso de IA. Hoy lo tiene todo paso que
+  trae señales (noticias, web, reseñas, casos, Drive), porque un modelo las elige, también cuando la lectura es de Apify
+  o Firecrawl. Corren los que sólo traen datos (competidores, personas, empresa, PostHog).
