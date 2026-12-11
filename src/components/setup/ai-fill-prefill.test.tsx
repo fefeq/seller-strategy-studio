@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   website: "https://ficticia.example" as string | null,
   tables: {} as Record<string, unknown>,
+  filters: [] as [string, string, unknown][],
+  limits: [] as [string, number][],
 }));
 
 vi.mock("@/hooks/use-me", () => ({
@@ -23,8 +25,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (table: string) => {
       const q = {
         select: () => q,
-        eq: () => q,
+        eq: (k: string, v: unknown) => (state.filters.push([table, k, v]), q),
         like: () => q,
+        limit: (n: number) => (state.limits.push([table, n]), q),
         order: () => q,
         maybeSingle: () => q,
         then: (resolve: (r: unknown) => void) =>
@@ -48,16 +51,25 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { AiFill } from "./ai-fill";
 
+let client = new QueryClient();
 const draw = () =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={(client = new QueryClient())}>
       <AiFill proposal={null} setProposal={() => {}} onWizard={() => {}} />
     </QueryClientProvider>,
   );
 const url = () => screen.getByPlaceholderText("https://tuempresa.com") as HTMLInputElement;
 const text = () => screen.getByLabelText("O pega lo que tengas") as HTMLTextAreaElement;
 
+// Lets the query resolve and React apply what it brings, without a fixed wait.
+const flush = () => waitFor(() => Promise.resolve());
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await flush();
+};
+
 beforeEach(() => {
+  state.filters = [];
+  state.limits = [];
   state.website = "https://ficticia.example";
   state.tables = {
     onboarding_sessions: { sources: ["Web · https://ficticia.example", "tarifas.pdf"] },
@@ -102,15 +114,37 @@ describe("F-011: Completar con IA starts from what the Puesta en marcha already 
     draw();
     fireEvent.change(url(), { target: { value: "https://otra.example" } });
     state.tables.onboarding_sessions = { sources: ["Web · https://ficticia.example"] };
-    await new Promise((r) => setTimeout(r, 20));
+    await settle();
     expect(url().value).toBe("https://otra.example");
+  });
+
+  it("reads Conocimiento of the active company explicitly and with a limit, not only by RLS", async () => {
+    draw();
+    await waitFor(() => expect(text().value).toContain("Plan Básico"));
+    expect(state.filters).toContainEqual(["knowledge_docs", "org_id", "org-a"]);
+    expect(state.limits.find(([t]) => t === "knowledge_docs")?.[1]).toBeGreaterThan(0);
+  });
+
+  it("a web that arrives after the sources is still prefilled", async () => {
+    state.website = null;
+    state.tables.onboarding_sessions = { sources: ["tarifas.pdf"] };
+    const view = draw();
+    await waitFor(() => expect(text().value).toContain("Plan Básico"));
+    expect(url().value).toBe("");
+    state.website = "https://ficticia.example";
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <AiFill proposal={null} setProposal={() => {}} onWizard={() => {}} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(url().value).toBe("https://ficticia.example"));
   });
 
   it("with nothing given before, it opens empty as today", async () => {
     state.website = null;
     state.tables = {};
     draw();
-    await new Promise((r) => setTimeout(r, 20));
+    await settle();
     expect(url().value).toBe("");
     expect(text().value).toBe("");
   });

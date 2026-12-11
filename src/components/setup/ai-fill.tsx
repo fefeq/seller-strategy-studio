@@ -33,6 +33,9 @@ import { askConfirm } from "@/components/confirm-dialog";
 // Same limit the server applies (extractSetup), shown before pasting rather than after.
 export const TEXT_LIMIT = 40_000;
 
+/** Conocimiento entries read to prefill Completar: the reading leaves one per source (web, documents, pasted text). */
+const PREFILL_MAX_SOURCES = 20;
+
 // extractSetup reads the first 3 files and ignores the rest, so the whole list is capped at 3, not each selection.
 const AI_FILL_MAX_FILES = 3;
 
@@ -103,12 +106,14 @@ export function AiFill({
           .eq("org_id", orgId!)
           .eq("user_id", userId!)
           .maybeSingle(),
-        // RLS limits Conocimiento to the active company; the reading's entries share one title prefix.
+        // The company is filtered explicitly, not only by RLS; the reading's entries share one title prefix.
         supabase
           .from("knowledge_docs")
           .select("title,body")
+          .eq("org_id", orgId!)
           .eq("section", "company")
-          .like("title", `${KNOWLEDGE_TITLE} · %`),
+          .like("title", `${KNOWLEDGE_TITLE} · %`)
+          .limit(PREFILL_MAX_SOURCES),
       ]);
       // A failed read only means starting empty, as before.
       return completarPrefill(
@@ -121,17 +126,24 @@ export function AiFill({
       );
     },
   });
-  const prefilled = useRef(false);
+  // Each field is prefilled once, when its value arrives (the web may come later than the sources).
+  const urlDone = useRef(false);
+  const textDone = useRef(false);
   const [readBefore, setReadBefore] = useState<string[]>([]);
   useEffect(() => {
     const p = prefillQ.data;
-    if (!p || prefilled.current) return;
-    prefilled.current = true;
+    if (!p) return;
     // Only empty fields: what the person already typed is never replaced.
-    if (p.url && !url) setUrl(p.url);
-    if (p.text && !text) {
-      setText(p.text);
-      setReadBefore(p.read);
+    if (!urlDone.current && (url || p.url)) {
+      urlDone.current = true;
+      if (!url) setUrl(p.url);
+    }
+    if (!textDone.current && (text || p.text)) {
+      textDone.current = true;
+      if (!text) {
+        setText(p.text);
+        setReadBefore(p.read);
+      }
     }
   }, [prefillQ.data, url, text]);
   async function run() {

@@ -159,7 +159,7 @@ describe("F-009 (b, c): the positioning point (specs/uat-fede-1)", () => {
         best_customers: "Clínicas pequeñas",
         target_customer: "clínicas con agenda llena",
         differentiation: "Recordatorios",
-        differentiator: "recordamos cada cita por WhatsApp (hipótesis)",
+        differentiator: "recordamos cada cita por WhatsApp",
         one_liner: "Agenda online para clínicas",
         category: "software de agenda",
         trend: null,
@@ -167,14 +167,14 @@ describe("F-009 (b, c): the positioning point (specs/uat-fede-1)", () => {
     });
     expect(pos!.args.fields).toEqual({
       target_customer: "clínicas con agenda llena",
-      differentiator: "recordamos cada cita por WhatsApp (hipótesis)",
+      differentiator: "recordamos cada cita por WhatsApp",
       one_liner: "Agenda online para clínicas",
       category: "software de agenda",
     });
     expect(itemDetail("update_positioning", pos!.args)!.split("\n")).toEqual([
       "Cliente objetivo: clínicas con agenda llena",
       "Categoría: software de agenda",
-      "Diferenciador: recordamos cada cita por WhatsApp (hipótesis)",
+      "Diferenciador: recordamos cada cita por WhatsApp",
       "Frase de una línea: Agenda online para clínicas",
     ]);
   });

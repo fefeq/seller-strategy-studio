@@ -34,12 +34,29 @@ describe("F-009 (a): the prompt forbids invented claims", () => {
     expect(TRUTH_RULES).toMatch(/«el único»/);
     expect(TRUTH_RULES).toMatch(/ninguna capacidad, función, tecnología/);
     expect(TRUTH_RULES).toMatch(/« \(hipótesis\)»/);
+    // Ronda 2: the derived figures this prompt asks for are allowed, explained in notes or summary.
+    expect(TRUTH_RULES).toMatch(/ACV = precio × 12, cuota trimestral = objetivo anual \/ 4/);
+    expect(TRUTH_RULES).toMatch(/explicas en notes o summary/);
     expect(SETUP_PROMPT).toContain(TRUTH_RULES);
   });
 
   it("F-009 (b): asks for one field per idea, never «Mejores clientes» and «Diferenciación» beside their pair", () => {
     expect(SETUP_PROMPT).toMatch(/deja best_customers y differentiation en null/);
     expect(SETUP_PROMPT).not.toMatch(/rellena también los cinco campos de Dunford/);
+  });
+
+  it("the hypothesis mark goes only in the free texts, never in the fragments of the sentence", () => {
+    const rule4 = TRUTH_RULES.slice(TRUTH_RULES.indexOf("(4)"));
+    const free = rule4.slice(0, rule4.indexOf("los fragmentos"));
+    const fragments = rule4.slice(rule4.indexOf("los fragmentos"));
+    for (const k of ["one_liner", "short_pitch", "elevator_pitch", "tagline"])
+      expect(free).toContain(k);
+    for (const k of ["target_customer", "need", "category", "key_benefit", "differentiator"]) {
+      expect(free).not.toContain(k);
+      expect(fragments).toContain(k);
+    }
+    expect(fragments).toMatch(/nunca llevan ese marcador/);
+    expect(fragments).toMatch(/basis/);
   });
 
   it("the reading and «Rehacer con IA» both send the rules", async () => {

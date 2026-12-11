@@ -422,7 +422,7 @@ describe("F-008 / F-009 (specs/uat-fede-1): the positioning point", () => {
       proposal({
         positioning: {
           one_liner: long,
-          target_customer: "clínicas pequeñas (hipótesis)",
+          target_customer: "clínicas pequeñas",
           best_customers: "Clínicas pequeñas",
         } as SetupProposal["positioning"],
         basis: [],
@@ -446,7 +446,7 @@ describe("F-008 / F-009 (specs/uat-fede-1): the positioning point", () => {
     expect(sent()[0]!.args).toEqual({
       fields: {
         one_liner: "Agenda online para clínicas",
-        target_customer: "clínicas pequeñas (hipótesis)",
+        target_customer: "clínicas pequeñas",
       },
     });
   });

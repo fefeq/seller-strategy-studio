@@ -70,3 +70,15 @@ build OK.
    dice, y lo supuesto lleva «(hipótesis)». Es la prueba manual de CA2: depende del modelo.
 4. Productos: precio 0 con cobro mensual → se crea en `/products` a 0. Vacío → no se crea.
 5. Inicio → «Completar con IA»: la web y el texto de las fuentes leídas aparecen precargados.
+
+### Ronda 2 (revisión independiente, 2026-12-11)
+
+- Completar lee Conocimiento con `org_id` explícito y `limit(20)`, no sólo por RLS. La web se precarga aunque `me`
+  llegue después que las fuentes: cada campo se cierra recién cuando trae su valor.
+- `TRUTH_RULES` regla 1: se permiten los derivados que pide el prompt (ACV = precio × 12, cuota = anual / 4),
+  explicados en notes o summary. Regla 4: «(hipótesis)» va sólo en los textos libres (one_liner, short_pitch,
+  elevator_pitch, tagline). Los fragmentos de la frase (target_customer, need, category, key_benefit,
+  competitive_alternative, differentiator) no lo llevan; su evidencia va en basis o en notes.
+- Confirmar «volver a tus fuentes»: un test prueba que una lectura nueva no toca `business_lines` ni el diagnóstico,
+  así que «tus líneas de negocio se mantienen» es cierto.
+- Los tests de la precarga esperan con `waitFor` y no con esperas fijas.
