@@ -73,6 +73,14 @@ confirmado, una nota con lo que hizo en Nokko. HubSpot sigue siendo el CRM; Nokk
   Las pruebas usan datos inventados.
 - **D12 — Sólo spec por ahora** (Marcelo, 2026-12-11). El build espera dos cosas: que las entrevistas confirmen que el
   segmento vive en HubSpot (H4 de 05 §5; hoy sin dato) y el sí de Marcelo. No hay modo desatendido para esta spec.
+- **D13 — Respuestas de Marcelo (2026-12-11)** a P1–P3: (P1) los deals entran **por Entrada**, como D5; (P2) **cualquier
+  miembro** que ve el registro puede guardar una nota (siempre confirmada, D7); (P3) si la pasarela de Lovable no
+  ofrece HubSpot para usuarios de la app (S1), **se espera a Lovable**: no hay app propia y el build queda frenado.
+  Quedan como propuestas de Claude: deshacer deals como hoy con cuentas y leads; dueño no miembro → deal sin dueño.
+- **D14 — Flujo de Maga** (Claude, 2026-12-11, recomendaciones de Maga; Marcelo puede cambiarlas): (a) la nota desde un
+  toque va como casilla «Guardar también como nota en HubSpot» en el mismo formulario, con el texto a la vista;
+  (b) los deals se traen recién cuando el lote de empresas está aprobado; (c) el mapeo de etapas viene presugerido
+  por nombre (incluidas ganado y perdido) y el Owner lo confirma con «Guardar y traer deals».
 
 ## 4. Criterios de aceptación
 
@@ -136,6 +144,9 @@ publicar la app en el marketplace de HubSpot.
 
 Pendiente: flujo de Maga, dirección de Varo y escenarios de Elisa. Las pantallas nuevas son la tarjeta de Conexiones,
 el mapeo de etapas y «Guardar nota en HubSpot».
+
+Maga: flujo propuesto · 13 pasos (antes 15) · 2026-12-11 · `diseno.md` § Flujo y usabilidad
+Varo: diseno.md · 33 estados · 2026-12-11 · direcciones en `docs/design/direcciones-conector-hubspot.html` (A recomendada, pendiente de Marcelo)
 
 ### Revisión de Sergio
 

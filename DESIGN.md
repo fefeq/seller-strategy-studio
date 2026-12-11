@@ -222,3 +222,4 @@ uno lleva ID (X1…) para que la revisión lo mida y lo cierre.
 - 2026-12-10 · DESIGN.md documenta lo existente como vara de la revisión visual; X1–X17 abiertos · Marcelo.
 - 2026-12-11 · P15 se construye con el material de Popover + token `--scrim` (velo suave, tinta 32 % / negro 55 %) y aro `ring-2 ring-focus`; el aro viaja entre anclas · Varo, specs/recorrido-guiado.
 - 2026-12-11 · P16 propuesta de cambio con antes y después; dirección A elegida por Marcelo (D16) · Varo, specs/bucle-visible.
+- 2026-12-11 · [PROPUESTO] P17 Puesta en marcha de una conexión: la tarjeta muestra los pasos hasta el primer dato útil (filetes de P16: índigo 3 px el actual, tinta 2 px lo hecho) y después queda una línea quieta · P18 Escritura fuera de Nokko: se muestra lo que se escribe tal como queda, con destino, pie de origen y «Desde Nokko no se puede borrar»; una por vez, confirmada · Varo, specs/conector-hubspot; pasan a §8 si Marcelo elige la dirección A.
