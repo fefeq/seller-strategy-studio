@@ -86,6 +86,23 @@ const link = (
   ref_id: string,
 ) => ctx.db.from("strategy_links").insert({ org_id: ctx.orgId, suggestion_id, kind, ref_id });
 
+// create_strategy_change (migration 0122) is not in the generated types until Lovable regenerates them.
+type CreateChange = {
+  rpc: (
+    fn: "create_strategy_change",
+    args: {
+      p_org_id: string;
+      p_suggestion_id: string;
+      p_op: string;
+      p_target_table: string | null;
+      p_target_id: string | null;
+      p_values: Json;
+      p_base: Json;
+      p_by: string;
+    },
+  ) => PromiseLike<{ data: string | null; error: { message: string } | null }>;
+};
+
 /** D25: there is already a proposal for this suggestion and it cannot be reused. Nothing was written. */
 export class ProposalConflict extends Error {
   constructor() {
@@ -103,7 +120,7 @@ export async function proposeChange(ctx: Ctx, s: { id: string; strategy: unknown
   const meta = parseStrategy(s.strategy);
   if (!meta || meta.action_type !== "strategy_change" || meta.element === "experiment") return null;
   const p = meta.change;
-  // Any member may insert rows here: every one is looked at, and only a pending one that says the same is reused.
+  // Rows older than migration 0122 may be anything: every one is looked at, and only a pending one that says the same is reused.
   const { data: existing } = await ctx.db
     .from("strategy_changes")
     .select("id,element,op,target_table,target_id,values,status")
@@ -122,26 +139,24 @@ export async function proposeChange(ctx: Ctx, s: { id: string; strategy: unknown
     throw new ProposalConflict();
   }
   const row = p?.op === "update" && p.id ? await readRow(ctx, p.table, p.id) : null;
-  const { data, error } = await ctx.db
-    .from("strategy_changes")
-    .insert({
-      org_id: ctx.orgId,
-      suggestion_id: s.id,
-      element: meta.element,
-      op: p ? p.op : "manual",
-      target_table: p?.table ?? null,
-      target_id: p?.id ?? null,
-      values: (p?.values ?? {}) as unknown as NonNullable<Json>,
-      base: (p ? baseOf(p, row) : {}) as unknown as NonNullable<Json>,
-      created_by: ctx.userId,
-    })
-    .select("id")
-    .single();
-  if (error || !data)
+  // D26: only the database function creates a change, always pending and only for who may decide it.
+  const { data: id, error } = await (ctx.db as unknown as CreateChange).rpc(
+    "create_strategy_change",
+    {
+      p_org_id: ctx.orgId,
+      p_suggestion_id: s.id,
+      p_op: p ? p.op : "manual",
+      p_target_table: p?.table ?? null,
+      p_target_id: p?.id ?? null,
+      p_values: (p?.values ?? {}) as unknown as Json,
+      p_base: (p ? baseOf(p, row) : {}) as unknown as Json,
+      p_by: ctx.userId,
+    },
+  );
+  if (error || !id)
     throw new Error(
       "No pude guardar la propuesta. La sugerencia quedó aceptada; inténtalo de nuevo.",
     );
-  const id = (data as unknown as { id: string }).id;
   await link(ctx, s.id, "change", id);
   return id;
 }

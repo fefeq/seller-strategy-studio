@@ -4,10 +4,11 @@ import { useRef, useState } from "react";
 import type { QueueEngine } from "@/components/queue/use-queue-decisions";
 import { useResolve } from "@/components/suggestions";
 import { executeKind } from "@/components/strategy-execute";
+import { useMe } from "@/hooks/use-me";
 import type { QueueItem, SuggestionRow } from "@/lib/decision-queue";
 import { actionTool } from "@/lib/json";
 import { SETUP_QUESTION } from "@/lib/setup-questions";
-import { parseStrategy } from "@/lib/strategy-suggestions";
+import { canAcceptStrategy, ONLY_LEADER_ACCEPTS, parseStrategy } from "@/lib/strategy-suggestions";
 
 export type QueueButton = { label: string; run: () => void; disabled?: boolean };
 export type QueueActions = {
@@ -22,6 +23,7 @@ export type QueueActions = {
 
 export function useQueueActions(engine: QueueEngine) {
   const resolve = useResolve();
+  const roles = useMe().data?.roles ?? [];
   const reasons = useRef<Record<string, string>>({});
   const [removed, setRemoved] = useState<Record<string, ReadonlySet<string>>>({});
   const [completing, setCompleting] = useState<SuggestionRow | null>(null);
@@ -54,6 +56,14 @@ export function useQueueActions(engine: QueueEngine) {
       // CA9: a question is answered, never marked as done.
       if (row.detector === SETUP_QUESTION)
         return { primary: { label: "Responder con el agente", run: answer }, ...rest };
+      const extra = { label: "Resolver con el agente", run: answer };
+      // D26: who cannot create the proposal can postpone or dismiss, not accept.
+      if (!canAcceptStrategy(roles, row.strategy))
+        return {
+          primary: { label: ONLY_LEADER_ACCEPTS, disabled: true, run: () => {} },
+          ...rest,
+          extra,
+        };
       return {
         primary: form
           ? {
@@ -72,7 +82,7 @@ export function useQueueActions(engine: QueueEngine) {
               run: say("yes"),
             },
         ...rest,
-        extra: { label: "Resolver con el agente", run: answer },
+        extra,
       };
     }
     if (item.kind === "action")

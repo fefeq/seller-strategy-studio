@@ -239,7 +239,7 @@ async function notifyUrgent(db: Admin) {
       .limit(3);
     for (const s of [...(urgent ?? []), ...(assigned ?? [])]) {
       try {
-        const m = urgentMessage(s);
+        const m = urgentMessage(s, rolesOf(roles, prof.current_org_id, l.user_id));
         await sendText(l.chat_id!, m.text, m.buttons);
         await db
           .from("suggestions")
@@ -287,7 +287,7 @@ async function sendDigests(db: Admin) {
     ).limit(50);
     const top = digest(items ?? [], 3);
     const name = prof.full_name?.split(" ")[0] ?? "";
-    const m = digestMessage(top, name);
+    const m = digestMessage(top, name, rolesOf(roles, prof.current_org_id, l.user_id));
     try {
       await sendText(l.chat_id!, m.text, m.buttons);
       sent++;

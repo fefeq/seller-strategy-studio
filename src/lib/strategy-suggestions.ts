@@ -4,7 +4,7 @@
 // The data lives in suggestions.strategy (jsonb, validated by the database too, migration 0068) so the existing table,
 // RLS and dedupe key (org_id, dedupe_key) are reused; decisions go to strategy_decisions.
 import type { Suggestion } from "@/lib/proactive/types";
-import { parseChange } from "@/lib/strategy-execute";
+import { canApplyChange, parseChange } from "@/lib/strategy-execute";
 
 export const STRATEGY_ELEMENTS = [
   "icp",
@@ -241,6 +241,17 @@ export const executeFormKind = (strategy: unknown): "experiment" | "task" | null
   return t === "experiment" ? "experiment" : t === "commercial_action" ? "task" : null;
 };
 export const needsExecuteForm = (strategy: unknown) => executeFormKind(strategy) !== null;
+
+/**
+ * specs/cola-unica D26: accepting a strategy change saves its pending proposal, which only who may decide it can create.
+ * The server (decideSuggestionCore) refuses it, and the queue, the team board, Telegram and the agent do not offer it.
+ */
+export function canAcceptStrategy(roles: readonly string[], strategy: unknown): boolean {
+  const m = parseStrategy(strategy);
+  if (!m || m.action_type !== "strategy_change" || m.element === "experiment") return true;
+  return canApplyChange(roles, m.change?.table ?? null);
+}
+export const ONLY_LEADER_ACCEPTS = "Solo la acepta un líder";
 
 // ---- Decisions (CA-4) ----
 

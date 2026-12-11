@@ -8,6 +8,11 @@ nokko.ai ya corre la versión nueva (bundle `index-K0ZpjfMX.js`; deploy de Lovab
 «Lo básico», «Paso N de M» en la lectura «A fondo» y el aviso de empresa gemela («No crear: ir a…»). Falta probarlo a
 mano en producción.
 
+## Permisos de `strategy_changes` (2026-12-11, D26 de `specs/cola-unica/spec.md`)
+
+PR de la rama `feat/strategy-changes-permissions`, sin mergear. Falta, en este orden: control SQL antes, aplicar `0122`
+por Lovable y publicar **seguidos**, foto después y pedir que regenere `types.ts`.
+
 ## En curso (2026-12-10, tarde)
 
 - **Adopción hecha.** Con el #186 entró `CLAUDE.md`, con los límites NUNCA, PREGUNTÁ PRIMERO y SIEMPRE.

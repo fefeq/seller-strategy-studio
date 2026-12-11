@@ -653,10 +653,18 @@ describe("Telegram messages: suggestions that need no form (unchanged behaviour)
   });
   it("a strategic suggestion that changes strategy or asks for data is unchanged too", () => {
     for (const t of ["strategy_change", "data_to_complete"] as const) {
-      const m = urgentMessage(urgent({ strategy: strategyOf(t) }));
+      const m = urgentMessage(urgent({ strategy: strategyOf(t) }), ["sales_leader"]);
       expect(m.text).toBe("Título\nCuerpo");
       expect(texts(m.buttons)).toEqual([["Hecho", "En 3 días", "Descartar"]]);
     }
+  });
+  it("a strategy change offers no way to accept it to who cannot (cola-unica D26)", () => {
+    const strategy = strategyOf("strategy_change");
+    const m = urgentMessage(urgent({ strategy }), ["ae"]);
+    expect(m.text).toBe("Título\nCuerpo\nSolo la acepta un líder.");
+    expect(texts(m.buttons)).toEqual([["En 3 días", "Descartar"]]);
+    const d = digestMessage([{ id: "a", title: "Uno", strategy }], "Ana", ["ae"]);
+    expect(texts(d.buttons)).toEqual([["Posponer 1"]]);
   });
   it("digest: numbered titles and «Hecho n» + «Posponer n» per line", () => {
     const m = digestMessage(

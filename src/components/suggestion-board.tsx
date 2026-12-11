@@ -9,7 +9,13 @@ import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { decideSuggestion } from "@/lib/agent.functions";
-import { canViewStrategy, limitStrategy, parseStrategy } from "@/lib/strategy-suggestions";
+import {
+  canViewStrategy,
+  limitStrategy,
+  parseStrategy,
+  canAcceptStrategy,
+  ONLY_LEADER_ACCEPTS,
+} from "@/lib/strategy-suggestions";
 import {
   STATUS_LABEL,
   ageDays,
@@ -162,12 +168,16 @@ export function SuggestionBoard() {
               </Button>
             );
           })()}
-          <Button
-            size="sm"
-            onClick={() => (executeKind(s) ? setExecuting(s) : act(s.id, "approve"))}
-          >
-            Aceptar
-          </Button>
+          {canAcceptStrategy(me?.roles ?? [], s.strategy) ? (
+            <Button
+              size="sm"
+              onClick={() => (executeKind(s) ? setExecuting(s) : act(s.id, "approve"))}
+            >
+              Aceptar
+            </Button>
+          ) : (
+            <span className="self-center text-meta">{ONLY_LEADER_ACCEPTS}</span>
+          )}
           <Button size="sm" variant="outline" onClick={() => act(s.id, "snooze")}>
             Más tarde
           </Button>

@@ -52,7 +52,7 @@ export const INBOX_TOOLS: AgentTool[] = [
     name: "decide_suggestion",
     kind: "write",
     description:
-      "Gestiona una sugerencia pendiente (ids de list_suggestions): approve ejecuta su acción si tiene una (o la marca hecha), snooze la pospone 3 días y dismiss la descarta para siempre. Las sugerencias de tipo prueba (experimento) o acción comercial (tarea) no se aceptan por aquí: se aceptan desde Sugerencias, donde la persona revisa el formulario; aquí solo se pueden posponer o descartar.",
+      "Gestiona una sugerencia pendiente (ids de list_suggestions): approve ejecuta su acción si tiene una (o la marca hecha), snooze la pospone 3 días y dismiss la descarta para siempre. Las sugerencias de tipo prueba (experimento) o acción comercial (tarea) no se aceptan por aquí: se aceptan desde Sugerencias, donde la persona revisa el formulario; aquí solo se pueden posponer o descartar. Tampoco propongas approve para las que list_suggestions marca con puede_aceptar = false.",
     input: z.object({
       suggestion_id: z.string().uuid(),
       decision: z.enum(["approve", "snooze", "dismiss"]),

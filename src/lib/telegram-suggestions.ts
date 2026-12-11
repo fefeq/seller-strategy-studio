@@ -2,7 +2,11 @@
 // rows and sends. Nothing here talks to the database or to Telegram.
 import { actionTool } from "@/lib/json";
 import type { Json } from "@/integrations/supabase/types";
-import { needsExecuteForm } from "@/lib/strategy-suggestions";
+import {
+  canAcceptStrategy,
+  needsExecuteForm,
+  ONLY_LEADER_ACCEPTS,
+} from "@/lib/strategy-suggestions";
 
 export type Button = { text: string; data: string };
 export type UrgentRow = {
@@ -14,11 +18,15 @@ export type UrgentRow = {
 };
 export type DigestRow = { id: string; title: string; strategy: unknown };
 
-export function urgentMessage(s: UrgentRow): { text: string; buttons: Button[][] } {
+export function urgentMessage(
+  s: UrgentRow,
+  roles: readonly string[] = [],
+): { text: string; buttons: Button[][] } {
+  const accepts = canAcceptStrategy(roles, s.strategy);
   // A test or a commercial action is accepted with its form, which only the app has (NK-0041): no way to accept it from here.
-  if (needsExecuteForm(s.strategy))
+  if (needsExecuteForm(s.strategy) || !accepts)
     return {
-      text: `${s.title}\n${s.body}\nComplétala en Sugerencias.`,
+      text: `${s.title}\n${s.body}\n${accepts ? "Complétala en Sugerencias" : ONLY_LEADER_ACCEPTS}.`,
       buttons: [
         [
           { text: "En 3 días", data: `s:${s.id}:snooze` },
@@ -41,6 +49,7 @@ export function urgentMessage(s: UrgentRow): { text: string; buttons: Button[][]
 export function digestMessage(
   top: DigestRow[],
   name: string,
+  roles: readonly string[] = [],
 ): { text: string; buttons: Button[][] } {
   const hello = `Buenos días${name ? `, ${name}` : ""}`;
   return {
@@ -48,7 +57,7 @@ export function digestMessage(
       ? `${hello}. 3 cosas para hoy:\n\n${top.map((t, i) => `${i + 1}. ${t.title}${needsExecuteForm(t.strategy) ? " (se completa en Sugerencias)" : ""}`).join("\n")}\n\nPulsa para gestionarlas o pregúntame lo que quieras.`
       : `${hello}. Nada urgente hoy. ¿En qué te ayudo?`,
     buttons: top.map((t, i) => [
-      ...(needsExecuteForm(t.strategy)
+      ...(needsExecuteForm(t.strategy) || !canAcceptStrategy(roles, t.strategy)
         ? []
         : [{ text: `Hecho ${i + 1}`, data: `s:${t.id}:approve` }]),
       { text: `Posponer ${i + 1}`, data: `s:${t.id}:snooze` },

@@ -16,7 +16,7 @@ import type { Db } from "./org-data";
 
 type Q = {
   table: string;
-  op: "select" | "insert" | "update" | "delete";
+  op: "select" | "insert" | "update" | "delete" | "rpc";
   payload?: Record<string, unknown>;
   filters: unknown[][];
 };
@@ -48,7 +48,14 @@ function fakeDb(reply: (q: Q) => Reply = () => undefined) {
     );
     return proxy;
   };
-  return { db: { from } as unknown as Db, log };
+  // A database function is logged as a write of its own name (create_strategy_change, migration 0122).
+  const rpc = (fn: string, args: Record<string, unknown>) => {
+    const q: Q = { table: fn, op: "rpc", payload: args, filters: [] };
+    log.push(q);
+    const r = reply(q) ?? {};
+    return Promise.resolve({ data: r.data ?? null, error: r.error ?? null });
+  };
+  return { db: { from, rpc } as unknown as Db, log };
 }
 const ORG = "org-1",
   ME = "11111111-1111-4111-8111-111111111111";
@@ -114,23 +121,24 @@ describe("CA-32 / CA-37: accepting saves a pending proposal, linked to the sugge
       byTable({
         "icp_profiles:select": { data: target("Salud", auto) },
         "strategy_changes:select": { data: null },
-        "strategy_changes:insert": { data: { id: "c1" } },
+        "create_strategy_change:rpc": { data: "c1" },
       }),
     );
     expect(await proposeChange(ctx(db), sug(payload))).toBe("c1");
     expect(writes(log).map((q) => `${q.table}:${q.op}`)).toEqual([
-      "strategy_changes:insert",
+      "create_strategy_change:rpc",
       "strategy_links:insert",
     ]);
-    expect(writes(log, "strategy_changes")[0]!.payload).toMatchObject({
-      org_id: ORG,
-      suggestion_id: "s1",
-      element: "icp",
-      op: "update",
-      target_table: "icp_profiles",
-      target_id: "i1",
-      values: { industries: "Logística" },
-      base: { industries: "Salud" },
+    // The element and the status are not sent: the database takes the first from the suggestion and always writes pending.
+    expect(writes(log, "create_strategy_change")[0]!.payload).toEqual({
+      p_org_id: ORG,
+      p_suggestion_id: "s1",
+      p_op: "update",
+      p_target_table: "icp_profiles",
+      p_target_id: "i1",
+      p_values: { industries: "Logística" },
+      p_base: { industries: "Salud" },
+      p_by: ME,
     });
     expect(writes(log, "strategy_links")[0]!.payload).toEqual({
       org_id: ORG,
@@ -143,14 +151,14 @@ describe("CA-32 / CA-37: accepting saves a pending proposal, linked to the sugge
     const a = fakeDb(
       byTable({
         "strategy_changes:select": { data: null },
-        "strategy_changes:insert": { data: { id: "c2" } },
+        "create_strategy_change:rpc": { data: "c2" },
       }),
     );
     await proposeChange(ctx(a.db), sug());
-    expect(writes(a.log, "strategy_changes")[0]!.payload).toMatchObject({
-      op: "manual",
-      target_table: null,
-      values: {},
+    expect(writes(a.log, "create_strategy_change")[0]!.payload).toMatchObject({
+      p_op: "manual",
+      p_target_table: null,
+      p_values: {},
     });
     const stored = {
       id: "c2",

@@ -331,7 +331,7 @@
       {
         "name": "list_suggestions",
         "title": "Listar sugerencias",
-        "description": "Sugerencias proactivas pendientes del motor (riesgos y próximos pasos), como mucho 15. total_pendientes_de_decision es todo lo que espera un sí o un no de la persona, el mismo número que la pantalla Sugerencias: usa ese al decir cuántas hay; con incompleto = true es un mínimo.",
+        "description": "Sugerencias proactivas pendientes del motor (riesgos y próximos pasos), como mucho 15. total_pendientes_de_decision es todo lo que espera un sí o un no de la persona, el mismo número que la pantalla Sugerencias: usa ese al decir cuántas hay; con incompleto = true es un mínimo. Con puede_aceptar = false la persona no puede aceptarla (la acepta un líder): no propongas approve, solo posponer o descartar.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -2874,7 +2874,7 @@
       {
         "name": "decide_suggestion",
         "title": "Gestionar sugerencia",
-        "description": "Gestiona una sugerencia pendiente (ids de list_suggestions): approve ejecuta su acción si tiene una (o la marca hecha), snooze la pospone 3 días y dismiss la descarta para siempre. Las sugerencias de tipo prueba (experimento) o acción comercial (tarea) no se aceptan por aquí: se aceptan desde Sugerencias, donde la persona revisa el formulario; aquí solo se pueden posponer o descartar. (Queda pendiente: el usuario la confirma en Nokko.)",
+        "description": "Gestiona una sugerencia pendiente (ids de list_suggestions): approve ejecuta su acción si tiene una (o la marca hecha), snooze la pospone 3 días y dismiss la descarta para siempre. Las sugerencias de tipo prueba (experimento) o acción comercial (tarea) no se aceptan por aquí: se aceptan desde Sugerencias, donde la persona revisa el formulario; aquí solo se pueden posponer o descartar. Tampoco propongas approve para las que list_suggestions marca con puede_aceptar = false. (Queda pendiente: el usuario la confirma en Nokko.)",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
