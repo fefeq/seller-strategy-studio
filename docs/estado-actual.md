@@ -95,6 +95,11 @@ publicado.
 - **Decisión de Marcelo (2026-12-11):** `specs/tanda-hallazgos/` (O-002, O-004, M-004, P-016, P-010) en **modo
   desatendido** (construir, revisión independiente + Oli, mergear, publicar; sin migración). `specs/o-005-invitaciones/`
   antes de la UAT: construir y PR autorizados; **aplicar la migración, con su sí**.
+- **Hecho (2026-12-11):** tanda en PR #236 (dos rondas; revisión independiente + Oli aprobados), **publicada**
+  (nokko.ai `index-B-Uui14A.js`). O-005 en PR #235, 0128 aplicada por Lovable con el sí de Marcelo (control y foto OK:
+  7 membresías, 0 invitaciones, sin cambios); Lovable registró su comentario como `0127_…` y #237 lo renombró a 0129.
+  Nuevos 🔵: O-023 a O-026; O-027 aceptado (rebinding, mientras corra en Workers). Falta la prueba manual de Marcelo:
+  invitación con mail y con Google; Inicio como AE; vacío de Leads; diálogo del reparto.
 - **Build tanda de hallazgos (2026-12-11):** rama `fix/tanda-hallazgos`, los cinco con test (rojo primero), sin
   migración ni dependencias; checks en verde (7888 tests). Pendiente: revisión independiente + Oli (O-002, O-004),
   merge, publicar y cerrar en el registro. Detalle en la sección «Build» de la spec.
