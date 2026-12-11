@@ -437,19 +437,19 @@ export const CORE_READ_TOOLS: AgentTool[] = [
     name: "list_suggestions",
     kind: "read",
     description:
-      "Sugerencias proactivas pendientes del motor (riesgos y próximos pasos), como mucho 15. total_pendientes_de_decision es todo lo que espera un sí o un no de la persona, el mismo número que la pantalla Sugerencias: usa ese al decir cuántas hay; con incompleto = true es un mínimo.",
+      "Sugerencias proactivas pendientes del motor (riesgos y próximos pasos), como mucho 15. total_pendientes_de_decision es todo lo que espera un sí o un no de la persona, el mismo número que la pantalla Sugerencias: usa ese al decir cuántas hay; con incompleto = true es un mínimo. Con puede_aceptar = false la persona no puede aceptarla (la acepta un líder): no propongas approve, solo posponer o descartar.",
     input: z.object({}),
     run: async (c) => {
       const r = await c.db
         .from("suggestions")
-        .select("id,title,body,priority,link,action,detector,dedupe_key")
+        .select("id,title,body,priority,link,action,detector,dedupe_key,strategy")
         .eq("org_id", c.orgId)
         .eq("status", "pending")
         .or(`user_id.is.null,user_id.eq.${c.userId}`)
         .order("priority")
         .limit(40);
       // Price suggestions are only for roles that may see prices (CA-19).
-      const { canViewStrategy } = await import("@/lib/strategy-suggestions");
+      const { canAcceptStrategy, canViewStrategy } = await import("@/lib/strategy-suggestions");
       const { loadDecisionQueue } = await import("@/lib/decision-queue-data");
       const { queueCount } = await import("@/lib/decision-queue");
       const queue = await loadDecisionQueue(c.db, c);
@@ -459,7 +459,9 @@ export const CORE_READ_TOOLS: AgentTool[] = [
         sugerencias: (ok(r) ?? [])
           .filter((x) => canViewStrategy(x, c.roles))
           .slice(0, 15)
-          .map(({ detector: _d, dedupe_key: _k, ...rest }) => rest),
+          .map(({ detector: _d, dedupe_key: _k, strategy, ...rest }) =>
+            canAcceptStrategy(c.roles, strategy) ? rest : { ...rest, puede_aceptar: false },
+          ),
       };
     },
   }),

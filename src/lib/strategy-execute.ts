@@ -82,8 +82,8 @@ export function parseChange(v: unknown): ChangePayload | null {
 }
 
 /**
- * specs/cola-unica D22: any member may insert a row in strategy_changes, but only the server writes what a suggestion
- * says. So a change is only trusted when it is exactly what its suggestion proposed: element, operation, target and
+ * specs/cola-unica D22: only the server writes what a suggestion says, while a row of strategy_changes may be older than
+ * migration 0122 (any member could insert one) or edited by a leader. So a change is only trusted when it is exactly what its suggestion proposed: element, operation, target and
  * values. After applying a «create», the row keeps the id of the new record: that one is not compared.
  */
 export function matchesOrigin(

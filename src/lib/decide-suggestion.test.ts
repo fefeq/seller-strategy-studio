@@ -107,7 +107,7 @@ beforeEach(() => remember.mockReset());
 describe("decideSuggestionCore: strategic suggestions", () => {
   it("approve goes to the atomic function with this company and this user, and the decision is remembered", async () => {
     const { db, calls } = fakeDb(strat(), "approved");
-    const r = await decideSuggestionCore(ctx(db), "s1", "approve");
+    const r = await decideSuggestionCore(ctx(db, ["sales_leader"]), "s1", "approve");
     expect(r).toMatchObject({ status: "approved", message: expect.stringMatching(/^Aceptada/) }); // F3 adds what happens next
     expect(rpcCall(calls)).toMatchObject({
       table: "decide_strategy_suggestion",
@@ -137,20 +137,20 @@ describe("decideSuggestionCore: strategic suggestions", () => {
   });
   it("a suggestion someone else already handled is not decided again nor remembered", async () => {
     const closed = fakeDb(strat({ status: "dismissed" }));
-    expect(await decideSuggestionCore(ctx(closed.db), "s1", "approve")).toEqual({
+    expect(await decideSuggestionCore(ctx(closed.db, ["sales_leader"]), "s1", "approve")).toEqual({
       status: "dismissed",
       message: "Ya estaba gestionada",
     });
     expect(rpcCall(closed.calls)).toBeUndefined();
     const race = fakeDb(strat(), null); // pending when read, handled by the time the function ran
-    expect((await decideSuggestionCore(ctx(race.db), "s1", "approve")).message).toBe(
-      "Ya estaba gestionada",
-    );
+    expect(
+      (await decideSuggestionCore(ctx(race.db, ["sales_leader"]), "s1", "approve")).message,
+    ).toBe("Ya estaba gestionada");
     expect(remember).not.toHaveBeenCalled();
   });
   it("is searched only inside the caller's company", async () => {
     const { db, calls } = fakeDb(strat());
-    await decideSuggestionCore(ctx(db), "s1", "approve");
+    await decideSuggestionCore(ctx(db, ["sales_leader"]), "s1", "approve");
     const sel = calls.find((c) => c.kind === "select")!;
     expect(sel.filters).toEqual(
       expect.arrayContaining([
@@ -178,7 +178,9 @@ describe("decideSuggestionCore: who may act (Telegram and the privileged client 
       [["ae"], null],
     ] as const) {
       const { db, calls } = fakeDb(strat({ user_id: uid }), "approved");
-      await decideSuggestionCore(ctx(db, [...roles]), "s1", "approve");
+      // An AE may act on it, but not accept a strategy change (D26).
+      const decision = roles[0] === "ae" ? "dismiss" : "approve";
+      await decideSuggestionCore(ctx(db, [...roles]), "s1", decision);
       expect(rpcCall(calls), `${roles} ${uid}`).toBeDefined();
     }
   });
@@ -321,7 +323,7 @@ describe("decideSuggestionCore: snooze, dismiss and other types keep working wit
       suggestions: typed("strategy_change"),
       "strategy_changes:list": [{ id: "old", status: "applied" }],
     });
-    const r = await decideSuggestionCore(ctx(db), "s1", "approve");
+    const r = await decideSuggestionCore(ctx(db, ["sales_leader"]), "s1", "approve");
     expect(r.message).toMatch(/ya había una propuesta guardada/);
     expect(calls.filter((c) => c.table === "strategy_changes" && c.kind === "insert")).toEqual([]);
   });
@@ -361,7 +363,7 @@ describe("decideSuggestionCore: snooze, dismiss and other types keep working wit
   });
   it("a data or strategy-change suggestion is still accepted without a draft", async () => {
     const { db, calls } = fakeDbByTable({ suggestions: strat() });
-    const r = await decideSuggestionCore(ctx(db), "s1", "approve");
+    const r = await decideSuggestionCore(ctx(db, ["sales_leader"]), "s1", "approve");
     expect(r.status).toBe("approved");
     expect(calls.some((c) => c.kind === "rpc")).toBe(true);
   });
@@ -505,19 +507,27 @@ describe("decideSuggestionCore: a price suggestion is only for roles that may se
       priceSug({ dedupe_key: "strategy_product_price:review:abc" }),
       "approved",
     );
-    await decideSuggestionCore(ctx(db, ["ae"]), "p1s", "approve");
+    // Dismiss: accepting a strategy change is refused for another reason (D26).
+    await decideSuggestionCore(ctx(db, ["ae"]), "p1s", "dismiss");
     expect(rpcCall(calls)).toBeDefined();
   });
 });
 
 describe("decideSuggestionCore: roles that may see prices decide as before (CA-2, guards)", () => {
-  for (const role of ["owner", "sales_leader", "deal_desk"])
+  for (const role of ["owner", "sales_leader"])
     it(`${role} decides a price suggestion`, async () => {
       const { db, calls } = fakeDb(priceSug(), "approved");
       const r = await decideSuggestionCore(ctx(db, [role]), "p1s", "approve");
       expect(r.status).toBe("approved");
       expect(rpcCall(calls)!.payload).toMatchObject({ p_decision: "accept" });
     });
+  // This one is manual (nothing to write): since cola-unica D26 only a leader accepts it.
+  it("deal_desk decides a price suggestion: it dismisses it", async () => {
+    const { db, calls } = fakeDb(priceSug(), "dismissed");
+    const r = await decideSuggestionCore(ctx(db, ["deal_desk"]), "p1s", "dismiss");
+    expect(r.status).toBe("dismissed");
+    expect(rpcCall(calls)!.payload).toMatchObject({ p_decision: "dismiss" });
+  });
   it("an already decided price suggestion answers «Ya estaba gestionada» to those roles", async () => {
     const { db } = fakeDb(priceSug({ status: "dismissed" }));
     expect(await decideSuggestionCore(ctx(db, ["owner"]), "p1s", "approve")).toEqual({
@@ -542,7 +552,33 @@ describe("decideSuggestionCore: deciding a price suggestion leaves no company me
   });
   it("guard: approving a non-price strategic suggestion still remembers", async () => {
     const { db } = fakeDb(strat(), "approved");
-    await decideSuggestionCore(ctx(db), "s1", "approve");
+    await decideSuggestionCore(ctx(db, ["sales_leader"]), "s1", "approve");
     expect(remember).toHaveBeenCalledWith(expect.anything(), expect.anything(), "approve");
+  });
+});
+
+describe("D26: a strategy change is accepted only by who can create its proposal", () => {
+  const refused = /^No la he aceptado\. Solo quien gestiona la estrategia/;
+  it.each(["ae", "sdr", "marketing"])(
+    "%s: refused before deciding, nothing written",
+    async (role) => {
+      const { db, calls } = fakeDb(strat(), "approved");
+      await expect(decideSuggestionCore(ctx(db, [role]), "s1", "approve")).rejects.toThrow(refused);
+      expect(rpcCall(calls)).toBeUndefined();
+      expect(calls.filter((c) => c.kind !== "select")).toEqual([]);
+      expect(remember).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["snooze", "dismiss"] as const)("an AE can still %s it", async (decision) => {
+    const { db, calls } = fakeDb(strat(), "x");
+    await decideSuggestionCore(ctx(db, ["ae"]), "s1", decision);
+    expect(rpcCall(calls)).toBeDefined();
+  });
+  it("deal desk cannot accept one with nothing to write on products", async () => {
+    const { db, calls } = fakeDb(priceSug(), "approved");
+    await expect(decideSuggestionCore(ctx(db, ["deal_desk"]), "p1s", "approve")).rejects.toThrow(
+      refused,
+    );
+    expect(rpcCall(calls)).toBeUndefined();
   });
 });

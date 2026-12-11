@@ -11,6 +11,7 @@ import { PRIORITY_LABEL, type QueueItem } from "@/lib/decision-queue";
 
 function gestures(item: QueueItem, a: QueueActions) {
   if (item.kind === "pilot" || a.noShortcuts) return "Esta carta se decide con botones";
+  if (a.primary.disabled) return "← no · ↑ más tarde";
   return a.later ? "→ sí · ← no · ↑ más tarde" : "→ sí · ← no";
 }
 
@@ -100,7 +101,11 @@ export function QueueDeck({
         items={items.map((item) => ({ id: item.key, item }))}
         labels={({ item }) => {
           const b = api.actionsFor(item);
-          return { right: b.primary.label, left: b.no?.label, up: b.later?.label };
+          return {
+            right: b.primary.disabled ? undefined : b.primary.label,
+            left: b.no?.label,
+            up: b.later?.label,
+          };
         }}
         swipeable={({ item }) => item.kind !== "pilot" && !api.actionsFor(item).noShortcuts}
         render={({ item }) => <Face item={item} api={api} engine={engine} where={whereOf(item)} />}

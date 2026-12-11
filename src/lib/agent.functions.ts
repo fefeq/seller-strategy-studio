@@ -6,7 +6,12 @@ import type { Db } from "@/lib/org-data";
 import { isUndoRef, undoRefFor, type UndoRef } from "@/lib/setup-undo";
 import { errorText } from "@/lib/errors";
 import { canActOnSuggestion } from "@/lib/suggestion-board";
-import { canViewStrategy, executeFormKind, needsPriceAccess } from "@/lib/strategy-suggestions";
+import {
+  canViewStrategy,
+  executeFormKind,
+  needsPriceAccess,
+  canAcceptStrategy,
+} from "@/lib/strategy-suggestions";
 import { executeIssue } from "@/lib/strategy-execute";
 
 export type ExecuteInput =
@@ -409,6 +414,11 @@ export async function decideSuggestionCore(
   if (s.status !== "pending") return { status: s.status, message: "Ya estaba gestionada" };
   // Strategic suggestions (F0): the decision is logged with who, when and why (CA-4); acting on it arrives with F3.
   if (s.detector.startsWith("strategy_")) {
+    // D26: refused before deciding, so it stays pending for who can create the proposal.
+    if (decision === "approve" && !canAcceptStrategy(ctx.roles, s.strategy))
+      throw new Error(
+        "No la he aceptado. Solo quien gestiona la estrategia puede aceptar este cambio",
+      );
     // A test or a commercial action is only accepted with its form (CA-35, CA-36): nothing is logged until the draft is valid.
     const needs = executeFormKind(s.strategy);
     if (decision === "approve" && needs) {
