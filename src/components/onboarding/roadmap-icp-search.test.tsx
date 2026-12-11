@@ -11,11 +11,19 @@ vi.mock("@tanstack/react-router", () => ({
   useSearch: () => ({}),
 }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: [] }),
+  useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
+    data:
+      queryKey[0] === "first-number"
+        ? { quota: 1000, segments: [{ name: "Ficticio", win_rate_target: 25 }] }
+        : [],
+  }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/hooks/use-me", () => ({ useCurrency: () => ({ money: String, symbol: "€" }) }));
+vi.mock("@/hooks/use-me", () => ({
+  useMe: () => ({ data: { user: { id: "u" }, currentOrg: { org_id: "o" } } }),
+  useCurrency: () => ({ money: String, symbol: "€", currency: "EUR" }),
+}));
 vi.mock("@/hooks/use-setup", () => ({ useSetup: () => ({ data: { status: { pct: 40 } } }) }));
 vi.mock("@/components/entity-combobox", () => ({ useAccountOptions: () => ({ data: [] }) }));
 vi.mock("@/components/parallel", () => ({ IcpListButton: () => null }));
@@ -24,13 +32,13 @@ vi.mock("@/components/background", () => ({
   JobProgress: () => null,
 }));
 
-import { RoadmapStep } from "./steps";
+import { PipelineStep } from "./pipeline";
 
 afterEach(cleanup);
 
-describe("RoadmapStep: ICP search (F-004)", () => {
+describe("PipelineStep: ICP search (F-004)", () => {
   it("opens the search in place, without linking to another screen, and closes back to the step", () => {
-    render(<RoadmapStep diagnosis={null} />);
+    render(<PipelineStep diagnosis={null} />);
     expect(screen.queryByRole("link", { name: "Buscar empresas por ICP ahora" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Buscar empresas por ICP ahora" }));
     expect(screen.getByRole("button", { name: "Buscar empresas" })).toBeInTheDocument();

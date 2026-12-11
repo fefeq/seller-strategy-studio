@@ -72,11 +72,14 @@ describe("independent verification: referenced onboarding reads", () => {
 
   it("F3: a foreign storage path is unread and never downloaded", async () => {
     const { c, writes } = context();
-    await runOnboardingRead(
-      c,
-      { sources: [{ kind: "storage", ref: "org-b/user-a/test.txt", name: "Ajeno sintético" }] },
-      async () => {},
-    );
+    // onboarding-v2 T2: with no source read at all the reading fails after writing the status of each one.
+    await expect(
+      runOnboardingRead(
+        c,
+        { sources: [{ kind: "storage", ref: "org-b/user-a/test.txt", name: "Ajeno sintético" }] },
+        async () => {},
+      ),
+    ).rejects.toThrow("No he podido leer ninguna de tus fuentes");
     expect(mocks.download).not.toHaveBeenCalled();
     expect(
       [...writes].reverse().find((w) => Array.isArray(w.source_status))?.source_status,
@@ -121,7 +124,9 @@ describe("independent verification: referenced onboarding reads", () => {
   it("F6: raw Drive errors are translated before persisting status or findings", async () => {
     mocks.readFile.mockRejectedValue(new Error("permission denied for relation drive_folders"));
     const { c, writes } = context();
-    await runOnboardingRead(c, { sources: [drive] }, async () => {});
+    await expect(runOnboardingRead(c, { sources: [drive] }, async () => {})).rejects.toThrow(
+      "No he podido leer ninguna de tus fuentes",
+    );
     const statuses = [...writes]
       .reverse()
       .find((w) => Array.isArray(w.source_status))?.source_status;

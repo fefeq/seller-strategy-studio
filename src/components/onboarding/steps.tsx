@@ -1,10 +1,7 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { IcpCompaniesButton } from "@/components/orchestrator/icp-companies";
 import { useCurrency } from "@/hooks/use-me";
-import { useSetup } from "@/hooks/use-setup";
 import {
   diagnose,
   type DiagnosisInput,
@@ -166,61 +163,6 @@ export function DiagnosisStep({
           Usar este diagnóstico
         </Button>
       </div>
-    </div>
-  );
-}
-
-export function RoadmapStep({ diagnosis }: { diagnosis: Diagnosis | null }) {
-  const { data: st } = useSetup();
-  const mine: [string, string, string][] = [
-    ["Completar lo que falta de la estrategia", "/setup", `${st?.status.pct ?? 0} % hecho`],
-    ["Importar leads o cuentas", "/leads/entrada", ""],
-    ["Conectar herramientas", "/integrations", ""],
-    ["Conectar asistentes de IA y Telegram", "/connect", ""],
-    ["Invitar al equipo", "/team", ""],
-  ];
-  const nokko = [
-    "Buscar empresas que encajan con tu ICP cada semana (Descubiertos)",
-    "Investigar cada cuenta nueva y completar sus datos",
-    "Preparar tus reuniones el día anterior",
-    "Avisarte de cuentas que se enfrían y deals en riesgo",
-  ];
-  return (
-    <div className="space-y-8">
-      {diagnosis && (
-        <p className="text-lg">
-          Arquetipo {diagnosis.archetype}, {diagnosis.name}. Primero:{" "}
-          {diagnosis.nextStep.toLowerCase()}.
-        </p>
-      )}
-      <div className="grid gap-10 md:grid-cols-2">
-        <div className="border-t-2 border-hairline-firm pt-4">
-          <p className="smallcaps">Nokko hará solo</p>
-          <ul className="mt-3 space-y-2 text-sm">
-            {nokko.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-          {/* F-004: the search opens here; closing it leaves the person on this step. */}
-          <IcpCompaniesButton label="Buscar empresas por ICP ahora" className="mt-4" />
-        </div>
-        <div className="border-t-2 border-hairline-firm pt-4">
-          <p className="smallcaps">Te toca a ti</p>
-          <ul className="mt-3 space-y-2 text-sm">
-            {mine.map(([l, to, note]) => (
-              <li key={to} className="flex justify-between gap-3">
-                <Link to={to} className="underline underline-offset-2">
-                  {l}
-                </Link>
-                <span className="text-ink-faint">{note}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      <Button asChild>
-        <Link to="/home">Ir a Inicio</Link>
-      </Button>
     </div>
   );
 }

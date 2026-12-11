@@ -99,11 +99,21 @@ export function missingAnswers(b: Basics): CoreKey[] {
   return CORE_QUESTIONS.filter((q) => b[q.key].trim().length < 3).map((q) => q.key);
 }
 
+const ANSWERS_HEADER = "--- Tus respuestas ---";
+
+/** A reading text without the block `basicsNotes` put in front of it (what is left is what the person pasted). */
+export function withoutAnswers(text: string): string {
+  if (!text.startsWith(ANSWERS_HEADER)) return text;
+  const last = text.indexOf("\nCómo lo vendo hoy:");
+  const end = text.indexOf("\n\n", last < 0 ? 0 : last);
+  return end < 0 ? "" : text.slice(end + 2);
+}
+
 /** The answers as notes for the reading: the AI reads them with the web and documents (they feed lines and ICP). */
 export function basicsNotes(b: Basics): string {
   if (!basicsComplete(b)) return "";
   return [
-    "--- Tus respuestas ---",
+    ANSWERS_HEADER,
     `Qué vendo: ${b.sells.trim()}`,
     `A quién se lo vendo: ${b.buyer.trim()}`,
     `Cómo lo vendo hoy: ${b.how.trim()}`,

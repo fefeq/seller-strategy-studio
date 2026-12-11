@@ -72,5 +72,5 @@ export const JOB_LABEL: Record<JobKind, string> = {
   deep_review: "Revisión a fondo",
   account_research: "Investigar la cuenta en la web",
   drive_summaries: "Resumir documentos de Drive",
-  onboarding_read: "Nokko lee tus fuentes",
+  onboarding_read: "Lectura de tus fuentes",
 };

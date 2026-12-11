@@ -1,18 +1,21 @@
+import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { OnboardingViews } from "@/components/onboarding/views";
 import { Page } from "@/components/page";
 import { useMe } from "@/hooks/use-me";
 import { useOnboarding, asJson } from "@/hooks/use-onboarding";
 import { jsonObject } from "@/lib/json";
-import { DepthStep, RoadmapStep } from "@/components/onboarding/steps";
+import { DepthStep } from "@/components/onboarding/steps";
+import { PipelineStep } from "@/components/onboarding/pipeline";
 import { SourcesStep } from "@/components/onboarding/sources";
 import { ReadingStep } from "@/components/onboarding/reading";
 import { parseSourceStatuses } from "@/lib/onboarding-source-refs";
+import { sourceStates, sourcesLine } from "@/lib/onboarding-source-states";
 import { BlocksStep } from "@/components/onboarding/blocks";
 import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
 import { BasicsStep } from "@/components/onboarding/basics-step";
 import { GuestOnboarding } from "@/components/onboarding/guest";
-import type { SetupProposal } from "@/lib/setup-extraction";
+import { EMPTY_PROPOSAL, type SetupProposal } from "@/lib/setup-extraction";
 import { proposedLines } from "@/lib/proposed-lines";
 import type { Diagnosis, DiagnosisInput } from "@/lib/gtm-diagnosis";
 import {
@@ -40,21 +43,21 @@ const LABELS: Record<Step, string> = {
   basics: "Lo básico",
   depth: "Profundidad",
   sources: "Tus fuentes",
-  reading: "Nokko lee",
+  reading: "Lectura",
   diagnosis: "Líneas de negocio",
-  blocks: "Aprobar",
-  roadmap: "Tu roadmap",
+  blocks: "Revisión",
+  roadmap: "El pipeline que necesitas",
 };
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({
     meta: [
-      { title: "Crea tu estrategia GTM — Nokko" },
+      { title: "Puesta en marcha — Nokko" },
       {
         name: "description",
         content: "De tu web y tus documentos a una estrategia GTM aprobada, a tu ritmo.",
       },
-      { property: "og:title", content: "Crea tu estrategia GTM — Nokko" },
+      { property: "og:title", content: "Puesta en marcha — Nokko" },
       {
         property: "og:description",
         content: "De tu web y tus documentos a una estrategia GTM aprobada, a tu ritmo.",
@@ -83,7 +86,7 @@ function Onboarding() {
 
   if (me && !leader)
     return (
-      <Page eyebrow="Bienvenida" title="Lo esencial para empezar">
+      <Page eyebrow="Puesta en marcha" title="Lo esencial para empezar">
         <GuestOnboarding
           onDone={() => save({ step: "roadmap", completed_at: new Date().toISOString() })}
         />
@@ -133,14 +136,26 @@ function Onboarding() {
     return save({ step: "diagnosis", ...(fromBasics && { proposal: asJson(fromBasics) }) });
   }
 
-  return (
-    <Page eyebrow="Onboarding" title="Tu estrategia GTM, a tu ritmo">
+  // D19: after a failed reading the review starts from an empty proposal and asks for what is missing.
+  function skipFailedReading() {
+    return save({ step: "diagnosis", ...(!proposal && { proposal: asJson(EMPTY_PROPOSAL) }) });
+  }
+
+  const statuses = parseSourceStatuses(session?.source_status);
+  // E2: a quiet line on the next step once a reading finished (the job notes «Listo» at its end).
+  const readLine = findings.some((f) => f.text.startsWith("Listo:"))
+    ? sourcesLine(sourceStates(sources, findings, statuses, true))
+    : null;
+
+  const frame = (title: string, children: ReactNode) => (
+    <Page eyebrow="Puesta en marcha" title={title}>
       {leader && <OnboardingViews />}
       <ol className="mb-8 flex flex-wrap gap-x-6 gap-y-2 border-b border-hairline pb-3 text-sm">
         {STEP_IDS.map((id, n) => (
           <li key={id}>
             <button
-              disabled={!canOpen(id)}
+              // A finished reading has nothing to show: it would only bounce forward again.
+              disabled={!canOpen(id) || (id === "reading" && id !== step && !!proposal)}
               onClick={() => save({ step: id })}
               className={
                 id === step
@@ -155,6 +170,45 @@ function Onboarding() {
           </li>
         ))}
       </ol>
+      {children}
+    </Page>
+  );
+
+  // These steps write their own headline (the conclusion of what they show).
+  if (step === "reading")
+    return (
+      <ReadingStep
+        jobId={session?.read_job_id ?? null}
+        findings={findings}
+        sources={sources}
+        statuses={statuses}
+        onNext={() => void save({ step: "diagnosis" })}
+        onBack={() => void save({ step: "sources" })}
+        onSkip={() => void skipFailedReading()}
+        frame={frame}
+      />
+    );
+  if (step === "blocks" && proposal)
+    return (
+      <BlocksStep
+        key={orgId ?? "none"}
+        proposal={proposal}
+        opinions={opinions}
+        archetype={diag?.result.archetype ?? null}
+        status={blockStatus}
+        findings={findings}
+        sources={sources}
+        statuses={statuses}
+        onStatus={(s) => save({ block_status: asJson(s) })}
+        onDone={() => void save({ step: "roadmap" })}
+        frame={frame}
+      />
+    );
+  if (step === "roadmap") return <PipelineStep diagnosis={diag?.result ?? null} frame={frame} />;
+
+  return frame(
+    "Tu estrategia GTM, a tu ritmo",
+    <>
       {step === "basics" && (
         <BasicsStep
           key={orgId ?? "none"}
@@ -183,22 +237,10 @@ function Onboarding() {
           onSkip={() => skipReading()}
         />
       )}
-      {step === "reading" && (
-        <ReadingStep
-          jobId={session?.read_job_id ?? null}
-          findings={findings}
-          sources={sources}
-          statuses={parseSourceStatuses(session?.source_status)}
-          onNext={() => save({ step: "diagnosis" })}
-          onBack={() => save({ step: "sources" })}
-          onSkip={() => skipReading()}
-          onChange={(p) =>
-            save({
-              ...(p.sources && { sources: asJson(p.sources) }),
-              ...(p.findings && { findings: asJson(p.findings) }),
-            })
-          }
-        />
+      {step === "diagnosis" && readLine && (
+        <p className="mb-4 text-sm text-ink-mid">
+          Lectura terminada: {readLine.charAt(0).toLowerCase() + readLine.slice(1)}
+        </p>
       )}
       {step === "diagnosis" && (
         <BusinessLinesStep
@@ -224,17 +266,6 @@ function Onboarding() {
           onNext={(d) => save({ step: nextStepAfterDiagnosis(!!proposal), diagnosis: asJson(d) })}
         />
       )}
-      {step === "blocks" && proposal && (
-        <BlocksStep
-          proposal={proposal}
-          opinions={opinions}
-          archetype={diag?.result.archetype ?? null}
-          status={blockStatus}
-          onStatus={(s) => save({ block_status: asJson(s) })}
-          onDone={() => save({ step: "roadmap" })}
-        />
-      )}
-      {step === "roadmap" && <RoadmapStep diagnosis={diag?.result ?? null} />}
-    </Page>
+    </>,
   );
 }

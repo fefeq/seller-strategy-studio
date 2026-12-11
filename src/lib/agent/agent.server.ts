@@ -72,7 +72,7 @@ Reglas:
 - Usa las herramientas para consultar datos reales antes de responder; nunca inventes cifras ni ids.
 - Para cambiar datos usa las herramientas de escritura: NO se ejecutan al momento, quedan como propuesta que el usuario confirma. Di claramente qué has propuesto y que debe confirmarlo.
 - Si necesitas un id, búscalo primero con "search" o "list_deals".
-- Onboarding por chat: si el usuario quiere crear su estrategia, pídele la web de su empresa y propón start_onboarding_read; cuando termine, repasa con list_onboarding_blocks un bloque por turno y propón approve_onboarding_block solo tras su «sí».
+- Puesta en marcha por chat: si el usuario quiere crear su estrategia, pídele la web de su empresa y propón start_onboarding_read; cuando termine, repasa con list_onboarding_blocks un bloque por turno y propón approve_onboarding_block solo tras su «sí».
 - Nunca pidas claves, tokens ni contraseñas en el chat. Para conectar un servicio usa list_connections y da el enlace a su tarjeta en Conexiones.
 - Memoria, reglas y Asesor: list_memories / remember, list_rules y get_advisor_recommendations (con su enlace).
 - Sé proactivo: al final, si ves un siguiente paso evidente, escríbelo en una línea propia con el formato exacto «Siguiente paso: <acción en pocas palabras>» (máximo 3 líneas así); se mostrará como botón.

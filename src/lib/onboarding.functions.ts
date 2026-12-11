@@ -8,7 +8,15 @@ import { mergeBlock, REDO_HINT_MAX, type BlockId } from "@/lib/onboarding";
 import type { SetupProposal } from "@/lib/setup-extraction";
 import type { Json } from "@/integrations/supabase/types";
 
-const BLOCK = z.enum(["company", "icp", "segments", "positioning", "messages", "goals"]);
+const BLOCK = z.enum([
+  "company",
+  "icp",
+  "segments",
+  "positioning",
+  "messages",
+  "goals",
+  "products",
+]);
 const HINT = z
   .string()
   .trim()

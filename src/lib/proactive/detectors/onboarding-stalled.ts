@@ -26,7 +26,7 @@ export const onboardingStalled: Detector = (s) => {
       detector: "onboarding_stalled",
       dedupe_key: `onboarding_stalled:${o.user_id}:${o.step}`,
       priority: 2,
-      title: "Retoma tu onboarding",
+      title: "Retoma tu puesta en marcha",
       body: BODY[o.step] ?? BODY.sources!,
       link: "/onboarding",
       action: null,

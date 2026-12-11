@@ -79,7 +79,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/memory", label: "Memoria", keywords: "ajustes" },
       {
         to: "/onboarding",
-        label: "Onboarding",
+        label: "Puesta en marcha",
         paletteOnly: true,
         keywords: "empezar lectura fuentes",
       },

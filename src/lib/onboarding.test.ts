@@ -68,9 +68,9 @@ describe("block order follows the archetype", () => {
   it("PLG (A) approves the message before the ICP", () => {
     expect(blockOrder("A").indexOf("positioning")).toBeLessThan(blockOrder("A").indexOf("icp"));
   });
-  it("always six blocks, company first", () => {
+  it("always seven blocks (onboarding-v2 adds Productos), company first", () => {
     for (const a of ["A", "B", "C", "D", "E", null] as const) {
-      expect(blockOrder(a)).toHaveLength(6);
+      expect(blockOrder(a)).toHaveLength(7);
       expect(blockOrder(a)[0]).toBe("company");
     }
   });

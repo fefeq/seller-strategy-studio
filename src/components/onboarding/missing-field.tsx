@@ -1,0 +1,79 @@
+import { useId } from "react";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/native-select";
+import type { Billing, Missing, ReviewItem, Typed } from "@/lib/review-items";
+import { parseAmount } from "@/lib/review-items";
+import { BILLING_LABELS } from "@/lib/deal-lines";
+
+const WHY: Record<Missing, string> = {
+  price: "Sin precio no se crea. Mayor que 0.",
+  win_rate: "Sin win rate no entra en la cuenta. Más de 0 y hasta 100.",
+  quota: "Sin cuota no puedo calcular tu pipeline.",
+};
+
+/** The datum no source gave (D9, D15): a dashed field in the row of its point, with its unit and why it matters. */
+export function MissingField({
+  item,
+  typed,
+  currency,
+  onChange,
+}: {
+  item: ReviewItem & { needs: Missing };
+  typed: Typed;
+  currency: string;
+  onChange: (t: Typed) => void;
+}) {
+  const id = useId();
+  const raw = typed.value ?? "";
+  const n = parseAmount(raw);
+  const invalid =
+    raw.trim() !== "" && (n == null || n <= 0 || (item.needs === "win_rate" && n > 100));
+  const label =
+    item.needs === "price"
+      ? `Precio (${currency})`
+      : item.needs === "quota"
+        ? `Cuota del trimestre (${currency})`
+        : "Win rate (%)";
+  // A price a source already gave only lacks its period.
+  const askValue = item.needs !== "price" || item.args.price == null;
+  const askBilling = item.needs === "price" && item.args.billing == null;
+  return (
+    <div className="mt-2 flex flex-wrap items-end gap-3">
+      {askValue && (
+        <label htmlFor={id} className="text-xs text-ink-mid">
+          {label}
+          <Input
+            id={id}
+            className="mt-1 h-11 w-44 border-dashed border-ink-faint tabular-nums md:h-9"
+            inputMode="decimal"
+            aria-label={`${label} · ${item.label}`}
+            aria-invalid={invalid || undefined}
+            value={raw}
+            onChange={(e) => onChange({ ...typed, value: e.target.value })}
+          />
+        </label>
+      )}
+      {askBilling && (
+        <label className="text-xs text-ink-mid">
+          Cobro
+          <NativeSelect
+            className="mt-1 block"
+            aria-label={`Cobro · ${item.label}`}
+            value={typed.billing ?? ""}
+            onChange={(e) => onChange({ ...typed, billing: e.target.value as Billing | "" })}
+          >
+            <option value="">Elige</option>
+            {Object.entries(BILLING_LABELS).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      )}
+      <p className={`pb-2 text-xs ${invalid ? "text-state-alarm" : "text-ink-mid"}`}>
+        {WHY[item.needs]}
+      </p>
+    </div>
+  );
+}

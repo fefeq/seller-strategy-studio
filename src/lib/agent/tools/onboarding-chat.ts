@@ -12,7 +12,7 @@ import {
   readingCost,
   type BlockId,
 } from "@/lib/onboarding";
-import { proposalItems, type SetupProposal } from "@/lib/setup-extraction";
+import { productIncomplete, proposalItems, type SetupProposal } from "@/lib/setup-extraction";
 import { loadSetupData } from "@/lib/org-data";
 import { jsonObject } from "@/lib/json";
 import { undoRefFor, type UndoRef } from "@/lib/setup-undo";
@@ -51,7 +51,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     name: "start_onboarding_read",
     kind: "write",
     description:
-      "Empieza el onboarding desde el chat: Nokko lee la web de la empresa (y el texto que el usuario dé, nunca claves) y prepara la propuesta de estrategia por bloques. Es la misma lectura del paso Fuentes de /onboarding; corre en segundo plano y avisa al terminar. Profundidad: express, standard o deep (deep añade competidores).",
+      "Empieza la puesta en marcha desde el chat: Nokko lee la web de la empresa (y el texto que el usuario dé, nunca claves) y prepara la propuesta de estrategia por bloques. Es la misma lectura del paso Fuentes de /onboarding; corre en segundo plano y avisa al terminar. Profundidad: express, standard o deep (deep añade competidores).",
     input: z.object({
       url: z.string().trim().url().max(500).describe("Web de la empresa, https://…"),
       depth: z.enum(["express", "standard", "deep"]).default("standard"),
@@ -68,13 +68,20 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     run: async (c, a) => {
       // Same job row the Fuentes step creates. The screens' enqueue() reads the request host (server-only import that the
       // client graph of this registry cannot carry), so the chat path runs the job in this request, as enqueue does without Inngest.
-      const input = { depth: a.depth, url: a.url, text: a.text ?? "", files: [], sources: [] };
+      const input = {
+        depth: a.depth,
+        url: a.url,
+        text: a.text ?? "",
+        pasted: a.text ?? "",
+        files: [],
+        sources: [],
+      };
       const { data: job, error: jobErr } = await c.db
         .from("background_jobs")
         .insert({
           kind: "onboarding_read",
           input: input as unknown as NonNullable<Json>,
-          label: "Nokko lee tus fuentes",
+          label: "Lectura de tus fuentes",
           org_id: c.orgId,
           user_id: c.userId,
         })
@@ -110,7 +117,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     name: "list_onboarding_blocks",
     kind: "read",
     description:
-      "Solo lee. Los bloques de la propuesta de onboarding de la persona (Empresa, ICP, Segmentos, Posicionamiento, Mensajes, Objetivos): qué guardaría cada uno y si ya está aprobado. Úsalo para repasar bloque a bloque antes de approve_onboarding_block.",
+      "Solo lee. Los bloques de la propuesta de la puesta en marcha de la persona (Empresa, ICP, Segmentos, Posicionamiento, Mensajes, Objetivos, Productos): qué guardaría cada uno y si ya está aprobado. Úsalo para repasar bloque a bloque antes de approve_onboarding_block.",
     input: z.object({}),
     run: async (c) => {
       const { items, kept, status } = await itemsByBlock(c);
@@ -132,7 +139,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     name: "approve_onboarding_block",
     kind: "write",
     description:
-      "Aprueba y guarda un bloque de la propuesta de onboarding (igual que «Aprobar» en /onboarding). Se puede excluir elementos por su clave. Nunca gasta saldo; lo escrito a mano no se sobrescribe.",
+      "Aprueba y guarda un bloque de la propuesta de la puesta en marcha (igual que «Aprobar» en /onboarding). Se puede excluir elementos por su clave. Nunca gasta saldo; lo escrito a mano no se sobrescribe.",
     input: z.object({
       block: z.enum(BLOCK_IDS),
       exclude: z
@@ -142,7 +149,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
         .describe("Claves de list_onboarding_blocks que NO se guardan"),
     }),
     summarize: (a) =>
-      `Aprobar el bloque «${BLOCK_LABEL[a.block]}» del onboarding${a.exclude?.length ? ` sin ${a.exclude.length} elemento(s)` : ""}`,
+      `Aprobar el bloque «${BLOCK_LABEL[a.block]}» de la puesta en marcha${a.exclude?.length ? ` sin ${a.exclude.length} elemento(s)` : ""}`,
     run: async (c, a) => {
       const { items, status } = await itemsByBlock(c);
       if (status[a.block]) return { mensaje: `«${BLOCK_LABEL[a.block]}» ya estaba aprobado.` };
@@ -154,8 +161,12 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
       const undo: UndoRef[] = [];
       const errors: string[] = [];
       for (const it of chosen) {
+        if (productIncomplete(it)) {
+          errors.push(`${it.label} (${it.key}): sin precio o sin cobro no se crea`);
+          continue;
+        }
         if (it.tool in SPEND_TOOLS) {
-          errors.push(`${it.label}: gasta saldo`);
+          errors.push(`${it.label} (${it.key}): gasta saldo`);
           continue;
         }
         try {
@@ -164,9 +175,18 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
           const u = undoRefFor(it.tool, it.args, r);
           if (u) undo.push(u);
         } catch (e) {
-          errors.push(`${it.label}: ${(e as Error).message}`);
+          errors.push(`${it.label} (${it.key}): ${(e as Error).message}`);
         }
       }
+      // Approved means everything chosen was saved: otherwise the block stays pending, on screen and in the chat.
+      if (!saved || errors.length)
+        throw new Error(
+          `«${BLOCK_LABEL[a.block]}» sigue pendiente: ${saved} guardado(s) y ${errors.length} con error. ${
+            errors.length
+              ? `${errors.slice(0, 5).join("; ")}. Puedes repetir dejando fuera esas claves.`
+              : "No quedó ningún punto para guardar."
+          }`,
+        );
       const next = {
         ...status,
         [a.block]: { status: "approved", at: new Date().toISOString(), undo },
@@ -177,13 +197,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
         .eq("org_id", c.orgId)
         .eq("user_id", c.userId);
       if (error) throw new Error(error.message);
-      return {
-        guardados: saved,
-        errores: errors.slice(0, 5),
-        mensaje: errors.length
-          ? `${saved} guardados, ${errors.length} con error.`
-          : `«${BLOCK_LABEL[a.block]}» aprobado.`,
-      };
+      return { guardados: saved, mensaje: `«${BLOCK_LABEL[a.block]}» aprobado.` };
     },
   }),
 ];

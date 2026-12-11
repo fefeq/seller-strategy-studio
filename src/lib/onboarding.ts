@@ -1,4 +1,4 @@
-// Onboarding rules (pure; tested): the six strategy blocks and their order per archetype, where each proposed
+// Onboarding rules (pure; tested): the seven strategy blocks and their order per archetype, where each proposed
 // item belongs, its level and source, what the person already wrote (never overwritten), the live ticker
 // findings and the cost estimate shown before reading.
 import { CAPABILITIES } from "@/lib/orchestrator/planner";
@@ -7,16 +7,23 @@ import type { ProposalItem, SetupProposal } from "@/lib/setup-extraction";
 import type { Json } from "@/integrations/supabase/types";
 import { jsonObject } from "@/lib/json";
 import { setupStatus, type SetupData } from "@/lib/setup-schema";
+import { formatMoney } from "@/lib/money";
 
 export type Depth = "express" | "standard" | "deep";
-export type BlockId = "company" | "icp" | "segments" | "positioning" | "messages" | "goals";
+export type BlockId =
+  "company" | "icp" | "segments" | "positioning" | "messages" | "goals" | "products";
 export type Level = "confirmed" | "inferred" | "assumed";
 export type BlockState = {
   status: "approved" | "skipped";
   at: string;
   undo?: { table: string; id: string }[];
+  /** Points saved when it was approved (onboarding-v2); older sessions have none. */
+  count?: number;
 };
-/** A finding of the reading with its source; the person may confirm, edit or discard it, and discarding is undoable for 24 hours. */
+/**
+ * A line of the reading with its source. With `block` it is shown inside that block of the review; without it it is
+ * only the log of the job. The confirm/edit/discard fields come from sessions saved before onboarding-v2.
+ */
 export type Finding = {
   at: string;
   text: string;
@@ -26,6 +33,7 @@ export type Finding = {
   edited?: boolean;
   discardedAt?: string;
   sourceRemoved?: boolean;
+  block?: BlockId;
 };
 export type Opinion = { block: BlockId; persona: string; text: string };
 
@@ -36,6 +44,7 @@ export const BLOCKS: { id: BlockId; label: string; groups: string[] }[] = [
   { id: "positioning", label: "Posicionamiento", groups: ["Posicionamiento"] },
   { id: "messages", label: "Mensajes", groups: ["Pilares de mensaje"] },
   { id: "goals", label: "Objetivos y cuota", groups: ["Cuota"] },
+  { id: "products", label: "Productos", groups: ["Productos"] },
 ];
 export const BLOCK_LABEL = Object.fromEntries(BLOCKS.map((b) => [b.id, b.label])) as Record<
   BlockId,
@@ -49,8 +58,15 @@ export const LEVEL_LABEL: Record<Level, string> = {
 /** «Rehacer con IA» accepts a pasted document (positioning, notes, a transcript), not just a one-liner. */
 export const REDO_HINT_MAX = 15000;
 
-/** The archetype decides what is approved first: PLG and consumer start from the message, enterprise from the accounts. */
+/**
+ * The archetype decides what is approved first: PLG and consumer start from the message, enterprise from the accounts.
+ * «Empresa y moneda» always opens the review and Productos closes it.
+ */
 export function blockOrder(archetype: Archetype | null | undefined): BlockId[] {
+  return [...strategyOrder(archetype), "products"];
+}
+
+function strategyOrder(archetype: Archetype | null | undefined): BlockId[] {
   if (archetype === "A" || archetype === "D" || archetype === "E")
     return ["company", "positioning", "messages", "icp", "segments", "goals"];
   if (archetype === "C") return ["company", "icp", "segments", "goals", "positioning", "messages"];
@@ -148,49 +164,50 @@ export function mergeBlock(
     positioning: { positioning: next.positioning },
     messages: { pillars: next.pillars },
     goals: { quarter_quota: next.quarter_quota ?? null },
+    products: { products: next.products ?? [] },
   };
   return { ...prev, ...pick[block], basis };
 }
 
-/** What the ticker says once the proposal arrives. */
-export function proposalFindings(p: SetupProposal): { text: string; source: string | null }[] {
-  const src = (b: BlockId) => blockBasis(p, b).source;
-  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-  const out: { text: string; source: string | null }[] = [];
-  if (p.positioning?.category)
-    out.push({ text: `Categoría: ${p.positioning.category}`, source: src("positioning") });
-  if (p.segments.length)
-    out.push({
-      text: `Encontrado: ${n(p.segments.length, "segmento", "segmentos")} (${p.segments.map((s) => s.name).join(", ")})`,
-      source: src("segments"),
-    });
-  if (p.icps.length)
-    out.push({
-      text: `Encontrado: ${n(p.icps.length, "ICP", "ICP")} (${p.icps.map((s) => s.name).join(", ")})`,
-      source: src("icp"),
-    });
-  const alt = p.positioning?.competitive_alternative || p.positioning?.alternatives;
-  if (alt) out.push({ text: `Competidores y alternativas: ${alt}`, source: src("positioning") });
-  if (p.pillars.length)
-    out.push({
-      text: `Encontrado: ${n(p.pillars.length, "pilar de mensaje", "pilares de mensaje")}`,
-      source: src("messages"),
-    });
+/**
+ * What the reading understood, one or two lines per point with its source, each in the block it will be reviewed in
+ * (CA2). A finding without a source carries null: the screen says «Sin fuente atribuida». No amount without currency.
+ */
+export function proposalFindings(
+  p: SetupProposal,
+  currency: string,
+): { block?: BlockId; text: string; source: string | null }[] {
+  const src = (b: BlockId) => p.basis?.find((x) => x.block === b)?.source?.trim() || null;
+  const out: { block?: BlockId; text: string; source: string | null }[] = [];
+  const add = (block: BlockId, text: string, source = src(block)) =>
+    out.push({ block, text, source });
+  const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
+  const point = (name: string, detail: string) => (detail ? `${name}: ${detail}` : name);
+
+  if (p.currency && p.currency !== currency) add("company", `Moneda de tus fuentes: ${p.currency}`);
+  const pos = p.positioning ?? {};
+  if (pos.category)
+    add("positioning", `Categoría: ${pos.category}${pos.one_liner ? `. ${pos.one_liner}` : ""}`);
+  const alt = pos.competitive_alternative || pos.alternatives;
+  if (alt) add("positioning", `Competidores y alternativas: ${alt}`);
+  for (const s of p.segments) add("segments", point(s.name, join(s.notes)));
+  for (const c of p.icps)
+    add("icp", point(c.name, join(c.industries, c.company_size, c.geography, c.why_fit)));
+  if (p.target_accounts.length)
+    add("icp", `Ejemplos de cuenta del ICP: ${p.target_accounts.map((a) => a.name).join(", ")}`);
+  for (const x of p.pillars) add("messages", point(x.title, join(x.pain, x.message)));
+  if (p.quarter_quota)
+    add("goals", `Objetivo del trimestre: ${formatMoney(p.quarter_quota, p.currency || currency)}`);
+  for (const x of p.products ?? [])
+    add("products", point(x.name, join(x.description)), x.source?.trim() || src("products"));
   if (p.business_lines?.length)
     out.push({
       text: `Líneas de negocio propuestas: ${p.business_lines.map((l) => l.name).join(", ")}`,
       source: p.business_lines.find((l) => l.source)?.source ?? null,
     });
-  if (p.target_accounts.length)
-    out.push({
-      text: `Ejemplos de cuenta del ICP: ${p.target_accounts.map((a) => a.name).join(", ")}`,
-      source: src("icp"),
-    });
-  if (p.quarter_quota)
-    out.push({ text: `Objetivo del trimestre: ${p.quarter_quota}`, source: src("goals") });
   if (p.questions.length)
     out.push({
-      text: `Me faltan ${n(p.questions.length, "dato", "datos")}: te lo pregunto en Sugerencias`,
+      text: `Me faltan ${p.questions.length} ${p.questions.length === 1 ? "dato" : "datos"}: te lo pregunto en Sugerencias`,
       source: null,
     });
   return out;

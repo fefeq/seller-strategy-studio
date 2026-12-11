@@ -14,6 +14,7 @@ import type { UndoRef } from "@/lib/setup-undo";
 import {
   FIELD_LABELS,
   itemDetail,
+  productIncomplete,
   proposalItems,
   type ProposalItem,
   type SetupProposal,
@@ -268,7 +269,7 @@ export function ProposalReview({
   }, [base]);
 
   const groups = [...new Set(items.map((i) => i.group))];
-  const chosen = items.filter((i) => !off.has(i.key));
+  const chosen = items.filter((i) => !off.has(i.key) && !productIncomplete(i));
 
   async function save() {
     setBusy(true);
@@ -399,6 +400,11 @@ export function ProposalReview({
                       <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">
                         {itemDetail(i.tool, i.args) ?? i.detail}
                       </p>
+                      {productIncomplete(i) && (
+                        <p className="mt-1 text-sm">
+                          Sin precio o sin cobro no se crea: añádelo en Productos.
+                        </p>
+                      )}
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <Button

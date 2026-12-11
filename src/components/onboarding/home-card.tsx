@@ -80,7 +80,7 @@ export function RoadmapCard() {
         </Button>
         {!onboardingDone(session) && (
           <Button variant="ghost" asChild>
-            <Link to="/onboarding">Seguir con el onboarding</Link>
+            <Link to="/onboarding">Seguir con la puesta en marcha</Link>
           </Button>
         )}
       </div>

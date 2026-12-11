@@ -64,7 +64,7 @@ export const ONBOARDING_TOOLS: AgentTool[] = [
     name: "get_onboarding_status",
     kind: "read",
     description:
-      "Solo lee. Dice en qué paso del onboarding está la persona, el diagnóstico GTM de la empresa (arquetipo, motion, etapa y siguiente paso), qué piezas de la estrategia faltan y si hay lo mínimo para el diagnóstico de plays. No devuelve la propuesta ni los hallazgos.",
+      "Solo lee. Dice en qué paso de la puesta en marcha está la persona, el diagnóstico GTM de la empresa (arquetipo, motion, etapa y siguiente paso), qué piezas de la estrategia faltan y si hay lo mínimo para el diagnóstico de plays. No devuelve la propuesta ni los hallazgos.",
     input: z.object({}),
     run: (c) => onboardingStatusFor(c),
   }),

@@ -17,9 +17,9 @@ export const TITLES: Record<string, string> = {
   set_autopilot_threshold: "Proponer umbral del piloto",
   autopilot_prepare_meeting: "Preparar reunión del piloto",
   autopilot_review_account: "Repasar cuenta del piloto",
-  start_onboarding_read: "Empezar el onboarding desde la web",
-  list_onboarding_blocks: "Bloques de la propuesta de onboarding",
-  approve_onboarding_block: "Aprobar un bloque del onboarding",
+  start_onboarding_read: "Empezar la puesta en marcha desde la web",
+  list_onboarding_blocks: "Bloques de la propuesta de la puesta en marcha",
+  approve_onboarding_block: "Aprobar un bloque de la puesta en marcha",
   list_memories: "Ver la Memoria",
   remember: "Guardar en Memoria",
   list_rules: "Reglas del equipo",
@@ -129,7 +129,7 @@ export const TITLES: Record<string, string> = {
   activate_custom_play: "Activar un play a medida",
   pause_custom_play: "Pausar un play a medida",
   list_business_lines: "Ver las líneas de negocio",
-  get_onboarding_status: "Ver el estado del onboarding",
+  get_onboarding_status: "Ver el estado de la puesta en marcha",
   diagnose_play_teams: "Diagnosticar equipos de plays",
   save_play_plan: "Guardar el plan de equipos de plays",
   add_default_rules: "Añadir las reglas base",
@@ -151,6 +151,7 @@ export const TITLES: Record<string, string> = {
   update_task: "Actualizar tarea",
   upsert_account_plan: "Guardar plan de cuenta",
   upsert_segment: "Crear o actualizar segmento",
+  upsert_product: "Añadir producto al catálogo",
 };
 
 export const agentMcpTools = TOOLS.map((t) =>

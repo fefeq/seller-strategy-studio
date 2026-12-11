@@ -1,6 +1,7 @@
 // Strict JSON schema the AI must follow when proposing a GTM setup, and the pure
 // mapping from that proposal to agent tool calls (so applying it reuses the registry).
 import { icpExamples } from "@/lib/icp-examples";
+import { BILLING_SUFFIX, type Billing } from "@/lib/deal-lines";
 
 const str = { type: ["string", "null"] };
 const num = { type: ["number", "null"] };
@@ -78,6 +79,17 @@ export const SETUP_EXTRACTION_SCHEMA = obj({
       source: str,
     }),
   },
+  // onboarding-v2 D9: products with a price only when a source gives it (same call, no extra spend).
+  products: {
+    type: "array",
+    items: obj({
+      name: { type: "string" },
+      description: str,
+      price: num,
+      billing: { type: ["string", "null"], enum: ["monthly", "annual", "one_off", null] },
+      source: str,
+    }),
+  },
   questions: { type: "array", items: { type: "string" } },
   // Where each strategy block comes from and how sure the AI is (shown on the onboarding block review).
   basis: {
@@ -85,7 +97,7 @@ export const SETUP_EXTRACTION_SCHEMA = obj({
     items: obj({
       block: {
         type: "string",
-        enum: ["company", "icp", "segments", "positioning", "messages", "goals"],
+        enum: ["company", "icp", "segments", "positioning", "messages", "goals", "products"],
       },
       level: { type: "string", enum: ["confirmed", "inferred", "assumed"] },
       source: str,
@@ -122,8 +134,31 @@ export type SetupProposal = {
   target_accounts: { name: string; domain: string | null; why: string | null }[];
   /** Up to four business lines read from the sources (D12); older proposals have none. */
   business_lines?: ProposedLine[];
+  /** Products read from the sources (onboarding-v2); older proposals have none. */
+  products?: ProposedProduct[];
   questions: string[];
   basis?: { block: string; level: "confirmed" | "inferred" | "assumed"; source: string | null }[];
+};
+
+/** A proposal with nothing in it: «Seguir sin lectura» after a failed reading (onboarding-v2 D19). */
+export const EMPTY_PROPOSAL: SetupProposal = {
+  summary: "",
+  currency: null,
+  quarter_quota: null,
+  positioning: {},
+  segments: [],
+  icps: [],
+  pillars: [],
+  target_accounts: [],
+  questions: [],
+};
+
+export type ProposedProduct = {
+  name: string;
+  description: string | null;
+  price: number | null;
+  billing: "monthly" | "annual" | "one_off" | null;
+  source: string | null;
 };
 
 /** A business line the reading proposes: the ticket only when a source gives it (never a default number, P7). */
@@ -143,6 +178,8 @@ export type ProposalItem = {
   detail: string;
   tool: string;
   args: Record<string, unknown>;
+  /** Where a figure of this item comes from, when a source gives it (products). */
+  source?: string;
 };
 
 export const FIELD_LABELS: Record<string, string> = {
@@ -182,6 +219,9 @@ export const FIELD_LABELS: Record<string, string> = {
   proof: "Prueba",
   domain: "Dominio",
   currency: "Moneda",
+  description: "Descripción",
+  price: "Precio",
+  billing: "Cobro",
 };
 
 const clean = (o: Record<string, unknown>) =>
@@ -267,7 +307,31 @@ export function proposalItems(
       args,
     });
   });
+  // onboarding-v2 D9: a price (and its period) only when a source gives it; the review asks for what is missing.
+  (p.products ?? []).forEach((x, i) => {
+    const price = x.price != null && x.price > 0 ? x.price : null;
+    const args = clean({
+      name: x.name,
+      description: x.description,
+      price,
+      billing: price ? x.billing : null,
+    });
+    items.push({
+      key: `prod${i}`,
+      group: "Productos",
+      label: x.name,
+      detail: itemDetail("upsert_product", args) ?? "",
+      tool: "upsert_product",
+      args,
+      ...(price && x.source ? { source: x.source } : {}),
+    });
+  });
   return items;
+}
+
+/** A product proposed without price or billing period cannot be saved as it is (never the column defaults). */
+export function productIncomplete(i: Pick<ProposalItem, "tool" | "args">): boolean {
+  return i.tool === "upsert_product" && (i.args.price == null || i.args.billing == null);
 }
 
 /** A range with mín = máx is a point: the capacity and payback maths work on it as if it were a range. */
@@ -299,7 +363,7 @@ export function itemDetail(tool: string, a: Record<string, unknown>): string | n
         v("acv_min") as number | null,
         v("acv_max") as number | null,
       );
-      return `${v("priority") != null ? `Prioridad ${v("priority")} · ` : ""}ACV ${v("acv_min") ?? "?"}–${v("acv_max") ?? "?"} · ${v("motion") ?? "?"}${v("win_rate_target") != null ? ` · win rate ${v("win_rate_target")}%` : ""}${v("ae_quota") != null ? ` · cuota AE ${v("ae_quota")}` : ""}${v("notes") ? `\nNota: ${v("notes")}` : ""}${flat ? `\n${flat}` : ""}`;
+      return `${v("priority") != null ? `Prioridad ${v("priority")} · ` : ""}ACV ${v("acv_min") ?? "sin dato"}–${v("acv_max") ?? "sin dato"} · ${v("motion") ?? "sin dato"}${v("win_rate_target") != null ? ` · win rate ${v("win_rate_target")}%` : ""}${v("ae_quota") != null ? ` · cuota AE ${v("ae_quota")}` : ""}${v("notes") ? `\nNota: ${v("notes")}` : ""}${flat ? `\n${flat}` : ""}`;
     }
     case "create_icp": {
       const ex = Array.isArray(a.example_accounts)
@@ -315,6 +379,15 @@ export function itemDetail(tool: string, a: Record<string, unknown>): string | n
         .filter(Boolean)
         .join(" · ");
     }
+    case "upsert_product":
+      return [
+        v("description"),
+        v("price") == null
+          ? "Precio: sin dato"
+          : `Precio: ${v("price")}${v("billing") ? BILLING_SUFFIX[v("billing") as Billing] : ""}`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
     case "create_pillar":
       return [v("pain"), v("message"), v("proof") && `Prueba: ${v("proof")}`]
         .filter(Boolean)

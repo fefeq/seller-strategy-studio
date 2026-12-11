@@ -32,7 +32,7 @@ export function guideSteps(i: GuideInput): GuideStep[] {
     },
     {
       id: "onboarding",
-      title: "Completa el onboarding",
+      title: "Completa la puesta en marcha",
       body: "Nokko lee tu web, te propone ICP, segmentos y posicionamiento, y tú apruebas.",
       done: onboardingDone({ step: i.onboardingStep ?? null }),
     },
