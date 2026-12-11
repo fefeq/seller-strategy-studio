@@ -149,6 +149,11 @@ uno lleva ID (X1…) para que la revisión lo mida y lo cierre.
 `P12 · Cabecera: como máximo 1 primaria (al final) + 1 outline; el resto en «Más acciones» (DropdownMenu outline) · Page · todas (D8, Marcelo 2026-12-10)`
 `P13 · Origen visible de la IA: «Del agente» en lo que propuso el agente; «Nada sale sin tu permiso» · Inicio · todo lo del agente`
 `P14 · Formulario sobre un registro: mergeServerEdits conserva lo no guardado; nombres de entidad con EntityCombobox · AGENTS.md`
+`P15 · Recorrido guiado (coachmark): Popover anclado con flecha (máx. 320 px; a 375 px ancho 100 % − 32 px, nunca modal
+  centrado), velo suave + aro de 2 px sobre la acción; título + 1-2 líneas; «X de Y» gris abajo a la izquierda;
+  Siguiente única primaria (Terminar en el último), Atrás fantasma (no en el paso 1), Saltar en texto; «No mostrar
+  más» discreto; clic afuera no cierra; aviso final como toast «Puedes volver a verlo desde tu menú» · Mobbin
+  2026-12-11 (Deel, Ditto, Calendly, Superhuman, Binance iOS, Pinterest iOS) · specs/recorrido-guiado`
 
 - [INCONSISTENTE] X11 · P1 roto en el fallback: el eyebrow repite el título («Cuentas / Cuentas», «Pipeline /
   Pipeline», «Leads / Leads»; Inicio «Hola, Fede · GTM Owner / RevOps» sobre «Hola, Fede»), y con FlowStrip

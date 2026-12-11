@@ -10,8 +10,8 @@ mano en producción.
 
 ## Permisos de `strategy_changes` (2026-12-11, D26 de `specs/cola-unica/spec.md`)
 
-PR de la rama `feat/strategy-changes-permissions`, sin mergear. Falta, en este orden: control SQL antes, aplicar `0122`
-por Lovable y publicar **seguidos**, foto después y pedir que regenere `types.ts`.
+Hecho: PR #211 mergeado, 0122 aplicada por Lovable (0123 de comentario), tipos regenerados, control y foto OK,
+publicado.
 
 ## En curso (2026-12-10, tarde)
 
@@ -63,7 +63,7 @@ por Lovable y publicar **seguidos**, foto después y pedir que regenere `types.t
   0 empresas con tope), tipos regenerados (`ada9cf13`), nokko.ai ya sirve el bloque «IA este mes». Menores en
   R-015 a R-020.
 - **Migración de permisos aplicada** (2026-12-11): PR #211 (0122, con 0123 de comentario y tipos regenerados por Lovable), control antes y foto después OK, publicado (`index-C1EUrg57.js`). Deal Desk ya no acepta sugerencias de precio sin valor (las decide un líder).
-- **Recorrido guiado** (`specs/recorrido-guiado/`): spec, plan técnico (Sergio, GRANDE, D7) y flujo (Maga) hechos; faltan 3 decisiones de Marcelo sobre el flujo, Mobbin, Varo, Elisa y build. Su migración va después de 0123.
+- **Recorrido guiado** (`specs/recorrido-guiado/`): spec, plan técnico (Sergio, GRANDE, D7), flujo (Maga), decisiones D9–D11 y patrón P15 de Mobbin (DESIGN.md §8) hechos; faltan Varo, Elisa, ajuste de Sergio (D8, «Terminar» limpia `last_step`), build y revisión + Oli. Su migración va en 0124 o después.
 - **Decisión de Marcelo (2026-12-11):** aplicar la migración de permisos de `strategy_changes` (D26 de `specs/cola-unica/spec.md`; cierra O-012, O-013 y el resto de O-014). Autoriza construirla, mergearla con revisión independiente + Oli y aplicarla por Lovable con control y foto.
 - **Decisiones de Marcelo (2026-12-10, tarde):**
   1. El modo desatendido se amplía a `cola-unica` y `onboarding-v2`: construir, mergear con revisión independiente
@@ -123,7 +123,6 @@ impide. La mirada visual a 375, 768 y 1440 no se hizo en el build. La lista de p
 | Qué                                                                                     | Quién            |
 | --------------------------------------------------------------------------------------- | ---------------- |
 | UAT de cola única y onboarding v2 con Fede (publicados en nokko.ai) | Marcelo con Fede |
-| ¿Migración de permisos de `strategy_changes` por rol (O-012, O-013)? | Marcelo |
 | Mirar `docs/design/direcciones-*.html` (D19 de la cola ratificada el 2026-12-11)        | Marcelo          |
 | Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                        | Marcelo          |
 | ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                        | Marcelo con Fede |
