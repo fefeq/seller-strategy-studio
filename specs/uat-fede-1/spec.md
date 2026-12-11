@@ -1,0 +1,40 @@
+# UAT de Fede · ronda 1 (bugs de la Puesta en marcha)
+
+Estado: **spec** (2026-12-11). Carril: MEDIANO (cambia comportamiento de la Puesta en marcha; F-009 toca qué escribe la
+IA). Origen: capturas de la UAT de Fede en nokko.ai (empresa «Postin Viernes»), pasadas por Marcelo. Ninguno de estos
+bugs lo cubría lo publicado hoy (tanda de hallazgos, O-005).
+
+## Bugs
+
+- **F-007 · El paso vuelve atrás.** En el paso 5 «Líneas de negocio», al aceptar las líneas, la Puesta en marcha vuelve
+  al paso 3 «Tus fuentes». Esperado: avanza a 6 «Revisión».
+- **F-008 · «Editar» no edita.** En la revisión (bloque Posicionamiento) «Editar» no deja cambiar el texto. Esperado:
+  edición del punto antes de aprobar.
+- **F-009 · El texto de la IA inventa y se lee mal.** El posicionamiento generado trae afirmaciones sin respaldo
+  («la primera solución nativa en español», «el doble de clientes», «análisis lingüístico profundo», «bloqueamos por
+  código cualquier publicación»), campos duplicados («Cliente objetivo» y «Mejores clientes»; «Diferenciador» y
+  «Diferenciación»), «Mejores clientes» presentado como evidencia cuando son hipótesis, y todo en un bloque corrido.
+  Esperado: (a) el prompt prohíbe cifras, superlativos y capacidades que no estén en las fuentes, y marca como
+  hipótesis lo que no está observado; (b) sin campos duplicados; (c) se muestra como «**Campo:** valor», un campo por
+  línea, con el texto completo legible.
+- **F-010 · No se puede crear un plan gratis.** Productos exige precio «Mayor que 0»
+  (`src/components/onboarding/missing-field.tsx:9`). Esperado: 0 es válido (plan Free); vacío sigue siendo «sin dato».
+- **F-011 · «Completar con IA» abre vacío.** Desde Inicio, «Completar con IA» lleva a `/onboarding/completar` con la
+  web y los documentos vacíos, aunque la empresa ya cargó su web y fuentes en la Puesta en marcha. Esperado: precargar
+  lo que ya tiene (web, fuentes leídas) o llevar al paso que corresponde. Ya pasaba ayer.
+- **F-012 · Win rate inicial por benchmark** (pedido, no bug). Proponer un win rate de partida según tipo de negocio y
+  cliente, que mejore con los datos de cada empresa. Choca con la regla «no inventar cifras»: necesita decisión de
+  Marcelo (fuente citada o «sin dato»).
+- **Nota · Clay sin cupo.** «Buscar empresas por ICP» falló porque el plan de Clay se agotó. No es un bug de Nokko;
+  es gasto de un tercero (decide Marcelo).
+
+## Decisiones
+
+- (pendiente) Modo de trabajo y F-012.
+
+## Criterios de aceptación
+
+- **CA1.** F-007, F-008, F-010 y F-011 reproducidos con un test que falla antes del arreglo.
+- **CA2.** F-009: test de que el prompt de posicionamiento incluye las prohibiciones y de que la vista muestra un
+  campo por línea sin duplicados; prueba manual con la web de una empresa de prueba.
+- **CA3.** Lint, typecheck, test y build en verde.
