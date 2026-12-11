@@ -29,7 +29,9 @@ import {
   canApplyChange,
   experimentDraft,
   experimentDraftIssues,
+  matchesOrigin,
   taskDraft,
+  undoWindow,
   type ChangeTable,
 } from "@/lib/strategy-execute";
 import { parseStrategy, ELEMENT_LABEL } from "@/lib/strategy-suggestions";
@@ -215,11 +217,16 @@ export function ExecuteDialog({
 
 type Change = {
   id: string;
+  suggestion_id: string;
   element: string;
   op: string;
   target_table: string | null;
+  target_id: string | null;
   values: Record<string, unknown>;
   base: Record<string, unknown>;
+  status: string;
+  applied_at: string | null;
+  undo_until: string | null;
 };
 const VALUE = (v: unknown) =>
   Array.isArray(v) ? v.join(", ") : v == null || v === "" ? "vacío" : String(v);
@@ -240,14 +247,36 @@ export function AppliedChanges() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("strategy_changes")
-        .select("id,element,op,target_table,values,base")
+        .select(
+          "id,suggestion_id,element,op,target_table,target_id,values,base,status,applied_at,undo_until",
+        )
         .eq("org_id", orgId!)
         .eq("status", "applied")
         .gte("undo_until", new Date().toISOString())
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
-      return (data ?? []) as unknown as Change[];
+      const found = (data ?? []) as unknown as Change[];
+      if (!found.length) return [];
+      // D25: only what the server would accept to undo is offered.
+      const origins = await supabase
+        .from("suggestions")
+        .select("id,status,strategy")
+        .eq("org_id", orgId!)
+        .in(
+          "id",
+          found.map((c) => c.suggestion_id),
+        );
+      if (origins.error) throw origins.error;
+      const now = new Date();
+      return found.filter((c) => {
+        const s = origins.data?.find((o) => o.id === c.suggestion_id);
+        return (
+          s?.status === "approved" &&
+          matchesOrigin(c, parseStrategy(s.strategy)) &&
+          undoWindow(c, now) === "open"
+        );
+      });
     },
   });
   const [busy, setBusy] = useState<string | null>(null);

@@ -22,6 +22,7 @@ import { icpUncoveredWins } from "@/lib/proactive/detectors/strategy-icp";
 import type { Snapshot } from "@/lib/proactive/types";
 
 const NOW = new Date("2026-10-27T10:00:00Z");
+const ORIGIN_AT = "2026-10-20T10:00:00Z";
 const BY = "u1";
 const payload: ChangePayload = {
   table: "icp_profiles",
@@ -156,26 +157,32 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
     expect(p.previous).toEqual({ values: { industries: "Salud" }, sources: auto });
   });
   const applied = () =>
-    stored({ status: "applied", previous: plan().previous, undo_until: undoUntil(NOW) });
+    stored({
+      status: "applied",
+      previous: plan().previous,
+      applied_at: NOW.toISOString(),
+      undo_until: undoUntil(NOW),
+    });
   it("undo window is 24 hours", () => {
     expect(UNDO_HOURS).toBe(24);
     expect(undoUntil(NOW)).toBe("2026-10-28T10:00:00.000Z");
   });
-  it("undo within the window restores value and mark", () => {
+  it("undo within the window restores the value and leaves it as the person's (D25)", () => {
     const u = planUndo(
       applied(),
       row("Logística", plan().field_sources),
       LEADER,
       new Date("2026-10-28T09:59:00Z"),
+      ORIGIN_AT,
     );
     expect(u).toMatchObject({ ok: true, remove: false, values: { industries: "Salud" } });
-    expect(u.ok && u.field_sources).toEqual(auto);
+    expect(u.ok && u.field_sources).toEqual({});
   });
   it("not after 24 hours, and not if the value was edited since", () => {
     expect(
-      planUndo(applied(), row("Logística"), LEADER, new Date("2026-10-28T10:01:00Z")),
+      planUndo(applied(), row("Logística"), LEADER, new Date("2026-10-28T10:01:00Z"), ORIGIN_AT),
     ).toMatchObject({ ok: false, message: expect.stringContaining("24 horas") });
-    expect(planUndo(applied(), row("Otra"), LEADER, NOW)).toMatchObject({
+    expect(planUndo(applied(), row("Otra"), LEADER, NOW, ORIGIN_AT)).toMatchObject({
       ok: false,
       message: expect.stringContaining("editó"),
     });
@@ -184,10 +191,16 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
     const p = planApply(stored(), row("Salud", {}), LEADER, BY, NOW, true);
     if (!p.ok) throw new Error(p.message);
     const u = planUndo(
-      stored({ status: "applied", previous: p.previous, undo_until: undoUntil(NOW) }),
+      stored({
+        status: "applied",
+        previous: p.previous,
+        applied_at: NOW.toISOString(),
+        undo_until: undoUntil(NOW),
+      }),
       row("Logística", p.field_sources),
       LEADER,
       NOW,
+      ORIGIN_AT,
     );
     expect(u.ok && u.field_sources).toEqual({});
     const c = planUndo(
@@ -195,11 +208,13 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
         op: "create",
         status: "applied",
         previous: { values: { industries: null }, sources: {} },
+        applied_at: NOW.toISOString(),
         undo_until: undoUntil(NOW),
       }),
-      row("Logística"),
+      { ...row("Logística")!, created_at: NOW.toISOString() },
       LEADER,
       NOW,
+      ORIGIN_AT,
     );
     expect(c).toMatchObject({ ok: true, remove: true });
   });
@@ -303,11 +318,13 @@ describe("CA-38 a role that cannot apply sees the proposal and cannot apply it",
         stored({
           status: "applied",
           previous: { values: {}, sources: {} },
+          applied_at: NOW.toISOString(),
           undo_until: undoUntil(NOW),
         }),
         row("Logística"),
         ["ae"],
         NOW,
+        ORIGIN_AT,
       ),
     ).toMatchObject({ ok: false });
   });

@@ -116,7 +116,14 @@ export function canApplyChange(roles: readonly string[], table: ChangeTable | nu
   return table === "products" ? leader || roles.includes("deal_desk") : leader;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// Keys sorted: two objects with the same content are the same value however they were written (D25).
+const canonical = (v: unknown) =>
+  JSON.stringify(v ?? null, (_k, x: unknown) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : x,
+  );
+const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 const empty = (v: unknown) =>
   v == null || (typeof v === "string" && v.trim() === "") || (Array.isArray(v) && v.length === 0);
 
@@ -131,7 +138,11 @@ export type StoredChange = {
   applied_at: string | null;
   undo_until: string | null;
 };
-export type CurrentRow = { values: Record<string, Value>; field_sources?: unknown } | null;
+export type CurrentRow = {
+  values: Record<string, Value>;
+  field_sources?: unknown;
+  created_at?: string | null;
+} | null;
 
 /** What the field held when the proposal was made (CA-32: the current value is only read, never changed). */
 export const baseOf = (p: ChangePayload, row: CurrentRow): Record<string, Value> =>
@@ -247,18 +258,44 @@ export const undoUntil = (now: Date) => new Date(now.getTime() + UNDO_HOURS * HO
 export type UndoPlan =
   | { ok: true; values: Record<string, Value>; field_sources?: FieldSources; remove: boolean }
   | { ok: false; message: string };
-/** CA-33: undo during 24 hours, only while the value is still the one the change wrote. */
+/** The app, the database and the browser keep their own clocks, which may differ a little. */
+const CLOCK_SKEW = 60_000;
+/**
+ * D25: whether the 24 hours of undo are still open. «applied_at» and «undo_until» are columns a member may have
+ * inserted, so a window in the future or longer than 24 hours is not believed.
+ */
+export function undoWindow(
+  c: { applied_at: string | null; undo_until: string | null },
+  now: Date,
+): "open" | "expired" | "unproven" {
+  const at = Date.parse(c.applied_at ?? ""),
+    until = Date.parse(c.undo_until ?? ""),
+    end = at + UNDO_HOURS * HOUR,
+    t = now.getTime();
+  if (!(at <= t + CLOCK_SKEW && until <= end + CLOCK_SKEW)) return "unproven";
+  return t <= until && t <= end ? "open" : "expired";
+}
+const NOT_PROVEN =
+  "No puedo comprobar qué había antes de este cambio; no lo deshago. Corrígelo a mano si hace falta.";
+/**
+ * CA-33: undo during 24 hours, only while the value is still the one the change wrote. D25: an applied row may have been
+ * inserted by any member, so an edit only goes back to what it was proposed over, and a create only deletes a record
+ * born with it, never one older than the suggestion («originAt», which only the database writes).
+ */
 export function planUndo(
   c: StoredChange,
   row: CurrentRow,
   roles: readonly string[],
   now: Date,
+  originAt: string | null,
 ): UndoPlan {
   if (!canApplyChange(roles, c.target_table))
     return { ok: false, message: "Tu rol no puede deshacer este cambio." };
   if (c.status !== "applied" || !c.previous)
     return { ok: false, message: "Este cambio no está aplicado." };
-  if (!c.undo_until || now.getTime() > new Date(c.undo_until).getTime())
+  const window = undoWindow(c, now);
+  if (window === "unproven") return { ok: false, message: NOT_PROVEN };
+  if (window === "expired")
     return {
       ok: false,
       message: "Ya pasaron 24 horas: el cambio no se puede deshacer desde aquí.",
@@ -270,12 +307,20 @@ export function planUndo(
       ok: false,
       message: "El valor se editó después del cambio; no lo deshago para no pisar esa edición.",
     };
-  const marks = { ...readSources(row.field_sources) };
   const previous = c.previous.values;
-  for (const f of fields) {
-    if (c.previous.sources[f]) marks[f] = c.previous.sources[f]!;
-    else delete marks[f];
+  if (c.op === "update" && fields.some((f) => !same(previous[f], c.base[f])))
+    return { ok: false, message: NOT_PROVEN };
+  if (c.op === "create") {
+    const born = Date.parse(row.created_at ?? "");
+    if (!(
+      born >= Date.parse(c.applied_at ?? "") - CLOCK_SKEW && born >= Date.parse(originAt ?? "")
+    ))
+      return { ok: false, message: NOT_PROVEN };
   }
+  // D25: «who wrote this before» cannot be checked from the row, so no mark is given back to the fields touched:
+  // an unmarked value already counts as the person's (personFields).
+  const marks = { ...readSources(row.field_sources) };
+  for (const f of fields) delete marks[f];
   return {
     ok: true,
     remove: c.op === "create",

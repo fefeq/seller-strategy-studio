@@ -5,10 +5,12 @@ import {
   createExperimentFromSuggestion,
   createTaskFromSuggestion,
   markDoneByHand,
+  ProposalConflict,
   proposeChange,
   rejectChange,
   undoChange,
 } from "./strategy-execute-core";
+import { matchesOrigin } from "./strategy-execute";
 import { buildStrategySuggestion } from "./strategy-suggestions";
 import type { Db } from "./org-data";
 
@@ -64,6 +66,8 @@ const sug = (
   action: "strategy_change" | "experiment" = "strategy_change",
 ) => ({
   id: "s1",
+  status: "approved",
+  created_at: "2026-10-20T10:00:00Z",
   strategy: buildStrategySuggestion({
     element: "icp",
     kind: "change",
@@ -148,7 +152,16 @@ describe("CA-32 / CA-37: accepting saves a pending proposal, linked to the sugge
       target_table: null,
       values: {},
     });
-    const b = fakeDb(byTable({ "strategy_changes:select": { data: { id: "c2" } } }));
+    const stored = {
+      id: "c2",
+      element: "icp",
+      op: "manual",
+      target_table: null,
+      target_id: null,
+      values: {},
+      status: "pending",
+    };
+    const b = fakeDb(byTable({ "strategy_changes:select": { data: [stored] } }));
     expect(await proposeChange(ctx(b.db), sug())).toBe("c2");
     expect(writes(b.log)).toEqual([]);
   });
@@ -257,6 +270,7 @@ describe("CA-33 / CA-39: only an explicit confirmation writes, with the origin a
     const applied = change({
       status: "applied",
       previous: { values: { industries: "Salud" }, sources: auto },
+      applied_at: "2026-10-27T10:00:00.000Z",
       undo_until: "2026-10-28T10:00:00.000Z",
     });
     const { db, log } = fakeDb(
@@ -272,7 +286,7 @@ describe("CA-33 / CA-39: only an explicit confirmation writes, with the origin a
     expect((await undoChange(ctx(db), "c1", NOW)).ok).toBe(true);
     expect(writes(log, "icp_profiles")[0]!.payload).toMatchObject({
       industries: "Salud",
-      field_sources: auto,
+      field_sources: {},
     });
     expect(writes(log, "strategy_changes")[0]!.payload).toMatchObject({ status: "undone" });
   });
@@ -311,6 +325,7 @@ describe("CA-38: a role that cannot apply sees the proposal and nothing is writt
           data: change({
             status: "applied",
             previous: { values: {}, sources: {} },
+            applied_at: "2026-10-27T10:00:00.000Z",
             undo_until: "2026-10-28T10:00:00.000Z",
           }),
         },
@@ -443,6 +458,7 @@ describe("specs/cola-unica D22: a change only writes what its suggestion said", 
     change({
       status: "applied",
       previous: { values: { industries: "Salud" }, sources: {} },
+      applied_at: "2026-10-27T10:00:00.000Z",
       undo_until: "2026-10-28T10:00:00.000Z",
       ...over,
     });
@@ -467,5 +483,180 @@ describe("specs/cola-unica D22: a change only writes what its suggestion said", 
       previous: { values: { industries: "Salud", anti_icp: "inyectado" }, sources: {} },
     });
     expect(writes(log, "icp_profiles")[0]!.payload).not.toHaveProperty("anti_icp");
+  });
+});
+
+describe("specs/cola-unica D25: a row that claims to be applied is not believed", () => {
+  const applied = (over: Record<string, unknown> = {}) =>
+    change({
+      status: "applied",
+      previous: { values: { industries: "Salud" }, sources: {} },
+      applied_at: "2026-10-27T09:00:00.000Z",
+      undo_until: "2026-10-28T09:00:00.000Z",
+      ...over,
+    });
+  const undo = async (
+    stored: Record<string, unknown>,
+    row: Record<string, unknown> = target("Logística"),
+    origin: Record<string, unknown> = sug(payload),
+  ) => {
+    const f = fakeDb(
+      byTable({
+        "strategy_changes:select": { data: stored },
+        "suggestions:select": { data: origin },
+        "icp_profiles:select": { data: row },
+        "icp_profiles:update": { data: [{ id: "i1" }] },
+        "icp_profiles:delete": { data: [{ id: "i1" }] },
+        "strategy_changes:update": { data: [{ id: "c1" }] },
+      }),
+    );
+    return { r: await undoChange(ctx(f.db), "c1", NOW), log: f.log };
+  };
+
+  it.each(["pending", "dismissed", "snoozed"])(
+    "a suggestion that is «%s» is no origin: neither apply nor undo",
+    async (status) => {
+      const origin = { ...sug(payload), status };
+      const u = await undo(applied(), target("Logística"), origin);
+      expect(u.r).toMatchObject({ ok: false });
+      expect(writes(u.log)).toEqual([]);
+      const f = fakeDb(
+        byTable({
+          "strategy_changes:select": { data: change() },
+          "suggestions:select": { data: origin },
+          "icp_profiles:select": { data: target("Salud", auto) },
+        }),
+      );
+      expect(await applyChange(ctx(f.db), "c1", { now: NOW })).toMatchObject({ code: "origin" });
+      expect(writes(f.log)).toEqual([]);
+    },
+  );
+
+  it("a forged edit whose «previous» is not what it was proposed over is refused", async () => {
+    const { r, log } = await undo(
+      applied({ previous: { values: { industries: "inventado" }, sources: {} } }),
+    );
+    expect(r).toMatchObject({ ok: false });
+    expect(writes(log)).toEqual([]);
+  });
+
+  const created = { table: "icp_profiles", op: "create", values: payload.values } as never;
+  const fakeCreate = (over: Record<string, unknown> = {}) =>
+    applied({
+      op: "create",
+      base: {},
+      previous: { values: { industries: null }, sources: {} },
+      ...over,
+    });
+  const record = (created_at: string) => ({ ...target("Logística"), created_at });
+
+  it.each([
+    ["it existed before the change was applied", "2026-10-26T10:00:00Z", {}],
+    [
+      "it is older than the suggestion, whatever «applied_at» says",
+      "2026-10-01T10:00:00Z",
+      { applied_at: "2026-09-01T00:00:00.000Z" },
+    ],
+    ["there is no «applied_at»", "2026-10-27T09:00:01Z", { applied_at: null }],
+  ])("a forged create never deletes a record when %s", async (_n, at, over) => {
+    const { r, log } = await undo(fakeCreate(over), record(at), sug(created));
+    expect(r).toMatchObject({ ok: false });
+    expect(writes(log)).toEqual([]);
+  });
+
+  it("a real create is deleted: the record was born with the change", async () => {
+    const { r, log } = await undo(fakeCreate(), record("2026-10-27T09:00:00.400Z"), sug(created));
+    expect(r).toMatchObject({ ok: true });
+    expect(writes(log, "icp_profiles")[0]!.op).toBe("delete");
+  });
+
+  it.each([
+    ["it was applied in the future", { applied_at: "2026-10-27T10:05:00.000Z" }],
+    ["the window is longer than 24 hours", { undo_until: "2026-11-27T09:00:00.000Z" }],
+    [
+      "24 hours passed since it was applied",
+      { applied_at: "2026-10-26T09:00:00.000Z", undo_until: "2026-10-28T09:00:00.000Z" },
+    ],
+    ["it does not say when it was applied", { applied_at: null }],
+  ])("the undo window is not taken from the row when %s", async (_n, over) => {
+    const { r, log } = await undo(applied(over));
+    expect(r).toMatchObject({ ok: false });
+    expect(writes(log)).toEqual([]);
+  });
+
+  it("a real create keeps the database's clock, so a fast app clock does not block its undo", async () => {
+    const dbNow = "2026-10-27T09:50:00.000Z"; // the app runs ten minutes ahead
+    const f = fakeDb(
+      byTable({
+        "strategy_changes:select": { data: change({ op: "create", target_id: null, base: {} }) },
+        "suggestions:select": { data: sug(created) },
+        "strategy_changes:update": { data: [{ id: "c1" }] },
+        "icp_profiles:insert": { data: { id: "new-1", created_at: dbNow } },
+      }),
+    );
+    expect((await applyChange(ctx(f.db), "c1", { now: NOW })).ok).toBe(true);
+    expect(writes(f.log, "strategy_changes").pop()!.payload).toEqual({
+      target_id: "new-1",
+      applied_at: dbNow,
+      undo_until: "2026-10-28T09:50:00.000Z",
+    });
+  });
+
+  it.each([
+    ["an automatic mark", auto.industries],
+    ["a person wrote it", person.industries],
+    ["a person confirmed it", { source: "apollo", at: "t", confirmed: true }],
+  ])("undo gives no mark back, whatever the row says: %s", async (_n, mark) => {
+    const { log } = await undo(
+      applied({ previous: { values: { industries: "Salud" }, sources: { industries: mark } } }),
+      target("Logística", { industries: { source: "strategic_review", at: "t" } }),
+    );
+    expect(writes(log, "icp_profiles")[0]!.payload).toMatchObject({ industries: "Salud" });
+    expect(writes(log, "icp_profiles")[0]!.payload!.field_sources).toEqual({});
+  });
+});
+
+describe("specs/cola-unica D25: an old proposal that cannot be trusted is said, not reused", () => {
+  const stored = (over: Record<string, unknown> = {}) => ({
+    id: "c1",
+    element: "icp",
+    op: "update",
+    target_table: "icp_profiles",
+    target_id: "i1",
+    values: { industries: "Logística" },
+    status: "pending",
+    ...over,
+  });
+  const propose = async (rows: unknown[]) => {
+    const f = fakeDb(byTable({ "strategy_changes:select": { data: rows } }));
+    return { run: () => proposeChange(ctx(f.db), sug(payload)), log: f.log };
+  };
+  it.each([
+    ["another value", { values: { industries: "Banca" } }],
+    ["another record", { target_id: "i2" }],
+    ["already decided", { status: "applied" }],
+  ])("%s: warns and writes nothing", async (_n, over) => {
+    const { run, log } = await propose([stored(over)]);
+    await expect(run()).rejects.toBeInstanceOf(ProposalConflict);
+    // D25: the way out is by hand until the permissions migration (O-012).
+    await expect(run()).rejects.toThrow(/aplícalo a mano/);
+    expect(writes(log)).toEqual([]);
+  });
+  it("a good pending one among forged ones is the one returned", async () => {
+    const { run } = await propose([stored({ id: "mala", target_id: "i2" }), stored()]);
+    expect(await run()).toBe("c1");
+  });
+});
+
+describe("specs/cola-unica D25: the origin is compared by content, not by key order", () => {
+  it("the same object written in another order matches", () => {
+    const meta = {
+      element: "icp",
+      action_type: "strategy_change",
+      change: { table: "icp_profiles", op: "update", id: "i1", values: { v: { a: 1, b: 2 } } },
+    } as unknown as Parameters<typeof matchesOrigin>[1];
+    const row = { ...change(), values: { v: { b: 2, a: 1 } } };
+    expect(matchesOrigin(row, meta)).toBe(true);
+    expect(matchesOrigin({ ...row, values: { v: { b: 2, a: 3 } } }, meta)).toBe(false);
   });
 });

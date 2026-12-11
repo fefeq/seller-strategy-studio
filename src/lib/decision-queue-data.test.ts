@@ -85,6 +85,8 @@ const seed: Record<string, Row[]> = {
       dedupe_key: "x:2",
       strategy: null,
     },
+    // The accepted suggestion the strategy changes come from.
+    { ...base, id: "s9", status: "approved", user_id: null, title: "Origen", strategy: null },
   ],
   agent_pending_actions: [
     { ...base, id: "g1", user_id: ME, tool: "create_task", args: {}, source: "mcp", summary: "A" },
@@ -205,6 +207,7 @@ describe("D22: who proposed a strategy change", () => {
   const load = async (created_by: string | null, accepted: Row[]) => {
     const { db, log } = recorder({
       strategy_changes: [{ ...change, created_by }],
+      suggestions: [{ ...base, id: "s-acc", status: "approved", user_id: null, title: "O" }],
       strategy_decisions: accepted,
       profiles: [{ id: "u-other", full_name: "Ana Ruiz" }],
     });
@@ -225,6 +228,23 @@ describe("D22: who proposed a strategy change", () => {
   it("nobody accepted it: names who inserted it, even without a name", async () => {
     expect((await load("u-unknown", [])).item.proposedBy).toBe("otra persona");
   });
+  it("no author at all is also said (D25)", async () => {
+    expect((await load(null, accepted(ME))).item.proposedBy).toBe("otra persona");
+  });
+  it.each(["pending", "dismissed", null])(
+    "a change whose suggestion is %s is not listed (D25)",
+    async (status) => {
+      const { db } = recorder({
+        strategy_changes: [{ ...change, created_by: ME }],
+        suggestions: status
+          ? [{ org_id: ORG, id: "s-acc", status, user_id: "u-nobody", title: "O" }]
+          : [],
+      });
+      const q = await loadDecisionQueue(db, { orgId: ORG, userId: ME, roles: ["owner"] });
+      expect(q.items).toEqual([]);
+      expect(q.failed).toEqual([]);
+    },
+  );
 });
 
 describe("D23: a stage change says which deal moves and where", () => {

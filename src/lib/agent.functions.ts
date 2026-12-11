@@ -433,17 +433,28 @@ export async function decideSuggestionCore(
     let result = r;
     if (r.message !== "Ya estaba gestionada" && decision === "approve") {
       // F3: accepting acts, but only inside the guard rails of strategy-execute (a pending proposal, or a task or experiment the person edited).
-      const { proposeChange, createExperimentFromSuggestion, createTaskFromSuggestion } =
-        await import("@/lib/strategy-execute-core");
+      const {
+        proposeChange,
+        ProposalConflict,
+        createExperimentFromSuggestion,
+        createTaskFromSuggestion,
+      } = await import("@/lib/strategy-execute-core");
       if (opts.execute?.kind === "experiment")
         await createExperimentFromSuggestion(ctx, id, opts.execute.draft);
       else if (opts.execute?.kind === "task")
         await createTaskFromSuggestion(ctx, id, opts.execute.draft);
-      else if (await proposeChange(ctx, s))
-        result = {
-          ...r,
-          message: "Aceptada. Queda como propuesta pendiente de confirmar; no he cambiado nada.",
-        };
+      else
+        try {
+          if (await proposeChange(ctx, s))
+            result = {
+              ...r,
+              message:
+                "Aceptada. Queda como propuesta pendiente de confirmar; no he cambiado nada.",
+            };
+        } catch (e) {
+          if (!(e instanceof ProposalConflict)) throw e;
+          result = { ...r, message: e.message };
+        }
     }
     if (r.message !== "Ya estaba gestionada") {
       const { rememberDecision } = await import("@/lib/memory.server");

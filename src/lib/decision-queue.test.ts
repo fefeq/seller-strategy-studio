@@ -67,7 +67,11 @@ const change = (id: string, target_table: string | null, op = "update") => ({
   base: {},
   created_at: "2026-12-01T07:00:00Z",
 });
-const rows = (p: Partial<QueueRows>): QueueRows => ({ ...emptyRows(), ...p });
+const rows = (p: Partial<QueueRows>): QueueRows => ({
+  ...emptyRows(),
+  origins: { "s-x": { title: "Origen", status: "approved", strategy: null } },
+  ...p,
+});
 
 describe("T1 · piloto: one item per account with its steps (CA1, D13)", () => {
   const data = rows({
