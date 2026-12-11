@@ -1,6 +1,6 @@
 // The coachmark itself (DESIGN.md §8 P15; specs/recorrido-guiado/diseno.md «Visual»): a popover anchored on the real
 // action. A press outside does nothing (D11); only Saltar, Esc, No mostrar más and Terminar close it.
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverArrow, PopoverContent } from "@/components/ui/popover";
 import type { TourVariant } from "@/lib/tour";
@@ -39,6 +39,13 @@ export function TourCard({
   const anchorRef = useRef(anchor);
   anchorRef.current = anchor;
   const [saving, setSaving] = useState(false);
+  // Inside the card (the modal popover hides the rest of the page from readers), and filled a moment after it
+  // appears: a live region born with its text is often not read.
+  const [announced, setAnnounced] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setAnnounced(`Paso ${n} de ${total}: ${title}`), 100);
+    return () => clearTimeout(t);
+  }, [n, total, title]);
 
   return (
     <Popover open modal>
@@ -105,6 +112,9 @@ export function TourCard({
             No mostrar más
           </Button>
         </div>
+        <p aria-live="polite" className="sr-only">
+          {announced}
+        </p>
         <PopoverArrow width={12} height={6} className="fill-popover" />
       </PopoverContent>
     </Popover>

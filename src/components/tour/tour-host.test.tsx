@@ -2,7 +2,7 @@
 // Fictional data; the database and the router are faked, jsdom has no layout so «visible» is faked too.
 import { useSyncExternalStore } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => {
@@ -27,6 +27,10 @@ const h = vi.hoisted(() => {
       session: { step: "roadmap" } as { step: string } | null,
       fail: new Set<string>(),
       writes: [] as Record<string, unknown>[],
+      reads: 0,
+      /** While set, the reads or writes of the tour state wait for it. */
+      holdRead: null as Promise<void> | null,
+      holdWrite: null as Promise<void> | null,
     },
   };
 });
@@ -47,8 +51,17 @@ vi.mock("@/integrations/supabase/client", () => ({
       const query = {
         select: () => query,
         eq: () => query,
-        maybeSingle: async () => answer(),
+        maybeSingle: async () => {
+          if (table !== "user_tour_state") return answer();
+          h.db.reads += 1;
+          const seen = answer();
+          // A slow read answers with what there was when it was asked.
+          const snapshot = { ...seen, data: seen.data && { ...(seen.data as object) } };
+          await h.db.holdRead;
+          return snapshot;
+        },
         upsert: async (values: Record<string, unknown>) => {
+          await h.db.holdWrite;
           if (h.db.fail.has(`write:${table}`)) return { error: { message: "Failed to fetch" } };
           h.db.writes.push(values);
           h.db.row = { seen_at: null, dismissed_at: null, last_step: null, ...h.db.row, ...values };
@@ -97,6 +110,7 @@ beforeEach(() => {
   h.toast.error.mockClear();
   h.router.path = "/home";
   Object.assign(h.db, { row: null, createdBy: "u1", session: { step: "roadmap" }, writes: [] });
+  Object.assign(h.db, { reads: 0, holdRead: null, holdWrite: null });
   h.db.fail.clear();
 });
 
@@ -152,7 +166,19 @@ async function open({ roles = ["owner"], demo = false, hidden = [] as string[] }
   );
   await wait();
   await wait();
-  return view;
+  return { ...view, client };
+}
+
+/** Makes the next reads or writes wait; call the result to let them through. */
+function hold(which: "holdRead" | "holdWrite") {
+  let release = () => {};
+  h.db[which] = new Promise<void>((resolve) => (release = resolve));
+  return async () => {
+    h.db[which] = null;
+    release();
+    await wait();
+    await wait();
+  };
 }
 
 const card = () => document.querySelector<HTMLElement>("[data-tour-card]");
@@ -166,7 +192,7 @@ const key = async (k: string, extra: KeyboardEventInit = {}) => {
   await wait();
   await wait();
 };
-const live = () => document.querySelector("[aria-live]")!.textContent;
+const live = () => card()?.querySelector("[aria-live]")?.textContent;
 
 describe("the tour", () => {
   it("T1/T21 · starts on Inicio, marks seen_at first, «1 de 5», no Atrás, focus on Siguiente", async () => {
@@ -180,6 +206,7 @@ describe("the tour", () => {
     expect(card()).toHaveAttribute("role", "dialog");
     expect(card()).toHaveAccessibleName("Tu día, en una lista");
     expect(card()).toHaveAccessibleDescription(/Lo que espera tu decisión/);
+    await wait();
     expect(live()).toBe("Paso 1 de 5: Tu día, en una lista");
   });
 
@@ -236,6 +263,7 @@ describe("the tour", () => {
     await press("Siguiente");
     expect(h.router.path).toBe("/inbox");
     expect(card()).toHaveTextContent("Aquí decides");
+    await wait();
     expect(live()).toBe("Paso 4 de 5: Aquí decides");
     await press("Siguiente");
     expect(card()).toHaveTextContent("5 de 5");
@@ -259,6 +287,7 @@ describe("the tour", () => {
     await wait();
     expect(card()).toHaveTextContent("Aquí decides");
     expect(card()).toHaveTextContent("3 de 4");
+    await wait();
     expect(live()).toBe("Paso 3 de 4: Aquí decides");
   });
 
@@ -348,24 +377,50 @@ describe("the tour", () => {
     expect(h.db.row!.dismissed_at).toBeNull();
   });
 
-  it("T17 · ↵, E, H and Z do not reach the screen while it is open or travelling", async () => {
+  it("T17 · with the card on screen, ↵, E, H and Z do not reach the screen; after it, they do", async () => {
     window.addEventListener("keydown", queueKeys);
     queueKeys.mockClear();
-    await open({ hidden: ["strategy-tabs"] });
+    await open();
     for (const k of ["Enter", "e", "h", "z"]) await key(k);
-    // While it looks for the next anchor there is no card, and the keys still stop here.
-    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
-    await wait(100);
-    expect(card()).toBeNull();
-    fireEvent.keyDown(document.body, { key: "e" });
     expect(queueKeys).not.toHaveBeenCalled();
-    await wait(2500);
-    await wait();
-    expect(card()).toHaveTextContent("2 de 4");
     await press("Saltar");
     queueKeys.mockClear();
     await key("e");
     expect(queueKeys).toHaveBeenCalledTimes(1);
+    window.removeEventListener("keydown", queueKeys);
+  });
+
+  it("takes no key while there is no card on screen", async () => {
+    window.addEventListener("keydown", queueKeys);
+    await open({ hidden: ["strategy-tabs"] });
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await wait(100);
+    expect(card()).toBeNull();
+    queueKeys.mockClear();
+    for (const k of ["e", "Enter", "ArrowLeft", "Escape"])
+      fireEvent.keyDown(document.body, { key: k });
+    expect(queueKeys).toHaveBeenCalledTimes(4);
+    window.removeEventListener("keydown", queueKeys);
+  });
+
+  it("never takes a key typed in a field", async () => {
+    await open();
+    window.addEventListener("keydown", queueKeys);
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    for (const field of [
+      document.createElement("input"),
+      document.createElement("textarea"),
+      editable,
+    ]) {
+      document.body.appendChild(field);
+      queueKeys.mockClear();
+      for (const k of ["e", "Enter", "ArrowRight"]) fireEvent.keyDown(field, { key: k });
+      expect(queueKeys).toHaveBeenCalledTimes(3);
+      field.remove();
+    }
+    await wait();
+    expect(card()).toHaveTextContent("1 de 5");
     window.removeEventListener("keydown", queueKeys);
   });
 
@@ -389,5 +444,78 @@ describe("the tour", () => {
     await open();
     expect(card()).toBeNull();
     expect(h.db.row).toMatchObject({ last_step: "strategy-tabs" });
+  });
+
+  it("Esc while «No mostrar más» is saving leaves one notice and nothing to resume", async () => {
+    await open();
+    const release = hold("holdWrite");
+    await press("No mostrar más");
+    await key("Escape");
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await wait();
+    await release();
+    expect(card()).toBeNull();
+    expect(h.toast).toHaveBeenCalledTimes(1);
+    expect(h.toast.mock.calls[0]![0]).toMatch(/^No volverá a aparecer solo/);
+    expect(h.db.row!.last_step).toBeNull();
+    expect(h.db.row!.dismissed_at).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ver recorrido" })).toBeInTheDocument();
+  });
+
+  it("is not left «seen» if the person leaves before the first card, and opens next time", async () => {
+    const release = hold("holdWrite");
+    await open();
+    expect(card()).toBeNull();
+    await act(async () => h.router.go("/accounts"));
+    await wait();
+    await release();
+    expect(card()).toBeNull();
+    expect(h.db.row?.seen_at ?? null).toBeNull();
+    expect(h.db.row?.last_step ?? null).toBeNull();
+    expect(h.toast).not.toHaveBeenCalled();
+    await act(async () => h.router.go("/home"));
+    await wait();
+    await wait();
+    expect(card()).toHaveTextContent("1 de 5");
+    expect(h.db.row!.seen_at).toBeTruthy();
+  });
+
+  it("writes nothing if the person leaves before the action even shows", async () => {
+    await open({ hidden: ["home-today"] });
+    await act(async () => h.router.go("/accounts"));
+    await wait(2500);
+    expect(h.db.writes).toEqual([]);
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
+  it("does not retry in a loop when seen_at cannot be saved", async () => {
+    h.db.fail.add("write:user_tour_state");
+    await open();
+    await wait(3000);
+    await wait(3000);
+    expect(card()).toBeNull();
+    expect(document.querySelector("[aria-hidden].fixed")).toBeNull();
+  });
+
+  it("a slow read that answers after a save does not bring the old state back", async () => {
+    const view = await open();
+    const release = hold("holdRead");
+    await act(async () => void view.client.refetchQueries({ queryKey: ["tour-state", "u1"] }));
+    await press("No mostrar más");
+    await release();
+    expect(screen.getByRole("button", { name: "Ver recorrido" })).toBeInTheDocument();
+  });
+
+  it("does not read the state again when the window gets the focus back", async () => {
+    await open();
+    await wait(61_000);
+    const before = h.db.reads;
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await wait();
+    expect(h.db.reads).toBe(before);
+    focusManager.setFocused(undefined);
   });
 });

@@ -88,6 +88,8 @@ export function useTour({
     enabled: on,
     retry: false,
     staleTime: 60_000,
+    // A read on focus could answer after a save and bring the old state back.
+    refetchOnWindowFocus: false,
     queryFn: () => readTourRow(userId!),
   });
   // undefined = not read yet or failed: nothing is offered (spec §6c).
@@ -98,6 +100,11 @@ export function useTour({
   const steps = stepsForRoles(roles);
   const runs = useRef(0);
   const shownAny = useRef(false);
+  /** Set by «Saltar», «Terminar» and «No mostrar más» on the way out: nothing else writes after them. */
+  const closing = useRef(false);
+  /** An auto start that could not show anything is not retried until the person comes back to Inicio. */
+  const gaveUp = useRef(false);
+  if (path !== "/home") gaveUp.current = false;
   const pathNow = useRef(path);
   pathNow.current = path;
 
@@ -106,9 +113,14 @@ export function useTour({
   function save(event: TourEvent): Promise<unknown> {
     const patch = exitPatch(event, qc.getQueryData<TourRow | null>(key) ?? null, nowIso());
     if (!userId || !Object.keys(patch).length) return Promise.resolve(null);
+    // A read already on its way must not overwrite what is being saved.
+    void qc.cancelQueries({ queryKey: key });
     const write = queue.current.then(async () => {
       const error = await writeTourRow(userId, patch);
-      if (!error) qc.setQueryData<TourRow | null>(key, (old) => ({ ...EMPTY, ...old, ...patch }));
+      if (!error) {
+        await qc.cancelQueries({ queryKey: key });
+        qc.setQueryData<TourRow | null>(key, (old) => ({ ...EMPTY, ...old, ...patch }));
+      }
       return error;
     });
     queue.current = write;
@@ -117,12 +129,19 @@ export function useTour({
 
   function start(stepId: TourStepId) {
     shownAny.current = false;
+    closing.current = false;
     setActive({ run: ++runs.current, owner, stepId, direction: 1, missing: [] });
   }
 
   // Auto start (CA1): read the Puesta en marcha only while there is a chance of opening.
   const candidate =
-    on && path === "/home" && !active && row !== undefined && !row?.seen_at && !row?.dismissed_at;
+    on &&
+    path === "/home" &&
+    !active &&
+    !gaveUp.current &&
+    row !== undefined &&
+    !row?.seen_at &&
+    !row?.dismissed_at;
   const facts = useQuery({
     queryKey: ["tour-start", orgId, userId],
     enabled: candidate,
@@ -139,23 +158,16 @@ export function useTour({
       state: row,
       onboarding: facts.isSuccess && !facts.isFetching ? facts.data : undefined,
     });
-  const starting = useRef(false);
   useEffect(() => {
     if (!auto) return;
-    return whenNoPanel(() => {
-      if (starting.current) return;
-      starting.current = true;
-      // seen_at goes first: if it cannot be saved, the tour does not open (it would open every time).
-      void save({ type: "open" }).then((error) => {
-        starting.current = false;
-        if (!error && pathNow.current === "/home") start(steps[0]!.id);
-      });
-    });
-    // save, start and steps are rebuilt on each render; only the decision to start matters.
+    return whenNoPanel(() => start(steps[0]!.id));
+    // start and steps are rebuilt on each render; only the decision to start matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto]);
 
   function finish() {
+    if (closing.current) return;
+    closing.current = true;
     setActive(null);
     void save({ type: "finish" });
     notify("finish");
@@ -168,21 +180,37 @@ export function useTour({
     menu: row === undefined ? null : menuEntry(row, roles),
     openFromMenu() {
       if (row === undefined) return;
-      void save({ type: "open" });
       start(menuEntry(row, roles).startAt);
     },
+    /**
+     * Called right before a card goes on screen. The first one writes seen_at: if that fails nothing is shown, and
+     * if the person is gone by then it is taken back, so «seen» always means a card was seen.
+     */
+    async reveal(stillThere: () => boolean): Promise<boolean> {
+      if (shownAny.current || qc.getQueryData<TourRow | null>(key)?.seen_at) return stillThere();
+      const error = await save({ type: "open" });
+      if (error) {
+        gaveUp.current = true;
+        setActive(null);
+        return false;
+      }
+      if (stillThere()) return true;
+      if (!shownAny.current) void save({ type: "unseen" });
+      return false;
+    },
     shown(stepId: TourStepId) {
+      if (closing.current) return;
       shownAny.current = true;
       void save({ type: "step", stepId });
     },
     move(direction: TourDirection) {
-      if (!active) return;
+      if (!active || closing.current) return;
       const next = neighbour(steps, active.missing, active.stepId, direction);
       if (next) setActive({ ...active, stepId: next.id, direction });
       else if (direction === 1) finish();
     },
     missing() {
-      if (!active) return;
+      if (!active || closing.current) return;
       const next = afterMissing(
         steps,
         active.missing,
@@ -191,7 +219,10 @@ export function useTour({
         shownAny.current,
       );
       if (next.type === "finish") return finish();
-      if (next.type === "close") return setActive(null);
+      if (next.type === "close") {
+        gaveUp.current = true;
+        return setActive(null);
+      }
       setActive({
         ...active,
         stepId: next.stepId,
@@ -201,16 +232,25 @@ export function useTour({
     },
     /** «Saltar», Esc and leaving on your own: keep the step; nothing reopens it. */
     skip() {
-      if (!active) return;
+      if (!active || closing.current) return;
+      // Nothing was on screen yet: there is nothing to resume or to announce.
+      if (!shownAny.current) return setActive(null);
+      closing.current = true;
       setActive(null);
       void save({ type: "step", stepId: active.stepId });
       notify("skip");
     },
     /** «No mostrar más»: only closes once the account has it. */
     async dismiss() {
+      if (closing.current) return;
+      closing.current = true;
       const error = await save({ type: "dismiss" });
       if (error) {
+        closing.current = false;
         toast.error(errorText(error));
+        // If the person left while it was saving, the card does not stay behind.
+        const step = steps.find((s) => s.id === active?.stepId);
+        if (step && (pathNow.current !== step.path || otherPanelOpen())) setActive(null);
         return;
       }
       setActive(null);

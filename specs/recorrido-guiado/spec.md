@@ -146,3 +146,18 @@ Elisa: escenarios.md · 25 escenarios (ALTA 15) · 2026-12-11
 - Desvíos para confirmar: el cuerpo del paso 3 pasó a «Pide una revisión con IA. Lo que proponga llega a Sugerencias y
   sólo se aplica si aceptas.» (el de `diseno.md` tenía 95 caracteres y T23 pide 90 como máximo). El arranque solo
   ocurre estando en Inicio (CA1); desde otra pantalla espera a que la persona pase por Inicio.
+
+### Ronda 2 (2026-12-11)
+
+Revisión independiente: APROBADO CON MENORES · Oli: APROBADO. Aceptados el texto del paso 3 y el arranque sólo en
+Inicio. Corregido, con test:
+
+- O1 (dentro de la 0124, sin aplicar): `last_step` de 64 caracteres como máximo; `updated_at` lo pone la base
+  (default y trigger `user_tour_state_updated_at`); el cliente ya no lo manda.
+- Doble salida: con «Saltar», «Terminar» o «No mostrar más» en curso, ninguna otra salida escribe ni avisa.
+- `seen_at` se escribe justo antes de la primera tarjeta; si falla, no se muestra; si la persona ya se fue, se
+  deshace. Salir antes de ver una tarjeta no guarda paso ni avisa.
+- El estado no se relee al recuperar el foco y una lectura en curso no pisa un guardado.
+- Teclas: sólo se capturan con la tarjeta visible y nunca en un campo de texto. Cambia lo que cubría T17: entre
+  pantallas (hasta 2 s) los atajos de Sugerencias vuelven a responder; toda decisión conserva su ventana de deshacer.
+- El anuncio `aria-live` vive dentro de la tarjeta.

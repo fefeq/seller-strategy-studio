@@ -10,8 +10,8 @@ type TourStateDatabase = {
     Tables: {
       user_tour_state: {
         Row: TourRow & { user_id: string; updated_at: string };
-        Insert: Partial<TourRow> & { user_id: string; updated_at?: string };
-        Update: Partial<TourRow> & { user_id?: string; updated_at?: string };
+        Insert: Partial<TourRow> & { user_id: string };
+        Update: Partial<TourRow> & { user_id?: string };
         Relationships: [];
       };
     };
@@ -36,15 +36,12 @@ export async function readTourRow(userId: string): Promise<TourRow | null> {
   return data;
 }
 
-/** Writes only the given columns; returns the error instead of throwing. */
+/** Writes only the given columns (updated_at is the database's); returns the error instead of throwing. */
 export async function writeTourRow(userId: string, patch: Partial<TourRow>): Promise<unknown> {
   try {
     const { error } = await tourDb()
       .from("user_tour_state")
-      .upsert(
-        { user_id: userId, ...patch, updated_at: new Date().toISOString() },
-        { onConflict: "user_id" },
-      );
+      .upsert({ user_id: userId, ...patch }, { onConflict: "user_id" });
     return error;
   } catch (error) {
     return error;

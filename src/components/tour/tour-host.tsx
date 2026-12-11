@@ -12,6 +12,7 @@ const MISSING_MS = 2000;
 const TRAVEL_MS = 200;
 /** Keys the screens underneath answer to (↵, E, H, Z, J, K and the arrows of Sugerencias). */
 const SCREEN_KEYS = ["Enter", "e", "h", "z", "j", "k", "ArrowUp", "ArrowDown"];
+const FIELDS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
 type Box = { top: number; left: number; width: number; height: number };
 type Target = { key: string; el: Element; variant: TourVariant; box: Box };
@@ -90,6 +91,7 @@ export function TourHost({ tour }: { tour: Tour }) {
     if (!key || !step || !atStep) return;
     let current: Element | null = null;
     let placed = false;
+    let gone = false;
     let missing: ReturnType<typeof setTimeout> | undefined;
     let settle: ReturnType<typeof setTimeout> | undefined;
     let enter: ReturnType<typeof setTimeout> | undefined;
@@ -97,7 +99,7 @@ export function TourHost({ tour }: { tour: Tour }) {
     // The card locks the scroll when it opens, so it waits until the action has been still for a few looks: a
     // smooth scroll may not even have started at the first one.
     const place = (el: Element, variant: TourVariant, last: Box, tries: number, still: number) => {
-      settle = setTimeout(() => {
+      settle = setTimeout(async () => {
         let box = boxOf(el);
         const quiet = sameBox(box, last) ? still + 1 : 0;
         if (quiet < 3 && tries < 25) return place(el, variant, box, tries + 1, quiet);
@@ -106,6 +108,8 @@ export function TourHost({ tour }: { tour: Tour }) {
           box = boxOf(el);
         }
         placed = true;
+        if (!(await api.current.reveal(() => !gone))) return;
+        box = boxOf(el);
         const travelling = ringOnScreen.current && !reducedMotion();
         setTarget({ key, el, variant, box });
         enter = setTimeout(() => setOpenKey(key), travelling ? TRAVEL_MS : 0);
@@ -151,6 +155,7 @@ export function TourHost({ tour }: { tour: Tour }) {
     window.addEventListener("scroll", check, true);
     check();
     return () => {
+      gone = true;
       observer.disconnect();
       window.removeEventListener("resize", check);
       window.removeEventListener("scroll", check, true);
@@ -179,31 +184,29 @@ export function TourHost({ tour }: { tour: Tour }) {
     return onPanelChange(look);
   }, [running]);
 
-  // While it runs, the keys of the screen underneath stop here; ← → move and Esc leaves.
-  const cardShown = useRef(false);
-  cardShown.current = !!card;
+  // With the card on screen, the keys of the screen underneath stop here and ← → move (Esc is the card's). What is
+  // typed in a field is never touched.
+  const cardShown = !!card;
   useEffect(() => {
-    if (!running) return;
+    if (!cardShown) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const from = e.target instanceof Element ? e.target : null;
+      if (from?.closest(FIELDS)) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (k === "ArrowLeft" || k === "ArrowRight") {
         e.stopImmediatePropagation();
         e.preventDefault();
-        if (cardShown.current) api.current.move(k === "ArrowRight" ? 1 : -1);
+        api.current.move(k === "ArrowRight" ? 1 : -1);
       } else if (SCREEN_KEYS.includes(k)) {
         e.stopImmediatePropagation();
         // A button of the card still answers ↵ by itself; one underneath does not.
-        const inCard = e.target instanceof Element && !!e.target.closest("[data-tour-card]");
-        if (k === "Enter" && !inCard) e.preventDefault();
-      } else if (k === "Escape" && !cardShown.current) {
-        e.preventDefault();
-        api.current.skip();
+        if (k === "Enter" && !from?.closest("[data-tour-card]")) e.preventDefault();
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [running]);
+  }, [cardShown]);
 
   // On closing, the focus goes back to the page (unless something else was opened over it).
   const wasRunning = useRef(false);
@@ -220,9 +223,6 @@ export function TourHost({ tour }: { tour: Tour }) {
 
   return (
     <>
-      <p aria-live="polite" className="sr-only">
-        {card && at ? `Paso ${at.n} de ${at.total}: ${card.variant.title}` : ""}
-      </p>
       {ring && (
         <>
           {/* Eats the clicks (D11: they do nothing). */}

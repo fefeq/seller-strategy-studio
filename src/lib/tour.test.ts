@@ -127,6 +127,10 @@ describe("exits (CA3, CA4, S9)", () => {
     expect(exitPatch({ type: "open" }, row({ seen_at: "2026-01-01T00:00:00Z" }), NOW)).toEqual({});
   });
 
+  it("an opening that never showed a card can be taken back", () => {
+    expect(exitPatch({ type: "unseen" }, row({ seen_at: NOW }), NOW)).toEqual({ seen_at: null });
+  });
+
   it("T12 · Saltar, Esc and leaving keep the step and never touch dismissed_at", () => {
     expect(exitPatch({ type: "step", stepId: "strategy-review" }, row(), NOW)).toEqual({
       last_step: "strategy-review",

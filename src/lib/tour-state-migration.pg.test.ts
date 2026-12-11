@@ -115,6 +115,39 @@ describe("0124 user_tour_state", () => {
     ]);
   });
 
+  it("takes a last_step of at most 64 characters (O1)", async () => {
+    await asUser(U.ownerA, upsert(U.ownerA, `'${"x".repeat(64)}'`));
+    await asUser(U.ownerA, upsert(U.ownerA, "null"));
+    await expect(asUser(U.ownerA, upsert(U.ownerA, `'${"x".repeat(65)}'`))).rejects.toThrow(
+      /user_tour_state_last_step_length/,
+    );
+    await expect(
+      asUser(U.ownerA, `update user_tour_state set last_step = repeat('x', 65)`),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("sets updated_at itself on every update, whatever the client sends (O1)", async () => {
+    await db.exec(`insert into user_tour_state (user_id) values ('${U.ownerB}')`);
+    const stamp = async () =>
+      (
+        await rows(`select updated_at, now() - updated_at < interval '1 minute' as fresh
+        from user_tour_state where user_id = '${U.ownerB}'`)
+      )[0]!;
+    expect((await stamp()).fresh).toBe(true);
+    await asUser(U.ownerB, `update user_tour_state set updated_at = '2000-01-01'`);
+    expect((await stamp()).fresh).toBe(true);
+    await asUser(
+      U.ownerB,
+      `insert into user_tour_state (user_id, last_step) values ('${U.ownerB}', 'agent')
+      on conflict (user_id) do update set last_step = excluded.last_step, updated_at = '2000-01-01'`,
+    );
+    expect((await stamp()).fresh).toBe(true);
+    const triggers = await rows(
+      "select tgname from pg_trigger where tgrelid = 'public.user_tour_state'::regclass and not tgisinternal",
+    );
+    expect(triggers).toEqual([{ tgname: "user_tour_state_updated_at" }]);
+  });
+
   it("goes away with the profile and sits at the end of the journal", async () => {
     await db.exec(`delete from profiles where id = '${U.aeA}'`);
     expect(await rows(`select * from user_tour_state where user_id = '${U.aeA}'`)).toEqual([]);

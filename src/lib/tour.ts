@@ -149,6 +149,8 @@ export function shouldAutoStart({ hasOrg, demo, path, state, onboarding }: Start
 
 export type TourEvent =
   | { type: "open" }
+  /** The opening was written but the person left before any card showed. */
+  | { type: "unseen" }
   | { type: "step"; stepId: TourStepId }
   | { type: "finish" }
   | { type: "dismiss" };
@@ -158,6 +160,8 @@ export function exitPatch(event: TourEvent, row: TourRow | null, now: string): P
   switch (event.type) {
     case "open":
       return row?.seen_at ? {} : { seen_at: now };
+    case "unseen":
+      return { seen_at: null };
     case "step":
       return { last_step: event.stepId };
     case "finish":
