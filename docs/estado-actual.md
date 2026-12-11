@@ -66,10 +66,11 @@ mano en producción.
 
 ## Cola única (2026-12-11)
 
-`cola-build`: construida en la rama `feat/cola-unica`, PR #205. Sin migración. Ronda 2 hecha (hallazgos de la
-revisión independiente y de Oli, D22–D24). **Falta:** mirada visual a 375, 768 y 1440 (no se hizo), merge y publicar.
-**Queda abierto (pide migración, D22):** el `insert` de `strategy_changes` admite filas que ya dicen «aplicada». La
-lista de prueba manual está al final de `specs/cola-unica/escenarios.md`.
+PR #205 mergeado (`12f94213`), sin migración. Endurecimiento de `strategy_changes` (O-014, O-015; D25 de la spec) en
+la rama `fix/strategy-changes-hardening`, con PR contra `main`; también sin migración. **Queda abierto (pide
+migración, O-012):** cualquier miembro puede insertar filas que ya dicen «aplicada»; el código acota qué logra, no lo
+impide. La mirada visual a 375, 768 y 1440 no se hizo en el build. La lista de prueba manual está al final de
+`specs/cola-unica/escenarios.md`.
 
 ## Cómo se trabaja
 
