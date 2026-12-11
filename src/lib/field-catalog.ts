@@ -1884,7 +1884,7 @@ export const SHOWN_IN: Record<ConceptId, string[]> = {
   clave_conexion_cifrada: ["src/components/connections/drive-company-card.tsx"],
   estado_conexion_drive: ["src/components/connections/drive-company-card.tsx"],
   nivel_agente: ["src/components/autonomy-picker.tsx"],
-  paso_recorrido: ["src/components/tour/tour-host.tsx"],
+  paso_recorrido: ["src/lib/tour.ts", "src/hooks/use-tour-state.ts"],
   marca_recorrido: ["src/hooks/use-tour-state.ts"],
   herramienta_agente: ["src/lib/agent/tool-trace.ts"],
   tipo_herramienta: ["src/lib/agent/tool-trace.ts"],
