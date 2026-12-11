@@ -315,13 +315,38 @@ describe("what no source gave", () => {
     show(proposal({ products: [product("Plan Extra", null)] }));
     await screen.findByRole("heading", { name: "Productos" });
     type("Cobro · Plan Extra", "annual");
-    type("Precio (EUR) · Plan Extra", "0");
+    type("Precio (EUR) · Plan Extra", "-5");
     expect(button("Aprobar y ver tu pipeline").disabled).toBe(true);
     expect(screen.getByLabelText("Precio (EUR) · Plan Extra")).toHaveAttribute("aria-invalid");
     type("Precio (EUR) · Plan Extra", "99");
     fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
     await waitFor(() => expect(state.apply).toHaveBeenCalled());
     expect(sent()[0]!.args).toMatchObject({ price: 99, billing: "annual" });
+  });
+
+  it("F-010 (specs/uat-fede-1): a free plan is created with price 0; an empty price is still not sent", async () => {
+    withQuota();
+    show(
+      proposal({
+        products: [
+          { name: "Plan Gratis", description: null, price: null, billing: null, source: null },
+        ],
+      }),
+    );
+    await screen.findByRole("heading", { name: "Productos" });
+    type("Cobro · Plan Gratis", "monthly");
+    expect(button("Aprobar y ver tu pipeline").disabled).toBe(true);
+    type("Precio (EUR) · Plan Gratis", "0");
+    expect(screen.getByLabelText("Precio (EUR) · Plan Gratis")).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByText(/Mayor que 0/)).toBeNull();
+    fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
+    await waitFor(() => expect(state.apply).toHaveBeenCalled());
+    expect(sent()).toEqual([
+      {
+        tool: "upsert_product",
+        args: expect.objectContaining({ name: "Plan Gratis", price: 0, billing: "monthly" }),
+      },
+    ]);
   });
 
   it("T13 / CA12: a role without price permission sees Productos closed and it does not hold the end", async () => {
@@ -384,5 +409,45 @@ describe("currency", () => {
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(state.toastError.mock.calls[0]![0]).toContain("no pude cambiar la moneda");
     expect(saved[0]!.goals).toMatchObject({ status: "approved" });
+  });
+});
+
+describe("F-008 / F-009 (specs/uat-fede-1): the positioning point", () => {
+  const long =
+    "Agenda online para clínicas ficticias que quieren llenar sus huecos sin llamar a cada paciente (hipótesis)";
+
+  it("reads «Campo: valor» one per line, and «Editar» opens every field whole in a text box that saves", async () => {
+    withQuota();
+    show(
+      proposal({
+        positioning: {
+          one_liner: long,
+          target_customer: "clínicas pequeñas",
+          best_customers: "Clínicas pequeñas",
+        } as SetupProposal["positioning"],
+        basis: [],
+      }),
+    );
+    await screen.findByRole("heading", { name: "Posicionamiento" });
+    const fields = screen.getByLabelText("Campos del posicionamiento");
+    expect(fields.querySelectorAll("dt")).toHaveLength(2);
+    expect(fields.textContent).toContain("Cliente objetivo:");
+    expect(fields.textContent).not.toContain("Mejores clientes");
+    // The title of the point is short: the long one-liner never sits under the button.
+    expect(button("Editar Posicionamiento propuesto").className).toContain("shrink-0");
+    fireEvent.click(button("Editar Posicionamiento propuesto"));
+    const box = screen.getByLabelText("Frase de una línea");
+    expect(box.tagName).toBe("TEXTAREA");
+    expect((box as HTMLTextAreaElement).value).toBe(long);
+    fireEvent.change(box, { target: { value: "Agenda online para clínicas" } });
+    fireEvent.blur(box);
+    fireEvent.click(button(/^Aprobar 1/));
+    await waitFor(() => expect(state.apply).toHaveBeenCalled());
+    expect(sent()[0]!.args).toEqual({
+      fields: {
+        one_liner: "Agenda online para clínicas",
+        target_customer: "clínicas pequeñas",
+      },
+    });
   });
 });

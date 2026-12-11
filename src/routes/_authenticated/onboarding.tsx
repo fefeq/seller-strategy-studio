@@ -15,6 +15,7 @@ import { BlocksStep } from "@/components/onboarding/blocks";
 import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
 import { BasicsStep } from "@/components/onboarding/basics-step";
 import { GuestOnboarding } from "@/components/onboarding/guest";
+import { askConfirm } from "@/components/confirm-dialog";
 import { EMPTY_PROPOSAL, type SetupProposal } from "@/lib/setup-extraction";
 import { proposedLines } from "@/lib/proposed-lines";
 import type { Diagnosis, DiagnosisInput } from "@/lib/gtm-diagnosis";
@@ -28,7 +29,9 @@ import {
   type Basics,
 } from "@/lib/onboarding-basics";
 import {
+  backToSourcesNeedsConfirm,
   nextStepAfterDiagnosis,
+  openStep,
   stepReachable,
   STEP_IDS,
   type BlockId,
@@ -127,7 +130,7 @@ function Onboarding() {
       docsFirst: maturityView(basics.maturity).docsFirst,
     });
   // A step that cannot be opened yet (e.g. a new session on the old default «depth») shows the core questions (CA1).
-  const step: Step = canOpen(saved) ? saved : "basics";
+  const step: Step = openStep(STEP_IDS.includes(saved) ? saved : "basics", canOpen);
   const saveBasics = (b: Basics) => save({ basics: asJson(b) });
 
   // Without a reading, the core answers still become a proposal to approve by blocks (never overwrites a real one).
@@ -147,6 +150,23 @@ function Onboarding() {
     ? sourcesLine(sourceStates(sources, findings, statuses, true))
     : null;
 
+  // F-007: the stepper never drops a finished reading by accident; «Tus fuentes» asks before leaving the review behind.
+  async function goTo(id: Step) {
+    if (
+      backToSourcesNeedsConfirm(id, step, {
+        readJobId: session?.read_job_id ?? null,
+        hasProposal: !!proposal,
+      }) &&
+      !(await askConfirm("¿Volver a tus fuentes?", {
+        body: "Tu lectura ya terminó. Si lees de nuevo, la revisión empieza desde cero; tus líneas de negocio se mantienen.",
+        confirmLabel: "Volver a tus fuentes",
+        cancelLabel: "Seguir aquí",
+      }))
+    )
+      return;
+    await save({ step: id });
+  }
+
   const frame = (title: string, children: ReactNode) => (
     <Page eyebrow="Puesta en marcha" title={title}>
       {leader && <OnboardingViews />}
@@ -156,7 +176,7 @@ function Onboarding() {
             <button
               // A finished reading has nothing to show: it would only bounce forward again.
               disabled={!canOpen(id) || (id === "reading" && id !== step && !!proposal)}
-              onClick={() => save({ step: id })}
+              onClick={() => void goTo(id)}
               className={
                 id === step
                   ? "font-semibold text-ink underline underline-offset-4"

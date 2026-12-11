@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field } from "@/components/setup/ai-fill";
 import { MissingField } from "@/components/onboarding/missing-field";
+import { PositioningLines } from "@/components/positioning-lines";
 import { LEVEL_LABEL, type Level, type Opinion } from "@/lib/onboarding";
 import { fillItem, type ReviewItem, type Typed } from "@/lib/review-items";
 import { MISSING_WAIT, pointFacts } from "@/lib/review-facts";
@@ -170,9 +171,13 @@ export function ReviewBlock({
             const body = (
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <span className="block font-medium text-ink">{it.label}</span>
-                <span className="mt-1 block whitespace-pre-line text-sm tabular-nums text-ink-mid">
-                  {pointFacts(it, currency)}
-                </span>
+                {it.tool === "update_positioning" ? (
+                  <PositioningLines fields={it.args.fields} />
+                ) : (
+                  <span className="mt-1 block whitespace-pre-line text-sm tabular-nums text-ink-mid">
+                    {pointFacts(it, currency)}
+                  </span>
+                )}
                 {line && <span className="mt-1 block text-xs text-ink-mid">{line}</span>}
                 {it.exists && (
                   <span className="mt-1 block text-sm font-medium text-ink">
@@ -202,6 +207,7 @@ export function ReviewBlock({
                     <Button
                       size="sm"
                       variant="ghost"
+                      className="shrink-0"
                       aria-label={`Editar ${it.label}`}
                       aria-expanded={editing === it.key}
                       onClick={() => setEditing(editing === it.key ? null : it.key)}
@@ -221,7 +227,9 @@ export function ReviewBlock({
                   </div>
                 )}
                 {editing === it.key && (
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div
+                    className={`mt-3 grid gap-2 ${it.tool === "update_positioning" ? "" : "sm:grid-cols-2"}`}
+                  >
                     {Object.entries(it.args).flatMap(([k, v]) => {
                       if (HIDDEN.has(k)) return [];
                       if (v && typeof v === "object")
@@ -230,6 +238,7 @@ export function ReviewBlock({
                             key={`${k}.${k2}`}
                             label={k2}
                             value={v2}
+                            multiline={it.tool === "update_positioning"}
                             onChange={(x) => onEdit(it, [k, k2], x)}
                           />
                         ));

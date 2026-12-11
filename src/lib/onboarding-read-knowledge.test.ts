@@ -28,6 +28,7 @@ import { runOnboardingRead } from "@/lib/onboarding.server";
 
 function context() {
   const writes: Record<string, unknown>[] = [];
+  const tables: string[] = [];
   const chain = {
     update: (value: Record<string, unknown>) => (writes.push(value), chain),
     upsert: () => chain,
@@ -36,7 +37,7 @@ function context() {
   };
   // A recording fake implements only the query/storage operations this job uses.
   const db = {
-    from: () => chain,
+    from: (t: string) => (tables.push(t), chain),
     storage: { from: () => ({ download: mocks.download }) },
   } as unknown as ToolCtx["db"];
   const c = {
@@ -47,7 +48,7 @@ function context() {
     roles: ["owner"],
     currency: "EUR",
   };
-  return { c, writes };
+  return { c, writes, tables };
 }
 const step = async () => {};
 const file = (name: string) => ({ kind: "storage" as const, ref: `org-a/user-a/${name}`, name });
@@ -177,5 +178,15 @@ describe("the reading keeps what it read", () => {
         "manual",
       );
     }
+  });
+});
+
+describe("F-007 ronda 2 (specs/uat-fede-1): reading again keeps the business lines", () => {
+  it("never touches business_lines nor the person's diagnosis", async () => {
+    const f = context();
+    await runOnboardingRead(f.c, { url: "empresa-ficticia.example", text: "", sources: [] }, step);
+    expect(f.tables.length).toBeGreaterThan(0);
+    expect(f.tables).not.toContain("business_lines");
+    for (const w of f.writes) expect(w).not.toHaveProperty("diagnosis");
   });
 });

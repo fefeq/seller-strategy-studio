@@ -288,6 +288,30 @@ export function stepReachable(
   return true;
 }
 
+/**
+ * F-007 (specs/uat-fede-1): the step a saved session opens. A saved step that cannot be opened (say «Revisión» without a
+ * proposal) falls back to the last step before it that can, never to the start of the walkthrough.
+ */
+export function openStep(saved: Step, can: (s: Step) => boolean): Step {
+  for (let n = STEP_IDS.indexOf(saved); n >= 0; n--) if (can(STEP_IDS[n]!)) return STEP_IDS[n]!;
+  return "basics";
+}
+
+/** F-007: going back to «Tus fuentes» once a reading left a proposal asks first, because reading again replaces it. */
+export function backToSourcesNeedsConfirm(
+  target: Step,
+  current: Step,
+  i: { readJobId: string | null; hasProposal: boolean },
+): boolean {
+  return (
+    target === "sources" &&
+    current !== "sources" &&
+    !!i.readJobId &&
+    i.hasProposal &&
+    STEP_IDS.indexOf(current) > STEP_IDS.indexOf("sources")
+  );
+}
+
 /** After saving the diagnosis: approve the proposal if there is one, otherwise the walkthrough is done. */
 export function nextStepAfterDiagnosis(hasProposal: boolean): "blocks" | "roadmap" {
   return hasProposal ? "blocks" : "roadmap";
