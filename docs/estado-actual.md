@@ -101,14 +101,14 @@ manual está al final de `specs/cola-unica/escenarios.md`.
 
 ## Pendientes
 
-| Qué                                                                                                       | Quién            |
-| --------------------------------------------------------------------------------------------------------- | ---------------- |
-| Construir, revisar, mergear y publicar cola única y onboarding v2; después UAT con Fede                   | Nosotros         |
-| Ratificar D19 de la cola (AE y SDR no ven cambios de estrategia) y mirar `docs/design/direcciones-*.html` | Marcelo          |
-| Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                                          | Marcelo          |
-| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                          | Marcelo con Fede |
-| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                    | Nosotros, con OK |
-| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                                  | Marcelo (Admin)  |
+| Qué                                                                                     | Quién            |
+| --------------------------------------------------------------------------------------- | ---------------- |
+| Construir, revisar, mergear y publicar cola única y onboarding v2; después UAT con Fede | Nosotros         |
+| Mirar `docs/design/direcciones-*.html` (D19 de la cola ratificada el 2026-12-11)        | Marcelo          |
+| Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                        | Marcelo          |
+| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                        | Marcelo con Fede |
+| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)  | Nosotros, con OK |
+| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                | Marcelo (Admin)  |
 
 ## Cosas útiles
 
