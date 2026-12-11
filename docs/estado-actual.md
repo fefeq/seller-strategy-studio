@@ -99,8 +99,9 @@ publicado.
   renombró a 0127. **Publicado** (2026-12-11, nokko.ai con `index-DeWqDfbL.js`, «No es prioridad» en `inbox-CdSBup1T.js`). Hallazgos O-019 a O-022 cerrados. Queda la lista manual de §9 de la spec.
 - **Sigue:** avisar a Fede con las dos publicadas.
 - **Conector HubSpot** (`specs/conector-hubspot/`, 2026-12-11): spec + plan técnico; Sergio: LISTA CON CONDICIONES
-  (S1: verificar si la pasarela de Lovable ofrece HubSpot antes de codear). Esperan P1–P3 de Marcelo; después Maga,
-  Varo y Elisa. Build sólo con entrevistas (H4) y el sí de Marcelo (D12).
+  (S1: verificar si la pasarela de Lovable ofrece HubSpot antes de codear; si no, se espera a Lovable, D13). Flujo de
+  Maga, dirección A de Varo (D15, elegida por Marcelo) y 24 escenarios de Elisa hechos. **Spec completa.** Build sólo
+  con entrevistas (H4) y el sí de Marcelo (D12).
 
 ## Cola única (2026-12-11)
 

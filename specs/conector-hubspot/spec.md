@@ -81,6 +81,13 @@ confirmado, una nota con lo que hizo en Nokko. HubSpot sigue siendo el CRM; Nokk
   toque va como casilla «Guardar también como nota en HubSpot» en el mismo formulario, con el texto a la vista;
   (b) los deals se traen recién cuando el lote de empresas está aprobado; (c) el mapeo de etapas viene presugerido
   por nombre (incluidas ganado y perdido) y el Owner lo confirma con «Guardar y traer deals».
+- **D15 — Dirección visual A «El recorrido a la vista»** (Marcelo, 2026-12-11; `docs/design/direcciones-conector-hubspot.html`).
+  El recorrido de 4 pasos desaparece cuando llega el primer lote de deals (recomendación de Varo, la toma Claude).
+  P17 y P18 pasan de «propuesto» a §8 de `DESIGN.md` recién con el build.
+- **D16 — Casos borde de Elisa** (Claude, 2026-12-11; técnicos, lo más simple): (a) un registro que cambió sólo en
+  campos fuera de D6 se salta, sin fila; (b) una sincronización con un lote de HubSpot todavía pendiente suma sus
+  filas a ese lote (una fila por ID de HubSpot, con el último valor), no crea otro; (c) un contacto cuya empresa no
+  está aprobada entra como lead sin cuenta y se enlaza cuando la empresa se aprueba (S4).
 
 ## 4. Criterios de aceptación
 
@@ -129,16 +136,9 @@ Escribir empresas, contactos, deals o propiedades en HubSpot; sincronización en
 emails, llamadas o reuniones de HubSpot; propiedades personalizadas; otros CRM (Pipedrive, Attio, Salesforce);
 publicar la app en el marketplace de HubSpot.
 
-## 8. Preguntas abiertas (para Marcelo)
+## 8. Preguntas abiertas
 
-- **P1.** Deals: ¿entran por Entrada para aprobar (D5, recomendado) o directo al pipeline una vez mapeadas las etapas?
-- **P2.** Notas en HubSpot: ¿las puede mandar cualquier miembro que ve el registro (recomendado: es su trabajo), o sólo
-  Owner y Sales Leader?
-
-- **P3.** Si Lovable no ofrece HubSpot para los usuarios de la app (S1): ¿app propia de Nokko en HubSpot (cuenta de
-  desarrollador y dos secretos nuevos) o esperar a Lovable?
-- Propuestas de Claude, salvo que Marcelo diga otra cosa: deshacer un lote de deals se comporta como hoy con cuentas y
-  leads; un deal cuyo dueño en HubSpot no es miembro en Nokko entra sin dueño.
+Ninguna: P1–P3 respondidas en D13; casos borde en D14 y D16.
 
 ## 9. Validación
 
@@ -147,6 +147,7 @@ el mapeo de etapas y «Guardar nota en HubSpot».
 
 Maga: flujo propuesto · 13 pasos (antes 15) · 2026-12-11 · `diseno.md` § Flujo y usabilidad
 Varo: diseno.md · 33 estados · 2026-12-11 · direcciones en `docs/design/direcciones-conector-hubspot.html` (A recomendada, pendiente de Marcelo)
+Elisa: escenarios.md · 24 escenarios (ALTA 21) · 2026-12-11
 
 ### Revisión de Sergio
 
