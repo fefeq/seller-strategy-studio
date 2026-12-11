@@ -65,4 +65,15 @@ describe("decideApprovalCore", () => {
     expect(tables.approvals![0]!.status).toBe("skipped");
     expect(moves(log)).toHaveLength(0);
   });
+
+  // D23: the server moves a deal only when the screen could say which one and where.
+  it.each([
+    ["a deal id in a list", { deal_id: [DEAL], stage: "won" }],
+    ["a stage in a list", { deal_id: DEAL, stage: ["won"] }],
+  ])("evidence the screen reads as «no deal» moves nothing: %s", async (_, evidence) => {
+    const { ctx, tables, log } = setup(["owner"]);
+    tables.approvals![0]!.evidence = JSON.stringify(evidence);
+    await decideApprovalCore(ctx, AP, "apply");
+    expect(moves(log)).toHaveLength(0);
+  });
 });
