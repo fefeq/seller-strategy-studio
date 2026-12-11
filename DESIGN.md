@@ -154,6 +154,20 @@ uno lleva ID (X1…) para que la revisión lo mida y lo cierre.
   Siguiente única primaria (Terminar en el último), Atrás fantasma (no en el paso 1), Saltar en texto; «No mostrar
   más» discreto; clic afuera no cierra; aviso final como toast «Puedes volver a verlo desde tu menú» · Mobbin
   2026-12-11 (Deel, Ditto, Calendly, Superhuman, Binance iOS, Pinterest iOS) · specs/recorrido-guiado`
+`P16 · Propuesta de cambio con antes y después: en el detalle de P9, dentro de «Por qué ahora» y en este orden, «Qué pasó»
+  (≤3 viñetas + «Basado en N datos»; «Temprano» delante si N < 10) · «Antes | Propuesto» por campo, con etiqueta humana
+  (`fieldLabel`; «No existe» si se crea, «Sin valor» si está vacío; ≤3 campos a la vista + «y N campos más») · «Si aceptas:
+  …» en una línea (sin cifra inventada; si no viene, no se muestra). Origen «Del agente · por la revisión con IA» (P13).
+  Aplicar ↵ única primaria · Más tarde H outline · Rechazar E ghost; al rechazar, chips opcionales «No aplica» · «No es
+  prioridad» · «Dato equivocado» en el aviso (0 clics si se ignoran). Aplicado = un solo aviso P5 con fecha límite y «Ver
+  en Estrategia». En el bloque de Estrategia, línea quieta `text-meta` «Cambiado el <fecha> por la revisión con IA · ver
+  antes/después», que abre el mismo componente rotulado «Antes | Después», con quién, cuándo y Deshacer sólo dentro del
+  plazo («Ya no se puede deshacer: edítalo en este bloque»). Sustituir (valor escrito por una persona) = +1 clic sin
+  atajos: Sustituir primaria + Dejar el actual outline, que rechaza. Composición según la dirección que elija Marcelo en
+  `docs/design/direcciones-bucle-visible.html` [PROVISORIO: recomendada A = cifras en `metric`, texto en `text-body`,
+  filete `rule-major` índigo sólo sobre «Propuesto» y tinta 2 px sobre «Después»; antes/después desplegado en el bloque].
+  Nunca: diff de texto crudo ni clave técnica, dos primarias, tarjeta dentro de tarjeta (X14), tachado en «Antes», modal
+  «no se puede deshacer» · Mobbin 2026-12-11 (Evernote IA, Snowflake CoCo, Spellbook, Canva) · specs/bucle-visible`
 
 - [INCONSISTENTE] X11 · P1 roto en el fallback: el eyebrow repite el título («Cuentas / Cuentas», «Pipeline /
   Pipeline», «Leads / Leads»; Inicio «Hola, Fede · GTM Owner / RevOps» sobre «Hola, Fede»), y con FlowStrip
@@ -207,3 +221,4 @@ uno lleva ID (X1…) para que la revisión lo mida y lo cierre.
 - NK-0168 · Icono siempre con texto, un icono por concepto · legibilidad; test icon-rule.
 - 2026-12-10 · DESIGN.md documenta lo existente como vara de la revisión visual; X1–X17 abiertos · Marcelo.
 - 2026-12-11 · P15 se construye con el material de Popover + token `--scrim` (velo suave, tinta 32 % / negro 55 %) y aro `ring-2 ring-focus`; el aro viaja entre anclas · Varo, specs/recorrido-guiado.
+- 2026-12-11 · P16 propuesta de cambio con antes y después; dirección A elegida por Marcelo (D16) · Varo, specs/bucle-visible.
