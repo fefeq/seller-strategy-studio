@@ -18,7 +18,44 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   `docs/design/direcciones-ui-amigable.html` para que Marcelo y Fede elijan mirándolas. Nada de código hasta elegir.
 - **D2 — Después de los bugs de la UAT** (`specs/uat-fede-1/`), para no pisar la Puesta en marcha.
 
+## Dirección visual (Varo)
+
+Revisado: 2026-12-11 · Página: `docs/design/direcciones-ui-amigable.html` · Respeta: D1, D2 · Recomendada: **A**.
+De Clay y Vercel se toma el mecanismo (pregunta al agente en Inicio, tarjetas de siguiente paso con icono de color,
+barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustraciones, colores ni composición.
+
+- **A · La misma herramienta, con la mano tendida (evolución).** §1 de DESIGN.md no cambia. Barra con títulos
+  («Hoy», «Estrategia», «Más») e icono en cada entrada, mismos grupos que `nav.ts`; Inicio suma «Pregúntale a Nokko»
+  y 4 tarjetas «Tu siguiente paso»; las cifras van en 4 tarjetas de estado (una con barra de uso de IA); Cuentas
+  con 1 primaria + «Más acciones» y pestañas de filtro; Puesta en marcha con los pasos en columna. Referentes: Attio,
+  The Economist y la señalética de Schiphol (Mijksenaar). Cierra X5, X7, X9 y X13. Se pierde: Inicio ~200 px más alto.
+- **B · Nokko te acompaña (cambio de mandato).** §1 pasa a «le preguntas y te guía, un paso por vez», contra «el
+  software comercial que intimida». Inicio abre con «¿Qué movemos hoy?» a 44 px y tarjetas ilustradas; la barra se
+  reagrupa (Tu día, Vender, Tu estrategia, Ajustes); Cuentas en tarjetas; Puesta en marcha de a una pregunta.
+  Referentes: instrucciones de IKEA, Mercury y el patrón de Clay. Se pierde: densidad tipo Attio, P1 como h1 y
+  «borde fino + shadow-xs».
+
+| Eje          | A                                                                 | B                                                                   |
+| ------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Color        | +`area-1…4` (índigo, teal, ciruela, pizarra) y su `-soft`, sólo detrás de iconos; nunca estado | papel cálido `#faf8f4`, 4 pasteles de ilustración + `coral`; `area-*` en la barra |
+| Radios       | uno por rol: tarjeta 12, botón y campo 10, baldosa 8 (cierra X7)  | tarjeta 20, campo 16, botones y nav en píldora                      |
+| Profundidad  | igual: borde fino + `shadow-xs`                                   | sombra suave de dos capas; área de trabajo = panel blanco sobre papel |
+| Ilustración  | ninguna: baldosa de icono de 32 px                                | formas suaves hechas con la llave, en sugerencias, Puesta y vacíos (§9 nueva) |
+| Densidad     | Cuentas igual (filas de 52 px); Inicio +1 bloque                  | Cuentas 9 tarjetas por pantalla, tabla opcional; display 44/48 nuevo |
+| Tipografía   | mismas familias; `h2` vuelve a DM Sans (X1)                       | mismas familias; escala display más alta                            |
+
+**Riesgos**
+
+- A: el color de área puede leerse como estado → tonos fuera de rojo/ámbar/verde y siempre con texto (P6, P10).
+- A: «Pregúntale a Nokko» repite «Agente ⌘J» → los dos abren el mismo panel; el de arriba queda con borde (X5).
+- B: más lento para AE y SDR que entran muchas veces al día; reescribe §1, §2, §6 y §9 y revisa P1, P3, P9 y P12.
+- B: cambia la navegación → Maga rehace el flujo antes del plan técnico; la ilustración necesita piezas propias
+  (SVG o Nano Banana) y mantenimiento, y es lo que más se acerca a Clay.
+- Las dos: tocan el shell y las pantallas principales a la vez; conviene construir por capas (tokens → barra →
+  Inicio → listas → Puesta en marcha), con capturas en cada una.
+
 ## Validación
 
-Pendiente: direcciones de Varo, elección de Marcelo y Fede, flujo (Maga) si cambia la navegación, plan técnico,
-escenarios, build.
+- Varo: direcciones-ui-amigable.html · 2 direcciones (A recomendada) · 2026-12-11
+
+Pendiente: elección de Marcelo y Fede, flujo (Maga) si cambia la navegación, plan técnico, escenarios, build.
