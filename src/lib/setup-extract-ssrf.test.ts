@@ -22,7 +22,7 @@ describe("readSite fallback (O-004)", () => {
   ])("refuses %s and never fetches it", async (url) => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    await expect(readSite(url)).rejects.toThrow("La web no es válida");
+    await expect(readSite(url)).rejects.toThrow(/^No he podido leer esa web/);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -39,7 +39,9 @@ describe("readSite fallback (O-004)", () => {
       if (u.startsWith("https://cloudflare-dns.com/")) return dnsAnswer("10.0.0.7");
       return new Response("<p>secret</p>");
     });
-    await expect(readSite("https://rebind.example.com/")).rejects.toThrow("La web no es válida");
+    await expect(readSite("https://rebind.example.com/")).rejects.toThrow(
+      /^No he podido leer esa web/,
+    );
     const siteCalls = fetchSpy.mock.calls.filter(
       ([u]) => !String(u).startsWith("https://cloudflare-dns.com/"),
     );
@@ -57,7 +59,9 @@ describe("readSite fallback (O-004)", () => {
         headers: { location: "http://169.254.169.254/latest/meta-data/" },
       });
     });
-    await expect(readSite("https://public.example.com/")).rejects.toThrow();
+    await expect(readSite("https://public.example.com/")).rejects.toThrow(
+      /^No he podido leer esa web/,
+    );
     const urls = fetchSpy.mock.calls.map(([u]) => String(u));
     expect(urls.some((u) => u.startsWith("http://169.254.169.254"))).toBe(false);
     for (const [u, init] of fetchSpy.mock.calls)
@@ -73,5 +77,36 @@ describe("readSite fallback (O-004)", () => {
       return new Response("<html><body><h1>Hola empresa</h1></body></html>");
     });
     await expect(readSite("public.example.com")).resolves.toContain("Hola empresa");
+  });
+
+  it("refuses what is not text (Oli O2)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const u = String(input instanceof Request ? input.url : input);
+      if (u.startsWith("https://cloudflare-dns.com/")) return dnsAnswer("93.184.215.14");
+      return new Response("binary", { headers: { "content-type": "application/octet-stream" } });
+    });
+    await expect(readSite("https://public.example.com/file")).rejects.toThrow(
+      /^No he podido leer esa web/,
+    );
+  });
+
+  it("stops reading at about 400 KB instead of draining an endless body (Oli O2)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let pulled = 0;
+    const chunk = new TextEncoder().encode("<p>" + "a".repeat(16_000) + "</p>");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const u = String(input instanceof Request ? input.url : input);
+      if (u.startsWith("https://cloudflare-dns.com/")) return dnsAnswer("93.184.215.14");
+      const endless = new ReadableStream<Uint8Array>({
+        pull(c) {
+          pulled++;
+          c.enqueue(chunk);
+        },
+      });
+      return new Response(endless, { headers: { "content-type": "text/html; charset=utf-8" } });
+    });
+    await expect(readSite("https://public.example.com/")).resolves.toContain("aaa");
+    expect(pulled * chunk.length).toBeLessThan(400_000 + 3 * chunk.length);
   });
 });

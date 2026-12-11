@@ -10,7 +10,13 @@ export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 const BLOCKED_NAME = /(^|\.)(localhost|local|internal|localdomain|home\.arpa)$|^metadata$/i;
 const REDIRECT = new Set([301, 302, 303, 307, 308]);
-const INVALID = "La web no es válida";
+/** Only for a URL that is badly written (it does not parse, or is not http/https, or carries credentials). */
+export const SITE_INVALID = "La web no es válida";
+/** Oli O3: one message for every rejection by destination, internal or not answering, so it says nothing of the network. */
+export const SITE_UNREADABLE = "No he podido leer esa web. Prueba a pegar el texto.";
+/** The DNS check itself could not run (DoH down, timed out or empty): still fails closed, without blaming the URL. */
+export const SITE_UNCHECKED = "No he podido comprobar esa web ahora; prueba de nuevo en un rato.";
+const ALLOWED_PORTS = new Set(["", "80", "443"]);
 
 function parseV4(ip: string): number[] | null {
   const parts = ip.split(".");
@@ -22,6 +28,8 @@ function parseV4(ip: string): number[] | null {
 function blockedV4([a, b, c]: number[]): boolean {
   return (
     a === 0 || // "this" network
+    (a === 192 && b === 88 && c === 99) || // 6to4 relay anycast
+    (a === 192 && b === 31 && c === 196) || // AS112
     a === 10 ||
     a === 127 ||
     (a === 100 && b >= 64 && b <= 127) || // carrier-grade NAT
@@ -79,13 +87,16 @@ function blockedV6(g: number[]): boolean {
   const zeroTo4 = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0;
   if (zeroTo4 && g5 === 0) return g6 === 0 || blockedV4(v4From(g6, g7)); // ::, ::1, ::a.b.c.d
   if (zeroTo4 && g5 === 0xffff) return blockedV4(v4From(g6, g7)); // IPv4-mapped
+  if (g0 === 0) return true; // the rest of ::/16, ::ffff:0:0/96 (SIIT) included: reserved
   if (g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0)
     return blockedV4(v4From(g6, g7)); // NAT64
+  if (g0 === 0x64 && g1 === 0xff9b && g2 === 1) return true; // local-use NAT64 (64:ff9b:1::/48)
   if (g0 === 0x2002) return blockedV4(v4From(g1, g2)); // 6to4
   if (g0 === 0x2001 && (g1 === 0 || g1 === 0xdb8)) return true; // Teredo, documentation
   return (
     (g0 & 0xfe00) === 0xfc00 || // unique local (fd00:ec2::254 is AWS metadata)
     (g0 & 0xffc0) === 0xfe80 || // link-local
+    (g0 & 0xffc0) === 0xfec0 || // site-local (deprecated)
     (g0 & 0xff00) === 0xff00 // multicast
   );
 }
@@ -120,18 +131,28 @@ export const dohResolve: Resolver = async (host) => {
   return [...a, ...aaaa];
 };
 
-async function assertPublic(url: URL, resolve: Resolver): Promise<void> {
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(INVALID);
-  if (url.username || url.password) throw new Error(INVALID);
+/** Validates one hop. `typed` is the URL the person wrote: its form errors are «no válida»; on a redirect they are not. */
+async function assertPublic(url: URL, resolve: Resolver, typed: boolean): Promise<void> {
+  const badForm = typed ? SITE_INVALID : SITE_UNREADABLE;
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(badForm);
+  if (url.username || url.password) throw new Error(badForm);
   const host = url.hostname.replace(/\.$/, "");
-  if (!host || BLOCKED_NAME.test(host)) throw new Error(INVALID);
+  if (!host) throw new Error(badForm);
+  if (!ALLOWED_PORTS.has(url.port)) throw new Error(SITE_UNREADABLE);
+  if (BLOCKED_NAME.test(host)) throw new Error(SITE_UNREADABLE);
   if (isIpLiteral(host)) {
-    if (isBlockedIp(host)) throw new Error(INVALID);
+    if (isBlockedIp(host)) throw new Error(SITE_UNREADABLE);
     return;
   }
-  if (!host.includes(".")) throw new Error(INVALID);
-  const ips = await resolve(host).catch(() => [] as string[]);
-  if (ips.length === 0 || ips.some(isBlockedIp)) throw new Error(INVALID);
+  if (!host.includes(".")) throw new Error(SITE_UNREADABLE);
+  let ips: string[];
+  try {
+    ips = await resolve(host);
+  } catch {
+    throw new Error(SITE_UNCHECKED);
+  }
+  if (ips.length === 0) throw new Error(SITE_UNCHECKED);
+  if (ips.some(isBlockedIp)) throw new Error(SITE_UNREADABLE);
 }
 
 /** Fetches a user-typed URL: validates the address and every redirect hop. */
@@ -149,19 +170,19 @@ export async function safeFetch(
   try {
     url = new URL(raw);
   } catch {
-    throw new Error(INVALID);
+    throw new Error(SITE_INVALID);
   }
   for (let hop = 0; ; hop++) {
-    await assertPublic(url, resolve);
+    await assertPublic(url, resolve, hop === 0);
     const res = await fetcher(url.toString(), { ...init, redirect: "manual" });
     const location = res.headers.get("location");
     if (!REDIRECT.has(res.status) || !location) return res;
     await res.body?.cancel().catch(() => undefined);
-    if (hop >= maxRedirects) throw new Error("Demasiadas redirecciones");
+    if (hop >= maxRedirects) throw new Error(SITE_UNREADABLE);
     try {
       url = new URL(location, url);
     } catch {
-      throw new Error(INVALID);
+      throw new Error(SITE_UNREADABLE);
     }
   }
 }

@@ -61,8 +61,8 @@ archivos protegidos (CA3). Chequeos (CA2): lint 0 errores (57 warnings previos),
   validando cada salto. `fetchSite` lo usa (`src/lib/setup-extract.server.ts:18`). Tests:
   `src/lib/safe-fetch.server.test.ts` y `src/lib/setup-extract-ssrf.test.ts` (rojo con el código anterior en el
   nombre que resuelve a interna y la redirección a metadata).
-  **Riesgo residual (para Oli):** el `fetch` del runtime vuelve a resolver el nombre, así que un rebinding DNS entre
-  la validación y la petición no queda fijado (fijar la IP rompe TLS/SNI en Workers). `src/lib/web-research.ts`
+  **Riesgo residual de DNS rebinding aceptado mientras la app corra en Cloudflare Workers (Oli, 2026-12-11); si sale
+  de Workers pasa a 🟡 y hay que fijar la IP validada.** (El `fetch` del runtime vuelve a resolver el nombre.) `src/lib/web-research.ts`
   sigue con su regex, pero sólo arma URLs para Firecrawl (servicio externo): fuera de alcance.
 - **M-004.** `onboardingCardFor()` (`src/lib/guide.ts:74`) con `canSeeTeam` (Owner y Sales Leader, la misma regla
   que ya cierra `/onboarding` y sus server functions); `NowCard` lo usa (`src/components/home/guide-card.tsx:53`).
@@ -74,6 +74,20 @@ archivos protegidos (CA3). Chequeos (CA2): lint 0 errores (57 warnings previos),
   cuenta con las mismas reglas que `apply_account_assignment` y pregunta con `askConfirm` («Vas a reasignar N
   cuentas, M deals y K leads, también los que hoy lleva otra persona. No se puede deshacer desde aquí.») antes de
   llamar a la RPC; si no se puede leer el recuento, no se aplica. Test: `src/lib/assignment-approve.test.ts`.
+
+**Ronda 2 (revisión independiente + Oli, 2026-12-11)**, cada punto con test en rojo primero:
+
+- **P-010:** `loadImpactInput` pagina con `.range` de a 1000 hasta agotar (PostgREST corta en 1000 filas); test con
+  1500 deals y 1200 leads donde el recuento coincide con lo que aplica la RPC.
+- **O-004 mensajes (Oli O3):** «La web no es válida» sólo para una URL mal escrita; todo rechazo por destino (interna,
+  puerto, redirección, no responde, no es texto) dice «No he podido leer esa web. Prueba a pegar el texto.»; si el
+  DNS sobre HTTPS falla, vence o vuelve vacío: «No he podido comprobar esa web ahora; prueba de nuevo en un rato.»
+  (sigue fallando cerrado).
+- **Oli O1:** bloqueados `::ffff:0:0/96` (y el resto de `::/16`), `fec0::/10`, `64:ff9b:1::/48`, `192.88.99.0/24`
+  y `192.31.196.0/24`.
+- **Oli O2:** `fetchSite` exige `Content-Type` `text/*` y lee el cuerpo por stream con tope de 400 KB, cortando al
+  llegar.
+- **Oli O3:** sólo puertos 80, 443 o sin puerto.
 
 **Queda manual:** revisión independiente + Oli (O-002, O-004), merge y publicación en Lovable (D1); probar en la
 preview con sesión AE (M-004), el vacío de Leads (P-016) y el diálogo del reparto (P-010); pasar los cinco

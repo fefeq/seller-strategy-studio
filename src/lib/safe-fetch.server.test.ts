@@ -3,6 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { isBlockedIp, safeFetch } from "@/lib/safe-fetch.server";
 
 const PUBLIC_IP = "93.184.215.14";
+// Oli O3: one message for every rejection by destination (internal or not answering), another when the check itself
+// could not run, and «no válida» only for a URL that is badly written.
+const UNREADABLE = /^No he podido leer esa web/;
+const UNCHECKED = "No he podido comprobar esa web ahora; prueba de nuevo en un rato.";
+const INVALID = "La web no es válida";
 
 function resolverFor(map: Record<string, string[]>) {
   return vi.fn(async (host: string) => map[host] ?? []);
@@ -35,6 +40,13 @@ describe("isBlockedIp", () => {
     "::ffff:a9fe:a9fe",
     "64:ff9b::a9fe:a9fe",
     "2002:7f00:1::",
+    "::ffff:0:7f00:1",
+    "::ffff:0:808:808",
+    "fec0::1",
+    "64:ff9b:1::a9fe:a9fe",
+    "64:ff9b:1::808:808",
+    "192.88.99.1",
+    "192.31.196.1",
   ])("blocks %s", (ip) => {
     expect(isBlockedIp(ip)).toBe(true);
   });
@@ -67,25 +79,76 @@ describe("safeFetch", () => {
       localhost: ["127.0.0.1"],
       "metadata.google.internal": [PUBLIC_IP],
     });
-    await expect(safeFetch(url, {}, { fetcher, resolve })).rejects.toThrow();
+    await expect(safeFetch(url, {}, { fetcher, resolve })).rejects.toThrow(UNREADABLE);
     expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("rejects a host that resolves to an internal address", async () => {
     const fetcher = vi.fn(async () => okResponse());
     const resolve = resolverFor({ "evil.example.com": [PUBLIC_IP, "10.0.0.7"] });
-    await expect(
-      safeFetch("https://evil.example.com/", {}, { fetcher, resolve }),
-    ).rejects.toThrow();
+    await expect(safeFetch("https://evil.example.com/", {}, { fetcher, resolve })).rejects.toThrow(
+      UNREADABLE,
+    );
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("rejects a host that does not resolve", async () => {
+  it("fails closed with a neutral message when DNS answers nothing", async () => {
     const fetcher = vi.fn(async () => okResponse());
     await expect(
       safeFetch("https://nowhere.example.com/", {}, { fetcher, resolve: resolverFor({}) }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(UNCHECKED);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("fails closed with a neutral message when DNS fails or times out", async () => {
+    const fetcher = vi.fn(async () => okResponse());
+    const resolve = vi.fn(async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+    await expect(safeFetch("https://slow.example.com/", {}, { fetcher, resolve })).rejects.toThrow(
+      UNCHECKED,
+    );
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("the default DNS check fails closed with the neutral message when DoH is down", async () => {
+    const realFetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("", { status: 503 }));
+    const fetcher = vi.fn(async () => okResponse());
+    await expect(safeFetch("https://down.example.com/", {}, { fetcher })).rejects.toThrow(
+      UNCHECKED,
+    );
+    expect(fetcher).not.toHaveBeenCalled();
+    realFetch.mockRestore();
+  });
+
+  it.each([
+    "http://public.example.com:8080/",
+    "https://public.example.com:22/",
+    "http://public.example.com:6379/",
+  ])("rejects the port of %s", async (url) => {
+    const fetcher = vi.fn(async () => okResponse());
+    const resolve = resolverFor({ "public.example.com": [PUBLIC_IP] });
+    await expect(safeFetch(url, {}, { fetcher, resolve })).rejects.toThrow(UNREADABLE);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "http://public.example.com:80/",
+    "https://public.example.com:443/",
+    "http://public.example.com:443/",
+  ])("accepts the port of %s", async (url) => {
+    const fetcher = vi.fn(async () => okResponse());
+    const resolve = resolverFor({ "public.example.com": [PUBLIC_IP] });
+    await expect(safeFetch(url, {}, { fetcher, resolve })).resolves.toBeInstanceOf(Response);
+  });
+
+  it("a badly written URL is «no válida»", async () => {
+    const fetcher = vi.fn(async () => okResponse());
+    await expect(safeFetch("http://", {}, { fetcher, resolve: resolverFor({}) })).rejects.toThrow(
+      INVALID,
+    );
   });
 
   it.each(["file:///etc/passwd", "ftp://example.com/", "gopher://example.com/"])(
@@ -94,7 +157,7 @@ describe("safeFetch", () => {
       const fetcher = vi.fn(async () => okResponse());
       await expect(
         safeFetch(url, {}, { fetcher, resolve: resolverFor({ "example.com": [PUBLIC_IP] }) }),
-      ).rejects.toThrow();
+      ).rejects.toThrow(INVALID);
       expect(fetcher).not.toHaveBeenCalled();
     },
   );
@@ -110,7 +173,7 @@ describe("safeFetch", () => {
     const resolve = resolverFor({ "public.example.com": [PUBLIC_IP] });
     await expect(
       safeFetch("https://public.example.com/", {}, { fetcher, resolve }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(UNREADABLE);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls[0]?.[1]).toMatchObject({ redirect: "manual" });
   });
@@ -126,7 +189,7 @@ describe("safeFetch", () => {
     });
     await expect(
       safeFetch("https://public.example.com/", {}, { fetcher, resolve }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(UNREADABLE);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -142,7 +205,7 @@ describe("safeFetch", () => {
     const resolve = resolverFor({ "public.example.com": [PUBLIC_IP] });
     await expect(
       safeFetch("https://public.example.com/", {}, { fetcher, resolve, maxRedirects: 3 }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(UNREADABLE);
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
