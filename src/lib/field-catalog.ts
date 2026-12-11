@@ -1869,6 +1869,7 @@ export const SHOWN_IN: Record<ConceptId, string[]> = {
   pausa_legal: ["src/components/linkedin-legal-card.tsx", "src/lib/linkedin-legal.ts"],
   motivo_pausa_legal: ["src/components/linkedin-legal-card.tsx"],
   calidad_coste: ["src/components/orchestrator/budget-panel.tsx", "src/lib/spend.ts"],
+  tope_ia: ["src/components/orchestrator/budget-panel.tsx"],
   umbral_piloto: ["src/components/agent.tsx", "src/lib/autopilot-threshold.ts"],
   herramienta_gasto: ["src/lib/spend.ts"],
   volumen_operacion: ["src/lib/orchestrator/usage.ts"],
