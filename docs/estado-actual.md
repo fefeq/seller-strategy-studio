@@ -92,6 +92,11 @@ publicado.
 
 - Bugs F-007 a F-011 de la Puesta en marcha en **modo desatendido** (D1, sin migración); F-012 (win rate por
   benchmark con fuente, D2) va después en su spec. Clay sin cupo: gasto de tercero, decide Marcelo.
+- **Build en curso:** worker `uat1-build` (Opus), rama `fix/uat-fede-1`.
+- **Pedido de Fede (2026-12-11): UI más amigable**, con referencias Clay (home con pregunta central «¿Qué construimos?»,
+  tarjetas de sugerencias con icono de color, barra lateral clara por secciones, ilustraciones) y Vercel (panel con
+  tarjetas de estado, uso con barra, listas limpias). Choca con el mandato de `DESIGN.md` §1 (aprobado 2026-12-10):
+  pide MODO DIRECCIÓN de Varo con 2 direcciones y que Marcelo (con Fede) elija; spec propia, después de los bugs.
 
 ## Tanda de hallazgos medianos (2026-12-11)
 
