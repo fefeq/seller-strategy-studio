@@ -1,8 +1,13 @@
 // The follow-up questions the AI returns with a setup proposal used to vanish when the proposal was
 // saved or discarded. They become open suggestions (detector setup_question) that only the person
-// closes: «Resolver» opens the agent with the question, «Descartar» drops it.
+// closes: «Responder con el agente» opens the agent with the question, «Descartar» drops it.
 
 export const SETUP_QUESTION = "setup_question";
+
+const NOTE = "Pregunta abierta de la IA al proponer tu configuración.";
+
+/** The question without the closing note: rows already saved name a button that no longer exists (CA9). */
+export const questionText = (body: string) => body.split(`\n\n${NOTE}`)[0]!;
 
 /** Stable short hash so the same question asked twice is one suggestion. */
 export function questionKey(q: string): string {
@@ -27,7 +32,7 @@ export function questionSuggestions(questions: string[]) {
       dedupe_key: questionKey(q),
       priority: 2,
       title: q.length > 160 ? `${q.slice(0, 157)}…` : q,
-      body: `${q}\n\nPregunta abierta de la IA al proponer tu configuración. Respóndela con «Resolver» o llévala a Debates si hay que decidir entre varias posturas.`,
+      body: `${q}\n\n${NOTE} Respóndela con «Responder con el agente» o llévala a Debates si hay que decidir entre varias posturas.`,
       // No `action` key: the browser has no grant on that column, so even `action: null` is refused (ADR-001).
       link: "/setup",
       user_id: null,

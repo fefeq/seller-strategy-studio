@@ -30,7 +30,6 @@ vi.mock("@tanstack/react-start", async (importOriginal) => ({
   useServerFn: (f: unknown) => f,
 }));
 vi.mock("@/lib/agent.functions", () => ({ decideSuggestion: hoisted.decide }));
-vi.mock("@/components/suggestions", () => ({ useSuggestions: () => ({}) }));
 vi.mock("@/components/agent", () => ({ useAgent: () => ({ open: vi.fn() }) }));
 vi.mock("sonner", () => ({
   toast: Object.assign(
@@ -52,7 +51,6 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { SuggestionBoard } from "@/components/suggestion-board";
-import { SuggestionDeck } from "@/components/suggestion-deck";
 
 const ev = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -374,52 +372,5 @@ describe("board: list and team view (desktop table and phone cards)", () => {
     for (const gone of ["s2", "s5", "s8"])
       expect(screen.queryAllByText(`Estratégica ${gone}`)).toHaveLength(0);
     expect(screen.getAllByText("Estratégica s1").length).toBeGreaterThan(0);
-  });
-});
-
-describe("deck (Inicio and card view of Sugerencias)", () => {
-  type Items = React.ComponentProps<typeof SuggestionDeck>["items"];
-  it("a strategic card shows level, sample size and the evidence list with links, and labels Aceptar / Más tarde / Descartar", () => {
-    const s = strategic("a", { evidence: 4, sample: 4 });
-    wrap(<SuggestionDeck items={[s] as unknown as Items} keyboard={false} />);
-    expect(screen.getByText("Estratégica a")).toBeInTheDocument();
-    expect(screen.getByText("Baja")).toBeInTheDocument();
-    expect(screen.getByText(/Muestra: 4 registros/)).toBeInTheDocument();
-    expect(within(document.querySelector("details")!).getAllByRole("link")).toHaveLength(4);
-    for (const name of ["Aceptar", "Más tarde", "Descartar"])
-      expect(screen.getByRole("button", { name: new RegExp(name) })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Hacer/ })).toBeNull();
-    for (const word of ["Aceptar", "Más tarde", "Descartar"]) {
-      expect(screen.getByText(word, { selector: "button" })).toBeInTheDocument(); // words, not ✕ and ✓
-    }
-    expect(screen.queryByText("✓")).toBeNull();
-  });
-  it("CA-7: the deck holds 7 strategic cards out of 10", () => {
-    const items = Array.from({ length: 10 }, (_, i) => strategic(`s${i}`));
-    wrap(<SuggestionDeck items={items as unknown as Items} keyboard={false} />);
-    expect(screen.getByText(/1 de 7/)).toBeInTheDocument();
-  });
-  it("the optional reason typed on a strategic card is sent when the swipe commits; an operational card sends none", async () => {
-    vi.useFakeTimers();
-    try {
-      wrap(<SuggestionDeck items={[strategic("a")] as unknown as Items} keyboard={false} />);
-      fireEvent.change(screen.getByLabelText("Motivo de tu decisión (opcional)"), {
-        target: { value: " No aplica " },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /Descartar/ }));
-      await vi.advanceTimersByTimeAsync(5100);
-      expect(hoisted.decide).toHaveBeenCalledWith({
-        data: { id: "a", decision: "dismiss", reason: "No aplica" },
-      });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-  it("an operational card keeps «Hacer» and has no evidence block", () => {
-    wrap(<SuggestionDeck items={[operational("o")] as unknown as Items} keyboard={false} />);
-    expect(screen.getByRole("button", { name: /Hacer/ })).toBeInTheDocument();
-    expect(screen.getByText("Hacer", { selector: "button span" })).toBeVisible(); // NK-0168: operational cards keep icon buttons, now with visible text
-    expect(document.querySelector("details")).toBeNull();
-    expect(screen.queryByLabelText("Motivo de tu decisión (opcional)")).toBeNull();
   });
 });

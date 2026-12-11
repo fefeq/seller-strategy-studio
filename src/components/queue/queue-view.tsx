@@ -1,0 +1,189 @@
+// Sugerencias, the one queue (specs/cola-unica D1): the states of the screen, and the book or the deck over the same
+// items and the same decision engine. It only reads (S12).
+import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Empty, ScreenState } from "@/components/page";
+import { useQueueActions } from "@/components/queue/queue-actions";
+import { QueueBook } from "@/components/queue/queue-book";
+import { QueueDeck } from "@/components/queue/queue-deck";
+import { useQueueDecisions } from "@/components/queue/use-queue-decisions";
+import { useRecheckSuggestions, useRecordNames } from "@/components/suggestions";
+import { ExecuteDialog } from "@/components/strategy-execute";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { useDecisionQueue } from "@/hooks/use-decision-queue";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { SOURCE_NOUN, type QueueItem, type QueueSource } from "@/lib/decision-queue";
+
+const SOURCE_OF: Record<QueueItem["kind"], QueueSource> = {
+  suggestion: "suggestions",
+  action: "actions",
+  pilot: "actions",
+  approval: "approvals",
+  change: "strategy",
+};
+
+/** S10: says which source could not be read. Goes between the header and the tabs. */
+export function PartialErrorStrip() {
+  const { data, refetch } = useDecisionQueue({ live: true });
+  if (!data?.failed.length || data.failed.length >= data.asked.length) return null;
+  const nouns = new Intl.ListFormat("es").format(data.failed.map((s) => SOURCE_NOUN[s]));
+  return (
+    <Alert className="mb-4 flex flex-wrap items-center justify-between gap-3 bg-paper-alarm">
+      <p className="text-sm font-semibold text-state-alarm">
+        No pude leer {nouns}. Lo demás está abajo.
+      </p>
+      <Button size="sm" variant="outline" onClick={() => refetch()}>
+        Reintentar
+      </Button>
+    </Alert>
+  );
+}
+
+export function QueueView() {
+  const { data, isPending, error, refetch } = useDecisionQueue({ live: true });
+  const mobile = useIsMobile();
+  const recheck = useRecheckSuggestions();
+  const [selected, setSelected] = useState<string | null>(null);
+  const lastIndex = useRef(0);
+  const engine = useQueueDecisions(setSelected);
+  const api = useQueueActions(engine);
+  const [gone, setGone] = useState<string | null>(null);
+
+  const items = data?.items ?? [];
+  // A refresh never reorders under the cursor: what is new goes to the end, what comes back keeps its place.
+  const order = useRef<string[]>([]);
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  for (const i of items) if (!order.current.includes(i.key)) order.current.push(i.key);
+  const visible = order.current
+    .map((k) => byKey.get(k))
+    .filter((i): i is QueueItem => !!i && !engine.hidden.has(i.key));
+
+  let index = visible.findIndex((i) => i.key === selected);
+  if (index < 0) index = Math.max(0, Math.min(lastIndex.current, visible.length - 1));
+  lastIndex.current = index;
+  const current = visible[index];
+
+  // E15: what was open and left without being decided here was decided somewhere else.
+  const open = useRef<QueueItem | null>(null);
+  useEffect(() => {
+    const was = open.current;
+    open.current = current ?? null;
+    if (!was || !data || data.items.some((i) => i.key === was.key)) return;
+    if (engine.decidedHere(was.key) || data.failed.includes(SOURCE_OF[was.kind])) return;
+    setGone(was.title);
+  }, [current, data, engine]);
+
+  // Z undoes the last decision still in its window, at both widths and also when the list is already empty.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "z") return;
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      engine.undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const names = useRecordNames(items.flatMap((i) => (i.kind === "suggestion" ? [i.row] : [])));
+  const whereOf = (i: QueueItem) =>
+    i.kind === "suggestion" ? names(i.row) : i.kind === "pilot" ? i.accountName : null;
+
+  const allFailed = !!data && data.asked.length > 0 && data.failed.length >= data.asked.length;
+  const complete = !!data && !data.failed.length;
+
+  return (
+    <ScreenState
+      isPending={isPending}
+      error={
+        error ??
+        (allFailed
+          ? new Error("No pude leer lo que espera tu decisión. Vuelve a intentarlo.")
+          : null)
+      }
+      refetch={refetch}
+    >
+      {engine.results.map((r) => (
+        <section
+          key={r.id}
+          aria-label="Resultado"
+          className="mb-4 rounded-lg border bg-card p-4 shadow-xs"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-sm font-semibold">Resultado · {r.title}</h2>
+            <Button size="sm" variant="ghost" onClick={() => engine.closeResult(r.id)}>
+              Cerrar
+            </Button>
+          </div>
+          <pre className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap font-sans text-sm [overflow-wrap:anywhere]">
+            {r.text}
+          </pre>
+        </section>
+      ))}
+      {gone && (
+        <p role="status" className="mb-3 text-sm text-ink-mid">
+          Ya se decidió en otro lugar: «{gone}».
+        </p>
+      )}
+      {current ? (
+        mobile ? (
+          <QueueDeck
+            items={[...visible.slice(index), ...visible.slice(0, index)]}
+            total={order.current.filter((k) => byKey.has(k) || engine.decidedHere(k)).length}
+            api={api}
+            engine={engine}
+            whereOf={whereOf}
+          />
+        ) : (
+          <QueueBook
+            items={visible}
+            current={current}
+            onSelect={(key) => {
+              setGone(null);
+              setSelected(key);
+            }}
+            api={api}
+            engine={engine}
+            whereOf={whereOf}
+          />
+        )
+      ) : engine.waiting > 0 ? (
+        <p role="status" className="border-t border-hairline py-8 text-sm text-ink-mid">
+          Se aplica en unos segundos. Todavía puedes deshacerlo.
+        </p>
+      ) : complete ? (
+        <Empty
+          title="Estás al día"
+          action={
+            <Button size="sm" onClick={recheck}>
+              Buscar sugerencias ahora
+            </Button>
+          }
+          secondaryAction={
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/deals" search={{ deal: undefined }}>
+                Ir al pipeline
+              </Link>
+            </Button>
+          }
+        >
+          Te aviso aquí cuando detecte un riesgo, un paso del piloto o algo para aprobar.
+        </Empty>
+      ) : (
+        <p className="border-t border-hairline py-8 text-sm text-ink-mid">
+          En lo que pude leer no hay nada que decidir.
+        </p>
+      )}
+      {api.completing && (
+        <ExecuteDialog
+          key={api.completing.id}
+          s={api.completing}
+          open
+          onOpenChange={(o) => !o && api.closeForm()}
+          reason={api.reasonOf(api.completing.id)}
+        />
+      )}
+    </ScreenState>
+  );
+}

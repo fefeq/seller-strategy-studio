@@ -129,8 +129,8 @@ describe("the guide refreshes where setup data is written (CA-2)", () => {
     },
     {
       site: "«Hacer» sobre una sugerencia",
-      file: "src/components/suggestion-deck.tsx",
-      re: /await decide\(\{[\s\S]{0,600}invalidateSetup\(/,
+      file: "src/components/queue/use-queue-decisions.ts",
+      re: /item\.kind === "suggestion" && choice\.verdict === "yes"\) invalidateSetup\(/,
     },
     {
       site: "Borrar el único ICP",

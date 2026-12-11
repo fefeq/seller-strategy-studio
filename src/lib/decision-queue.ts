@@ -1,6 +1,7 @@
 // Cola única (specs/cola-unica, ADR-002): the one model of «what waits for a yes or a no». Pure and tested.
 // The queue does not exist in the database: it is built from suggestions, agent_pending_actions, approvals and
 // strategy_changes (rows loaded by decision-queue-data.ts) and every item is decided by its usual server decider.
+import type { Json } from "@/integrations/supabase/types";
 import { SPEND_TOOLS, providerLabel } from "@/lib/agent/spend-confirm";
 import { canDecideApprovals } from "@/lib/roles";
 import { canApplyChange, type ChangeTable } from "@/lib/strategy-execute";
@@ -22,7 +23,7 @@ export type SuggestionRow = {
   body: string;
   priority: number;
   link: string | null;
-  action: unknown;
+  action: Json;
   created_at: string;
   detector: string;
   dedupe_key: string;
@@ -96,6 +97,7 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
 
 export type PilotStep = {
   id: string;
+  tool: string;
   label: string;
   provider: string;
   costs: Cost[];
@@ -248,6 +250,7 @@ function pilotItems(actions: ActionRow[], rows: QueueRows): QueueItem[] {
       const costs = rows.costs[a.tool] ?? [];
       return {
         id: a.id,
+        tool: a.tool,
         label: plainSummary(a.summary),
         provider: providerLabel(a.tool) ?? "Nokko",
         costs,

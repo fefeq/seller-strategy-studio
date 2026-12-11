@@ -1,0 +1,177 @@
+// «Por qué ahora» of every kind of item, shared by the detail of the book and by the card.
+import { Link } from "@tanstack/react-router";
+import { PilotSteps } from "@/components/queue/pilot-steps";
+import type { QueueActionsApi } from "@/components/queue/queue-actions";
+import { ageLabel } from "@/components/suggestions";
+import { StrategyBadge, StrategyEvidence } from "@/components/strategy-evidence";
+import { Input } from "@/components/ui/input";
+import { causalChain, signalLine } from "@/lib/daily-queue";
+import type { QueueItem } from "@/lib/decision-queue";
+import { linkTarget } from "@/lib/proactive/resolve";
+import { SETUP_QUESTION, questionText } from "@/lib/setup-questions";
+import { parseStrategy } from "@/lib/strategy-suggestions";
+
+const ASK_OVERWRITE = "¿Sustituir un valor escrito por una persona?";
+
+const shown = (v: unknown) =>
+  Array.isArray(v) ? v.join(", ") : v == null || v === "" ? "vacío" : String(v);
+
+const record = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+
+/** The deal an approval of a stage change points at, when its evidence is structured. */
+function dealOf(evidence: string | null): string | null {
+  try {
+    const id = record(JSON.parse(evidence ?? "")).deal_id;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+const LINK = "mt-3 inline-block text-sm underline underline-offset-4 hover:text-foreground";
+
+export function QueueWhy({
+  item,
+  api,
+  asking,
+  card = false,
+}: {
+  item: QueueItem;
+  api: QueueActionsApi;
+  asking: boolean;
+  /** The card clamps long text to three lines and keeps the evidence folded. */
+  card?: boolean;
+}) {
+  const clamp = card ? "line-clamp-3" : "";
+  const text = `mt-1 whitespace-pre-line break-words text-sm text-ink-mid ${clamp}`;
+  if (item.kind === "suggestion") {
+    const s = item.row;
+    const strategy = parseStrategy(s.strategy);
+    const causal = causalChain(s);
+    const signal = causal ? signalLine(causal) : null;
+    const target = linkTarget(s.link);
+    const body = s.detector === SETUP_QUESTION ? questionText(s.body) : s.body;
+    const age = ageLabel(s.created_at);
+    return (
+      <>
+        <div className="mt-4 rounded-lg bg-paper-sunk/60 p-4">
+          <h3 className="text-sm font-medium">Por qué ahora</h3>
+          {signal && (
+            <p className="mt-1 break-words text-sm">
+              <span className="text-ink-mid">Señal: </span>
+              <span className="font-medium">{signal}</span>
+            </p>
+          )}
+          {causal?.pedagogyReason && (
+            <p className="mt-1 break-words text-sm text-ink-mid">
+              <span className="font-medium text-ink">Por qué este ángulo ahora: </span>
+              {causal.pedagogyReason}
+            </p>
+          )}
+          {body ? (
+            <p className={text}>{body}</p>
+          ) : (
+            !strategy && (
+              <p className={text}>
+                El motor lo detectó {age === "ahora" ? "hace un momento" : `hace ${age}`}.
+              </p>
+            )
+          )}
+          {strategy && (
+            <div onPointerDown={(e) => e.stopPropagation()}>
+              <StrategyBadge m={strategy} />
+              <StrategyEvidence m={strategy} defaultOpen={!card} />
+            </div>
+          )}
+          {target && (
+            <Link to={target.to} search={target.search} className={LINK}>
+              Abrir el registro
+            </Link>
+          )}
+        </div>
+        {strategy && (
+          <Input
+            key={s.id}
+            className="mt-4"
+            maxLength={500}
+            defaultValue={api.reasonOf(s.id) ?? ""}
+            onChange={(e) => api.setReason(s.id, e.target.value)}
+            onPointerDown={(e) => e.stopPropagation()}
+            placeholder="Motivo (opcional)"
+            aria-label="Motivo de tu decisión (opcional)"
+          />
+        )}
+      </>
+    );
+  }
+  if (item.kind === "pilot")
+    return (
+      <>
+        <p className="mt-4 text-sm text-ink-mid">
+          El piloto automático dejó {item.steps.length === 1 ? "este paso" : "estos pasos"} listo
+          {item.steps.length === 1 ? "" : "s"}
+          {item.accountName ? ` para ${item.accountName}` : ""}. No se ejecuta nada hasta que lo
+          confirmes.
+        </p>
+        <PilotSteps
+          steps={item.steps}
+          removed={api.removedOf(item.key)}
+          onToggle={(id) => api.toggleStep(item.key, id)}
+        />
+      </>
+    );
+  return (
+    <div className="mt-4 rounded-lg bg-paper-sunk/60 p-4">
+      <h3 className="text-sm font-medium">Por qué ahora</h3>
+      {item.kind === "action" && (
+        <>
+          <p className={text}>
+            {item.origin} dejó esta acción lista. No se ejecuta hasta que la confirmes.
+          </p>
+          {item.spend.spends && (
+            <p className="mt-1 text-sm">
+              Gasta: <span className="font-medium tabular-nums">{item.spend.text}</span>
+              <span className="text-ink-mid"> · según el historial medido de tu empresa</span>
+            </p>
+          )}
+        </>
+      )}
+      {item.kind === "approval" &&
+        (dealOf(item.approval.evidence) ? (
+          <>
+            <p className={text}>Al aplicar, el deal cambia de etapa.</p>
+            <Link to="/deals" search={{ deal: dealOf(item.approval.evidence)! }} className={LINK}>
+              Abrir el deal
+            </Link>
+          </>
+        ) : (
+          <p className={text}>{item.approval.evidence || "Sin evidencia escrita."}</p>
+        ))}
+      {item.kind === "change" &&
+        (item.change.op === "manual" ? (
+          <p className={text}>
+            Propuesta sin valor que escribir: aplícala a mano y márcala con «Lo hice a mano».
+          </p>
+        ) : (
+          <>
+            <ul className="mt-1 space-y-1 text-sm">
+              {Object.entries(record(item.change.values)).map(([k, v]) => (
+                <li key={k} className="break-words">
+                  <span className="text-ink-mid">{k}:</span>{" "}
+                  {item.change.op === "update" ? `${shown(record(item.change.base)[k])} → ` : ""}
+                  <span className="font-medium">{shown(v)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-meta">Podrás deshacerlo durante 24 horas.</p>
+          </>
+        ))}
+      {asking && (
+        <p role="alert" className="mt-3 text-sm font-medium">
+          {ASK_OVERWRITE}
+        </p>
+      )}
+    </div>
+  );
+}
