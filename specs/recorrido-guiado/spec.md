@@ -1,6 +1,6 @@
 # Recorrido guiado de la plataforma
 
-Estado: borrador (2026-12-11). Carril MEDIANO con migración chica (preferencia por cuenta). Pedido de Marcelo el 2026-12-11.
+Estado: borrador (2026-12-11). Carril GRANDE (tabla nueva con RLS, reclasificado por Sergio). Pedido de Marcelo el 2026-12-11.
 
 ## 1. Problema
 
@@ -48,7 +48,42 @@ Un recorrido de pasos guiados: un cartel (coachmark) anclado sobre cada acción 
 Una preferencia por usuario (visto, apagado, último paso). RLS: cada usuario lee y escribe sólo la suya. Sin datos
 de clientes.
 
+## 6b. Permisos
+
+Tabla `user_tour_state` (plan técnico): cada persona lee y escribe sólo su fila (`user_id = auth.uid()`); sin acceso
+de `anon`; ningún rol ve la fila de otro. Revisa Oli antes del merge.
+
+## 6c. Riesgos y vuelta atrás
+
+- Si la tabla no existe o falla la lectura, el recorrido no aparece y la pantalla sigue igual (falla cerrado).
+- Vuelta atrás: quitar el montaje en `_authenticated/route.tsx`; la tabla puede quedar sin uso.
+- Un ancla que no aparece (rol, datos vacíos, 375 px) salta el paso, nunca deja un cartel suelto.
+
+## 6d. Fuera de alcance
+
+Tours distintos por pantalla, videos, checklist de activación, analítica de pasos y textos editables por el Owner.
+
 ## 7. Siguiente
 
 Sergio (plan técnico) → patrones (DESIGN.md §8; Mobbin si no lo cubre) → Maga (qué pasos y en qué orden) → Varo
 (visual del cartel) → Elisa (escenarios) → build en worker → revisión + Oli (migración) → merge → Lovable → publicar.
+
+## Revisión de Sergio
+
+Sergio: NO LISTA · 2026-12-11 · Plan: `specs/recorrido-guiado/plan-tecnico.md`
+
+- **S1 BLOQUEANTE (carril):** la feature crea una tabla con RLS y GRANT: va por carril GRANDE, no MEDIANO. Se
+  resuelve reclasificando y con el OK de Marcelo al plan técnico; no hace falta ADR (copia el patrón de 0106).
+- **S2 BLOQUEANTE:** faltan «Fuera de alcance» y «Riesgos y vuelta atrás». Vuelta atrás mínima: revert del PR +
+  `DROP TABLE public.user_tour_state`, sin pérdida de datos de negocio. Fuera de alcance sugerido: tours por pantalla
+  más allá de los pasos de Maga, analítica del recorrido, versionado que vuelva a mostrarlo cuando cambien los pasos.
+- **S3 CONDICIÓN:** §6 suma «Permisos»: tabla `user_tour_state` con RLS por `user_id = auth.uid()` (SELECT, INSERT,
+  UPDATE); `REVOKE ALL … FROM PUBLIC, anon, authenticated`; `GRANT SELECT, INSERT, UPDATE` a `authenticated`;
+  `GRANT SELECT, INSERT, UPDATE, DELETE` a `service_role`; `anon` nada. Test PGlite lo prueba.
+- **S4 CONDICIÓN:** migración después de la 0122 (PR #211), re-ejecutable, al final del journal; el código no rompe
+  si la tabla todavía no existe en producción (no arranca solo).
+- **S5 CONDICIÓN:** el recorrido nunca arranca solo en `/onboarding*`, sin empresa, en modo demo ni antes de
+  `onboardingDone`; se monta en `_authenticated/route.tsx`, nunca en `__root.tsx`.
+- **S6 CONDICIÓN:** el filtro por rol reusa `canApplyChange` / `canDecideApprovals` / `canUseAdvisor`; un paso sin
+  ancla visible en 2 s se salta (CA2), también a 375 px.
+- **S7 NOTA:** `last_step` guarda el id del paso, no el índice; «Ver recorrido» reinicia sin borrar «No mostrar más».
