@@ -12,7 +12,7 @@ import {
   readingCost,
   type BlockId,
 } from "@/lib/onboarding";
-import { proposalItems, type SetupProposal } from "@/lib/setup-extraction";
+import { productIncomplete, proposalItems, type SetupProposal } from "@/lib/setup-extraction";
 import { loadSetupData } from "@/lib/org-data";
 import { jsonObject } from "@/lib/json";
 import { undoRefFor, type UndoRef } from "@/lib/setup-undo";
@@ -110,7 +110,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     name: "list_onboarding_blocks",
     kind: "read",
     description:
-      "Solo lee. Los bloques de la propuesta de onboarding de la persona (Empresa, ICP, Segmentos, Posicionamiento, Mensajes, Objetivos): qué guardaría cada uno y si ya está aprobado. Úsalo para repasar bloque a bloque antes de approve_onboarding_block.",
+      "Solo lee. Los bloques de la propuesta de onboarding de la persona (Empresa, ICP, Segmentos, Posicionamiento, Mensajes, Objetivos, Productos): qué guardaría cada uno y si ya está aprobado. Úsalo para repasar bloque a bloque antes de approve_onboarding_block.",
     input: z.object({}),
     run: async (c) => {
       const { items, kept, status } = await itemsByBlock(c);
@@ -154,6 +154,10 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
       const undo: UndoRef[] = [];
       const errors: string[] = [];
       for (const it of chosen) {
+        if (productIncomplete(it)) {
+          errors.push(`${it.label}: sin precio o sin cobro no se crea`);
+          continue;
+        }
         if (it.tool in SPEND_TOOLS) {
           errors.push(`${it.label}: gasta saldo`);
           continue;
