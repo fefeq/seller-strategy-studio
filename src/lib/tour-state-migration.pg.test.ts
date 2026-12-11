@@ -148,10 +148,16 @@ describe("0124 user_tour_state", () => {
     expect(triggers).toEqual([{ tgname: "user_tour_state_updated_at" }]);
   });
 
-  it("goes away with the profile and sits at the end of the journal", async () => {
+  it("goes away with the profile and is appended after 0123 in the journal", async () => {
     await db.exec(`delete from profiles where id = '${U.aeA}'`);
     expect(await rows(`select * from user_tour_state where user_id = '${U.aeA}'`)).toEqual([]);
     const { entries } = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8"));
-    expect(entries.at(-1)).toMatchObject({ idx: 122, tag: "0124_user_tour_state" });
+    const at = entries.findIndex((e: { tag: string }) => e.tag === "0124_user_tour_state");
+    // Appended right after 0123 without renumbering; later entries (e.g. Lovable's comment-only 0125) may follow.
+    expect(entries[at]).toMatchObject({ idx: 122 });
+    expect(entries[at - 1]).toMatchObject({
+      idx: 121,
+      tag: "0123_strategy_changes_permissions_comment",
+    });
   });
 });

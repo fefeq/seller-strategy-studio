@@ -106,6 +106,8 @@ export type ConceptId =
   | "clave_conexion_cifrada"
   | "estado_conexion_drive"
   | "nivel_agente"
+  | "paso_recorrido"
+  | "marca_recorrido"
   | "herramienta_agente"
   | "tipo_herramienta"
   | "resultado_herramienta"
@@ -563,6 +565,23 @@ export const CONCEPTS: Concept[] = [
     format: "active | reconnect",
     allowed: ["active", "reconnect"],
     display: "Tu cuenta / Sin acceso",
+  },
+  {
+    id: "paso_recorrido",
+    label: "Paso del recorrido guiado",
+    meaning:
+      "Hasta qué paso llegó la persona en el recorrido guiado, para retomarlo desde su menú.",
+    kind: "text",
+    format: "Id de paso (máx. 64 caracteres); vacío si no hay nada que retomar",
+    display: "Seguir recorrido · X de Y",
+  },
+  {
+    id: "marca_recorrido",
+    label: "Marca del recorrido guiado",
+    meaning: "Cuándo la persona vio el recorrido guiado por primera vez o eligió no verlo más.",
+    kind: "text",
+    format: "Fecha y hora; vacía si no pasó",
+    display: "No se muestra",
   },
   {
     id: "nivel_agente",
@@ -1359,6 +1378,16 @@ export const BINDINGS: Binding[] = [
     persistence: saved,
     note: "Migration 0108; diagnosis only, written by the tool trace",
   })),
+  { table: "user_tour_state", column: "user_id", concept: "clave_usuario", persistence: saved },
+  { table: "user_tour_state", column: "seen_at", concept: "marca_recorrido", persistence: saved },
+  {
+    table: "user_tour_state",
+    column: "dismissed_at",
+    concept: "marca_recorrido",
+    persistence: saved,
+  },
+  { table: "user_tour_state", column: "last_step", concept: "paso_recorrido", persistence: saved },
+  { table: "user_tour_state", column: "updated_at", concept: "cambio_sistema", persistence: saved },
   { table: "user_agent_prefs", column: "user_id", concept: "clave_usuario", persistence: saved },
   { table: "user_agent_prefs", column: "autonomy", concept: "nivel_agente", persistence: saved },
   {
@@ -1855,6 +1884,8 @@ export const SHOWN_IN: Record<ConceptId, string[]> = {
   clave_conexion_cifrada: ["src/components/connections/drive-company-card.tsx"],
   estado_conexion_drive: ["src/components/connections/drive-company-card.tsx"],
   nivel_agente: ["src/components/autonomy-picker.tsx"],
+  paso_recorrido: ["src/components/tour/tour-host.tsx"],
+  marca_recorrido: ["src/hooks/use-tour-state.ts"],
   herramienta_agente: ["src/lib/agent/tool-trace.ts"],
   tipo_herramienta: ["src/lib/agent/tool-trace.ts"],
   resultado_herramienta: ["src/lib/agent/tool-trace.ts"],
