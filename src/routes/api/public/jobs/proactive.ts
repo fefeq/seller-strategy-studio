@@ -5,6 +5,7 @@ import { canSeePrices } from "@/lib/strategy-suggestions";
 import {
   applyPriceVisibility,
   applyProposalVisibility,
+  isMemberOf,
   loadMemberRoles,
   rolesOf,
 } from "@/lib/telegram-roles";
@@ -216,6 +217,8 @@ async function notifyUrgent(db: Admin) {
       .eq("id", l.user_id)
       .maybeSingle();
     if (!prof?.current_org_id) continue;
+    // O-002: never to a former member who still has the company as current.
+    if (!(await isMemberOf(db, prof.current_org_id, l.user_id))) continue;
     const canSee = canSeePrices(rolesOf(roles, prof.current_org_id, l.user_id));
     const who = rolesOf(roles, prof.current_org_id, l.user_id);
     const { data: urgent } = await applyPriceVisibility(
@@ -281,6 +284,8 @@ async function sendDigests(db: Admin) {
       .eq("id", l.user_id)
       .maybeSingle();
     if (!prof?.current_org_id) continue;
+    // O-002: never to a former member who still has the company as current.
+    if (!(await isMemberOf(db, prof.current_org_id, l.user_id))) continue;
     const canSee = canSeePrices(rolesOf(roles, prof.current_org_id, l.user_id));
     const { data: items } = await applyPriceVisibility(
       applyProposalVisibility(

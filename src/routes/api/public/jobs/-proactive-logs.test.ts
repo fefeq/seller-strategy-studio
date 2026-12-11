@@ -76,6 +76,7 @@ vi.mock("@/lib/telegram.server", () => ({
   sendText: () => (h.sendText ? h.sendText() : Promise.resolve(undefined)),
 }));
 vi.mock("@/lib/telegram-roles", () => ({
+  isMemberOf: async () => true,
   loadMemberRoles: async () => new Map<string, string[]>(),
   rolesOf: () => [] as string[],
   applyPriceVisibility: <Q>(q: Q) => q,
