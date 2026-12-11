@@ -8,6 +8,11 @@ nokko.ai ya corre la versión nueva (bundle `index-K0ZpjfMX.js`; deploy de Lovab
 «Lo básico», «Paso N de M» en la lectura «A fondo» y el aviso de empresa gemela («No crear: ir a…»). Falta probarlo a
 mano en producción.
 
+## Recorrido guiado (2026-12-11, `specs/recorrido-guiado/`)
+
+Construido en `feat/recorrido-guiado`, con PR abierto. Falta: prueba manual, revisión de Oli, merge, aplicar la 0124
+por Lovable (foto antes y después), regenerar `types.ts` y publicar. Sin la tabla, el recorrido no aparece.
+
 ## Permisos de `strategy_changes` (2026-12-11, D26 de `specs/cola-unica/spec.md`)
 
 Hecho: PR #211 mergeado, 0122 aplicada por Lovable (0123 de comentario), tipos regenerados, control y foto OK,

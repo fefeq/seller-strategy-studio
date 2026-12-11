@@ -56,6 +56,8 @@ import {
 import { useNavAdvanced } from "@/hooks/use-nav-advanced";
 import { exitDemoMode, isDemoMode } from "@/lib/demo-mode";
 import { DemoTour, demoTourSeen, markDemoTourSeen } from "@/components/demo-tour";
+import { TourHost } from "@/components/tour/tour-host";
+import { useTour, type Tour } from "@/hooks/use-tour-state";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -111,6 +113,13 @@ function Shell() {
   const leader = canUseAdvisor(me?.roles ?? []);
   const [advanced, setAdvanced] = useNavAdvanced(me?.user.id);
   useDetectOnOpen();
+  const tour = useTour({
+    userId: me?.user.id,
+    orgId: me?.currentOrg?.org_id,
+    roles: me?.roles ?? [],
+    demo,
+    path,
+  });
   const pendingDecisions = queueCount(useDecisionQueue().data?.items ?? []);
 
   // Close the mobile menu whenever the route changes (links, back button, redirects).
@@ -204,6 +213,12 @@ function Shell() {
         onAdvanced={setAdvanced}
         onCollapse={mobile ? undefined : () => setCollapsed(true)}
         onSignOut={signOut}
+        tour={tour.menu}
+        onTour={() => {
+          // On the phone the menu lives in the drawer: it closes so the tour does not open over it.
+          setNavOpen(false);
+          tour.openFromMenu();
+        }}
       />
     </>
   );
@@ -285,7 +300,7 @@ function Shell() {
             {sidebar(false)}
           </aside>
         )}
-        <main className="min-w-0 flex-1">
+        <main tabIndex={-1} className="min-w-0 flex-1 outline-none">
           {demo && <DemoBanner onExit={leaveDemo} onGuide={() => setTourOpen(true)} />}
           {hasOrg && <TopBar onSearch={() => setPaletteOpen(true)} userId={me?.user.id} />}
           {!me ? null : hasOrg ? (
@@ -295,6 +310,7 @@ function Shell() {
           )}
         </main>
         {demo && <DemoTour open={tourOpen} onClose={() => setTourOpen(false)} />}
+        <TourHost tour={tour} />
         {hasOrg && <BottomBar />}
         {hasOrg && <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />}
       </div>
@@ -350,6 +366,7 @@ function TopBar({ onSearch, userId }: { onSearch: () => void; userId: string | u
       <div className="ml-auto flex items-center gap-4">
         <NotificationCenter userId={userId} />
         <button
+          data-tour="agent"
           onClick={() => open()}
           className="flex h-9 items-center gap-2 rounded-lg bg-ink px-3 text-sm font-semibold text-ink-reverse hover:bg-ink/85"
           aria-label="Abrir agente GTM"
@@ -464,7 +481,12 @@ function BottomBar() {
           )}
         </Link>
       ))}
-      <button onClick={() => open()} className={item} aria-label="Abrir agente GTM">
+      <button
+        data-tour="agent"
+        onClick={() => open()}
+        className={item}
+        aria-label="Abrir agente GTM"
+      >
         <IconText icon={AGENT_ICON} size="nav" className={stack}>
           Agente
         </IconText>
@@ -506,6 +528,8 @@ function UserMenu({
   onAdvanced,
   onCollapse,
   onSignOut,
+  tour,
+  onTour,
 }: {
   name: string;
   role: string;
@@ -513,6 +537,8 @@ function UserMenu({
   onAdvanced: (v: boolean) => void;
   onCollapse: (() => void) | undefined;
   onSignOut: () => void;
+  tour: Tour["menu"];
+  onTour: () => void;
 }) {
   const { theme, setTheme } = useTheme();
   return (
@@ -548,6 +574,16 @@ function UserMenu({
             <DropdownMenuItem onSelect={onCollapse}>
               Plegar menú
               <DropdownMenuShortcut>⌘B</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
+          {tour && (
+            <DropdownMenuItem onSelect={onTour}>
+              {tour.label}
+              {tour.counter && (
+                <DropdownMenuShortcut className="tabular-nums tracking-normal text-ink-faint opacity-100">
+                  {tour.counter}
+                </DropdownMenuShortcut>
+              )}
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
