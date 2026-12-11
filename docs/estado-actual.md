@@ -90,8 +90,8 @@ publicado.
 ## Versión completa para Fede (2026-12-11, en curso, desatendido)
 
 - **Tope en la Puesta en marcha** (`specs/tope-puesta-en-marcha/`): spec mergeada (#226); build mergeado en PR #227
-  (`ed49a523`) tras dos rondas de revisión independiente, sin migración. Publicación en curso (el primer deploy no
-  cambió el bundle; relanzado). Quedan para Marcelo los escenarios manuales T1 (375/1440), T5 (invitado, demo), T8–T10.
+  (`ed49a523`) tras dos rondas de revisión independiente, sin migración. **Publicado** (2026-12-11, segundo deploy;
+  nokko.ai con `index-ycdhmdgp.js`, «Seguir sin tope» en `onboarding-Vci9Zhot.js`). Quedan para Marcelo los escenarios manuales T1 (375/1440), T5 (invitado, demo), T8–T10.
 - **Bucle visible** (`specs/bucle-visible/`): spec + plan técnico de Sergio (sin
   migración) + flujo de Maga. Decisiones de Marcelo D13 y D14 (sólo Owner y Sales Leader ven propuestas y el bloque de
   estrategia del informe). Sigue: Mobbin «Antes | Propuesto» → Varo direcciones → **Marcelo elige** → Elisa → build.
