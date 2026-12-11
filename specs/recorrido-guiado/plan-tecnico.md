@@ -1,37 +1,51 @@
 # Plan técnico — recorrido-guiado
-Revisado: 2026-12-11 · Spec: specs/recorrido-guiado/spec.md · Respeta: D1–D6 · ADR: no aplica (copia el patrón de 0106)
+Revisado: 2026-12-11 (v2) · Spec: specs/recorrido-guiado/spec.md · Respeta: D1–D13, diseno.md (Maga + Varo) · ADR: no aplica (copia el patrón de 0106)
 
 ## Cómo encaja en lo que ya existe
-- Nuevo: `src/lib/tour.ts` (pasos y reglas puras, con test), `src/hooks/use-tour-state.ts`, `src/components/tour/` (cartel y host).
-- Se tocan: `src/routes/_authenticated/route.tsx` (montar el host en `Shell` junto a `DemoTour`; ítem «Ver recorrido» en `UserMenu`) y las pantallas con un `data-tour="<id>"` en cada acción ancla (Inicio, Sugerencias, Estrategia, barra lateral e inferior).
-- NO se tocan: `__root.tsx`, `routeTree.gen.ts`, `src/integrations/supabase/*` (types.ts se pide regenerar), `demo-tour.tsx` (sigue sólo para demo; en modo demo el recorrido de producto no se monta).
+- Nuevos: `src/lib/tour.ts` (pasos y reglas puras) + `src/lib/tour.test.ts` · `src/hooks/use-tour-state.ts` · `src/components/tour/tour-host.tsx` (velo, aro, navegación) y `tour-card.tsx` (cartel) · `drizzle/migrations/0124_user_tour_state.sql` + entrada al final del journal · `src/lib/tour-state-migration.pg.test.ts`.
+- Se tocan: `src/routes/_authenticated/route.tsx` (host en `Shell` junto a `DemoTour`; ítem del `UserMenu`; `data-tour="agent"` en `TopBar` y `BottomBar`) · `src/components/ui/popover.tsx` (sólo exportar `PopoverArrow`, Varo) · `src/styles.css` (token `--scrim` claro/oscuro, Varo) · `data-tour` en `src/components/home/today-inbox.tsx`, `src/routes/_authenticated/strategy.tsx` (TabsList y pestaña review), `src/components/queue/queue-book.tsx`, `queue-deck.tsx`, `queue-view.tsx`.
+- NO se tocan: `__root.tsx`, `routeTree.gen.ts`, `src/integrations/supabase/*` (types.ts se pide regenerar), `demo-tour.tsx`, `use-onboarding.ts`, `lib/onboarding.ts` (se importa `onboardingDone`, no se redefine).
 
 ## Datos
-- Tabla nueva `public.user_tour_state`, una fila por persona (D1 «por cuenta», no por empresa), copiando 0106:
-  `user_id uuid PK → profiles(id) ON DELETE CASCADE` · `dismissed_at timestamptz null` (apagado) ·
-  `seen_at timestamptz null` (ya arrancó solo una vez) · `last_step text null` (id del paso, no índice: los pasos cambian por rol) · `updated_at`.
-- No se reusa `user_agent_prefs`: es del agente y lo leen el agente y Telegram; mezclarlo acopla dos features.
-- Migración `0123_user_tour_state.sql` (después de la 0122 del PR #211), al final del journal, `CREATE TABLE IF NOT EXISTS` y políticas con `DROP POLICY IF EXISTS` (re-ejecutable). Datos existentes: ninguno; sin fila = nunca visto.
-- Vuelta atrás: el código tolera tabla ausente (error de lectura = no arrancar solo, nunca romper la pantalla); revertir = revert del PR + `DROP TABLE public.user_tour_state` por Lovable. Sólo pierde preferencias de recorrido.
+- Tabla `public.user_tour_state`, una fila por persona (D1/D7): `user_id uuid PK → profiles(id) ON DELETE CASCADE` · `seen_at timestamptz null` (ya arrancó solo una vez) · `dismissed_at timestamptz null` (No mostrar más) · `last_step text null` (id del paso, no índice) · `updated_at`.
+- Migración **0124** (la 0123 la ocupa `strategy_changes_permissions_comment`); si al construir hay otra, la siguiente libre, siempre al final del journal sin tocar entradas previas. `CREATE TABLE IF NOT EXISTS`, `DROP POLICY IF EXISTS`: re-ejecutable. Sin fila = nunca visto; no hay backfill.
+- Consecuencia: quien ya usa Nokko no tiene fila, así que lo ve una vez en su próxima entrada si cumple la regla de arranque.
+- Vuelta atrás: revert del PR + `DROP TABLE public.user_tour_state` por Lovable. Sólo se pierden preferencias del recorrido.
 
 ## Permisos
-- RLS activada; políticas SELECT/INSERT/UPDATE `TO authenticated` con `user_id = auth.uid()` (USING y WITH CHECK). Sin DELETE.
-- `REVOKE ALL ON public.user_tour_state FROM PUBLIC, anon, authenticated` · `GRANT SELECT, INSERT, UPDATE … TO authenticated` · `GRANT SELECT, INSERT, UPDATE, DELETE … TO service_role` · `anon`: nada. Sin funciones nuevas.
-- Test PGlite `src/lib/tour-state-migration.pg.test.ts`: otro usuario no lee ni escribe la fila; anon sin acceso; doble aplicación sin error.
+- RLS activada; SELECT/INSERT/UPDATE `TO authenticated` con `user_id = auth.uid()` (USING y WITH CHECK). Sin DELETE.
+- `REVOKE ALL … FROM PUBLIC, anon, authenticated` · `GRANT SELECT, INSERT, UPDATE … TO authenticated` · `GRANT SELECT, INSERT, UPDATE, DELETE … TO service_role` · `anon`: nada. Sin funciones, vistas ni secuencias.
+- Test PGlite: otro usuario no lee ni escribe la fila; anon sin acceso; doble aplicación sin error.
 
 ## Contratos
-- Sin server functions: lectura y upsert directos con el cliente del navegador y RLS (AGENTS.md). `onConflict: "user_id"`; hasta regenerar types.ts, cast angosto con motivo (precedente `use-onboarding.ts`).
-- Falla al guardar: `errorText()` sólo en «No mostrar más»; «Siguiente/Saltar» guardan `last_step` en silencio (si falla, retoma desde antes).
+- Sin server functions: lectura y upsert con el cliente del navegador y RLS (`onConflict: "user_id"`); cast angosto hasta regenerar types.ts (precedente `use-onboarding.ts`).
+- `use-tour-state` expone `{ state, status }` y distingue «sin fila» de «error»: error o tabla ausente = no arranca solo y el menú oculta el ítem (falla cerrado, spec §6c).
+- Guardados: «No mostrar más» con `errorText()` y el cartel sigue abierto si falla (E13); el resto en silencio.
 
 ## Reglas del recorrido (`src/lib/tour.ts`, puras y testeadas)
-- Arranque solo: hay empresa, no es demo, `onboardingDone` de la persona en la empresa actual, ruta fuera de `/onboarding*`, `dismissed_at` y `seen_at` nulos. Marca `seen_at` al arrancar. Arranca en `/home` (CA1).
-- Retomar: si `seen_at` sin `dismissed_at` y hay `last_step`, se ofrece seguir desde ahí (lo define Maga); «Ver recorrido» del menú reinicia desde el paso 1 aunque esté apagado y no borra `dismissed_at`.
-- Cada paso: `{ id, path, anchor, roles? }`. Filtro por rol con las funciones que ya existen (`canApplyChange`, `canDecideApprovals`, `canUseAdvisor`), nunca con listas de roles nuevas (D5).
-- Ancla: navega a `path`, espera `[data-tour=…]` visible (`getClientRects().length > 0`, cubre `md:hidden` a 375 px) hasta 2 s con MutationObserver; si no aparece, salta al siguiente (CA2). Si no queda ninguno, cierra sin marcar apagado.
-- Cartel: `Popover` + `PopoverAnchor` de `src/components/ui/popover.tsx` (D3); Esc cierra (= Saltar), ←/→ navegan, foco en el cartel, `aria-live` con «Paso X de Y». No se abre con el cajón móvil, la paleta ⌘K o el agente abiertos.
+**Arranque solo — `shouldAutoStart(input)`.** Siempre: hay empresa, no es demo, ruta fuera de `/onboarding*`, estado del recorrido leído sin error, `seen_at` y `dismissed_at` nulos («primera entrada» = la persona no tiene fila o nunca arrancó; es por cuenta, no por empresa). Además, según la Puesta en marcha de la persona en la empresa actual (`onboarding_sessions` de `org_id + user_id`, leída sin error):
+- **D14 manda (Marcelo, 2026-12-11):** la regla de abajo vale sólo para el Owner que creó la empresa
+  (`organizations.created_by = auth.uid()`); un Owner invitado sigue la regla de «otro rol». Error al leer = no arranca.
+- Owner (`roles` incluye `owner`): sólo con `onboardingDone(session)`. Es quien crea la empresa; si la abandonó antes de guardar, no tiene sesión y el recorrido NO arranca encima de su Puesta en marcha pendiente (S5, D4).
+- Cualquier otro rol (Sales Leader, AE, SDR, Deal Desk…): arranca si no tiene sesión (invitado que nunca la hizo, D8) o si la terminó; si la empezó y no la terminó, espera a que la termine (S5).
+- La lectura de la sesión no reusa `useOnboarding` tal cual: ese hook devuelve `null` también cuando falla, y un error no puede leerse como «invitado sin Puesta en marcha». La lectura propia (en `use-tour-state`) trata el error como «no arrancar».
+- Al arrancar marca `seen_at` (antes del primer cartel): nunca vuelve a abrirse solo, ni en otro dispositivo ni en otra empresa. Arranca en `/home`.
+
+**Pasos.** `{ id, path, anchor, roles? }` según la tabla de Maga (5 pasos; 4a/4b cuentan como uno). Filtro con `canUseAdvisor` y las funciones de rol existentes (D5), nunca listas nuevas. Y = pasos tras el filtro de rol; baja si un ancla no aparece en 2 s (U5, CA2).
+
+**Salidas (D9–D13).**
+- Siguiente/Atrás: guardan `last_step` del paso que se muestra.
+- Saltar / Esc / navegar por su cuenta: guardan `last_step`, cierran, aviso de Saltar. Nada lo reabre solo (`seen_at` ya está).
+- Terminar: `last_step = null`, `seen_at` queda; no toca `dismissed_at`. Aviso final de D13. Queda en `/inbox`.
+- No mostrar más: `dismissed_at = now()`, `last_step = null`; aviso de Varo.
+- Clic fuera: nada (D11). Popover con `modal` y `onInteractOutside` / `onPointerDownOutside` cancelados; capa del velo que come los clics.
+
+**Menú de la cuenta (E14).** Con `last_step` válido para el rol actual: «Seguir recorrido · X de Y», abre en ese paso. Si no (terminó, apagó, nunca arrancó o el paso ya no aplica al rol): «Ver recorrido», paso 1. Abrir desde el menú no borra `dismissed_at` (S7). Oculto en demo y sin empresa.
+
+**Cartel y ancla.** `Popover` + `PopoverAnchor` + `PopoverArrow` (D3). Ancla visible = `getClientRects().length > 0`, espera hasta 2 s con MutationObserver, `scrollIntoView` centrado antes de abrir. No se abre con el cajón móvil, ⌘K o el agente abiertos. Teclado, foco y `aria-live` según «Accesibilidad» de Varo.
 
 ## Orden de ejecución
-1. Migración + test PGlite (Oli la revisa). 2. `tour.ts` + tests. 3. Hook y cartel. 4. `data-tour` en pantallas (después de Maga). 5. Lovable aplica la migración con foto antes/después y regenera types.ts; recién ahí se publica.
+1. Migración 0124 + journal + test PGlite (revisa Oli). 2. `tour.ts` + tests (arranque por rol y sesión, salidas, contador). 3. Token `--scrim` y `PopoverArrow`. 4. Hook, host y cartel. 5. `data-tour` en pantallas y menú. 6. Chequeos del repo. 7. Lovable aplica la 0124 (foto antes/después) y regenera types.ts; recién ahí se publica.
 
 ## Lo que descarté
-- localStorage: no cumple D1. · Columnas en `user_agent_prefs` o `profiles`: acopla o abre un objeto sensible. · Librería de tours (react-joyride, driver.js): D3, dependencia nueva. · Server function: nada que proteger que la RLS no cubra.
+- «Primera entrada» por fecha de alta en `org_members`: no existe una señal fiable y sumaría lectura de otra tabla. · `profiles.created_at`: marca la cuenta, no la entrada. · Exigir `onboardingDone` a todos: deja a los invitados sin recorrido (rompe D8). · No exigirlo a nadie: el Owner que abandonó la Puesta en marcha lo vería encima (rompe S5). · localStorage, `user_agent_prefs`, librerías de tours, server function: igual que v1.
