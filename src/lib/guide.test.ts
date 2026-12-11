@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { currentStep, guideSteps, showGuide } from "@/lib/guide";
+import { currentStep, guideSteps, onboardingCardFor, showGuide } from "@/lib/guide";
 
 const base = { hasCompany: true, onboardingStep: null, searched: false, metricsSeen: false };
 
@@ -70,5 +70,29 @@ describe("«Lanza tu primera búsqueda» (onboarding-v3 P5, CA15)", () => {
     expect(q).toContain('.eq("org_id", orgId!)');
     expect(q).not.toContain('from("discoveries")');
     expect(q).not.toContain('from("accounts")');
+  });
+});
+
+// M-004 (specs/tanda-hallazgos): the onboarding card is the Owner's job; AE, SDR and other roles without strategy
+// permission see their normal Inicio. Without a company, everybody is still asked to create one.
+describe("onboardingCardFor (M-004)", () => {
+  const pending = { id: "onboarding" as const, hidden: false };
+  it.each(["owner", "sales_leader"])("%s sees the onboarding card", (role) => {
+    expect(onboardingCardFor({ ...pending, roles: [role] })).toBe(true);
+  });
+  it.each(["ae", "sdr", "marketing", "se", "cs", "deal_desk", "enablement"])(
+    "%s does not see the onboarding card",
+    (role) => {
+      expect(onboardingCardFor({ ...pending, roles: [role] })).toBe(false);
+    },
+  );
+  it("nobody sees it once hidden", () => {
+    expect(onboardingCardFor({ id: "onboarding", hidden: true, roles: ["owner"] })).toBe(false);
+  });
+  it("without a company everybody is asked to create one", () => {
+    expect(onboardingCardFor({ id: "company", hidden: false, roles: [] })).toBe(true);
+  });
+  it("no current step, no card", () => {
+    expect(onboardingCardFor({ id: null, hidden: false, roles: ["owner"] })).toBe(false);
   });
 });

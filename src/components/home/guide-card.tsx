@@ -13,6 +13,7 @@ import {
   currentStep,
   guideKey,
   guideSteps,
+  onboardingCardFor,
   showGuide,
   type GuideStepId,
 } from "@/lib/guide";
@@ -49,7 +50,7 @@ export function NowCard({ strategyPending }: { strategyPending: boolean }) {
   });
   const cur = currentStep(steps);
   const onboardingPending =
-    !!me && !!cur && (cur.id === "company" || (cur.id === "onboarding" && !hidden));
+    !!me && onboardingCardFor({ id: cur?.id ?? null, hidden, roles: me.roles });
   const focus = homeFocus({ onboardingPending, strategyPending });
 
   if (focus === "onboarding" && cur) {

@@ -1,6 +1,7 @@
 // «Primeros pasos» guide in Inicio: four steps a new person follows in order. Pure so the card and tests agree.
 
 import { onboardingDone } from "@/lib/onboarding";
+import { canSeeTeam } from "@/lib/suggestion-board";
 
 export type GuideStepId = "company" | "onboarding" | "search" | "metrics";
 export type GuideInput = {
@@ -64,3 +65,17 @@ export function showGuide(steps: GuideStep[], hidden: boolean): boolean {
 /** Per company and browser: whether Métricas was opened, and whether the guide was hidden. */
 export const guideKey = (orgId: string, what: "metrics" | "hidden") =>
   `nokko-guide:${orgId}:${what}`;
+
+/**
+ * M-004 (specs/tanda-hallazgos): whether Inicio shows the «Primeros pasos» card for the current step. Creating the
+ * company is for anybody without one; the onboarding is the leaders' job (the same rule that gates /onboarding and its
+ * server functions: Owner or Sales Leader), so AE, SDR and the rest see their normal Inicio.
+ */
+export function onboardingCardFor(i: {
+  id: GuideStepId | null;
+  hidden: boolean;
+  roles: string[];
+}): boolean {
+  if (i.id === "company") return true;
+  return i.id === "onboarding" && !i.hidden && canSeeTeam(i.roles);
+}
