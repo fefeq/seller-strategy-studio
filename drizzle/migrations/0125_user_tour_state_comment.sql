@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.user_tour_state IS 'Guided tour state per person (0124): seen, dismissed and last step; own rows only.';
