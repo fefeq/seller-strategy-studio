@@ -420,18 +420,19 @@ describe("round 2 · the role is checked against the suggestion, not against wha
   });
 });
 
-describe("round 2 · p_base is the current value of the target", () => {
+describe("round 2 · the base stored is the current value of the target, whatever p_base says", () => {
   it.each([
     ["an invented value", { industries: "Otra", company_size: "" }],
     ["a field missing", { industries: "Salud" }],
     ["a field more", { ...BASES.icp_profiles, name: "x" }],
     ["nothing", {}],
-  ])("%s is refused", async (_n, base) => {
+  ])("%s still creates the proposal, with the current value as base", async (_n, base) => {
+    // Never refused: the suggestion is already accepted and a retry does not propose again.
     const sid = await suggestion();
-    await expect(create(SL, sid, { ...argsOf(ICP_CHANGE), base })).rejects.toThrow(REFUSED);
-    expect(await stored(sid)).toHaveLength(0);
+    await create(SL, sid, { ...argsOf(ICP_CHANGE), base });
+    expect((await stored(sid))[0]).toMatchObject({ status: "pending", base: BASES.icp_profiles });
   });
-  it("a number is compared by value", async () => {
+  it("a number keeps its value", async () => {
     const sid = await suggestion({ change: PRICE_CHANGE });
     await create(SL, sid, argsOf(PRICE_CHANGE));
     expect((await stored(sid))[0]!.base).toEqual({ price: 49 });
@@ -535,7 +536,8 @@ describe("round 2 · O-014: an update cannot forge an applied row", () => {
     await set(id, APPLY);
     expect(await set(id, SEAL)).toHaveLength(1);
     await expect(set(id, `target_id = '${ICP}'`)).rejects.toThrow(GUARD);
-    await expect(set(id, "applied_at = now()")).rejects.toThrow(GUARD);
+    // A later time: the clock may repeat now() within a millisecond, and an unchanged value is not an update.
+    await expect(set(id, "applied_at = now() + interval '1 hour'")).rejects.toThrow(GUARD);
     expect(await set(id, CLOSE("undone"))).toHaveLength(1);
   });
   it("a create without a record clock is sealed with the id alone", async () => {

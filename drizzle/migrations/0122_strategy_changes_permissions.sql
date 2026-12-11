@@ -121,16 +121,14 @@ BEGIN
     AND p_target_id::text IS NOT DISTINCT FROM (CASE WHEN p_op = 'update' THEN ch->>'id' END), false) THEN
     RAISE EXCEPTION 'create_strategy_change: the change is not the one the suggestion proposes' USING ERRCODE = '42501';
   ELSE
-    -- The base is what the target holds now (baseOf): a gone record, or a new one, reads as empty.
+    -- The base stored is what the target holds now (baseOf): a gone record, or a new one, reads as empty. p_base is only
+    -- informative and never refused: the suggestion is already accepted and a retry does not propose again.
     IF p_op = 'update' THEN
       EXECUTE format('SELECT to_jsonb(t) FROM public.%I t WHERE t.id = $1 AND t.org_id = $2', tbl)
         INTO current_row USING p_target_id, p_org_id;
     END IF;
     SELECT coalesce(jsonb_object_agg(k, coalesce(current_row->k, 'null'::jsonb)), '{}'::jsonb) INTO base_now
       FROM jsonb_object_keys(p_values) AS k;
-    IF p_base IS DISTINCT FROM base_now THEN
-      RAISE EXCEPTION 'create_strategy_change: the base is not the current value' USING ERRCODE = '40001';
-    END IF;
   END IF;
 
   INSERT INTO public.strategy_changes (org_id, suggestion_id, element, op, target_table, target_id, "values", base, status, created_by)
