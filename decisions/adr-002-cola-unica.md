@@ -32,6 +32,8 @@ Spec: `specs/cola-unica/spec.md` · Plan: `specs/cola-unica/plan-tecnico.md` · 
 ## Consecuencias
 
 - Una fuente nueva de decisiones = un tipo más en `decisionQueue` + su decisor de servidor existente; nunca un decisor paralelo.
+- D16 (2026-12-11) aplica la anterior: `strategy_changes` es el cuarto tipo; lo ve y cuenta sólo quien puede decidirlo
+  (`canApplyChange`) y se decide con `applyChange`/`rejectChange`/`markDoneByHand` vía sesión, nunca con cliente privilegiado.
 - Ampliar grants de `suggestions` o `agent_pending_actions` sigue requiriendo reemplazar ADR-001.
 - Decidir aprobaciones por Telegram queda fuera hasta que una migración deje pasar al decisor en `guard_approval`.
 - Vuelta atrás: revertir el código; no hay estado en la base que deshacer.

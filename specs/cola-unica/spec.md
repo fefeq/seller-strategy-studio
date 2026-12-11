@@ -25,6 +25,7 @@ a la vista (mandato de `DESIGN.md` §1), que la decida ahí mismo (app y Telegra
 |---|---|---|---|
 | `suggestions` pendientes | `/inbox` (pila) y «Hoy»; la mejor va a «Ahora» de Inicio | aprobar, posponer, descartar | `src/components/suggestions.tsx:89-124`, `:420`, `:541-569`; `src/routes/_authenticated/inbox.tsx:95` |
 | `approvals` pendientes (sólo aprobadores) | `/approvals` («Más») y «Hoy» | aplicar o rechazar | `src/routes/_authenticated/approvals.tsx:43,62`; `src/components/home/today-inbox.tsx:57-63` |
+| `strategy_changes` pendientes | arriba de la lista de `/inbox` (`StrategyChanges`); hoy los ve todo miembro, precios incluidos (S21) | aplicar, rechazar o «lo hice a mano» | `src/components/strategy-execute.tsx:238`; `src/lib/strategy.functions.ts:25-28` |
 | `agent_pending_actions` · `mcp` | bloque «Acciones de tus asistentes de IA» arriba de `/inbox` | confirmar o cancelar | `src/components/assistant-actions.tsx:15-27`; `inbox.tsx:72` |
 | `agent_pending_actions` · `agent` (chat) | dentro de la conversación del Agente | confirmar o cancelar | `src/components/agent.tsx:144-148`; `src/lib/agent.functions.ts:108` |
 | `agent_pending_actions` · `autopilot` | «Hoy» (lleva a `/inbox`, donde no está) y «Mis pendientes y umbral del piloto» del Agente | confirmar o cancelar | `src/lib/autopilot.server.ts:57-63`, `:143-152`; `src/lib/agent/tools/autopilot.ts:13`; `agent.tsx:105-110,405`; `src/lib/today-inbox.ts:107-114` |
@@ -52,6 +53,12 @@ a la vista (mandato de `DESIGN.md` §1), que la decida ahí mismo (app y Telegra
 - **D13 (Marcelo, 2026-12-10):** el piloto automático muestra un ítem por cuenta, con los pasos que gastan adentro, no uno por paso (responde S5).
 - **D14 (Marcelo, 2026-12-10):** dentro del ítem del piloto, cada paso muestra su costo y se puede quitar antes de confirmar; confirmar ejecuta los que quedan.
 - **D15 (Marcelo, 2026-12-10): modo desatendido.** Esta spec queda autorizada para construir, mergear con la revisión independiente aprobada y publicar en Lovable. Sin migraciones: si aparece una, se frena. La dirección visual la elige Claude (la que recomiende Varo, sin cambiar `DESIGN.md`) y queda anotada para que Marcelo la revise.
+- **D16 (Marcelo, 2026-12-11):** los cambios de estrategia pendientes (`strategy_changes`, hoy `StrategyChanges` en `/inbox`) son un cuarto tipo de ítem de la cola, cuentan en el número y se deciden con su decisor de servidor existente. Amplía D1, el plan y el ADR-002 (consecuencia prevista: «un tipo más»).
+- **D17 (Marcelo, 2026-12-11):** quitar un paso del ítem del piloto lo cancela; no vuelve como ítem. Si se quiere, se pide a mano.
+- **D18 (Marcelo, 2026-12-11):** la tarjeta «Ahora» de Inicio deja de mostrar sugerencias con botones; se decide sólo en la cola, y «Hoy» muestra cuántas hay, la más urgente y «Ver todas».
+- **D19 (orquestador, 2026-12-11, sale de D10 y D16):** un AE o SDR, que no puede aplicar cambios de estrategia, deja de verlos en Sugerencias, igual que las aprobaciones; la cola muestra sólo lo que esa persona puede decidir.
+- **D20 (Claude por delegación de Marcelo, D15, 2026-12-11):** dirección visual **A · Libro** de Varo (`docs/design/direcciones-cola-unica.html`, brief en `diseno.md`), pendiente de que Marcelo la mire. La columna «De dónde» dice «Sugerencia» también para las sugerencias; hasta confirmar, un paso quitado del piloto se puede «Devolver», y al confirmar se cancela (D17).
+- **D21 (técnica, 2026-12-11).** «Dejar el mío» (E16, `needs_confirmation`) no escribe nada: el cambio de estrategia sigue pendiente en la cola. La columna «De dónde» dice «Sugerencia» (D20 manda sobre el flujo de Maga). Hasta 30 s de demora entre decidir en otro lugar y que el ítem salga de la cola cumple CA6.
 
 ## 5. Criterios de aceptación
 
@@ -69,10 +76,13 @@ a la vista (mandato de `DESIGN.md` §1), que la decida ahí mismo (app y Telegra
 - **CA12 (D9, D10):** «Hoy» de Inicio muestra cuántas hay, la más urgente y «Ver todas», que abre `/inbox`; reuniones, tareas y respuestas de Gmail siguen en Inicio y en su pantalla, fuera de la cola y del número (cierra P-001).
 - **CA13 (D12):** una acción propuesta en el chat aparece también en la cola. Decidida en el chat, sale de la cola al refrescar (S9); decidida en la cola, el chat la muestra decidida. Nunca se ejecuta dos veces (`decidePending` reclama antes).
 - **CA14 (D11):** ningún aviso de la campana pide una decisión ni tiene botones de decidir.
+- **CA15 (D16, D19):** un líder ve y decide en `/inbox` los cambios de estrategia pendientes y cuentan en el número; un AE no los ve ni cuentan; deal_desk sólo ve los de `products`.
+- **CA16 (D17):** un paso quitado del ítem del piloto queda cancelado y no vuelve en la próxima corrida del piloto.
+- **CA17 (D18):** «Ahora» de Inicio no tiene botones de decisión ni muestra sugerencias.
 
 ## 6. Datos y seguridad
 
-- **Tablas.** Se leen `suggestions`, `agent_pending_actions` y `approvals`. Sin tablas, columnas, vistas, grants ni migraciones nuevas (D5, D7, CA11). Escriben sólo los decisores de servidor que ya existen: `decideSuggestionCore`, `decidePending` y el core de `decide_approval` vía `decideApprovalNow` (S6). La cola no les suma ningún escritor.
+- **Tablas.** Se leen `suggestions`, `agent_pending_actions`, `approvals` y `strategy_changes` (D16). Sin tablas, columnas, vistas, grants ni migraciones nuevas (D5, D7, CA11). Escriben sólo los decisores de servidor que ya existen: `decideSuggestionCore`, `decidePending` y el core de `decide_approval` vía `decideApprovalNow` (S6) y `applyStrategyChange`/`rejectStrategyChange`/`doneByHandStrategyChange` (S16). La cola no les suma ningún escritor.
 - **Clientes.** `/inbox` y el resumen de Inicio leen con el cliente del navegador (RLS) y nunca escriben (guarda de fuente, S12). Toda decisión va por server function con la sesión de la persona (`requireSupabaseAuth` → `userCtx`). El mail diario y Telegram leen con el cliente privilegiado (sin RLS): ahí el filtro explícito del loader es la única barrera.
 
 | Fuente | Quién la ve | Filtro explícito del loader (replica la RLS) | Quién la decide |
@@ -80,8 +90,9 @@ a la vista (mandato de `DESIGN.md` §1), que la decida ahí mismo (app y Telegra
 | `suggestions` | su dueño o sin asignar | `org_id`, `status=pending`, `user_id` nulo o propio, `canViewStrategy`, `limitStrategy` | `decideSuggestionCore` (`canActOnSuggestion`, grants 0118) |
 | `agent_pending_actions` | sólo su autor | `org_id`, `user_id=userId`, `status=pending` | `decidePending` (`user_id` + `canUseTool` con sus roles) |
 | `approvals` | owner, sales_leader, deal_desk | `org_id`, `status=pending`; nada si el rol no decide | core `decide_approval` + trigger `guard_approval` |
+| `strategy_changes` | quien puede aplicarlo: owner, sales_leader; deal_desk sólo `products`; precios sólo con `canPrice` | `org_id`, `status=pending`, `canApplyChange(roles, target_table)` (S15) | `applyStrategyChange` / `rejectStrategyChange` / `doneByHandStrategyChange`, sólo con la sesión de la persona; ni cliente privilegiado ni Telegram (S16) |
 
-- **Por rol.** AE y SDR no ven ni deciden aprobaciones; nadie ve acciones pendientes de otro; precios sólo con `canPrice`. Telegram decide sugerencias y acciones pendientes, no aprobaciones (`guard_approval` lee `auth.uid()`; abrirlo es migración, S7). Efecto visible: Deal Desk pasa a ver sus aprobaciones contadas en mail y briefing (S8).
+- **Por rol.** AE y SDR no ven ni deciden aprobaciones ni cambios de estrategia (D19); nadie ve acciones pendientes de otro; precios sólo con `canPrice`. Telegram decide sugerencias y acciones pendientes, no aprobaciones (`guard_approval` lee `auth.uid()`; abrirlo es migración, S7). Efecto visible: Deal Desk pasa a ver sus aprobaciones contadas en mail y briefing (S8).
 - **Qué se guarda.** Sólo el estado que ya guarda cada decisor. La cola no suma llamados de IA ni logs, y nunca guarda prompts, respuestas de IA ni texto de error de proveedor (CLAUDE.md §7). Una lectura que gasta muestra su resultado completo (S11).
 
 ## 7. Riesgos y vuelta atrás
@@ -130,3 +141,28 @@ La arquitectura cierra sin migraciones ni cambios de RLS o grants. Falta lo que 
 - **S11 CONDICIÓN:** confirmar desde la cola una lectura que gasta (`SPENDING_READS`) muestra el resultado completo.
 - **S12 CONDICIÓN:** CA11 se verifica además con una guarda de fuente: ningún archivo de la cola escribe `suggestions`, `agent_pending_actions` ni `approvals` con el cliente del navegador.
 - **S13 NOTA:** el texto de CA10 está hoy en `autopilot.server.ts:153`, no en `:152`.
+
+## Validación
+
+Maga: flujo propuesto · 2 pasos (antes 5) · 2026-12-10
+
+Varo: diseno.md · 17 estados · 2026-12-11 · dirección A «Libro» (elegida por Claude según D15; revisar en `docs/design/direcciones-cola-unica.html`)
+
+Sergio: LISTA CON CONDICIONES · 2026-12-11 · S14 verificado (§3, §6, D19, CA15–CA17) · Plan actualizado (D16–D19) · ADR-002: una línea en Consecuencias
+
+- **S22 NOTA:** en §6 «Tablas», la lista de escritores no nombra los decisores de `strategy_changes` (`applyChange`, `rejectChange`, `markDoneByHand`); la fila de la tabla sí los nombra y es la que vale.
+
+Antes (NO LISTA, 2026-12-11):
+
+S1–S13 resueltos (§6, §7, D9–D14, CA4–CA13; S13 corregido en CA10). D16–D18 no rompen la arquitectura ni piden migración.
+Único bloqueante, editorial y sin decisión de Marcelo:
+
+- **S14 BLOQUEANTE → resuelto 2026-12-11 (§3, §6, D19, CA15–CA17):** D16–D18 no llegaron a la spec. Sumar: fila `strategy_changes` en §3 (`strategy-execute.tsx:238`, `strategy.functions.ts:25-28`) y en la tabla de §6 (copiar la del plan); CA15 (D16: un líder ve y decide en `/inbox` los cambios de estrategia pendientes; un AE no los ve ni cuentan), CA16 (D17: un paso quitado queda cancelado y no vuelve en la próxima corrida del piloto) y CA17 (D18: «Ahora» de Inicio no tiene botones de decisión).
+- **S15 CONDICIÓN:** el loader filtra `strategy_changes` por `org_id`, `status=pending` y `canApplyChange(roles, target_table)` (op manual → sólo owner/sales_leader); test con fake client: AE sin cambios, deal_desk sólo `products`. Lectura con `fetchAll`, nunca `.limit(50)`.
+- **S16 CONDICIÓN:** los cambios de estrategia se deciden sólo con `applyStrategyChange`/`rejectStrategyChange`/`doneByHandStrategyChange` y la sesión de la persona; ningún cliente privilegiado los decide y Telegram tampoco (CA6 no aplica a este tipo).
+- **S17 CONDICIÓN:** si aplicar devuelve `needs_confirmation`, el ítem vuelve con «¿Sustituir un valor escrito por una persona?»; `overwrite: true` nunca se manda sin ese sí.
+- **S18 CONDICIÓN:** el deshacer de 24 h de los cambios aplicados sigue disponible en `/inbox`, fuera de la lista y del número.
+- **S19 CONDICIÓN (D17):** al vencer la ventana, los pasos quitados se cancelan con `decidePending` y los que quedan se confirman; salir sin confirmar no cancela nada. Test: el piloto no re-propone un paso cancelado (índice 0107).
+- **S20 CONDICIÓN (D18):** `guide-card.tsx:113` deja de usar `SuggestionDeck` y `homeFocus` pierde el caso «sugerencia».
+- **S21 NOTA:** hoy `StrategyChanges` muestra cambios de precio a todo miembro; con S15 la cola sólo los muestra a roles `canPrice`.
+- Elisa: escenarios.md · 24 escenarios (ALTA 19) · 2026-12-11

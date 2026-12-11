@@ -42,8 +42,12 @@ mano en producción.
   5. Marcar los hallazgos como cerrados.
 - `tope-usd-build`: **en curso** (worker de Orca, rama `feat/tope-ia-usd`; lleva migración, que se aplica por Lovable
   después del merge).
-- **Specs D6 y D7** (`specs/cola-unica/`, `specs/onboarding-v2/`): spec + plan técnico de Sergio, carril GRANDE, sin
-  migración. Sigue Maga → Varo → build.
+- **Specs D6 y D7** (`specs/cola-unica/`, `specs/onboarding-v2/`): spec, plan técnico, flujo (Maga), visual (Varo) y
+  escenarios (Elisa) hechos; Sergio: LISTA CON CONDICIONES en las dos. Direcciones elegidas por Claude (delegado):
+  cola A · Libro, onboarding B · Tarjeta con la cuenta (`docs/design/direcciones-*.html`, para que Marcelo las mire).
+  Sigue: build en workers de Orca, revisión independiente + Oli (cola), merge y publicar.
+- `tope-usd-build`: ronda 2 hecha (D9 memoria: chat automático, notas manual; D10 sin tope por defecto); falta la
+  revisión del delta y la salida: merge → control → 0120 por Lovable → foto → tipos → publicar.
 - **Decisiones de Marcelo (2026-12-10, tarde):**
   1. El modo desatendido se amplía a `cola-unica` y `onboarding-v2`: construir, mergear con revisión independiente
      aprobada y publicar en Lovable. Ninguna de las dos puede llevar migración; si aparece una, se frena.
