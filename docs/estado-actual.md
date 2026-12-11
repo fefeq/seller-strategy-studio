@@ -62,6 +62,8 @@ por Lovable y publicar **seguidos**, foto después y pedir que regenere `types.t
   previo OK, Lovable aplicó 0120 (con 0121 de comentario), foto OK (columna opcional, CHECK ≥ 0, permisos sin cambio,
   0 empresas con tope), tipos regenerados (`ada9cf13`), nokko.ai ya sirve el bloque «IA este mes». Menores en
   R-015 a R-020.
+- **Migración de permisos aplicada** (2026-12-11): PR #211 (0122, con 0123 de comentario y tipos regenerados por Lovable), control antes y foto después OK, publicado (`index-C1EUrg57.js`). Deal Desk ya no acepta sugerencias de precio sin valor (las decide un líder).
+- **Recorrido guiado** (`specs/recorrido-guiado/`): spec, plan técnico (Sergio, GRANDE, D7) y flujo (Maga) hechos; faltan 3 decisiones de Marcelo sobre el flujo, Mobbin, Varo, Elisa y build. Su migración va después de 0123.
 - **Decisión de Marcelo (2026-12-11):** aplicar la migración de permisos de `strategy_changes` (D26 de `specs/cola-unica/spec.md`; cierra O-012, O-013 y el resto de O-014). Autoriza construirla, mergearla con revisión independiente + Oli y aplicarla por Lovable con control y foto.
 - **Decisiones de Marcelo (2026-12-10, tarde):**
   1. El modo desatendido se amplía a `cola-unica` y `onboarding-v2`: construir, mergear con revisión independiente
