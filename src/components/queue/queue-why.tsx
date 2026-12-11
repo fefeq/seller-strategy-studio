@@ -4,17 +4,54 @@ import { PilotSteps } from "@/components/queue/pilot-steps";
 import type { QueueActionsApi } from "@/components/queue/queue-actions";
 import { ageLabel } from "@/components/suggestions";
 import { StrategyBadge, StrategyEvidence } from "@/components/strategy-evidence";
+import { StrategyDiff } from "@/components/strategy-diff";
 import { Input } from "@/components/ui/input";
 import { causalChain, signalLine } from "@/lib/daily-queue";
 import type { QueueItem } from "@/lib/decision-queue";
 import { linkTarget } from "@/lib/proactive/resolve";
 import { SETUP_QUESTION, questionText } from "@/lib/setup-questions";
-import { parseStrategy } from "@/lib/strategy-suggestions";
+import { WRITABLE, type ChangeTable } from "@/lib/strategy-execute";
+import { askOverwrite, basedOn } from "@/lib/strategy-labels";
+import { parseStrategy, type StrategyMeta } from "@/lib/strategy-suggestions";
 
-const ASK_OVERWRITE = "¿Sustituir un valor escrito por una persona?";
+const asTable = (t: string | null | undefined): ChangeTable | null =>
+  t && t in WRITABLE ? (t as ChangeTable) : null;
 
-const shown = (v: unknown) =>
-  Array.isArray(v) ? v.join(", ") : v == null || v === "" ? "vacío" : String(v);
+/** P16: «Qué pasó» · «Antes | Propuesto» · «Si aceptas», for a review proposal. */
+function Proposal({ m }: { m: StrategyMeta }) {
+  const table = asTable(m.change?.table);
+  return (
+    <>
+      {!!m.why?.happened.length && (
+        <>
+          <h4 className="mt-3 text-sm font-medium">Qué pasó</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
+            {m.why.happened.map((h) => (
+              <li key={h} className="break-words">
+                {h}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-1 text-meta">{basedOn(m.sample_size)}</p>
+      {m.change && table && (
+        <StrategyDiff
+          table={table}
+          op={m.change.op}
+          values={m.change.values}
+          before={m.why?.before}
+        />
+      )}
+      {m.why?.if_accepted && (
+        <p className="mt-3 break-words text-sm">
+          <span className="font-medium">Si aceptas: </span>
+          {m.why.if_accepted}
+        </p>
+      )}
+    </>
+  );
+}
 
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" ? (v as Record<string, unknown>) : {};
@@ -59,7 +96,9 @@ export function QueueWhy({
               {causal.pedagogyReason}
             </p>
           )}
-          {body ? (
+          {strategy?.change ? (
+            <Proposal m={strategy} />
+          ) : body ? (
             <p className={text}>{body}</p>
           ) : (
             !strategy && (
@@ -71,7 +110,7 @@ export function QueueWhy({
           {strategy && (
             <div onPointerDown={(e) => e.stopPropagation()}>
               <StrategyBadge m={strategy} />
-              <StrategyEvidence m={strategy} defaultOpen={!card} />
+              <StrategyEvidence m={strategy} defaultOpen={!card && !strategy.change} />
             </div>
           )}
           {target && (
@@ -166,23 +205,26 @@ export function QueueWhy({
           <p className={text}>
             Propuesta sin valor que escribir: aplícala a mano y márcala con «Lo hice a mano».
           </p>
-        ) : (
+        ) : asTable(item.change.target_table) ? (
           <>
-            <ul className="mt-1 space-y-1 text-sm">
-              {Object.entries(record(item.change.values)).map(([k, v]) => (
-                <li key={k} className="break-words">
-                  <span className="text-ink-mid">{k}:</span>{" "}
-                  {item.change.op === "update" ? `${shown(record(item.change.base)[k])} → ` : ""}
-                  <span className="font-medium">{shown(v)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-meta">Podrás deshacerlo durante 24 horas.</p>
+            <StrategyDiff
+              table={asTable(item.change.target_table)!}
+              op={item.change.op}
+              values={record(item.change.values)}
+              before={record(item.change.base)}
+            />
+            <p className="mt-3 text-meta">Podrás deshacerlo durante 24 horas.</p>
           </>
+        ) : (
+          <p className={text}>Propuesta sobre un bloque que ya no se puede escribir.</p>
         ))}
-      {asking && (
-        <p role="alert" className="mt-3 text-sm font-medium">
-          {ASK_OVERWRITE}
+      {asking && item.kind === "change" && asTable(item.change.target_table) && (
+        <p role="alert" className="mt-3 break-words text-sm font-medium">
+          {askOverwrite(
+            asTable(item.change.target_table)!,
+            record(item.change.values),
+            record(item.change.base),
+          )}
         </p>
       )}
     </div>

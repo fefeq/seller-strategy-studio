@@ -181,3 +181,32 @@ Sergio: NO LISTA · 2026-12-11 (historial; vigente LISTA CON CONDICIONES, D17; p
   persona (`needs_confirmation`), CA5 admite un segundo clic «Sustituir»; nunca `overwrite` por defecto.
 - **S11.** El informe lee las propuestas de la base (sugerencias `:review:` desde el lunes), no del resultado en memoria.
 - **S12.** El mapa de etiquetas cubre todo `WRITABLE` con un test que falla si falta una clave (CA4).
+
+### Build (2026-12-11, rama `feat/bucle-visible`, desatendido, sin migración)
+
+Hecho (lint 0 errores, `tsc` limpio, 7752 tests en verde, build OK):
+- **D1, S4, S5:** `executeAutomaticReview` (`strategy-review-db.ts`): `aiPaused()` antes de todo, `created_by` null,
+  uso con `user_id` null y `trigger:"automatic"`. Lunes por empresa en `strategy-weekly.server.ts` (`weeklyForOrg`):
+  reclamo en `job_locks` (`strategy_weekly:<org>`), paso `weekly` de `orgMaintenance`, inline máx. 3; estado de la
+  revisión en `job_locks.paused_reason`; reintento hasta las 12 UTC y después «no corrió» (D17(2)).
+- **D4, S8, S9, S12:** `change` estructurado (`target_ref` + `fields`), `buildChange` + `parseChange` + `WRITABLE`, clave
+  D12 con valores actuales; `price:` en cambios de precio (S7). Etiquetas en `strategy-labels.ts` con test de cobertura.
+- **D5, S10:** `applySuggestionCore` (`strategy-apply.ts`) + server fn `applyStrategySuggestion`: aceptar + crear + aplicar
+  con la sesión, idempotente; `needs_confirmation` → «Sustituir» / «Dejar el actual» (rechaza), nunca por defecto.
+- **D6, D7, D15, D16:** `StrategyDiff` (dirección A) en la cola; «Qué pasó», «basado en N datos» (Temprano < 10),
+  «Si aceptas»; chips de rechazo; aviso «Estrategia actualizada» con Deshacer y «Ver en Estrategia»; `/inbox?item=`.
+- **D9:** `StrategyChangeMark` en ICP, Modelos de venta, Posicionamiento y Productos; «Cambios de estrategia aplicados»
+  con etiquetas y fecha límite por fila. **D10:** `StrategyWeekLine` arriba de `QueueSummary` (server fn
+  `strategyWeekLine`, sólo `canUseAdvisor`).
+- **D8, D13, D14, S3, S6, S11:** bloque de líderes (mail y Telegram) leído de la base; el cuerpo compartido no cambia; cola,
+  `decideSuggestionCore`, Telegram (urgente y digest, ahora con `detector,dedupe_key` para el filtro de precio) filtran
+  por `canViewStrategy`.
+
+Automatizado: T1–T4, T5 (etiquetas), T6, T8–T14, T15/T16 (contenido), T17, T18, T19, T20, T21, T22, T24, T25 (suites
+existentes en verde).
+
+Queda manual (lista de prueba antes del merge): T2 texto en Inicio (Owner «Ver el tope», SL «Pídele al Owner…») · T5/T7
+a 375 y 1440 px · T8 aviso con Deshacer y «Ver en Estrategia» · T10 sin atajos ni gestos · T12 chips a 375 px · T15 mail
+real a Owner/SL (y que AE no recibe el bloque) · T17 marca a 375 px · T19 invitado y demo · T22 enlace desde el celular ·
+T23 navegación tras Aplicar/Rechazar. Pendiente además: revisión independiente + Oli sobre las partes [OLI].
+

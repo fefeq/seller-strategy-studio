@@ -190,11 +190,18 @@ describe("proactive job logs no whole error (NK-0131 CA-1, CA-3)", () => {
     expect(r).toMatchObject({ mode: "inline", orgs: 1 });
     expectSafeLog(["inngest dispatch failed"]);
   });
-  it("weekly reports failed (background mode)", async () => {
+  it("background mode leaves the Monday report to org-maintenance (specs/bucle-visible S5)", async () => {
     h.ready = true;
+    const weekly = vi.fn(boom);
+    h.weekly = weekly;
+    const r = await run();
+    expect(r).toMatchObject({ mode: "background" });
+    expect(weekly).not.toHaveBeenCalled();
+  });
+  it("weekly reports failed (inline mode)", async () => {
     h.weekly = boom;
     const r = await run();
-    expect(r).toMatchObject({ mode: "background", weekly: null });
+    expect(r).toMatchObject({ mode: "inline", weekly: null });
     expectSafeLog(["weekly reports failed"]);
   });
   it("proactive org failed", async () => {

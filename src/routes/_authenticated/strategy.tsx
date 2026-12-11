@@ -1,4 +1,5 @@
 import { PrimaryLineNote } from "@/components/primary-line-note";
+import { StrategyChangeMark } from "@/components/strategy-change-mark";
 import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@/components/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -97,6 +98,7 @@ function Strategy() {
           <GtmPlanTab />
         </TabsContent>
         <TabsContent value="motions">
+          <StrategyChangeMark table="segments" />
           <Motions />
         </TabsContent>
         <TabsContent value="diagnosis">
@@ -109,9 +111,11 @@ function Strategy() {
           <BudgetQuarters />
         </TabsContent>
         <TabsContent value="icp">
+          <StrategyChangeMark table="icp_profiles" />
           <IcpEditor />
         </TabsContent>
         <TabsContent value="positioning">
+          <StrategyChangeMark table="positioning" />
           <Positioning />
         </TabsContent>
         <TabsContent value="pillars">

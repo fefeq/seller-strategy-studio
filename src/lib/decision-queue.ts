@@ -153,6 +153,7 @@ export type QueueItem = Base &
 export type QueueKind = QueueItem["kind"];
 
 const NO_SPEND = { text: "No gasta", spends: false };
+export const REVIEW_ORIGIN = "Del agente · por la revisión con IA";
 const NO_DATA = "sin dato";
 
 /** The pilot's pointer suggestion: its steps are the queue item, so it never counts on its own (CA1, S5). */
@@ -232,7 +233,8 @@ function suggestionItems(
     id: row.id,
     priority: prio(row.priority),
     title: row.title,
-    origin: "Sugerencia",
+    // specs/bucle-visible: what the review proposed says so (P13).
+    origin: row.dedupe_key.includes(":review:") ? REVIEW_ORIGIN : "Sugerencia",
     createdAt: row.created_at,
     spend: NO_SPEND,
     row,

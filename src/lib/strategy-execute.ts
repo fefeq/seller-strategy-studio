@@ -275,6 +275,7 @@ export function undoWindow(
   if (!(at <= t + CLOCK_SKEW && until <= end + CLOCK_SKEW)) return "unproven";
   return t <= until && t <= end ? "open" : "expired";
 }
+export const EDITED_AFTER = "Alguien cambió este campo después; edítalo en Estrategia.";
 const NOT_PROVEN =
   "No puedo comprobar qué había antes de este cambio; no lo deshago. Corrígelo a mano si hace falta.";
 /**
@@ -305,7 +306,8 @@ export function planUndo(
   if (fields.some((f) => !same(row.values[f] ?? null, c.values[f] ?? null)))
     return {
       ok: false,
-      message: "El valor se editó después del cambio; no lo deshago para no pisar esa edición.",
+      // specs/bucle-visible D17(1): a later manual edit is never overwritten by undo.
+      message: EDITED_AFTER,
     };
   const previous = c.previous.values;
   if (c.op === "update" && fields.some((f) => !same(previous[f], c.base[f])))

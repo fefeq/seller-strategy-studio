@@ -94,7 +94,9 @@ publicado.
   nokko.ai con `index-ycdhmdgp.js`, «Seguir sin tope» en `onboarding-Vci9Zhot.js`). Quedan para Marcelo los escenarios manuales T1 (375/1440), T5 (invitado, demo), T8–T10.
 - **Bucle visible** (`specs/bucle-visible/`): spec + plan técnico de Sergio (sin
   migración) + flujo de Maga. Decisiones de Marcelo D13 y D14 (sólo Owner y Sales Leader ven propuestas y el bloque de
-  estrategia del informe). Sigue: Mobbin «Antes | Propuesto» → Varo direcciones → **Marcelo elige** → Elisa → build.
+  estrategia del informe). Dirección A elegida, escenarios de Elisa. **Build hecho** (2026-12-11, rama
+  `feat/bucle-visible`, sin migración, 7752 tests en verde): falta revisión independiente + Oli, la lista manual de
+  §9 de la spec, merge (Marcelo) y publicar.
 
 ## Cola única (2026-12-11)
 

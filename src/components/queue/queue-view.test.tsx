@@ -1,6 +1,6 @@
 // Sugerencias as the one queue (specs/cola-unica): the book from md up, the deck below, one undo window for both
 // widths, one set of buttons per kind. Fictional data; the loader and every server decider are mocked.
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
   agentAction: vi.fn(),
   approval: vi.fn(),
   apply: vi.fn(),
+  applySuggestion: vi.fn(),
+  undo: vi.fn(),
   reject: vi.fn(),
   hand: vi.fn(),
   openAgent: vi.fn(),
@@ -69,9 +71,10 @@ vi.mock("@/lib/agent.functions", () => ({
 vi.mock("@/lib/approvals.functions", () => ({ decideApprovalNow: h.approval }));
 vi.mock("@/lib/strategy.functions", () => ({
   applyStrategyChange: h.apply,
+  applyStrategySuggestion: h.applySuggestion,
   rejectStrategyChange: h.reject,
   doneByHandStrategyChange: h.hand,
-  undoStrategyChange: vi.fn(),
+  undoStrategyChange: h.undo,
 }));
 vi.mock("@/components/agent", () => ({ useAgent: () => ({ open: h.openAgent }) }));
 vi.mock("sonner", () => ({
@@ -155,8 +158,8 @@ const change = (id: string, op = "update") => ({
   element: "icp",
   op,
   target_table: op === "manual" ? null : "icp_profiles",
-  values: { industry: "Logística" },
-  base: { industry: "Retail" },
+  values: { industries: "Logística" },
+  base: { industries: "Retail" },
   created_at: "2026-11-17T00:00:00Z",
 });
 
@@ -179,12 +182,12 @@ const tick = async (ms = 0) => {
   });
 };
 let client: QueryClient;
-const open = async () => {
+const open = async (initialKey?: string) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const r = render(
     <QueryClientProvider client={client}>
       <PartialErrorStrip />
-      <QueueView />
+      <QueueView initialKey={initialKey} />
     </QueryClientProvider>,
   );
   await tick(10);
@@ -281,7 +284,11 @@ describe("the book (md and up)", () => {
     fireEvent.click(options()[3]!);
     expect(button(/^Aplicar/)).toBeInTheDocument();
     expect(button(/^Rechazar/)).toBeInTheDocument();
-    expect(detail().textContent).toContain("Retail → Logística");
+    // specs/bucle-visible D6, S12: «Antes | Propuesto» with the field's label, never its key.
+    const diff = within(detail()).getByRole("group", { name: "Sectores, antes y propuesto" });
+    expect(diff.textContent).toContain("Retail");
+    expect(diff.textContent).toContain("Logística");
+    expect(detail().textContent).not.toContain("industries");
   });
 
   it("nothing runs before the 5 s window; the row leaves at once and the next one is selected (CA7)", async () => {
@@ -356,24 +363,25 @@ describe("the book (md and up)", () => {
     expect(h.apply).not.toHaveBeenCalled();
   });
 
-  it("needs_confirmation asks before overwriting what a person wrote (S17, E16)", async () => {
+  it("needs_confirmation asks before overwriting what a person wrote (S17, E16, specs/bucle-visible E10)", async () => {
     h.apply.mockResolvedValueOnce({ ok: false, code: "needs_confirmation", message: "x" });
     rows({ changes: [change("c1")] });
     await open();
     await press("Enter");
     await tick(5100);
     expect(h.apply).toHaveBeenLastCalledWith({ data: { id: "c1" } });
-    expect(
-      within(detail()).getByText("¿Sustituir un valor escrito por una persona?"),
-    ).toBeInTheDocument();
+    expect(within(detail()).getByRole("alert").textContent).toBe(
+      "Tu equipo escribió «Retail» en Sectores. ¿Lo sustituyes por «Logística»?",
+    );
+    // No shortcut answers it: only a deliberate click.
     await press("Enter");
     await tick(5100);
     expect(h.apply).toHaveBeenCalledTimes(1);
-    fireEvent.click(button("Dejar el mío"));
+    // D15 (2): «Dejar el actual» rejects the change, so it leaves and does not come back.
+    fireEvent.click(button("Dejar el actual"));
     await tick(5100);
     expect(h.apply).toHaveBeenCalledTimes(1);
-    expect(h.reject).not.toHaveBeenCalled();
-    expect(button(/^Aplicar/)).toBeInTheDocument();
+    expect(h.reject).toHaveBeenCalledWith({ data: { id: "c1" } });
   });
 
   it("«Sustituir» sends overwrite: true", async () => {
@@ -860,5 +868,229 @@ describe("D22 and D23 on screen", () => {
     await open();
     expect(detail().textContent).toContain("Propuesto por Ana R.");
     expect(options()[0]!).toHaveAccessibleName(/Propuesto por Ana R\./);
+  });
+});
+
+// ─── specs/bucle-visible: a review proposal with a change ───────────────────────────────────────
+const proposal = (
+  id: string,
+  o: {
+    sample?: number;
+    op?: "update" | "create";
+    values?: Record<string, string | number | null>;
+    before?: Record<string, string | number | null>;
+    ifAccepted?: string | null;
+  } = {},
+) => {
+  const n = o.sample ?? 11;
+  const b = buildStrategySuggestion({
+    element: "segment",
+    kind: "change",
+    action_type: "strategy_change",
+    cause: `review:${id}`,
+    priority: 2,
+    title: `Sube el win rate objetivo ${id}`,
+    body: "Cuerpo largo que no se muestra con el antes y después.",
+    evidence: Array.from({ length: n }, (_, i) => ({
+      table: "deals",
+      id: `d${i}`,
+      label: `Deal ${i}`,
+    })),
+    change: {
+      table: "segments",
+      op: o.op ?? "update",
+      ...(o.op === "create" ? {} : { id: "seg1" }),
+      values: o.values ?? { win_rate_target: 30 },
+    },
+    why: {
+      happened: ["Mid-market: 3 deals nuevos (+2 vs. la semana pasada)"],
+      if_accepted:
+        o.ifAccepted === undefined ? "El objetivo de Mid-market pasa a 30." : o.ifAccepted,
+      before: o.before ?? { win_rate_target: 25 },
+    },
+  });
+  return sug(id, b.priority, {
+    title: b.title,
+    body: b.body,
+    detector: b.detector,
+    dedupe_key: b.dedupe_key,
+    strategy: b.strategy,
+    user_id: null,
+  });
+};
+
+describe("a review proposal (specs/bucle-visible P16)", () => {
+  beforeEach(() => {
+    h.applySuggestion.mockReset();
+    h.undo.mockReset();
+    h.applySuggestion.mockImplementation(async ({ data }: { data: { id: string } }) => {
+      drop(data.id);
+      return {
+        ok: true,
+        changeId: "chg1",
+        undoUntil: "2026-12-15T16:34:00.000Z",
+        message: "Estrategia actualizada",
+      };
+    });
+  });
+
+  it("shows what happened, «Antes | Propuesto» in words and «Si aceptas», with one primary (T5, CA4)", async () => {
+    rows({ suggestions: [proposal("p1")] });
+    await open();
+    const d = detail();
+    expect(d.textContent).toContain("Del agente · por la revisión con IA");
+    expect(within(d).getByText("Qué pasó")).toBeInTheDocument();
+    expect(d.textContent).toContain("Mid-market: 3 deals nuevos");
+    expect(d.textContent).toContain("Basado en 11 datos");
+    const diff = within(d).getByRole("group", { name: "Win rate objetivo, antes y propuesto" });
+    expect(diff.textContent).toContain("25");
+    expect(diff.textContent).toContain("30");
+    expect(d.textContent).toContain("Si aceptas: El objetivo de Mid-market pasa a 30.");
+    expect(d.textContent).not.toMatch(/win_rate_target|→/);
+    expect(button(/^Aplicar/)).toBeInTheDocument();
+    expect(button(/^Rechazar/)).toBeInTheDocument();
+    expect(button(/^Más tarde/)).toBeInTheDocument();
+    expect(
+      within(d).queryByRole("button", { name: /Resolver con el agente|Descartar/ }),
+    ).toBeNull();
+  });
+
+  it("with few records says «Temprano»; a create reads «No existe», an empty value «Sin valor» (T7)", async () => {
+    rows({
+      suggestions: [
+        proposal("p1", { sample: 6 }),
+        proposal("p2", { op: "create", values: { name: "Fintech" }, before: {} }),
+        proposal("p3", {
+          values: { notes: "Foco en logística" },
+          before: { notes: null },
+          ifAccepted: null,
+        }),
+      ],
+    });
+    await open();
+    expect(detail().textContent).toContain("Temprano · basado en 6 datos");
+    fireEvent.click(options().find((o) => o.textContent?.includes("p2"))!);
+    expect(
+      within(detail()).getByRole("group", { name: "Nombre del segmento, antes y propuesto" })
+        .textContent,
+    ).toContain("No existe");
+    fireEvent.click(options().find((o) => o.textContent?.includes("p3"))!);
+    expect(
+      within(detail()).getByRole("group", { name: "Notas del segmento, antes y propuesto" })
+        .textContent,
+    ).toContain("Sin valor");
+    expect(detail().textContent).not.toContain("Si aceptas");
+  });
+
+  it("«Aplicar» is one server action; the same notice turns into «Estrategia actualizada» with its limit (T8, CA5)", async () => {
+    rows({ suggestions: [proposal("p1")] });
+    await open();
+    fireEvent.click(button(/^Aplicar/));
+    expect(undoToast().text).toBe("Aplicando · Sube el win rate objetivo p1");
+    await tick(5100);
+    expect(h.applySuggestion).toHaveBeenCalledWith({ data: { id: "p1" } });
+    expect(h.decide).not.toHaveBeenCalled();
+    const [text, opts] = vi.mocked(toast.success).mock.calls.at(-1)! as [
+      string,
+      { id: string; description: string; action: { label: string; onClick: () => void } },
+    ];
+    expect(text).toBe("Estrategia actualizada");
+    expect(opts.id).toBe("queue:s:p1");
+    expect(opts.description).toMatch(/^Puedes deshacerlo hasta el 15 dic, \d\d:34$/);
+    expect(opts.action.label).toBe("Deshacer");
+    h.undo.mockResolvedValueOnce({ ok: true, message: "Deshecho." });
+    opts.action.onClick();
+    await tick();
+    expect(h.undo).toHaveBeenCalledWith({ data: { id: "chg1" } });
+  });
+
+  it("a failure says so with a readable error and the item comes back (T9, E8)", async () => {
+    h.applySuggestion.mockResolvedValueOnce({
+      ok: false,
+      code: "write",
+      message: "No pude aplicar el cambio; no se ha modificado nada.",
+    });
+    rows({ suggestions: [proposal("p1")] });
+    await open();
+    await press("Enter");
+    await tick(5100);
+    expect(toast.error).toHaveBeenCalledWith(
+      "No pude aplicar el cambio; no se ha modificado nada.",
+    );
+    expect(options()).toHaveLength(1);
+  });
+
+  it("a value written by a person: the change it created asks «Sustituir», without shortcuts (T10, S10)", async () => {
+    h.applySuggestion.mockImplementationOnce(async () => {
+      drop("p1");
+      (h.rows as QueueRows).changes = [
+        {
+          id: "chg1",
+          suggestion_id: "p1",
+          element: "segment",
+          op: "update",
+          target_table: "segments",
+          values: { win_rate_target: 30 },
+          base: { win_rate_target: 25 },
+          created_at: "2026-12-14T07:00:00Z",
+        },
+      ];
+      (h.rows as QueueRows).origins = { p1: { title: "Sube", status: "approved", strategy: {} } };
+      return { ok: false, code: "needs_confirmation", changeId: "chg1", message: "x" };
+    });
+    rows({ suggestions: [proposal("p1")] });
+    await open();
+    await press("Enter");
+    await tick(5100);
+    await tick(10);
+    expect(within(detail()).getByRole("alert").textContent).toBe(
+      "Tu equipo escribió «25» en Win rate objetivo. ¿Lo sustituyes por «30»?",
+    );
+    fireEvent.click(button("Sustituir"));
+    await tick(5100);
+    expect(h.apply).toHaveBeenLastCalledWith({ data: { id: "chg1", overwrite: true } });
+  });
+
+  it("«Rechazar» offers the chips; one chosen goes in the reason, none costs nothing (T12, D7)", async () => {
+    rows({ suggestions: [proposal("p1"), proposal("p2")] });
+    await open();
+    await press("e");
+    const t = undoToast();
+    expect(t.text).toBe("Rechazado · Sube el win rate objetivo p1");
+    const desc = render(<>{t.opts.description as unknown as React.ReactNode}</>);
+    expect(desc.container.textContent).toContain("Si quieres, dinos por qué:");
+    for (const chip of ["No aplica", "No es prioridad", "Dato equivocado"])
+      expect(within(desc.container).getByRole("button", { name: chip })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+    fireEvent.click(within(desc.container).getByRole("button", { name: "No aplica" }));
+    desc.unmount();
+    await tick(5100);
+    expect(h.decide).toHaveBeenLastCalledWith({
+      data: { id: "p1", decision: "dismiss", reason: "No aplica" },
+    });
+    await press("e");
+    await tick(5100);
+    expect(h.decide).toHaveBeenLastCalledWith({ data: { id: "p2", decision: "dismiss" } });
+  });
+
+  it("/inbox?item= opens that item; an unknown one shows the queue without error (T22, D15)", async () => {
+    rows({ suggestions: [sug("s1", 1), proposal("p1")] });
+    await open("s:p1");
+    expect(within(detail()).getByRole("heading", { level: 2 }).textContent).toBe(
+      "Sube el win rate objetivo p1",
+    );
+    cleanup();
+    await open("s:nope");
+    expect(options()).toHaveLength(2);
+    expect(within(detail()).getByRole("heading", { level: 2 }).textContent).toBe("Operativa s1");
+  });
+
+  it("an AE never sees it, nor by the deep link (T19, T22, D13)", async () => {
+    h.roles = ["ae"];
+    rows({ suggestions: [sug("s1", 1), proposal("p1")] });
+    await open("s:p1");
+    expect(screen.queryByText(/Sube el win rate objetivo/)).toBeNull();
   });
 });

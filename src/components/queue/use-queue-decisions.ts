@@ -1,8 +1,9 @@
 // One decision engine for both widths (specs/cola-unica CA7, S19): the item leaves at once, the server is only called
 // when the 5 s window closes, and leaving the screen inside the window decides nothing. Every kind goes to its usual
 // server decider; the browser never writes (ADR-002).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { invalidateSetup } from "@/hooks/setup-invalidation";
@@ -14,9 +15,25 @@ import type { QueueItem } from "@/lib/decision-queue";
 import { errorText } from "@/lib/errors";
 import {
   applyStrategyChange,
+  applyStrategySuggestion,
   doneByHandStrategyChange,
   rejectStrategyChange,
+  undoStrategyChange,
 } from "@/lib/strategy.functions";
+import {
+  evidenceLink,
+  isProposalWithChange,
+  MAX_REASON,
+  parseStrategy,
+} from "@/lib/strategy-suggestions";
+import { shortDateTimeLocal } from "@/lib/strategy-weekly";
+
+/** specs/bucle-visible D7, D15 (1): optional reasons offered when rejecting a review proposal; ignoring them costs nothing. */
+export const REJECT_CHIPS = ["No aplica", "No es prioridad", "Dato equivocado"] as const;
+
+/** A review proposal with a change: «Aplicar» is one server action (D5). */
+const isProposal = (item: QueueItem) =>
+  item.kind === "suggestion" && isProposalWithChange(item.row.strategy);
 
 export const UNDO_SECONDS = 5;
 const ELSEWHERE = "Ya se decidió en otro lugar";
@@ -36,6 +53,10 @@ type Outcome = {
   message: string;
   results?: PaidResult[];
   needsConfirmation?: boolean;
+  /** The queue item that must ask «¿Sustituir…?» (the change the proposal created), when not this one. */
+  askKey?: string;
+  /** D9, P5: an applied strategy change, undoable until then. */
+  applied?: { changeId: string; undoUntil: string | null; link: string | null };
 };
 
 /** Sends one decision of one item to its server decider. Throws when it could not be sent. */
@@ -46,6 +67,7 @@ function useRunDecision() {
   const apply = useServerFn(applyStrategyChange);
   const reject = useServerFn(rejectStrategyChange);
   const hand = useServerFn(doneByHandStrategyChange);
+  const applySuggestion = useServerFn(applyStrategySuggestion);
 
   async function oneAction(
     id: string,
@@ -68,6 +90,26 @@ function useRunDecision() {
   }
 
   return async function run(item: QueueItem, c: Choice): Promise<Outcome> {
+    if (item.kind === "suggestion" && c.verdict === "yes" && isProposal(item)) {
+      const reason = c.reason?.trim();
+      const r = await applySuggestion({ data: { id: item.id, ...(reason ? { reason } : {}) } });
+      const m = parseStrategy(item.row.strategy);
+      const link = m?.change ? evidenceLink(m.change.table, m.change.id ?? "") : null;
+      if (r.ok)
+        return {
+          tone: "success",
+          message: r.message,
+          applied: { changeId: r.changeId, undoUntil: r.undoUntil, link },
+        };
+      if (r.code === "needs_confirmation" && r.changeId)
+        return {
+          tone: "info",
+          message: "Falta tu confirmación",
+          needsConfirmation: true,
+          askKey: `c:${r.changeId}`,
+        };
+      return { tone: "error", message: r.message };
+    }
     if (item.kind === "suggestion") {
       const decision =
         c.verdict === "yes" ? "approve" : c.verdict === "no" ? "dismiss" : ("snooze" as const);
@@ -136,6 +178,7 @@ function useRunDecision() {
 /** The word of the undo notice: what is about to happen, in the words of the button. */
 function pendingWord(item: QueueItem, c: Choice): string {
   if (c.verdict === "later") return "Más tarde";
+  if (isProposal(item)) return c.verdict === "yes" ? "Aplicando" : "Rechazado";
   if (item.kind === "suggestion") return c.verdict === "yes" ? "Aprobado" : "Descartado";
   if (item.kind === "action") return c.verdict === "yes" ? "Confirmado" : "Cancelado";
   if (item.kind === "pilot") {
@@ -150,6 +193,10 @@ function pendingWord(item: QueueItem, c: Choice): string {
 export function useQueueDecisions(onReturn: (key: string) => void) {
   const qc = useQueryClient();
   const run = useRunDecision();
+  const navigate = useNavigate();
+  const undoChange = useServerFn(undoStrategyChange);
+  /** Chips chosen while a rejection waits in its window (D7). */
+  const chips = useRef(new Map<string, Set<string>>());
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [results, setResults] = useState<PaidResult[]>([]);
   /** Changes waiting for the yes to overwrite what a person wrote. */
@@ -170,17 +217,48 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     });
   const noticeId = (key: string) => `queue:${key}`;
 
-  function stop(key: string) {
+  function stop(key: string, keepNotice = false) {
     clearTimeout(timers.current.get(key)?.timer);
     timers.current.delete(key);
     setWaiting(timers.current.size);
-    toast.dismiss(noticeId(key));
+    if (!keepNotice) toast.dismiss(noticeId(key));
+  }
+
+  /** P5: one notice for an applied change, the same id as the countdown, with its undo limit. */
+  function appliedNotice(key: string, a: NonNullable<Outcome["applied"]>) {
+    toast.success("Estrategia actualizada", {
+      id: noticeId(key),
+      description: a.undoUntil
+        ? `Puedes deshacerlo hasta el ${shortDateTimeLocal(a.undoUntil)}`
+        : undefined,
+      duration: 10_000,
+      action: {
+        label: "Deshacer",
+        onClick: () => {
+          void undoChange({ data: { id: a.changeId } })
+            .then((r) => (r.ok ? toast.success(r.message) : toast.error(r.message)))
+            .catch((e: unknown) => toast.error(errorText(e)))
+            .finally(() => {
+              void qc.invalidateQueries();
+            });
+        },
+      },
+      ...(a.link
+        ? {
+            cancel: {
+              label: "Ver en Estrategia",
+              onClick: () => void navigate({ href: a.link! }),
+            },
+          }
+        : {}),
+    });
   }
 
   function undo(key?: string) {
     const target = key ?? [...timers.current.keys()].at(-1);
     if (!target || !timers.current.has(target)) return;
     stop(target);
+    chips.current.delete(target);
     mine.current.delete(target);
     toggle(setHidden, target, false);
     onReturn(target);
@@ -194,14 +272,28 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
 
   async function commit(item: QueueItem, choice: Choice) {
     const key = item.key;
-    stop(key);
+    const proposal = isProposal(item);
+    stop(key, proposal && choice.verdict === "yes");
+    const picked = [...(chips.current.get(key) ?? [])];
+    chips.current.delete(key);
+    const reason = [...picked, choice.reason?.trim()]
+      .filter(Boolean)
+      .join(" · ")
+      .slice(0, MAX_REASON);
     try {
-      const o = await run(item, choice);
+      const o = await run(item, { ...choice, ...(reason ? { reason } : {}) });
       if (o.results?.length) setResults((r) => [...r, ...o.results!]);
       if (o.needsConfirmation) {
-        toggle(setAsking, key, true);
+        if (proposal) toast.dismiss(noticeId(key));
+        toggle(setAsking, o.askKey ?? key, true);
         giveBack(key);
+        // The question lives on the change the proposal created: it is the item to open.
+        if (o.askKey) onReturn(o.askKey);
+      } else if (o.applied) {
+        appliedNotice(key, o.applied);
+        invalidateSetup(qc);
       } else {
+        if (proposal) toast.dismiss(noticeId(key));
         if (o.tone === "error") toast.error(o.message);
         else if (o.tone === "info") toast(o.message);
         else toast.success(o.message);
@@ -209,12 +301,14 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
         if (item.kind === "suggestion" && choice.verdict === "yes") invalidateSetup(qc);
       }
     } catch (e) {
+      if (proposal) toast.dismiss(noticeId(key));
       toast.error(errorText(e));
       giveBack(key);
     }
-    // The queue lives under «suggestions». A confirmed action, approval or change may have written anything.
+    // The queue lives under «suggestions». A confirmed action, approval or change (also one applied from a
+    // proposal) may have written anything.
     await qc.invalidateQueries(
-      item.kind === "suggestion" ? { queryKey: ["suggestions"] } : undefined,
+      item.kind === "suggestion" && !proposal ? { queryKey: ["suggestions"] } : undefined,
     );
     const stale = qc
       .getQueryCache()
@@ -243,16 +337,53 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     timers.current.set(key, slot);
     setWaiting(timers.current.size);
     const text = `${pendingWord(item, choice)} · ${item.title}`;
-    const count = (left: number) => {
+    const withChips = isProposal(item) && choice.verdict === "no";
+    let shownLeft = UNDO_SECONDS;
+    const toggleChip = (chip: string) => {
+      const set = chips.current.get(key) ?? new Set<string>();
+      if (!set.delete(chip)) set.add(chip);
+      chips.current.set(key, set);
+      count(shownLeft, false);
+    };
+    // D7: «Se aplica en N s · Si quieres, dinos por qué:» and the chips, each one pressed or not.
+    const description = (left: number) =>
+      withChips
+        ? createElement(
+            "span",
+            { className: "block" },
+            `Se aplica en ${left} s · Si quieres, dinos por qué:`,
+            createElement(
+              "span",
+              { className: "mt-2 flex flex-wrap gap-2" },
+              ...REJECT_CHIPS.map((chip) =>
+                createElement(
+                  "button",
+                  {
+                    key: chip,
+                    type: "button",
+                    "aria-pressed": chips.current.get(key)?.has(chip) ?? false,
+                    onClick: () => toggleChip(chip),
+                    className:
+                      "min-h-11 rounded-full border px-3 text-xs aria-pressed:border-primary aria-pressed:bg-primary/10 md:min-h-8",
+                  },
+                  chip,
+                ),
+              ),
+            ),
+          )
+        : `Se aplica en ${left} s`;
+    const count = (left: number, schedule = true) => {
+      shownLeft = left;
       toast(text, {
         id: noticeId(key),
-        description: `Se aplica en ${left} s`,
+        description: description(left),
         duration: Infinity,
         // Below md the buttons live at the bottom: the notice goes up so it never covers them (CA8).
         position: window.innerWidth < 768 ? "top-center" : undefined,
         className: "!border-l-[3px] !border-l-primary",
         action: { label: "Deshacer", onClick: () => undo(key) },
       });
+      if (!schedule) return;
       slot.timer = setTimeout(() => {
         if (left > 1) count(left - 1);
         else void commit(item, choice);
@@ -280,8 +411,6 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     results,
     closeResult: (id: string) => setResults((r) => r.filter((x) => x.id !== id)),
     asking,
-    /** «Dejar el mío»: nothing is written and the change stays pending (D21). */
-    keepMine: (key: string) => toggle(setAsking, key, false),
     decidedHere: (key: string) => mine.current.has(key),
     /** The person is closing it by another road (a form, the agent): its leaving is theirs too. */
     claim: (key: string) => void mine.current.add(key),

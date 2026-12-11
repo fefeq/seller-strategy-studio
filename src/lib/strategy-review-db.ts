@@ -7,7 +7,9 @@ import { canUseAdvisor } from "@/lib/advisor";
 import { monthBudget } from "@/lib/orchestrator/runner";
 import { syncStrategySuggestions } from "@/lib/strategy-core";
 import { dedupeAgainstFixed, type ReviewDepth, type ReviewMode } from "@/lib/strategy-review";
-import { loadReviewSources } from "@/lib/strategy-review-load";
+import { loadCurrentValues, loadReviewSources } from "@/lib/strategy-review-load";
+import { aiPaused } from "@/lib/ai-budget";
+import type { Db } from "@/lib/org-data";
 import {
   runReview,
   type ReviewDeps,
@@ -52,13 +54,15 @@ export async function executeReview(
   now = new Date(),
 ): Promise<ReviewOutcome> {
   if (!canUseAdvisor(ctx.roles)) throw new Error(REVIEW_FORBIDDEN);
-  const [last, sources, budget] = await Promise.all([
+  const [last, sources, budget, current] = await Promise.all([
     lastReview(ctx),
     loadReviewSources(ctx.db, ctx.orgId),
     monthBudget(ctx),
+    loadCurrentValues(ctx.db, ctx.orgId),
   ]);
   const res = await runReview({
     sources,
+    current,
     mode: opts.mode,
     depth: opts.depth,
     last,
@@ -77,11 +81,23 @@ export async function executeReview(
       }),
   });
   if (res.status !== "fresh") return { ...res, created_at: last?.created_at ?? null };
+  const shown = await saveReview(ctx.db, ctx.orgId, res, opts, ctx.userId, now);
+  return { ...res, suggestions: shown, created_at: now.toISOString() };
+}
 
-  const { data: open } = await ctx.db
+/** Saves a fresh review and writes its suggestions; returns the ones shown (CA-47). Shared by the manual and the Monday run. */
+async function saveReview(
+  db: Db,
+  orgId: string,
+  res: ReviewResult,
+  opts: { mode: ReviewMode; depth: ReviewDepth },
+  createdBy: string | null,
+  now: Date,
+) {
+  const { data: open } = await db
     .from("suggestions")
     .select("dedupe_key,strategy")
-    .eq("org_id", ctx.orgId)
+    .eq("org_id", orgId)
     .eq("status", "pending")
     .like("detector", "strategy\\_%");
   const fixed = (open ?? []).flatMap((r) => {
@@ -89,17 +105,59 @@ export async function executeReview(
     return m ? [{ dedupe_key: r.dedupe_key, strategy: m }] : [];
   });
   const shown = dedupeAgainstFixed(res.suggestions, fixed);
-  const at = now.toISOString();
-  const { error } = await ctx.db.from("strategy_reviews").insert({
+  const { error } = await db.from("strategy_reviews").insert({
+    org_id: orgId,
     mode: opts.mode,
     depth: opts.depth,
     input_fingerprint: res.fingerprint!,
     suggestions: shown as unknown as NonNullable<Json>,
-    created_by: ctx.userId,
+    created_by: createdBy,
   });
   if (error) console.error("strategy review: save failed", safeErrorLog(error));
-  // ADR-001: `strategy` is written by the server only. The role was checked above and the sync filters by company.
+  // ADR-001: `strategy` is written by the server only. The role was checked by the caller and the sync filters by company.
   const { trustedSuggestionsDb } = await import("@/lib/suggestions-writer.server");
-  await syncStrategySuggestions(await trustedSuggestionsDb(), ctx.orgId, shown, now);
-  return { ...res, suggestions: shown, created_at: at };
+  await syncStrategySuggestions(await trustedSuggestionsDb(), orgId, shown, now);
+  return shown;
+}
+
+export type AutomaticStatus =
+  "fresh" | "reused" | "no_data" | "paused_cap" | "paused_unread" | "error";
+export const AUTOMATIC_REVIEW = { mode: "normal", depth: "low" } as const;
+
+/**
+ * specs/bucle-visible D1, D3, S4: the Monday review of one company, run by the hourly job with the privileged client and
+ * no person. Automatic AI: with the cap reached or the spend unreadable it never asks (aiPaused before runReview); the
+ * gateway checks the cap again and logs the call with user null and trigger «automatic». It never creates nor applies a
+ * change: its suggestions wait in the queue for who may decide them. `created_by` null marks it as the Monday one.
+ */
+export async function executeAutomaticReview(
+  db: Db,
+  orgId: string,
+  now: Date,
+  ask: (system: string, user: string, opts: TrackedAskOpts) => Promise<string>,
+): Promise<{ status: AutomaticStatus; created: number }> {
+  const reason = await aiPaused({ db, orgId });
+  if (reason) return { status: reason === "cap" ? "paused_cap" : "paused_unread", created: 0 };
+  const [last, sources, current] = await Promise.all([
+    lastReview({ db, orgId }),
+    loadReviewSources(db, orgId),
+    loadCurrentValues(db, orgId),
+  ]);
+  const res = await runReview({
+    sources,
+    current,
+    ...AUTOMATIC_REVIEW,
+    last,
+    // The cap of automatic AI is the USD one, checked above and again by the gateway (D1).
+    budget: { limit: null, spent: 0 },
+    ask: (system, user, askOpts) =>
+      ask(system, user, {
+        ...askOpts,
+        usage: { db, orgId, userId: null, trigger: "automatic", need: "strategy_review" },
+      }),
+  });
+  if (res.status === "budget") return { status: "error", created: 0 };
+  if (res.status !== "fresh") return { status: res.status, created: 0 };
+  const shown = await saveReview(db, orgId, res, AUTOMATIC_REVIEW, null, now);
+  return { status: "fresh", created: shown.length };
 }

@@ -16,6 +16,7 @@ vi.mock("@/lib/strategy-review-load", () => ({
     { table: "icp_profiles", id: "i1", label: "ICP", facts: { industrias: "SaaS" } },
     { table: "deals", id: "d1", label: "Deal", facts: { etapa: "lost" } },
   ]),
+  loadCurrentValues: vi.fn(async () => new Map()),
 }));
 import { executeReview, REVIEW_FORBIDDEN } from "@/lib/strategy-review-db";
 import { monthBudget } from "@/lib/orchestrator/runner";

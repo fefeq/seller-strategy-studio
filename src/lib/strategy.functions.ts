@@ -27,6 +27,23 @@ export const rejectStrategyChange = run("reject");
 export const undoStrategyChange = run("undo");
 export const doneByHandStrategyChange = run("hand");
 
+/**
+ * specs/bucle-visible D5 [OLI]: «Aplicar» on a review proposal with a change: accept, create and apply in one action, with
+ * the session of who decides (ADR-001). needs_confirmation comes back with the changeId: the queue asks «Sustituir» and
+ * retries with applyStrategyChange(changeId, overwrite).
+ */
+export const applyStrategySuggestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; reason?: string }) => ({
+    id: String(d.id),
+    reason: typeof d.reason === "string" ? d.reason.slice(0, 500) : undefined,
+  }))
+  .handler(async ({ data, context }) => {
+    const ctx = await userCtx(context.supabase as Db, context.userId);
+    const { applySuggestionCore } = await import("@/lib/strategy-apply");
+    return applySuggestionCore(ctx, data.id, data.reason ? { reason: data.reason } : {});
+  });
+
 // ---------- F4 · AI strategic review (Owner / Sales Leader) ----------
 
 /** The one AI call of the review (SDD-20261027 H-6). «A fondo» (effort medium) only when the person asks for it. */

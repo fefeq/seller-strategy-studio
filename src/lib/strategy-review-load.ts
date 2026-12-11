@@ -1,7 +1,8 @@
 // Loads what the strategic review reads (SDD-20261027 F4, CA-40) as anonymised sources. Takes the client and the company
 // explicitly, like the agent tools. Free-text notes are cut short and names are masked later by buildReviewInput (CA-48).
 import type { Db } from "@/lib/org-data";
-import type { ReviewSource } from "@/lib/strategy-review";
+import type { CurrentValues, ReviewSource } from "@/lib/strategy-review";
+import { WRITABLE, type ChangeTable, type Value } from "@/lib/strategy-execute";
 
 const cut = (v: string | null | undefined, n = 400) =>
   (v ?? "").replace(/\s+/g, " ").trim().slice(0, n) || null;
@@ -217,4 +218,33 @@ export async function loadReviewSources(db: Db, orgId: string): Promise<ReviewSo
       }),
     ),
   ];
+}
+
+/**
+ * specs/bucle-visible S8, S9: what the records a change may touch hold now (only the writable fields), so a proposal can
+ * say «Antes» and its key carries the current values. Same limits as the sources above; filtered by company explicitly.
+ */
+export async function loadCurrentValues(db: Db, orgId: string): Promise<CurrentValues> {
+  const limits: Record<ChangeTable, number> = {
+    icp_profiles: 20,
+    segments: 20,
+    positioning: 1,
+    products: 40,
+  };
+  const out: CurrentValues = new Map();
+  await Promise.all(
+    (Object.keys(WRITABLE) as ChangeTable[]).map(async (t) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table name from the closed list WRITABLE
+      const { data } = await (db as any)
+        .from(t)
+        .select(["id", ...WRITABLE[t]].join(","))
+        .eq("org_id", orgId)
+        .limit(limits[t]);
+      for (const r of (data ?? []) as Row[]) {
+        const { id, ...values } = r;
+        out.set(`${t}:${id}`, values as Record<string, Value>);
+      }
+    }),
+  );
+  return out;
 }

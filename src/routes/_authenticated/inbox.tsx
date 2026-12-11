@@ -13,6 +13,9 @@ import { queueCount } from "@/lib/decision-queue";
 import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
+  // specs/bucle-visible D15 (4): /inbox?item=<key> opens that item (Inicio, mail, Telegram). Unknown keys show the queue.
+  validateSearch: (s: Record<string, unknown>): { item?: string } =>
+    typeof s.item === "string" && s.item.length <= 80 ? { item: s.item } : {},
   head: () => ({
     meta: [
       { title: "Sugerencias — Nokko" },
@@ -34,6 +37,7 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 });
 
 function Inbox() {
+  const { item } = Route.useSearch();
   const { data, isError } = useDecisionQueue({ live: true });
   const { data: me } = useMe();
   const qc = useQueryClient();
@@ -71,7 +75,7 @@ function Inbox() {
           <SuggestionBoard />
         </TabsContent>
         <TabsContent value="me">
-          <QueueView />
+          <QueueView initialKey={item} />
           <AppliedChanges />
         </TabsContent>
       </Tabs>

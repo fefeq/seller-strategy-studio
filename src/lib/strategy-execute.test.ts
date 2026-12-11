@@ -184,7 +184,8 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
     ).toMatchObject({ ok: false, message: expect.stringContaining("24 horas") });
     expect(planUndo(applied(), row("Otra"), LEADER, NOW, ORIGIN_AT)).toMatchObject({
       ok: false,
-      message: expect.stringContaining("editó"),
+      // specs/bucle-visible D17(1), T17.
+      message: "Alguien cambió este campo después; edítalo en Estrategia.",
     });
   });
   it("a value that had no mark gets none back; a created record is removed on undo", () => {

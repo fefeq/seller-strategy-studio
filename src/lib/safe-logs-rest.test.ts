@@ -321,12 +321,16 @@ describe("whole errors in *.server.ts (NK-0118 CA-1)", () => {
       if (table === "org_members") return { data: [{ user_id: "u1", role: "owner" }], error: null };
       if (table === "channel_links")
         return { data: [{ user_id: "u1", chat_id: "chat-1" }], error: null };
+      // specs/bucle-visible: the week is claimed in job_locks and this Monday's review already settled.
+      if (table === "job_locks" && op === "await") return { data: [{ name: "lock" }], error: null };
+      if (table === "job_locks" && op === "maybeSingle")
+        return { data: { last_run_at: MONDAY.toISOString(), paused_reason: "fresh" }, error: null };
       return undefined;
     });
 
   it("weekly-report.server: a company whose report fails", async () => {
     const db = weeklyDb((table, op) => {
-      if (table === "suggestions" && op === "single") throw new Error(`db said ${WITNESS}`);
+      if (table === "suggestions" && op === "maybeSingle") throw new Error(`db said ${WITNESS}`);
       return undefined;
     });
     const r = await runWeeklyReports(db, MONDAY);

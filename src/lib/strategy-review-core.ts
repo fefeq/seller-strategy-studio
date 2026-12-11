@@ -10,6 +10,7 @@ import {
   REVIEW_SCHEMA,
   type ReviewDepth,
   type ReviewMode,
+  type CurrentValues,
   type ReviewSource,
 } from "@/lib/strategy-review";
 import type { StrategySuggestion } from "@/lib/strategy-suggestions";
@@ -41,6 +42,8 @@ export type ReviewDeps = {
   ) => Promise<string>;
   /** Extra names to mask besides those the sources declare. */
   names?: string[];
+  /** What the records a change may touch hold now (specs/bucle-visible S8); without it no change is proposed. */
+  current?: CurrentValues;
 };
 
 export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
@@ -90,7 +93,7 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
     };
   }
   try {
-    const parsed = parseReview(raw, refs, [...names, ...(d.names ?? [])]);
+    const parsed = parseReview(raw, refs, [...names, ...(d.names ?? [])], d.current);
     return {
       status: "fresh",
       suggestions: parsed.suggestions,

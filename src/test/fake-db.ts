@@ -100,6 +100,40 @@ export function fakeDb(
       gte: chain((k: never, v: never) => filters.push((r) => String(r[k]) >= String(v))),
       gt: chain((k: never, v: never) => filters.push((r) => String(r[k]) > String(v))),
       lte: chain((k: never, v: never) => filters.push((r) => String(r[k]) <= String(v))),
+      lt: chain((k: never, v: never) =>
+        filters.push((r) => r[k] != null && String(r[k]) < String(v)),
+      ),
+      like: chain((k: never, v: never) => {
+        const re = new RegExp(
+          `^${String(v)
+            .replace(/\\_/g, "\uE000")
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+            .replace(/%/g, ".*")
+            .replace(/_/g, ".")
+            .replace(/\uE000/g, "_")}$`,
+        );
+        filters.push((r) => re.test(String(r[k] ?? "")));
+      }),
+      // Only «column.op.value» terms joined by commas, with op is (null), eq or lt: what the lease queries use.
+      or: chain((expr: never) => {
+        const terms = String(expr)
+          .split(",")
+          .map((t) => {
+            const [col, op, ...rest] = t.split(".");
+            return { col: col!, op: op!, value: rest.join(".") };
+          });
+        filters.push((r) =>
+          terms.some((t) =>
+            t.op === "is"
+              ? (r[t.col] ?? null) === null
+              : t.op === "eq"
+                ? String(r[t.col]) === t.value
+                : t.op === "lt"
+                  ? r[t.col] != null && String(r[t.col]) < t.value
+                  : false,
+          ),
+        );
+      }),
       ilike: chain((k: never, v: never) => {
         const needle = String(v).replace(/[%\\]/g, "").toLowerCase();
         filters.push((r) =>

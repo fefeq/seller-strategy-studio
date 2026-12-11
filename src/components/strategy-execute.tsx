@@ -35,6 +35,8 @@ import {
   type ChangeTable,
 } from "@/lib/strategy-execute";
 import { parseStrategy, ELEMENT_LABEL } from "@/lib/strategy-suggestions";
+import { fieldLabel, shownValue } from "@/lib/strategy-labels";
+import { shortDateTimeLocal } from "@/lib/strategy-weekly";
 
 /** What decideSuggestionCore answers when the suggestion is no longer pending; it must match the server literal. */
 const ALREADY_DECIDED = "Ya estaba gestionada";
@@ -228,8 +230,6 @@ type Change = {
   applied_at: string | null;
   undo_until: string | null;
 };
-const VALUE = (v: unknown) =>
-  Array.isArray(v) ? v.join(", ") : v == null || v === "" ? "vacío" : String(v);
 
 /**
  * What was applied in the last 24 hours, to undo (CA-34, S18). Pending proposals are items of the queue; this block
@@ -313,9 +313,14 @@ export function AppliedChanges() {
                 Object.keys(c.values)
                   .map(
                     (k) =>
-                      `${k}: ${c.op === "update" ? `${VALUE(c.base[k])} → ` : ""}${VALUE(c.values[k])}`,
+                      `${c.target_table ? fieldLabel(c.target_table as ChangeTable, k) : k}: ${c.op === "update" ? `${shownValue(c.base[k])} → ` : ""}${shownValue(c.values[k])}`,
                   )
                   .join(" · ")}
+              {c.undo_until && (
+                <span className="block text-meta">
+                  Puedes deshacerlo hasta el {shortDateTimeLocal(c.undo_until)}.
+                </span>
+              )}
             </span>
             <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => run(c.id)}>
               Deshacer

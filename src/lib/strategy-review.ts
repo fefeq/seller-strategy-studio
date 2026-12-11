@@ -3,9 +3,19 @@
 // cite the references it was given, so every piece of evidence is a real record with its link (CA-41); it never receives
 // client or interviewee names (CA-48); a missing figure is «sin dato», never an estimate (CA-42). The call itself lives in
 // strategy-review-core.ts.
+import { convertField } from "@/lib/strategy-labels";
+import {
+  parseChange,
+  TABLE_ELEMENT,
+  WRITABLE,
+  type ChangePayload,
+  type ChangeTable,
+  type Value,
+} from "@/lib/strategy-execute";
 import {
   buildStrategySuggestion,
   evidenceLink,
+  PRICE_CAUSE_PREFIX,
   STRATEGY_ACTIONS,
   STRATEGY_ELEMENTS,
   STRATEGY_KINDS,
@@ -126,10 +136,38 @@ const BASE = [
   "No escribas nombres de clientes ni de personas: los registros están anonimizados y debes mantenerlos así.",
   "Cada sugerencia: elemento de estrategia, tipo, acción propuesta, prioridad (1 = la primera), título corto, cuerpo con la cifra concreta que la motiva, y invalidates_if con el dato que la haría falsa.",
   "Devuelve como máximo 7 sugerencias, ordenadas por impacto. Si no hay base suficiente, devuelve menos, no rellenes.",
+  "En happened escribe hasta 3 frases cortas de qué pasó, cada una con la cifra de los registros (sin cifras inventadas). En if_accepted, en una línea, qué cambia si la aceptan, sin cifras que no estén en los registros.",
+  "Solo si la sugerencia cambia un campo que existe, rellena change: target_ref es la referencia (R1, R2…) del registro de ICP, segmento, posicionamiento o producto que cambia (null si se crea uno nuevo), table su tabla, op update o create, y fields los campos con su valor nuevo como texto (números sin unidades ni símbolos). Si no hay un campo concreto que cambiar, change es null; no inventes campos.",
 ].join(" ");
 const CRITICAL =
   " Modo revisión crítica: prioriza los supuestos débiles (lo declarado sin evidencia observada) y las contradicciones entre lo declarado (ICP, posicionamiento, segmentos) y lo observado (deals, pérdidas, llamadas, señales).";
 export const reviewPrompt = (mode: ReviewMode) => (mode === "critical" ? BASE + CRITICAL : BASE);
+
+const CHANGE_KEYS = [...new Set(Object.values(WRITABLE).flat())];
+const CHANGE_SCHEMA = {
+  type: ["object", "null"],
+  additionalProperties: false,
+  required: ["target_ref", "table", "op", "fields"],
+  properties: {
+    target_ref: { type: ["string", "null"] },
+    table: { type: "string", enum: Object.keys(WRITABLE) },
+    op: { type: "string", enum: ["update", "create"] },
+    fields: {
+      type: "array",
+      minItems: 1,
+      maxItems: 5,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["key", "value"],
+        properties: {
+          key: { type: "string", enum: CHANGE_KEYS },
+          value: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
 
 export const REVIEW_SCHEMA = {
   type: "object",
@@ -152,6 +190,9 @@ export const REVIEW_SCHEMA = {
           "evidence_refs",
           "invalidates_if",
           "missing",
+          "happened",
+          "if_accepted",
+          "change",
         ],
         properties: {
           element: { type: "string", enum: [...STRATEGY_ELEMENTS] },
@@ -163,6 +204,9 @@ export const REVIEW_SCHEMA = {
           evidence_refs: { type: "array", items: { type: "string" } },
           invalidates_if: { type: "string" },
           missing: { type: "array", items: { type: "string" } },
+          happened: { type: "array", maxItems: 3, items: { type: "string" } },
+          if_accepted: { type: "string" },
+          change: CHANGE_SCHEMA,
         },
       },
     },
@@ -179,7 +223,83 @@ type RawItem = {
   evidence_refs?: unknown;
   invalidates_if?: unknown;
   missing?: unknown;
+  happened?: unknown;
+  if_accepted?: unknown;
+  change?: unknown;
 };
+
+/** What the changed records hold now, by «table:id» (only the writable fields). Read by the caller before parsing. */
+export type CurrentValues = Map<string, Record<string, Value>>;
+
+const canonical = (v: unknown) =>
+  JSON.stringify(v ?? null, (_k, x: unknown) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : x,
+  );
+
+/**
+ * S8: the model's change (target_ref + fields as text) as the payload applying writes, or null. The reference must be a
+ * record of that table the review read, an update needs one, every key must be writable once, every value must fit its
+ * type and keep no name, and something must really change. Anything else drops the change, never the suggestion.
+ */
+function buildChange(
+  raw: unknown,
+  element: StrategyElement,
+  refs: RefMap,
+  current: CurrentValues,
+  names: readonly string[],
+): { change: ChangePayload; before: Record<string, Value> } | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const c = raw as Record<string, unknown>;
+  const table = c.table as ChangeTable;
+  if (typeof c.table !== "string" || !(table in WRITABLE)) return null;
+  if (TABLE_ELEMENT[table] !== element) return null;
+  if (c.op !== "update" && c.op !== "create") return null;
+  let id: string | undefined;
+  let row: Record<string, Value> | null = null;
+  if (c.op === "update") {
+    const ref = typeof c.target_ref === "string" ? refs.get(c.target_ref.trim()) : undefined;
+    if (!ref || ref.table !== table) return null;
+    row = current.get(`${table}:${ref.id}`) ?? null;
+    if (!row) return null;
+    id = ref.id;
+  }
+  if (!Array.isArray(c.fields) || !c.fields.length || c.fields.length > 5) return null;
+  const values: Record<string, Value> = {};
+  for (const f of c.fields as { key?: unknown; value?: unknown }[]) {
+    if (!f || typeof f.key !== "string" || typeof f.value !== "string") return null;
+    if (f.key in values) return null;
+    if (redactNames(f.value, names) !== f.value || f.value.includes(NAME_MASK)) return null;
+    const v = convertField(table, f.key, f.value);
+    if (!v.ok) return null;
+    values[f.key] = v.value;
+  }
+  const change = parseChange({ table, op: c.op, ...(id ? { id } : {}), values });
+  if (!change) return null;
+  const before: Record<string, Value> = row
+    ? Object.fromEntries(Object.keys(values).map((k) => [k, row![k] ?? null]))
+    : {};
+  if (row && Object.keys(values).every((k) => canonical(values[k]) === canonical(before[k])))
+    return null;
+  return { change, before };
+}
+
+/**
+ * D12, S9: the cause of a proposal with a change is what it touches and what those fields hold now, never its title:
+ * a rejection does not come back renamed, and once applied a later proposal on the same field has another key.
+ */
+function changeCause(
+  element: StrategyElement,
+  p: ChangePayload,
+  before: Record<string, Value>,
+): string {
+  const keys = Object.keys(p.values).sort();
+  const now = keys.map((k) => canonical(before[k] ?? null)).join("|");
+  const hash = fnv(`${element}|${p.table}|${p.op}|${p.id ?? ""}|${keys.join(",")}|${now}`);
+  // S7: a price change is read only by who may see prices (needsPriceAccess reads this prefix).
+  return `${p.table === "products" && "price" in p.values ? PRICE_CAUSE_PREFIX : ""}review:${hash}`;
+}
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>
   typeof v === "string" && (list as readonly string[]).includes(v);
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -191,6 +311,7 @@ export function parseReview(
   raw: string,
   refs: RefMap,
   names: readonly string[],
+  current: CurrentValues = new Map(),
 ): { suggestions: StrategySuggestion[]; discarded: number } {
   let json: { suggestions?: unknown };
   try {
@@ -237,15 +358,37 @@ export function parseReview(
       .filter(Boolean)
       .join(" ");
     const priority = it.priority === 1 || it.priority === 3 ? it.priority : 2;
+    const element = it.element as StrategyElement;
+    const proposal =
+      it.action_type === "strategy_change"
+        ? buildChange(it.change, element, refs, current, names)
+        : null;
+    const happened = (Array.isArray(it.happened) ? it.happened : [])
+      .map((h) => redactNames(str(h, 200), names))
+      .filter(Boolean)
+      .slice(0, 3);
+    const ifAccepted = redactNames(str(it.if_accepted, 240), names) || null;
     const built = buildStrategySuggestion({
-      element: it.element as StrategyElement,
+      element,
       kind: it.kind as StrategyKind,
       action_type: it.action_type as StrategyAction,
-      cause: `review:${fnv(`${it.element}|${title.toLowerCase()}`)}`,
+      cause: proposal
+        ? changeCause(element, proposal.change, proposal.before)
+        : `review:${fnv(`${it.element}|${title.toLowerCase()}`)}`,
       priority,
       title,
       body,
       evidence,
+      ...(proposal ? { change: proposal.change } : {}),
+      ...(happened.length || ifAccepted || proposal
+        ? {
+            why: {
+              happened,
+              if_accepted: ifAccepted,
+              ...(proposal ? { before: proposal.before } : {}),
+            },
+          }
+        : {}),
     });
     if (seen.has(built.dedupe_key)) continue;
     seen.add(built.dedupe_key);
