@@ -140,6 +140,19 @@ export type SetupProposal = {
   basis?: { block: string; level: "confirmed" | "inferred" | "assumed"; source: string | null }[];
 };
 
+/** A proposal with nothing in it: «Seguir sin lectura» after a failed reading (onboarding-v2 D19). */
+export const EMPTY_PROPOSAL: SetupProposal = {
+  summary: "",
+  currency: null,
+  quarter_quota: null,
+  positioning: {},
+  segments: [],
+  icps: [],
+  pillars: [],
+  target_accounts: [],
+  questions: [],
+};
+
 export type ProposedProduct = {
   name: string;
   description: string | null;
