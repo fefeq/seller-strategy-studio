@@ -43,11 +43,16 @@ mano en producción.
 - **Specs D6 y D7** (`specs/cola-unica/`, `specs/onboarding-v2/`): spec, plan técnico, flujo (Maga), visual (Varo) y
   escenarios (Elisa) hechos; Sergio: LISTA CON CONDICIONES en las dos. Direcciones elegidas por Claude (delegado):
   cola A · Libro, onboarding B · Tarjeta con la cuenta (`docs/design/direcciones-*.html`, para que Marcelo las mire).
-  Sigue: build en workers de Orca, revisión independiente + Oli (cola), merge y publicar.
-- `onboarding-build`: **construido, PR abierto** (2026-12-11, rama `feat/onboarding-v2`), sin migración. Pendiente:
-  revisión independiente, merge, publicar y la «Prueba antes del merge» de `specs/onboarding-v2/escenarios.md`.
-  Para que lo mire Marcelo: un punto que espera un dato (por ejemplo un segmento nuevo sin win rate) no se guarda
-  hasta que se escribe.
+  Builds hechos (2026-12-11): onboarding v2 = PR #204 (worker `onboarding-build`), cola única = PR #205 (worker
+  `cola-build`); los dos sin migración y con los 4 chequeos en verde. En revisión independiente (+ Oli en la cola).
+  Sigue: arreglos si hacen falta → merge → publicar → borrar worktrees → avisar a Marcelo para la UAT con Fede.
+- **Discovery de competencia** (2026-12-11, `docs/discovery/competencia/`, doc «Nokko frente a la competencia: qué
+  pulir y roadmap»): propuesta. Pendiente de Marcelo: (1) qué va primero tras cola y onboarding (bucle visible vs.
+  envío con un clic), (2) revisión estratégica sola cada lunes vs. a pedido, (3) tope de IA pedido en la Puesta en
+  marcha vs. D10. Entrevistas a compradores con la guía de `03-segmento.md`.
+- `onboarding-build` (PR #204): para que lo mire Marcelo, un punto que espera un dato (por ejemplo un segmento nuevo
+  sin win rate) no se guarda hasta que se escribe. Falta la «Prueba antes del merge» de
+  `specs/onboarding-v2/escenarios.md`.
 - `tope-usd-build`: **hecho y publicado** (2026-12-11). PR #198 mergeado (`3923ea5a`) tras tres rondas. Control
   previo OK, Lovable aplicó 0120 (con 0121 de comentario), foto OK (columna opcional, CHECK ≥ 0, permisos sin cambio,
   0 empresas con tope), tipos regenerados (`ada9cf13`), nokko.ai ya sirve el bloque «IA este mes». Menores en
@@ -102,7 +107,7 @@ mano en producción.
 | Qué                                                                                                                     | Quién            |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | Construir, revisar, mergear y publicar cola única y onboarding v2; después UAT con Fede                                 | Nosotros         |
-| Ratificar D19 de la cola (AE y SDR no ven cambios de estrategia) y mirar `docs/design/direcciones-*.html`              | Marcelo          |
+| Mirar `docs/design/direcciones-*.html` (D19 de la cola ratificada el 2026-12-11)                                      | Marcelo          |
 | Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                                                       | Marcelo          |
 | ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                                        | Marcelo con Fede |
 | Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                                  | Nosotros, con OK |
