@@ -180,6 +180,17 @@ describe("one number everywhere", () => {
     expect(ids.filter((id) => !SERVER_DETECTORS.has(id))).toEqual([]);
   });
 
+  it("none of the detectors a member may insert counts as the server's (migration 0118)", () => {
+    const sql = readFileSync(
+      "drizzle/migrations/0118_suggestions_action_column_grants.sql",
+      "utf8",
+    );
+    const list = /detector IN \(([^)]*)\)/.exec(sql)![1]!;
+    const insertable = [...list.matchAll(/'(\w+)'/g)].map((m) => m[1]!);
+    expect(insertable).toContain("setup_question");
+    expect(insertable.filter((d) => SERVER_DETECTORS.has(d))).toEqual([]);
+  });
+
   it("with a source unread the email says «al menos», and never «nada pendiente»", async () => {
     const c = await buildDailyContent(db(["approvals"]), ME, ORG, NOW, DEFAULT_DAILY);
     expect(dailySubject(c)).toBe("Empresa · al menos 4 cosas necesitan tu decisión hoy");

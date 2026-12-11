@@ -23,8 +23,8 @@ const BASE = () => process.env["APP_URL"] || "https://nokko.ai";
 const MAX_PER_RUN = 300;
 
 /**
- * Detectors whose rows the server writes. A member may insert a suggestion with any title (migration 0118 grants it),
- * so by email only these keep theirs; the questions of the AI («setup_question») are saved from the browser.
+ * Detectors only the server can insert, so by email their title travels. A member may insert a suggestion with any
+ * title, but only as «setup_question» or «account_cooling» (policy of migration 0118): those two stay out.
  */
 export const SERVER_DETECTORS: ReadonlySet<string> = new Set([
   // src/lib/proactive/detectors
@@ -48,7 +48,6 @@ export const SERVER_DETECTORS: ReadonlySet<string> = new Set([
   "usage_drop",
   // jobs and server cores
   "account_assigned",
-  "account_cooling",
   "account_researched",
   "custom_play",
   "discoveries",
