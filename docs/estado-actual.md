@@ -70,8 +70,6 @@ publicado.
   producto o gasto y para que Marcelo elija la dirección visual del bucle. Recién con las dos publicadas se le avisa a Fede.
   Orden propuesto: tope en la Puesta en marcha (CHICO/MEDIANO) y spec del bucle visible (GRANDE) en paralelo; la spec
   de HubSpot después. Cada uno entra por su spec.
-- `tope-puesta-en-marcha`: **construido** (2026-12-11), PR abierto, sin migración. Falta revisión independiente,
-  merge, publicar y la prueba manual de `specs/tope-puesta-en-marcha/escenarios.md`.
 - `onboarding-build` (PR #204): para que lo mire Marcelo, un punto que espera un dato (por ejemplo un segmento nuevo
   sin win rate) no se guarda hasta que se escribe. Falta la «Prueba antes del merge» de
   `specs/onboarding-v2/escenarios.md`.
@@ -88,6 +86,15 @@ publicado.
   2. Planes técnicos de las dos specs aprobados; ADR-002 aceptado.
   3. La dirección visual la elige Claude: la que recomiende Varo, sin cambiar `DESIGN.md`, anotada en la spec para que
      Marcelo la revise después.
+
+## Versión completa para Fede (2026-12-11, en curso, desatendido)
+
+- **Tope en la Puesta en marcha** (`specs/tope-puesta-en-marcha/`): spec mergeada (#226); build mergeado en PR #227
+  (`ed49a523`) tras dos rondas de revisión independiente, sin migración. **Publicado** (2026-12-11, segundo deploy;
+  nokko.ai con `index-ycdhmdgp.js`, «Seguir sin tope» en `onboarding-Vci9Zhot.js`). Quedan para Marcelo los escenarios manuales T1 (375/1440), T5 (invitado, demo), T8–T10.
+- **Bucle visible** (`specs/bucle-visible/`): spec + plan técnico de Sergio (sin
+  migración) + flujo de Maga. Decisiones de Marcelo D13 y D14 (sólo Owner y Sales Leader ven propuestas y el bloque de
+  estrategia del informe). Sigue: Mobbin «Antes | Propuesto» → Varo direcciones → **Marcelo elige** → Elisa → build.
 
 ## Cola única (2026-12-11)
 
