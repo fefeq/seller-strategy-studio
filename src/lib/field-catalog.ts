@@ -99,7 +99,6 @@ export type ConceptId =
   | "motivo_pausa_legal"
   | "calidad_coste"
   | "umbral_piloto"
-  | "tope_ia"
   | "herramienta_gasto"
   | "volumen_operacion"
   | "clave_operacion"
@@ -882,15 +881,6 @@ export const CONCEPTS: Concept[] = [
     display: "Umbral por acción",
   },
   {
-    id: "tope_ia",
-    label: "Tope de IA",
-    meaning:
-      "Máximo mensual de gasto automático de IA en dólares; aparte del tope en euros y nunca se convierte.",
-    kind: "number",
-    format: "Número no negativo, en USD; vacío significa sin tope",
-    display: "Tope mensual de IA en USD",
-  },
-  {
     id: "herramienta_gasto",
     label: "Herramienta que gastó",
     meaning:
@@ -963,7 +953,6 @@ export const BINDINGS: Binding[] = [
     concept: "umbral_piloto",
     persistence: saved,
   },
-  { table: "org_budgets", column: "ai_monthly_limit_usd", concept: "tope_ia", persistence: saved },
   // Libro de gasto por empresa (SDD pausa-legal-linkedin-y-gasto, pieza B).
   { table: "integration_usage", column: "cost_kind", concept: "calidad_coste", persistence: saved },
   { table: "integration_usage", column: "currency", concept: "moneda_coste", persistence: saved },
@@ -1879,7 +1868,6 @@ export const SHOWN_IN: Record<ConceptId, string[]> = {
   pausa_legal: ["src/components/linkedin-legal-card.tsx", "src/lib/linkedin-legal.ts"],
   motivo_pausa_legal: ["src/components/linkedin-legal-card.tsx"],
   calidad_coste: ["src/components/orchestrator/budget-panel.tsx", "src/lib/spend.ts"],
-  tope_ia: ["src/components/orchestrator/budget-panel.tsx"],
   umbral_piloto: ["src/components/agent.tsx", "src/lib/autopilot-threshold.ts"],
   herramienta_gasto: ["src/lib/spend.ts"],
   volumen_operacion: ["src/lib/orchestrator/usage.ts"],
