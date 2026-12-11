@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { LeadsPending } from "@/components/leads/leads-pending";
 import { LeadDetail } from "@/components/leads/lead-detail";
+import { UploadLeadsButton } from "@/components/leads/upload-leads";
 import { AutoEnrichSwitch, NewLead, SlaSettings } from "@/components/leads/lead-dialogs";
 import {
   DISQUALIFIED,
@@ -182,6 +183,7 @@ function LeadsPage() {
       actions={
         <>
           {view && <QualifyPending pending={view.pending} />}
+          <UploadLeadsButton />
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline">Ajustes de leads</Button>
@@ -295,8 +297,9 @@ function LeadsPage() {
               </div>
             </div>
             {data.leads.length === 0 ? (
-              <Empty>
-                Aún no hay leads. Créalos con «+ Nuevo lead» o conecta tus formularios y tu CRM en{" "}
+              <Empty title="Aún no hay leads" action={<UploadLeadsButton variant="default" />}>
+                Sube un CSV con tus leads, créalos con «+ Nuevo lead» o conecta tus formularios y tu
+                CRM en{" "}
                 <Link to="/leads/entrada" className="underline">
                   Entrada de leads
                 </Link>

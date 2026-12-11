@@ -51,3 +51,18 @@ export async function loadMemberRoles(db: Db, userIds: string[]): Promise<Map<st
 
 export const rolesOf = (roles: Map<string, string[]>, orgId: string, userId: string): string[] =>
   roles.get(key(orgId, userId)) ?? [];
+
+/**
+ * O-002 (specs/tanda-hallazgos): a linked person gets an organisation's suggestions on Telegram only while they are a
+ * member of it today; profiles.current_org_id alone may point to a company they left. An error reading counts as no.
+ */
+export async function isMemberOf(db: Db, orgId: string, userId: string): Promise<boolean> {
+  const { data, error } = await db
+    .from("org_members")
+    .select("user_id")
+    .eq("org_id", orgId)
+    .eq("user_id", userId)
+    .limit(1)
+    .maybeSingle();
+  return !error && !!data;
+}

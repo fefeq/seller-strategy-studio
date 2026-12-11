@@ -4,26 +4,51 @@ import type { Db } from "@/lib/org-data";
 import { ask } from "@/lib/ai-gateway";
 import { SETUP_EXTRACTION_SCHEMA, type SetupProposal } from "@/lib/setup-extraction";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
+import { SITE_INVALID, SITE_UNCHECKED, SITE_UNREADABLE, safeFetch } from "@/lib/safe-fetch.server";
 
-const PRIVATE_HOST =
-  /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[?::1)/i;
+/** Oli O2: at most this many bytes of a page are read; the stream is cut as soon as it gets there. */
+const MAX_SITE_BYTES = 400_000;
+
+async function readCapped(res: Response): Promise<string> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let out = "";
+  while (bytes < MAX_SITE_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) return out + decoder.decode();
+    const part = value.subarray(0, MAX_SITE_BYTES - bytes);
+    bytes += part.length;
+    out += decoder.decode(part, { stream: true });
+  }
+  await reader.cancel().catch(() => undefined);
+  return out + decoder.decode();
+}
 
 async function fetchSite(raw: string) {
   let url: URL;
   try {
     url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
   } catch {
-    throw new Error("La web no es válida");
+    throw new Error(SITE_INVALID);
   }
-  if (!/^https?:$/.test(url.protocol) || PRIVATE_HOST.test(url.hostname))
-    throw new Error("La web no es válida");
-  const res = await fetch(url, {
+  if (!/^https?:$/.test(url.protocol)) throw new Error(SITE_INVALID);
+  // O-004: resolves the host, rejects internal addresses and validates every redirect hop.
+  const res = await safeFetch(url.toString(), {
     headers: { "User-Agent": "NokkoBot/1.0", Accept: "text/html" },
-    redirect: "follow",
     signal: AbortSignal.timeout(20_000),
-  }).catch(() => null);
-  if (!res || !res.ok) throw new Error("No he podido leer esa web. Prueba a pegar el texto.");
-  const html = (await res.text()).slice(0, 400_000);
+  }).catch((e: unknown) => {
+    if (e instanceof Error && (e.message === SITE_INVALID || e.message === SITE_UNCHECKED)) throw e;
+    return null;
+  });
+  if (!res || !res.ok) throw new Error(SITE_UNREADABLE);
+  // Oli O2: only text pages (text/html or another text/*), read with a cap.
+  if (!/^text\//i.test(res.headers.get("content-type") ?? "")) {
+    await res.body?.cancel().catch(() => undefined);
+    throw new Error(SITE_UNREADABLE);
+  }
+  const html = await readCapped(res);
   return html
     .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]+>/g, " ")

@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Pick } from "@/components/fields";
 import { ROLES, type Role } from "@/lib/roles";
 import { errorText } from "@/lib/errors";
+import { approveAssignment, loadImpactInput, type Impact } from "@/lib/assignment-approve";
+import { askConfirm } from "@/components/confirm-dialog";
 import {
   COUNTRY_CODES,
   REGIONS,
@@ -293,13 +295,28 @@ function Assignment() {
       });
     setBusy("approve");
     try {
-      const { data: r, error } = await supabase.rpc("apply_account_assignment", {
-        _rows: chosen.map((x) => ({ account_id: x.account_id, user_id: x.user_id })),
+      const pairs = chosen.map((x) => ({ account_id: x.account_id, user_id: x.user_id }));
+      // P-010: the count of what moves is read and shown before applying; nothing moves without a yes.
+      const done = await approveAssignment({
+        load: () => loadImpactInput(supabase, pairs, accounts),
+        confirm: (body) =>
+          askConfirm("Aprobar el reparto", {
+            body: `${body} No se puede deshacer desde aquí.`,
+            confirmLabel: "Aprobar reparto",
+          }),
+        apply: async () => {
+          const { data: r, error } = await supabase.rpc("apply_account_assignment", {
+            _rows: pairs,
+          });
+          if (error) throw error;
+          const res = (r ?? {}) as Partial<Impact>;
+          return { accounts: res.accounts ?? 0, deals: res.deals ?? 0, leads: res.leads ?? 0 };
+        },
       });
-      if (error) throw error;
-      const res = (r ?? {}) as { accounts?: number; deals?: number; leads?: number };
+      if (!done) return;
+      const res = done.applied;
       toast.success(
-        `Reparto aprobado: ${res.accounts ?? 0} cuentas, ${res.deals ?? 0} deals y ${res.leads ?? 0} leads abiertos con su nuevo responsable.`,
+        `Reparto aprobado: ${res.accounts} cuentas, ${res.deals} deals y ${res.leads} leads abiertos con su nuevo responsable.`,
       );
       setRows(null);
       setUnassigned([]);

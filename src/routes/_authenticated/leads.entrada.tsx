@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import { UPLOAD_LEADS_ANCHOR } from "@/components/leads/upload-leads";
 import { IconText } from "@/components/icon-text";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -584,7 +585,7 @@ function CsvImport() {
   const noCloseDate = rows ? dealsWithoutCloseDate(rows, mapping, stage) : false;
   const ignored = cols.filter((c) => mapping[c] == null);
   return (
-    <section className="rounded-lg border bg-card p-6">
+    <section id={UPLOAD_LEADS_ANCHOR} className="scroll-mt-20 rounded-lg border bg-card p-6">
       <h2 className="text-3xl">Subir CSV</h2>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">
         Exporta tus leads a CSV (en Excel: Guardar como → CSV) con columnas como empresa, email,

@@ -95,6 +95,9 @@ publicado.
 - **Decisión de Marcelo (2026-12-11):** `specs/tanda-hallazgos/` (O-002, O-004, M-004, P-016, P-010) en **modo
   desatendido** (construir, revisión independiente + Oli, mergear, publicar; sin migración). `specs/o-005-invitaciones/`
   antes de la UAT: construir y PR autorizados; **aplicar la migración, con su sí**.
+- **Build tanda de hallazgos (2026-12-11):** rama `fix/tanda-hallazgos`, los cinco con test (rojo primero), sin
+  migración ni dependencias; checks en verde (7888 tests). Pendiente: revisión independiente + Oli (O-002, O-004),
+  merge, publicar y cerrar en el registro. Detalle en la sección «Build» de la spec.
 
 ## Versión completa para Fede (2026-12-11, en curso, desatendido)
 
