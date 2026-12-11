@@ -70,8 +70,6 @@ publicado.
   producto o gasto y para que Marcelo elija la dirección visual del bucle. Recién con las dos publicadas se le avisa a Fede.
   Orden propuesto: tope en la Puesta en marcha (CHICO/MEDIANO) y spec del bucle visible (GRANDE) en paralelo; la spec
   de HubSpot después. Cada uno entra por su spec.
-- `tope-puesta-en-marcha`: **construido** (2026-12-11), PR abierto, sin migración. Falta revisión independiente,
-  merge, publicar y la prueba manual de `specs/tope-puesta-en-marcha/escenarios.md`.
 - `onboarding-build` (PR #204): para que lo mire Marcelo, un punto que espera un dato (por ejemplo un segmento nuevo
   sin win rate) no se guarda hasta que se escribe. Falta la «Prueba antes del merge» de
   `specs/onboarding-v2/escenarios.md`.
