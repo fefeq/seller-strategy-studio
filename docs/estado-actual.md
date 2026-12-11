@@ -45,7 +45,7 @@ mano en producción.
   cola A · Libro, onboarding B · Tarjeta con la cuenta (`docs/design/direcciones-*.html`, para que Marcelo las mire).
   **Mergeados** (2026-12-11) tras dos rondas de revisión independiente (+ Oli en la cola): onboarding v2 = PR #204
   (`26935c1e`) y cola única = PR #205 (`12f94213`), sin migración. O2 y O4 de Oli cerrados; O-012 a O-015 y R-021/R-022
-  en hallazgos. En curso: PR de endurecimiento de `strategy_changes` sin migración (O-014, O-015). Sigue: publicar → UAT con Fede.
+  en hallazgos. #208 (`a466028d`) endureció `strategy_changes` sin migración (O-015 cerrado, O-014 acotado; O-016/O-017). Publicado; sigue la UAT con Fede.
 - **Discovery de competencia** (2026-12-11, `docs/discovery/competencia/`, doc «Nokko frente a la competencia: qué
   pulir y roadmap»): propuesta. Pendiente de Marcelo: (1) qué va primero tras cola y onboarding (bucle visible vs.
   envío con un clic), (2) revisión estratégica sola cada lunes vs. a pedido, (3) tope de IA pedido en la Puesta en
