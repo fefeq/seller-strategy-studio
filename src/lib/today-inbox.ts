@@ -1,10 +1,10 @@
 // Ronda 2B: Inicio answers «qué hago hoy» in three pure pieces, tested here so the screen and the tests agree:
-// - homeFocus: the one «Ahora» card (onboarding → strategy → best suggestion → nothing pending);
+// - homeFocus: the one «Ahora» card (onboarding → strategy → nothing urgent);
 // - homeScope: the figures of the strip, with the same role scope as the headline (a leader sees the
 //   company, everyone else their own deals), so the headline and the strip never disagree;
-// - mergeInbox: the single «Hoy» list (meetings, approvals, tasks, agent actions, suggestions, replies).
-//   Surface only: each item links to the screen that already decides it; no table changes.
-export type InboxKind = "reunion" | "aprobacion" | "tarea" | "agente" | "sugerencia" | "respuesta";
+// - mergeInbox: the «Hoy» list of what is attended, not decided: meetings, tasks and replies (specs/cola-unica D10).
+//   What waits for a yes or a no lives in the queue (decision-queue.ts) and Inicio only summarises it (D9).
+export type InboxKind = "reunion" | "tarea" | "respuesta";
 
 export type InboxItem = {
   id: string;
@@ -13,22 +13,17 @@ export type InboxItem = {
   /** 1 urgent · 2 important · 3 when you can. */
   priority: 1 | 2 | 3;
   at: string;
-  /** Screen that decides it; a meeting or task opens its account, or nothing when it has none. */
-  href: "/inbox" | "/approvals" | "/replies" | null;
+  /** A meeting or task opens its account, or nothing when it has none. */
+  href: "/replies" | null;
   accountId?: string | null;
 };
 
 export const KIND_LABEL: Record<InboxKind, string> = {
   reunion: "Reunión",
-  aprobacion: "Aprobación",
   tarea: "Tarea",
-  agente: "Del agente",
-  sugerencia: "Sugerencia",
   respuesta: "Respuestas",
 };
 
-type Sug = { id: string; title: string; priority?: number | null; created_at: string };
-type Appr = { id: string; title: string; created_at: string };
 type Task = {
   id: string;
   title: string;
@@ -36,15 +31,12 @@ type Task = {
   created_at: string;
   account_id?: string | null;
 };
-type Act = { id: string; summary: string; created_at: string };
 type Meeting = {
   id: string;
   title: string;
   scheduled_at: string | null;
   account_id?: string | null;
 };
-
-const prio = (n: number | null | undefined): 1 | 2 | 3 => (n === 1 ? 1 : n === 3 ? 3 : 2);
 
 /** A task due today or earlier is urgent; with a future date, important; without date, when you can. */
 export function taskPriority(due: string | null, today: string): 1 | 2 | 3 {
@@ -58,14 +50,7 @@ export function taskPriority(due: string | null, today: string): 1 | 2 | 3 {
  * above zero (it passes nothing when no mailbox is linked).
  */
 export function mergeInbox(
-  s: {
-    suggestions: Sug[];
-    approvals: Appr[];
-    tasks: Task[];
-    actions: Act[];
-    meetings?: Meeting[];
-    replies?: number;
-  },
+  s: { tasks: Task[]; meetings?: Meeting[]; replies?: number },
   today: string,
 ): InboxItem[] {
   const meetings: InboxItem[] = (s.meetings ?? [])
@@ -81,14 +66,6 @@ export function mergeInbox(
     }))
     .sort((a, b) => a.at.localeCompare(b.at));
   const rest: InboxItem[] = [
-    ...s.approvals.map((x) => ({
-      id: `a:${x.id}`,
-      kind: "aprobacion" as const,
-      title: x.title,
-      priority: 1 as const,
-      at: x.created_at,
-      href: "/approvals" as const,
-    })),
     ...s.tasks.map((x) => ({
       id: `t:${x.id}`,
       kind: "tarea" as const,
@@ -97,14 +74,6 @@ export function mergeInbox(
       at: x.due_date ?? x.created_at,
       href: null,
       accountId: x.account_id ?? null,
-    })),
-    ...s.actions.map((x) => ({
-      id: `g:${x.id}`,
-      kind: "agente" as const,
-      title: x.summary,
-      priority: 1 as const,
-      at: x.created_at,
-      href: "/inbox" as const,
     })),
     ...(s.replies && s.replies > 0
       ? [
@@ -121,29 +90,16 @@ export function mergeInbox(
           },
         ]
       : []),
-    ...s.suggestions.map((x) => ({
-      id: `s:${x.id}`,
-      kind: "sugerencia" as const,
-      title: x.title,
-      priority: prio(x.priority),
-      at: x.created_at,
-      href: "/inbox" as const,
-    })),
   ].sort((a, b) => a.priority - b.priority || a.at.localeCompare(b.at));
   return [...meetings, ...rest];
 }
 
-export type HomeFocus = "onboarding" | "strategy" | "suggestion" | "empty";
+export type HomeFocus = "onboarding" | "strategy" | "empty";
 
 /** The one «Ahora» card, in priority order. */
-export function homeFocus(i: {
-  onboardingPending: boolean;
-  strategyPending: boolean;
-  hasSuggestion: boolean;
-}): HomeFocus {
+export function homeFocus(i: { onboardingPending: boolean; strategyPending: boolean }): HomeFocus {
   if (i.onboardingPending) return "onboarding";
   if (i.strategyPending) return "strategy";
-  if (i.hasSuggestion) return "suggestion";
   return "empty";
 }
 

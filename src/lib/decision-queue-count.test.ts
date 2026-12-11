@@ -1,0 +1,141 @@
+// T8 (specs/cola-unica D8, CA5): one number. The daily email and the agent say what loadDecisionQueue counts, and no
+// other reader counts the queue tables on its own. Fictional data.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { buildDailyContent } from "@/lib/daily-email.server";
+import { DEFAULT_DAILY, dailyEmailBody, dailySubject } from "@/lib/daily-email";
+import { executeTool } from "@/lib/agent/tools";
+import { loadDecisionQueue } from "@/lib/decision-queue-data";
+import type { Db } from "@/lib/org-data";
+
+const ORG = "org-1";
+const ME = "u1";
+const base = { org_id: ORG, status: "pending", created_at: "2026-12-01T00:00:00Z" };
+const pilot = (id: string, tool: string) => ({
+  ...base,
+  id,
+  user_id: ME,
+  tool,
+  source: "autopilot",
+  args: { account_id: "acc1" },
+  summary: `Piloto automático · Paso ${id}`,
+});
+const SEED: Record<string, unknown[]> = {
+  organizations: [{ name: "Empresa", currency: "EUR" }],
+  org_members: [{ role: "sales_leader" }],
+  suggestions: [
+    {
+      ...base,
+      id: "s1",
+      user_id: ME,
+      priority: 1,
+      title: "Llamar a Acme",
+      body: "",
+      detector: "x",
+      dedupe_key: "x:1",
+      strategy: null,
+    },
+  ],
+  agent_pending_actions: [
+    {
+      ...base,
+      id: "g1",
+      user_id: ME,
+      tool: "create_task",
+      source: "mcp",
+      args: {},
+      summary: "Crear tarea",
+    },
+    pilot("g2", "complete_account"),
+    pilot("g3", "research_account"),
+  ],
+  approvals: [{ ...base, id: "ap1", kind: "other", title: "Descuento", created_by: null }],
+  strategy_changes: [
+    { ...base, id: "c1", suggestion_id: "s9", element: "icp", op: "manual", target_table: null },
+  ],
+};
+
+/** Answers each table with its seeded rows, whatever the chain; `failing` tables answer with an error. */
+const db = (failing: string[] = []) =>
+  ({
+    from: (table: string) => {
+      let single = false;
+      const q: object = new Proxy(
+        {},
+        {
+          get: (_t, p) => {
+            if (p === "then")
+              return (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) =>
+                Promise.resolve(
+                  failing.includes(table)
+                    ? { data: null, error: { message: "boom" } }
+                    : {
+                        data: single ? (SEED[table]?.[0] ?? null) : (SEED[table] ?? []),
+                        count: (SEED[table] ?? []).length,
+                        error: null,
+                      },
+                ).then(ok, ko);
+            return () => {
+              if (p === "maybeSingle" || p === "single") single = true;
+              return q;
+            };
+          },
+        },
+      );
+      return q;
+    },
+  }) as unknown as Db;
+
+const NOW = new Date("2026-12-02T08:00:00Z");
+
+describe("one number everywhere", () => {
+  it("the queue counts 1 suggestion, 1 action, 1 approval, 1 change and the pilot once = 5", async () => {
+    const q = await loadDecisionQueue(db(), { orgId: ORG, userId: ME, roles: ["sales_leader"] });
+    expect(q.items).toHaveLength(5);
+  });
+
+  it("the daily email says that number in the subject and never lists more than it counts", async () => {
+    const c = await buildDailyContent(db(), ME, ORG, NOW, DEFAULT_DAILY);
+    expect(c.pending).toBe(5);
+    expect(c.partial).toBe(false);
+    expect(dailySubject(c)).toBe("Empresa · 5 cosas necesitan tu decisión hoy");
+    expect(c.decisions).toHaveLength(4);
+    expect(c.decisions[0]).toBe("Llamar a Acme");
+    expect(c.decisions[3]).toBe("y 2 más en Sugerencias");
+  });
+
+  it("with a source unread the email says «al menos», and never «nada pendiente»", async () => {
+    const c = await buildDailyContent(db(["approvals"]), ME, ORG, NOW, DEFAULT_DAILY);
+    expect(dailySubject(c)).toBe("Empresa · al menos 4 cosas necesitan tu decisión hoy");
+    const empty = await buildDailyContent(
+      db(["suggestions", "agent_pending_actions", "approvals", "strategy_changes"]),
+      ME,
+      ORG,
+      NOW,
+      DEFAULT_DAILY,
+    );
+    expect(dailyEmailBody(empty, "https://x").text).not.toContain("Nada pendiente de ti.");
+  });
+
+  it("the agent reports the same total", async () => {
+    const r = (await executeTool(
+      { db: db(), orgId: ORG, userId: ME, roles: ["sales_leader"], currency: "EUR" },
+      "list_suggestions",
+      {},
+    )) as { total_pendientes_de_decision: number; sugerencias: unknown[] };
+    expect(r.total_pendientes_de_decision).toBe(5);
+    expect(r.sugerencias).toHaveLength(1);
+  });
+
+  it.each([
+    "src/lib/daily-email.server.ts",
+    "src/components/briefing.tsx",
+    "src/routes/_authenticated/home.tsx",
+    "src/components/home/today-inbox.tsx",
+    "src/hooks/screen-queries.ts",
+  ])("%s does not count approvals or agent actions on its own", (file) => {
+    const code = readFileSync(file, "utf8");
+    expect(code).not.toContain('from("approvals")');
+    expect(code).not.toContain('from("agent_pending_actions")');
+  });
+});

@@ -350,7 +350,7 @@
       {
         "name": "list_suggestions",
         "title": "Listar sugerencias",
-        "description": "Sugerencias proactivas pendientes del motor (riesgos y próximos pasos).",
+        "description": "Sugerencias proactivas pendientes del motor (riesgos y próximos pasos), como mucho 15. total_pendientes_de_decision es todo lo que espera un sí o un no de la persona, el mismo número que la pantalla Sugerencias: usa ese al decir cuántas hay; con incompleto = true es un mínimo.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

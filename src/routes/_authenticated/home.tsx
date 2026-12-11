@@ -6,12 +6,12 @@ import { useSetup } from "@/hooks/use-setup";
 import { NowCard } from "@/components/home/guide-card";
 import { TodayInbox } from "@/components/home/today-inbox";
 import { useOnboarding } from "@/hooks/use-onboarding";
-import { useSuggestions } from "@/components/suggestions";
+import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { NewDealButton } from "@/components/new-deal";
 import { showRoadmapCard } from "@/lib/onboarding";
 import { Button } from "@/components/ui/button";
 import { Empty, Kpi } from "@/components/page";
-import { ROLES, canDecideApprovals, type Role } from "@/lib/roles";
+import { ROLES, type Role } from "@/lib/roles";
 import { homeHeadline } from "@/lib/headlines";
 import { homeScope } from "@/lib/today-inbox";
 import { homeQuery, settle } from "@/hooks/screen-queries";
@@ -39,7 +39,7 @@ function HomePage() {
   const { money: fmt } = useCurrency();
   const { data: setup } = useSetup();
   const { data: onboarding } = useOnboarding();
-  const { data: suggestions = [] } = useSuggestions();
+  const { data: queue } = useDecisionQueue();
   const { data } = useQuery(homeQuery);
   const orgId = me?.currentOrg?.org_id;
   const [budget, setBudget] = useState<TimeBudget>(parseBudget(null));
@@ -60,10 +60,6 @@ function HomePage() {
   const leader = roles.some((r) => r === "owner" || r === "sales_leader");
   // The strategy card already shows what is missing; the deck does not repeat it.
   const strategyPending = leader && !!setup && showRoadmapCard(onboarding, setup.status.pct);
-  const best =
-    (strategyPending
-      ? suggestions.filter((x) => !x.dedupe_key?.startsWith("setup_incomplete:"))
-      : suggestions)[0] ?? null;
   // One scope for the headline and the strip: a leader sees the company, everyone else their own deals.
   const scope = homeScope(data?.deals ?? [], { leader, userId: me?.user.id });
   const today = new Date().toISOString().slice(0, 10);
@@ -72,7 +68,8 @@ function HomePage() {
   const hello = firstName ? `Hola, ${firstName}` : "Inicio";
   const headline = homeHeadline({
     ...scope,
-    pendingApprovals: canDecideApprovals(roles) ? (data?.approvals.length ?? 0) : 0,
+    decisions: queue?.items.length ?? 0,
+    partial: !!queue?.failed.length,
     meetingsToday: meetings.filter((m) => m.scheduled_at?.slice(0, 10) === today).length,
     money: fmt,
     fallback: hello,
@@ -90,7 +87,7 @@ function HomePage() {
         <TrustLine excluded={excluded} />
       </header>
       <div className="space-y-8">
-        <NowCard strategyPending={strategyPending} suggestion={best} />
+        <NowCard strategyPending={strategyPending} />
         {data && scope.openDeals === 0 ? (
           <Empty
             title={leader ? "Todavía no hay deals abiertos" : "Todavía no tienes deals abiertos"}
@@ -136,7 +133,6 @@ function HomePage() {
         )}
         <TodayInbox
           meetings={meetings}
-          excludeSuggestionId={best?.id}
           budget={budget}
           controls={<BudgetPicker value={budget} onChange={pickBudget} />}
         />

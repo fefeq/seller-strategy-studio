@@ -6,6 +6,7 @@ import { useCurrency, useMe } from "@/hooks/use-me";
 import { useStages } from "@/components/stage-settings";
 import { autoWork, briefingSince, todayItems, type BriefItem } from "@/lib/briefing";
 import { fetchAll } from "@/lib/fetch-all";
+import { useDecisionQueue } from "@/hooks/use-decision-queue";
 
 const localDay = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -32,76 +33,60 @@ export function Briefing() {
       endOfDay.setHours(23, 59, 59, 999);
       const startOfDay = new Date();
       startOfDay.setHours(0, 0, 0, 0);
-      const [
-        usage,
-        leads,
-        memories,
-        signals,
-        news,
-        jobs,
-        meetings,
-        tasks,
-        deals,
-        followups,
-        approvals,
-        pending,
-      ] = await Promise.all([
-        fetchAll(
-          (from, to) =>
-            supabase
-              .from("integration_usage")
-              .select("trigger,need,cost,cost_kind,currency,created_at")
-              .gte("created_at", since)
-              .order("id")
-              .range(from, to),
-          // Unreadable spend says nothing about money; the rest of Inicio still loads.
-        ).catch(() => ({ rows: [] })),
-        supabase.from("leads").select("enriched_at").gte("enriched_at", since).limit(500),
-        supabase.from("memories").select("learned,created_at").gte("created_at", since).limit(500),
-        supabase.from("account_signals").select("found_at").gte("found_at", since).limit(500),
-        supabase
-          .from("suggestions")
-          .select("created_at,detector")
-          .eq("status", "pending")
-          .gte("created_at", since)
-          .limit(500),
-        supabase
-          .from("background_jobs")
-          .select("status,finished_at")
-          .gte("finished_at", since)
-          .limit(200),
-        supabase
-          .from("meetings")
-          .select("id,title,scheduled_at,account_id")
-          .gte("scheduled_at", startOfDay.toISOString())
-          .lte("scheduled_at", endOfDay.toISOString())
-          .order("scheduled_at")
-          .limit(20),
-        supabase
-          .from("tasks")
-          .select("title,due_date,done,owner_id")
-          .eq("done", false)
-          .lte("due_date", today)
-          .limit(200),
-        supabase
-          .from("deals")
-          .select("name,close_date,owner_id,stage")
-          .lte("close_date", today)
-          .limit(500),
-        supabase
-          .from("leads")
-          .select("company,next_step_at,owner_id,stage")
-          .lte("next_step_at", today)
-          .limit(500),
-        supabase
-          .from("approvals")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "pending"),
-        supabase
-          .from("agent_pending_actions")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "pending"),
-      ]);
+      const [usage, leads, memories, signals, news, jobs, meetings, tasks, deals, followups] =
+        await Promise.all([
+          fetchAll(
+            (from, to) =>
+              supabase
+                .from("integration_usage")
+                .select("trigger,need,cost,cost_kind,currency,created_at")
+                .gte("created_at", since)
+                .order("id")
+                .range(from, to),
+            // Unreadable spend says nothing about money; the rest of Inicio still loads.
+          ).catch(() => ({ rows: [] })),
+          supabase.from("leads").select("enriched_at").gte("enriched_at", since).limit(500),
+          supabase
+            .from("memories")
+            .select("learned,created_at")
+            .gte("created_at", since)
+            .limit(500),
+          supabase.from("account_signals").select("found_at").gte("found_at", since).limit(500),
+          supabase
+            .from("suggestions")
+            .select("created_at,detector")
+            .eq("status", "pending")
+            .gte("created_at", since)
+            .limit(500),
+          supabase
+            .from("background_jobs")
+            .select("status,finished_at")
+            .gte("finished_at", since)
+            .limit(200),
+          supabase
+            .from("meetings")
+            .select("id,title,scheduled_at,account_id")
+            .gte("scheduled_at", startOfDay.toISOString())
+            .lte("scheduled_at", endOfDay.toISOString())
+            .order("scheduled_at")
+            .limit(20),
+          supabase
+            .from("tasks")
+            .select("title,due_date,done,owner_id")
+            .eq("done", false)
+            .lte("due_date", today)
+            .limit(200),
+          supabase
+            .from("deals")
+            .select("name,close_date,owner_id,stage")
+            .lte("close_date", today)
+            .limit(500),
+          supabase
+            .from("leads")
+            .select("company,next_step_at,owner_id,stage")
+            .lte("next_step_at", today)
+            .limit(500),
+        ]);
       return {
         usage: usage.rows,
         leads: leads.data ?? [],
@@ -113,8 +98,6 @@ export function Briefing() {
         tasks: tasks.data ?? [],
         deals: deals.data ?? [],
         followups: followups.data ?? [],
-        approvals: approvals.count ?? 0,
-        pending: pending.count ?? 0,
       };
     },
   });
@@ -150,24 +133,16 @@ export function Briefing() {
           })),
         })
       : [];
-  const others = [
-    ...(leader && data?.approvals
-      ? [
-          {
-            text: `${data.approvals} ${data.approvals === 1 ? "aprobación pendiente" : "aprobaciones pendientes"}`,
-            link: "/approvals" as const,
-          },
-        ]
-      : []),
-    ...(data?.pending
-      ? [
-          {
-            text: `${data.pending} ${data.pending === 1 ? "acción del agente por confirmar" : "acciones del agente por confirmar"}`,
-            link: "/inbox" as const,
-          },
-        ]
-      : []),
-  ];
+  const { data: queue } = useDecisionQueue();
+  const waiting = queue?.items.length ?? 0;
+  const others: BriefItem[] = waiting
+    ? [
+        {
+          text: `${queue!.failed.length ? "Al menos " : ""}${waiting} ${waiting === 1 ? "decisión te espera" : "decisiones te esperan"} en Sugerencias`,
+          link: "/inbox",
+        },
+      ]
+    : [];
 
   return (
     <section className="mb-8 grid items-start gap-5 lg:grid-cols-2">

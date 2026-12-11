@@ -12,17 +12,24 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function homeHeadline(p: {
   riskDeals: number;
   riskAmount: number;
-  pendingApprovals: number;
+  /** What waits for the person's yes or no: the number of the queue (specs/cola-unica CA12). */
+  decisions: number;
+  /** A source of the queue could not be read, so the number is a floor. */
+  partial?: boolean;
   meetingsToday: number;
   openDeals: number;
   openAmount: number;
   money: Money;
   fallback: string;
 }) {
+  if (p.decisions > 0) {
+    const waiting = `${p.partial ? "Al menos " : ""}${plural(p.decisions, "decisión te espera", "decisiones te esperan")}`;
+    return p.meetingsToday > 0
+      ? `${waiting} y ${plural(p.meetingsToday, "reunión", "reuniones")} hoy`
+      : waiting;
+  }
   if (p.riskDeals > 0)
     return `${plural(p.riskDeals, "deal en riesgo", "deals en riesgo")}: ${p.money(p.riskAmount)} en juego`;
-  if (p.pendingApprovals > 0)
-    return `${plural(p.pendingApprovals, "cambio espera", "cambios esperan")} tu aprobación`;
   if (p.meetingsToday > 0) return `Hoy tienes ${plural(p.meetingsToday, "reunión", "reuniones")}`;
   if (p.openDeals > 0)
     return `${p.money(p.openAmount)} en ${plural(p.openDeals, "deal abierto", "deals abiertos")}, ninguno en riesgo`;
@@ -74,11 +81,14 @@ export function accountsHeadline(p: { total: number; atRisk: number }) {
 }
 
 /** Sugerencias: what is waiting for a decision, and how much of it is urgent. */
-export function suggestionsHeadline(p: { pending: number; urgent: number }) {
-  if (p.pending === 0) return "No hay sugerencias pendientes";
+export function suggestionsHeadline(p: { pending: number; urgent: number; partial?: boolean }) {
+  // With a source unread nobody claims «Estás al día» (specs/cola-unica S10).
+  if (p.pending === 0) return p.partial ? "Sugerencias" : "Estás al día";
+  const waiting = plural(p.pending, "espera", "esperan");
+  if (p.partial) return `Al menos ${waiting} tu decisión`;
   if (p.urgent > 0)
-    return `${plural(p.pending, "sugerencia espera", "sugerencias esperan")} tu decisión, ${p.urgent} ${p.urgent === 1 ? "urgente" : "urgentes"}`;
-  return `${plural(p.pending, "sugerencia espera", "sugerencias esperan")} tu decisión`;
+    return `${waiting} tu decisión, ${p.urgent} ${p.urgent === 1 ? "urgente" : "urgentes"}`;
+  return `${waiting} tu decisión`;
 }
 
 /** An open deal is overdue when its close date is before today. */

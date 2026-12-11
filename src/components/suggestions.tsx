@@ -86,7 +86,8 @@ export function useRecheckSuggestions() {
   };
 }
 
-export function useSuggestions() {
+/** Runs the (database-only) detectors when the app opens, so the queue is fresh. The app shell calls it. */
+export function useDetectOnOpen() {
   const { data: me } = useMe();
   const orgId = me?.currentOrg?.org_id;
   const refresh = useServerFn(refreshSuggestions);
@@ -113,6 +114,12 @@ export function useSuggestions() {
         ),
       );
   }, [orgId, refresh, qc]);
+}
+
+export function useSuggestions() {
+  const { data: me } = useMe();
+  const orgId = me?.currentOrg?.org_id;
+  useDetectOnOpen();
   return useQuery({
     queryKey: ["suggestions", orgId, (me?.roles ?? []).join(",")],
     enabled: !!orgId,

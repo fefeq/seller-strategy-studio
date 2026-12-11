@@ -3,26 +3,18 @@ import { homeFocus, homeScope, mergeInbox, taskPriority } from "./today-inbox";
 
 const today = "2026-11-15";
 const src = {
-  suggestions: [{ id: "1", title: "Llama a Acme", priority: 3, created_at: "2026-11-14" }],
-  approvals: [{ id: "2", title: "Descuento 20 %", created_at: "2026-11-13" }],
   tasks: [
     { id: "3", title: "Enviar propuesta", due_date: "2026-11-15", created_at: "2026-11-01" },
     { id: "4", title: "Sin fecha", due_date: null, created_at: "2026-11-01" },
   ],
-  actions: [{ id: "5", summary: "Buscar empresas en Clay", created_at: "2026-11-15T08:00" }],
 };
 
-describe("Hoy: one list", () => {
-  it("merges every source, urgent first", () => {
-    const m = mergeInbox(src, today);
-    expect(m).toHaveLength(5);
-    expect(m.slice(0, 3).every((i) => i.priority === 1)).toBe(true);
-    expect(m.at(-1)!.priority).toBe(3);
-  });
-  it("each kind links to the screen that decides it", () => {
-    const m = mergeInbox(src, today);
-    expect(m.find((i) => i.kind === "aprobacion")!.href).toBe("/approvals");
-    expect(m.find((i) => i.kind === "tarea")!.href).toBeNull();
+describe("Hoy: what is attended, not decided (specs/cola-unica D10)", () => {
+  it("lists tasks, urgent first, and nothing that waits for a yes or a no", () => {
+    const m = mergeInbox({ ...src, replies: 2 }, today);
+    expect(m.map((i) => i.kind)).toEqual(["tarea", "respuesta", "tarea"]);
+    expect(m.map((i) => i.href)).not.toContain("/inbox");
+    expect(m.map((i) => i.href)).not.toContain("/approvals");
   });
   it("only today's meetings, first and in time order, opening their account", () => {
     const m = mergeInbox(
@@ -57,16 +49,10 @@ describe("Hoy: one list", () => {
 });
 
 describe("Ahora: one card in priority order", () => {
-  const all = { onboardingPending: true, strategyPending: true, hasSuggestion: true };
-  it("onboarding, then strategy, then the best suggestion, then empty", () => {
-    expect(homeFocus(all)).toBe("onboarding");
-    expect(homeFocus({ ...all, onboardingPending: false })).toBe("strategy");
-    expect(homeFocus({ ...all, onboardingPending: false, strategyPending: false })).toBe(
-      "suggestion",
-    );
-    expect(
-      homeFocus({ onboardingPending: false, strategyPending: false, hasSuggestion: false }),
-    ).toBe("empty");
+  it("onboarding, then strategy, then empty: never a suggestion (specs/cola-unica D18)", () => {
+    expect(homeFocus({ onboardingPending: true, strategyPending: true })).toBe("onboarding");
+    expect(homeFocus({ onboardingPending: false, strategyPending: true })).toBe("strategy");
+    expect(homeFocus({ onboardingPending: false, strategyPending: false })).toBe("empty");
   });
 });
 

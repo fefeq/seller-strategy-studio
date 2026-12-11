@@ -35,7 +35,8 @@ import { OrgOnboarding } from "@/components/org-onboarding";
 import { AgentProvider, useAgent } from "@/components/agent";
 import { useSetup } from "@/hooks/use-setup";
 import { useSetupGuide } from "@/hooks/use-setup-guide";
-import { useSuggestions } from "@/components/suggestions";
+import { useDetectOnOpen } from "@/components/suggestions";
+import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { useLivePipeline } from "@/hooks/use-live-pipeline";
 import { Isotipo, Lockup } from "@/components/brand";
 import { AppPending } from "@/components/app-pending";
@@ -108,7 +109,8 @@ function Shell() {
   const [openGroups, setOpenGroups] = useOpenGroups();
   const leader = canUseAdvisor(me?.roles ?? []);
   const [advanced, setAdvanced] = useNavAdvanced(me?.user.id);
-  const { data: sugg = [] } = useSuggestions();
+  useDetectOnOpen();
+  const pendingDecisions = useDecisionQueue().data?.items.length ?? 0;
 
   // Close the mobile menu whenever the route changes (links, back button, redirects).
   useEffect(() => setNavOpen(false), [path]);
@@ -164,7 +166,7 @@ function Shell() {
                 {open &&
                   items.map((n) => {
                     const icon = NAV_ICONS[n.to];
-                    const badge = n.to === "/inbox" ? sugg.length : 0;
+                    const badge = n.to === "/inbox" ? pendingDecisions : 0;
                     return (
                       <Link
                         key={n.to}
@@ -181,7 +183,7 @@ function Shell() {
                         {badge > 0 && (
                           <span
                             className="ml-auto rounded-full bg-paper-sunk px-1.5 font-mono text-xs tabular-nums text-ink"
-                            aria-label={`${badge} sugerencias pendientes`}
+                            aria-label={`${badge} pendientes de tu decisión`}
                           >
                             {badge > 99 ? "99+" : badge}
                           </span>
@@ -427,10 +429,10 @@ function useCollapsedSidebar() {
 /** Mobile bottom bar: the four places used most plus the agent, one thumb away (icon over label, 60 px tall). */
 function BottomBar() {
   const { open } = useAgent();
-  const { data: sugg = [] } = useSuggestions();
+  const pendingDecisions = useDecisionQueue().data?.items.length ?? 0;
   const tabs = [
     { to: "/home", label: "Inicio", badge: 0 },
-    { to: "/inbox", label: "Sugerencias", badge: sugg.length },
+    { to: "/inbox", label: "Sugerencias", badge: pendingDecisions },
     { to: "/leads", label: "Leads", badge: 0 },
     { to: "/deals", label: "Pipeline", badge: 0 },
   ] as const;
