@@ -38,6 +38,8 @@ Un recorrido de pasos guiados: un cartel (coachmark) anclado sobre cada acción 
 - **D9 (Marcelo, 2026-12-11, U1 camino B).** Tras «Saltar» el recorrido nunca se reabre solo; el menú de la cuenta dice «Seguir recorrido · X de Y» y reabre donde quedó (CA4 cambia: el menú retoma, no reinicia; al terminar, «Ver recorrido» reinicia).
 - **D10 (Marcelo, 2026-12-11, U3).** El cierre es un aviso («Puedes volver a verlo desde tu menú»), no un paso anclado al menú.
 - **D11 (Marcelo, 2026-12-11, U2).** Un clic fuera del cartel no lo cierra; sólo Saltar, No mostrar más, Esc o Terminar.
+- **D12 (Marcelo, 2026-12-11, Varo).** «No mostrar más» se queda en el cartel, discreto (como en `diseno.md` «Visual»).
+- **D13 (Marcelo, 2026-12-11, Varo).** El aviso final dice «Puedes volver a verlo desde tu menú › Ver recorrido».
 
 ## 5. Criterios de aceptación (borrador, los completa Elisa)
 
@@ -96,3 +98,4 @@ Sergio: NO LISTA · 2026-12-11 · Plan: `specs/recorrido-guiado/plan-tecnico.md`
 ## Validación
 
 Maga: flujo propuesto · 5 pasos (antes 4) · 2026-12-11
+Varo: diseno.md · 14 estados · 2026-12-11
