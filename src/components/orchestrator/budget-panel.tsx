@@ -274,8 +274,8 @@ function AiMonth({ ai, isOwner, retry }: { ai: AiStatus; isOwner: boolean; retry
           ) : null}
           {ai.paused && (
             <p className="mt-2 text-sm text-muted-foreground">
-              Memoria en pausa: Nokko no aprende solo del chat. Las notas de reunión y tus decisiones
-              se siguen guardando.
+              Memoria en pausa: Nokko no aprende solo del chat. Las notas de reunión y tus
+              decisiones se siguen guardando.
             </p>
           )}
           <div className="mt-4 grid gap-6 md:grid-cols-3">
