@@ -151,6 +151,7 @@ export const TITLES: Record<string, string> = {
   update_task: "Actualizar tarea",
   upsert_account_plan: "Guardar plan de cuenta",
   upsert_segment: "Crear o actualizar segmento",
+  upsert_product: "Añadir producto al catálogo",
 };
 
 export const agentMcpTools = TOOLS.map((t) =>

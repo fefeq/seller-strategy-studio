@@ -14,7 +14,7 @@ import {
 import { BUYING_ROLES } from "@/lib/roles";
 import { firstOpenStage, stagePath } from "@/lib/stages";
 import { TRACKS, stageGate } from "@/lib/bmad/tracks";
-import { lineFromProduct, type Product } from "@/lib/deal-lines";
+import { BILLING_SUFFIX, lineFromProduct, type Product } from "@/lib/deal-lines";
 import { DEAL_SOURCE_KEYS, DEAL_SOURCE_LABELS, dealSourceLabel } from "@/lib/deal-source";
 import { leadStageLabel } from "@/lib/lead-funnel";
 import { isLostStage, LOSS_REASONS, lossLabel, parseLoss } from "@/lib/loss-reasons";
@@ -649,5 +649,35 @@ export const CORE_WRITE_TOOLS: AgentTool[] = [
           .select("id,title")
           .single(),
       ),
+  }),
+  def({
+    name: "upsert_product",
+    kind: "write",
+    roles: ["owner", "sales_leader", "deal_desk"],
+    description:
+      "Añade un producto al catálogo de precios: nombre, precio por periodo (obligatorio, nunca inventado: si no lo sabes, pregúntalo), descripción y cobro (monthly, annual u one_off). No modifica un producto que ya existe con ese nombre.",
+    input: z.object({
+      name: z.string().trim().min(1).max(200),
+      description: z.string().max(2000).optional(),
+      price: z.number().nonnegative(),
+      billing: z.enum(["monthly", "annual", "one_off"]).optional(),
+    }),
+    summarize: (a) =>
+      `Añadir el producto «${a.name}» a ${a.price}${a.billing ? BILLING_SUFFIX[a.billing] : ""}`,
+    run: async (c, a) => {
+      const name = a.name.trim();
+      const rows = ok(await c.db.from("products").select("name").eq("org_id", c.orgId)) as {
+        name: string;
+      }[];
+      if (rows.some((r) => r.name.trim().toLowerCase() === name.toLowerCase()))
+        throw new Error(`«${name}» ya está en Productos: no se pisa. Edítalo allí.`);
+      return ok(
+        await c.db
+          .from("products")
+          .insert({ ...a, name, org_id: c.orgId })
+          .select("id")
+          .single(),
+      );
+    },
   }),
 ];

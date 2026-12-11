@@ -976,6 +976,49 @@
         "outputSchema": null
       },
       {
+        "name": "upsert_product",
+        "title": "Añadir producto al catálogo",
+        "description": "Añade un producto al catálogo de precios: nombre, precio por periodo (obligatorio, nunca inventado: si no lo sabes, pregúntalo), descripción y cobro (monthly, annual u one_off). No modifica un producto que ya existe con ese nombre. (Queda pendiente: el usuario la confirma en Nokko.)",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "price": {
+              "type": "number",
+              "minimum": 0
+            },
+            "billing": {
+              "type": "string",
+              "enum": [
+                "monthly",
+                "annual",
+                "one_off"
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "price"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
         "name": "update_positioning",
         "title": "Actualizar posicionamiento",
         "description": "Guarda campos de posicionamiento. Campos: best_customers, alternatives, differentiation, value, trend, target_customer, need, category, key_benefit, competitive_alternative, differentiator, one_liner, elevator_pitch, tagline, short_pitch, product_name. (Queda pendiente: el usuario la confirma en Nokko.)",
@@ -5024,7 +5067,7 @@
       {
         "name": "list_onboarding_blocks",
         "title": "Bloques de la propuesta de onboarding",
-        "description": "Solo lee. Los bloques de la propuesta de onboarding de la persona (Empresa, ICP, Segmentos, Posicionamiento, Mensajes, Objetivos): qué guardaría cada uno y si ya está aprobado. Úsalo para repasar bloque a bloque antes de approve_onboarding_block.",
+        "description": "Solo lee. Los bloques de la propuesta de onboarding de la persona (Empresa, ICP, Segmentos, Posicionamiento, Mensajes, Objetivos, Productos): qué guardaría cada uno y si ya está aprobado. Úsalo para repasar bloque a bloque antes de approve_onboarding_block.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5059,7 +5102,8 @@
                 "segments",
                 "positioning",
                 "messages",
-                "goals"
+                "goals",
+                "products"
               ]
             },
             "exclude": {
