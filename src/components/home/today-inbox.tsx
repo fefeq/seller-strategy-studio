@@ -80,7 +80,10 @@ export function TodayInbox({
   const note = pausedNote(paused);
   return (
     <section aria-labelledby="today-title">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
+      <div
+        data-tour="home-today"
+        className="mb-2 flex flex-wrap items-baseline justify-between gap-3"
+      >
         <h2 id="today-title" className="section-title">
           Hoy
         </h2>

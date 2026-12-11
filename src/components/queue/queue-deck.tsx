@@ -118,6 +118,7 @@ export function QueueDeck({
       <div
         role="group"
         aria-label="Decidir"
+        data-tour="inbox-decide"
         className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-4 flex gap-2 border-t border-hairline bg-background py-3"
       >
         {button(a.no, "outline", "flex-1")}

@@ -136,7 +136,7 @@ function Detail({
       <QueueWhy item={item} api={api} asking={engine.asking.has(item.key)} />
       {causal?.draftMessage && <DraftBox key={item.id} id={item.id} draft={causal.draftMessage} />}
       {causal && <OutcomeCapture key={`o-${item.id}`} id={item.id} />}
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div data-tour="inbox-decide" className="mt-5 flex flex-wrap gap-2">
         {button(a.primary, "default", "↵")}
         {button(a.later, "outline", "H")}
         {button(a.no, "ghost", "E")}

@@ -170,7 +170,7 @@ export function QueueView() {
         <Empty
           title="Estás al día"
           action={
-            <Button size="sm" onClick={recheck}>
+            <Button size="sm" onClick={recheck} data-tour="inbox-empty">
               Buscar sugerencias ahora
             </Button>
           }

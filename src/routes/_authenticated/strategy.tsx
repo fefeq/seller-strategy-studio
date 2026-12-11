@@ -79,7 +79,7 @@ function Strategy() {
           navigate({ search: { tab: v as (typeof STRATEGY_TABS)[number] }, replace: true })
         }
       >
-        <TabsList className="mb-6">
+        <TabsList className="mb-6" data-tour="strategy-tabs">
           <TabsTrigger value="plan">Plan GTM</TabsTrigger>
           <TabsTrigger value="motions">Modelos de venta por segmento</TabsTrigger>
           <TabsTrigger value="diagnosis">Diagnóstico AARRR</TabsTrigger>
@@ -88,7 +88,9 @@ function Strategy() {
           <TabsTrigger value="icp">ICP</TabsTrigger>
           <TabsTrigger value="positioning">Posicionamiento</TabsTrigger>
           <TabsTrigger value="pillars">Mensajes</TabsTrigger>
-          <TabsTrigger value="review">Revisión con IA</TabsTrigger>
+          <TabsTrigger value="review" data-tour="strategy-review">
+            Revisión con IA
+          </TabsTrigger>
           <TabsTrigger value="rules">Reglas y voz</TabsTrigger>
         </TabsList>
         <TabsContent value="plan">

@@ -145,6 +145,7 @@
   --red-display: #8e97ff;
   --red-tint: #e8eaff;
   --focus: #3b45d6;
+  --scrim: rgb(20 22 26 / 0.32);
   --state-ok: #0f7a46;
   --state-watch: #8f5200;
   --state-alarm: #c4261b;
@@ -221,6 +222,7 @@
   --red-display: #8e97ff;
   --red-tint: #232852;
   --focus: #8e97ff;
+  --scrim: rgb(0 0 0 / 0.55);
   --state-ok: #4ade80;
   --state-watch: #fbbf24;
   --state-alarm: #f87171;

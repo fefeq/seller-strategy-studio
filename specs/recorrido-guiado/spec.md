@@ -127,3 +127,18 @@ Maga: flujo propuesto · 5 pasos (antes 4) · 2026-12-11
 Varo: diseno.md · 14 estados · 2026-12-11
 Sergio: LISTA CON CONDICIONES · 2026-12-11 · S3, S4, S6–S11 (ver «Revisión de Sergio»)
 Elisa: escenarios.md · 25 escenarios (ALTA 15) · 2026-12-11
+
+### Build (2026-12-11, rama `feat/recorrido-guiado`)
+
+- Hecho: migración `0124_user_tour_state` (idx 122) con test PGlite; reglas en `src/lib/tour.ts`; acceso en
+  `src/lib/tour-state.ts` (tabla tipada ahí hasta regenerar `types.ts`); `src/hooks/use-tour-state.ts`;
+  `src/components/tour/`; anclas `data-tour`; ítem del menú de la cuenta; `PopoverArrow` y `--scrim`.
+- Chequeos en verde: lint (0 errores), `tsc`, test y build.
+- Automáticos cubiertos: T1–T9, T11–T17, T21–T25.
+- Smoke en navegador real (modo demo local forzado sólo para la prueba, sin commitear), 1440 claro y 375 oscuro:
+  arranque, 5 pasos, clic afuera inerte, aviso final, menú, cajón móvil y Esc. No reemplaza la prueba manual.
+- Pendiente: manuales T10, T18–T20 y «Prueba antes del merge» de `escenarios.md`; revisión de Oli; aplicar la 0124 por
+  Lovable (foto antes y después) y regenerar `types.ts`.
+- Desvíos para confirmar: el cuerpo del paso 3 pasó a «Pide una revisión con IA. Lo que proponga llega a Sugerencias y
+  sólo se aplica si aceptas.» (el de `diseno.md` tenía 95 caracteres y T23 pide 90 como máximo). El arranque solo
+  ocurre estando en Inicio (CA1); desde otra pantalla espera a que la persona pase por Inicio.
