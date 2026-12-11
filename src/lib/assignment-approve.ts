@@ -49,6 +49,24 @@ export async function approveAssignment(deps: {
 }
 
 const CHUNK = 100;
+/** PostgREST answers at most this many rows per request (its max-rows); each read pages with .range until exhausted. */
+const PAGE = 1000;
+
+type Row = { account_id: string | null; owner_id: string | null; stage: string };
+
+async function allPages(
+  page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>,
+): Promise<Owned[]> {
+  const out: Owned[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) throw error;
+    for (const r of data ?? [])
+      if (r.account_id)
+        out.push({ account_id: r.account_id, owner_id: r.owner_id, stage: r.stage });
+    if ((data ?? []).length < PAGE) return out;
+  }
+}
 
 /** Reads the open deals and leads of the chosen accounts and the company's open deal stages (RLS scopes the company). */
 export async function loadImpactInput(
@@ -64,21 +82,26 @@ export async function loadImpactInput(
   for (let i = 0; i < ids.length; i += CHUNK) {
     const part = ids.slice(i, i + CHUNK);
     const [d, l] = await Promise.all([
-      db.from("deals").select("account_id,owner_id,stage").in("account_id", part),
-      db
-        .from("leads")
-        .select("account_id,owner_id,stage")
-        .in("account_id", part)
-        .in("stage", OPEN_LEAD_STAGES),
+      allPages((from, to) =>
+        db
+          .from("deals")
+          .select("account_id,owner_id,stage")
+          .in("account_id", part)
+          .order("id")
+          .range(from, to),
+      ),
+      allPages((from, to) =>
+        db
+          .from("leads")
+          .select("account_id,owner_id,stage")
+          .in("account_id", part)
+          .in("stage", OPEN_LEAD_STAGES)
+          .order("id")
+          .range(from, to),
+      ),
     ]);
-    if (d.error) throw d.error;
-    if (l.error) throw l.error;
-    for (const r of d.data ?? [])
-      if (r.account_id)
-        deals.push({ account_id: r.account_id, owner_id: r.owner_id, stage: r.stage });
-    for (const r of l.data ?? [])
-      if (r.account_id)
-        leads.push({ account_id: r.account_id, owner_id: r.owner_id, stage: r.stage });
+    deals.push(...d);
+    leads.push(...l);
   }
   return {
     chosen,

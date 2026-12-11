@@ -6,8 +6,10 @@ import {
   approveAssignment,
   assignmentImpact,
   impactText,
+  loadImpactInput,
   type ImpactInput,
 } from "@/lib/assignment-approve";
+import type { Db } from "@/lib/org-data";
 
 const input: ImpactInput = {
   chosen: [
@@ -110,5 +112,73 @@ describe("approveAssignment (P-010)", () => {
     ).rejects.toThrow();
     expect(confirm).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
+  });
+});
+
+/** A client that, like PostgREST, never answers more than 1000 rows per request and honours .range(). */
+function cappedDb(tables: Record<string, Record<string, unknown>[]>): Db {
+  const chain = (rows: Record<string, unknown>[], from = 0, to = Infinity): object => {
+    const q = {
+      select: () => q,
+      order: () => q,
+      eq: (c: string, v: unknown) =>
+        chain(
+          rows.filter((r) => r[c] === v),
+          from,
+          to,
+        ),
+      in: (c: string, vs: unknown[]) =>
+        chain(
+          rows.filter((r) => vs.includes(r[c])),
+          from,
+          to,
+        ),
+      range: (a: number, b: number) => chain(rows, a, b),
+      then: (f: (v: unknown) => unknown, g?: (e: unknown) => unknown) =>
+        Promise.resolve({
+          data: rows.slice(from, Math.min(to + 1, from + 1000)),
+          error: null,
+        }).then(f, g),
+    };
+    return q;
+  };
+  return { from: (t: string) => chain(tables[t] ?? []) } as unknown as Db;
+}
+
+describe("loadImpactInput reads past PostgREST's 1000-row cut (P-010, ronda 2)", () => {
+  it("the dialog count matches what the RPC applies with >1000 deals and leads", async () => {
+    const chosen = [
+      { account_id: "a1", user_id: "u-ana" },
+      { account_id: "a2", user_id: "u-bea" },
+    ];
+    const accounts = [
+      { id: "a1", owner_id: null },
+      { id: "a2", owner_id: "u-carla" },
+    ];
+    const deals = Array.from({ length: 1500 }, (_, n) => ({
+      id: `d${n}`,
+      account_id: n % 2 ? "a1" : "a2",
+      owner_id: n % 3 ? "u-carla" : n % 2 ? "u-ana" : "u-bea",
+      stage: n % 5 ? "demo" : "won",
+    }));
+    const leads = Array.from({ length: 1200 }, (_, n) => ({
+      id: `l${n}`,
+      account_id: n % 2 ? "a1" : "a2",
+      owner_id: n % 4 ? "u-carla" : null,
+      stage: "new",
+    }));
+    const db = cappedDb({
+      deal_stages: [
+        { key: "demo", kind: "open" },
+        { key: "won", kind: "won" },
+      ],
+      deals,
+      leads,
+    });
+    const loaded = await loadImpactInput(db, chosen, accounts);
+    expect(loaded.deals).toHaveLength(1500);
+    expect(loaded.leads).toHaveLength(1200);
+    const full: ImpactInput = { chosen, accounts, deals, leads, openDealStages: ["demo"] };
+    expect(assignmentImpact(loaded)).toEqual(whatTheRpcMoves(full));
   });
 });
