@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nokko · Conector HubSpot — dos direcciones</title>
+<!-- Las dos familias del sistema (DESIGN.md §3). Sin conexión cae a la del sistema; el resto es autocontenido. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Tokens de src/styles.css (tema claro). Nada fuera de acá. */
+:root{
+  --paper:#f6f6f4;--raised:#ffffff;--sunk:#ebebe7;--sunk60:#f3f3f0;
+  --ink:#14161a;--ink-mid:#4b5058;--ink-faint:#646a74;
+  --hair:#dddcd6;--hair-firm:#c9cac3;
+  --brand:#3b45d6;--brand-soft:#e8eaff;--focus:#3b45d6;
+  --ok:#0f7a46;--watch:#8f5200;--alarm:#c4261b;--paper-alarm:#fdeceb;
+  --scrim:rgba(20,22,26,.32);
+  --sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --disp:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --shadow-xs:0 1px 2px rgba(20,22,26,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);font-size:14px;line-height:20px;color:var(--ink);background:var(--sunk);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0}
+ol,ul{list-style:none}
+table{border-collapse:collapse}
+.tab{font-variant-numeric:tabular-nums}
+
+/* ------- Página de presentación (no es producto) ------- */
+.doc{max-width:1480px;margin:0 auto;padding:40px 24px 96px}
+.doc>h1{font:600 32px/38px var(--disp);letter-spacing:-.02em;max-width:34ch}
+.doc .intro{margin-top:12px;max-width:84ch;color:var(--ink-mid)}
+.reco{margin-top:24px;background:var(--raised);border:1px solid var(--hair);border-left:3px solid var(--brand);border-radius:12px;padding:20px 24px;max-width:980px}
+.reco h2{font:600 18px/24px var(--sans)}
+.reco ol{margin-top:8px;list-style:decimal;padding-left:20px;display:grid;gap:4px}
+.jump{margin-top:16px;display:flex;flex-wrap:wrap;gap:16px;font-weight:500}
+.jump a{color:var(--brand)}
+.dir{margin-top:64px;border-top:3px solid var(--ink);padding-top:24px}
+.dir-head{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1000px){.dir-head{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.dir-head .tag{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.dir-head h2{font:600 28px/34px var(--disp);letter-spacing:-.02em;margin-top:4px}
+.dir-head .mand{margin-top:8px;font-size:16px;line-height:24px}
+.dir-head dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px}
+.dir-head dt{font-weight:600}
+.dir-head dd{color:var(--ink-mid)}
+.dir-head .rec{display:inline-block;margin-top:12px;font-weight:600;color:var(--brand)}
+.screen-name{margin-top:40px;font:600 18px/24px var(--sans)}
+.screen-name span{font-weight:400;color:var(--ink-mid)}
+.pair{margin-top:12px;display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.pair figcaption,.gal figcaption{font:500 12px/16px var(--sans);color:var(--ink-faint);margin-bottom:8px}
+.phone-wrap{flex:none;width:377px}
+.phone{width:377px;height:780px;overflow:auto;border:1px solid var(--hair-firm);border-radius:24px;background:var(--paper);box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.desk-wrap{flex:1;min-width:480px}
+.desk{width:100%;overflow:hidden;border:1px solid var(--hair-firm);border-radius:12px;background:var(--paper);cursor:zoom-in;box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.desk-in{width:1440px;height:900px;overflow:auto;transform-origin:0 0}
+.desk.real{overflow:auto;cursor:zoom-out}
+.desk.real .desk-in{transform:none!important}
+.note{color:var(--ink-mid);max-width:84ch;margin-top:8px}
+.gal{margin-top:16px;display:grid;gap:24px;max-width:960px}
+.gal .gc{padding:24px;border:1px dashed var(--hair-firm);border-radius:12px;display:block;min-height:0}
+
+/* ------- Producto: shell (Page + nav), con container queries: 375 = celular, 1440 = escritorio ------- */
+.cq{container-type:inline-size;position:relative;background:var(--paper);min-height:100%;display:flex}
+.cq.locked{height:100%;overflow:hidden}
+.app{flex:1;display:flex;min-width:0}
+.side{display:none}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;min-height:100%}
+.brand{font:600 18px/24px var(--disp);letter-spacing:-.02em}
+.brand i{font-style:normal;color:#0e7490;margin-right:2px}
+.top-m{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 16px;background:var(--raised);border-bottom:1px solid var(--hair)}
+.top-m .tm{display:flex;gap:4px}
+.top-m .tm span{display:inline-flex;align-items:center;height:44px;padding:0 8px;font-weight:500;color:var(--ink-mid)}
+.top-d{display:none}
+.pg{flex:1;padding:24px 16px 32px;min-width:0}
+.eyebrow{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.ptitle{margin-top:4px;font:600 24px/30px var(--disp);letter-spacing:-.02em;max-width:48ch;text-wrap:balance}
+.bottom{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(5,1fr);height:56px;background:var(--raised);border-top:1px solid var(--hair)}
+.bottom a{display:flex;align-items:center;justify-content:center;font:500 12px/16px var(--sans);color:var(--ink-mid)}
+.bottom a.on{color:var(--ink);font-weight:600}
+kbd{font:500 12px/16px var(--sans);margin-left:8px;padding:0 4px;border:1px solid currentColor;border-radius:4px;opacity:.7}
+.meta{font-size:12px;line-height:16px;color:var(--ink-faint)}
+.mid{color:var(--ink-mid)}
+.lnk{color:var(--brand);font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.metric{font:600 28px/34px var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stitle{font:600 14px/20px var(--sans)}
+.head{font:600 18px/24px var(--sans)}
+.lede{margin-top:4px;color:var(--ink-mid);max-width:72ch}
+
+/* Botones: ui/button.tsx */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 16px;border-radius:10px;font:600 14px/20px var(--sans);white-space:nowrap;cursor:pointer}
+.btn.pri{background:var(--brand);color:#fff;box-shadow:var(--shadow-xs)}
+.btn.out{background:var(--raised);border:1px solid var(--hair-firm);box-shadow:var(--shadow-xs)}
+.btn.ink{background:var(--ink);color:#fff}
+.btn.ghost{background:transparent}
+.btn.off{background:var(--sunk);color:var(--ink-faint);box-shadow:none;border:0;cursor:not-allowed}
+.btn.sm{height:44px;padding:0 12px;font-size:13px}
+.btn .car{font-size:10px;opacity:.7}
+.grow{flex:1}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* Tarjeta / Panel (Card): borde fino + shadow-xs, uno solo */
+.panel{background:var(--raised);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--shadow-xs)}
+.ph{border:1px dashed var(--hair-firm);border-radius:12px;padding:14px 16px;font-size:12px;line-height:16px;color:var(--ink-faint)}
+.drive{padding:16px}
+.drive .hd{display:flex;justify-content:space-between;gap:8px}
+
+/* Estado = punto + palabra (P10, HealthDot) */
+.st{display:inline-flex;align-items:center;gap:6px;font:500 12px/16px var(--sans);color:var(--ink)}
+.st i{width:8px;height:8px;border-radius:50%;background:var(--hair-firm);flex:none}
+.st.ok i{background:var(--ok)}
+.st.watch i{background:var(--watch)}
+.st.alarm i{background:var(--alarm)}.st.alarm{color:var(--alarm)}
+.st.read i{background:var(--ink-mid);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.st.read i{animation:none}}
+.alert{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--paper-alarm);color:var(--ink)}
+.alert b{color:var(--alarm)}
+.watchl{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--sunk60)}
+
+/* Sheet / Dialog */
+.scrim{position:absolute;inset:0;z-index:8;background:var(--scrim);display:flex;align-items:flex-end}
+.sheet{width:100%;max-height:92%;display:flex;flex-direction:column;background:var(--raised);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgba(20,22,26,.12)}
+.sheet .sb{flex:1;overflow:auto;padding:20px 16px 16px}
+.sheet .sh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sheet h2{font:600 18px/24px var(--sans);margin-top:2px}
+.sfoot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px;border-top:1px solid var(--hair);background:var(--raised)}
+.sfoot .meta{flex:1;min-width:160px}
+.cb{display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:500}
+.cb i{width:18px;height:18px;border-radius:4px;border:1px solid var(--hair-firm);background:var(--raised);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:#fff;flex:none}
+.cb.on i{background:var(--brand);border-color:var(--brand)}
+.fld{display:block;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--hair-firm);border-radius:10px;background:var(--raised);font-size:16px;line-height:22px}
+.lab{display:block;font:500 12px/16px var(--sans);color:var(--ink-mid);margin-bottom:6px}
+.sel{display:flex;align-items:center;justify-content:space-between;gap:8px;height:44px;padding:0 12px;border:1px solid var(--hair-firm);border-radius:10px;background:var(--raised);font-weight:500;min-width:0}
+.sel::after{content:"▾";color:var(--ink-faint);font-size:12px}
+.sel.need{border:2px solid var(--watch);color:var(--ink-mid)}
+.menu{position:absolute;right:0;top:44px;z-index:5;width:260px;background:var(--raised);border:1px solid var(--hair);border-radius:10px;box-shadow:0 8px 24px rgba(20,22,26,.14);padding:4px}
+.menu span{display:block;padding:8px 10px;border-radius:6px}
+.menu span.on{background:var(--sunk)}
+
+/* Tabla de filas de Entrada (import-review.tsx) */
+.rowsT{width:100%;margin-top:12px;font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}
+.rowsT th{font:500 12px/16px var(--sans);color:var(--ink-faint);text-align:left;padding:6px 8px;border-bottom:1px solid var(--hair-firm)}
+.rowsT td{padding:8px;border-bottom:1px solid var(--hair);vertical-align:top}
+.rowsT .x{color:var(--ink-faint)}
+.mvc{display:none}
+
+@container (min-width:768px){
+  .side{display:flex;flex-direction:column;gap:2px;width:240px;flex:none;background:var(--raised);border-right:1px solid var(--hair);padding:16px 12px}
+  .side .brand{padding:4px 8px 16px}
+  .side a{display:block;padding:6px 8px;border-radius:8px;font-weight:500;color:var(--ink-mid)}
+  .side a.on,.side .grp.on{background:var(--brand-soft);color:var(--ink)}
+  .side .grp{margin-top:12px;padding:6px 8px;font-weight:600;color:var(--ink);border-radius:8px}
+  .side .sub{padding-left:20px;font-weight:500}
+  .top-m,.bottom{display:none}
+  .top-d{display:flex;align-items:center;gap:8px;height:56px;padding:0 40px;border-bottom:1px solid var(--hair)}
+  .top-d .search{display:flex;align-items:center;width:360px;height:36px;padding:0 12px;border:1px solid var(--hair);border-radius:10px;background:var(--raised);color:var(--ink-faint)}
+  .top-d .sp{flex:1}
+  .pg{padding:40px 40px 64px;max-width:1280px;width:100%}
+  .ptitle{font-size:28px;line-height:34px}
+  .btn,.btn.sm{height:36px}
+  .fld{font-size:14px;line-height:20px;min-height:36px;padding:8px 12px}
+  .sel{height:36px}
+  .cb{min-height:28px}
+  .mvc{display:table-cell}
+  .scrim{justify-content:flex-end;align-items:stretch}
+  .scrim.c{justify-content:center;align-items:center}
+  .sheet{width:520px;max-height:none;border-radius:0;box-shadow:-8px 0 24px rgba(20,22,26,.12)}
+  .sheet .sb{padding:24px}
+  .sfoot{padding:16px 24px}
+  .scrim.c .sheet{width:560px;border-radius:12px;max-height:88%;box-shadow:0 16px 48px rgba(20,22,26,.18)}
+}
+
+/* ================= Dirección A · El recorrido a la vista ================= */
+.hsA{padding:20px}
+.hsA .hd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.hsA .who{width:100%}
+.stepsA{margin-top:20px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.stepsA li{padding:2px 0 2px 12px;border-left:1px solid var(--hair-firm);min-width:0}
+.stepsA li.done{border-left:2px solid var(--ink);padding-left:11px}
+.stepsA li.now{border-left:3px solid var(--brand);padding-left:10px}
+.stepsA .sv{font-weight:500;margin-top:2px}
+.stepsA li.todo .sv{color:var(--ink-mid);font-weight:400}
+.nowA{margin-top:20px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end}
+.nowA .fig .l{display:block;color:var(--ink-mid)}
+.nowA .say{flex-basis:100%;color:var(--ink-mid)}
+.actsA{margin-top:20px;display:flex;flex-wrap:wrap;gap:8px;position:relative}
+.quietA{margin-top:12px;color:var(--ink-mid)}
+.grpA{margin-top:16px;border-top:3px solid var(--brand);padding:20px}
+.partsA{margin-top:16px}
+.partA{display:grid;gap:8px 24px;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 0;border-top:1px solid var(--hair)}
+.partA .pn{grid-column:1/-1}
+.partA .pn b{font-weight:600}
+.partA .f .l{display:block;font-size:12px;line-height:16px;color:var(--ink-mid)}
+.partA.wait{display:block;color:var(--ink-mid)}
+.mapA li{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px 0;border-top:1px solid var(--hair)}
+.mapA .hs b{font-weight:500}
+.mapA .arr{display:none}
+.mapA .why{margin-top:4px}
+.mapA .why.need{color:var(--watch);font-weight:500}
+.pipeA{margin-top:24px}
+.pipeA .ph2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding-bottom:8px}
+.noteA{margin-top:16px;border:1px solid var(--hair-firm);border-radius:10px;background:var(--raised)}
+.noteA .tx{padding:12px 14px;min-height:132px;font-size:16px;line-height:24px;border-radius:10px 10px 0 0}
+.noteA.focus .tx{box-shadow:inset 0 0 0 2px var(--focus)}
+.noteA .ft{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--hair-firm);padding:10px 14px;color:var(--ink-mid)}
+.noteA.ro .tx{min-height:0;font-size:14px;line-height:20px;color:var(--ink)}
+.destA{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-top:12px}
+.destA b{font-weight:600}
+@container (min-width:768px){
+  .hsA{padding:24px}
+  .hsA .who{width:auto;margin-left:auto}
+  .stepsA{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .stepsA li{border-left:0;padding:8px 0 0;border-top:1px solid var(--hair-firm)}
+  .stepsA li.done{border-left:0;padding:7px 0 0;border-top:2px solid var(--ink)}
+  .stepsA li.now{border-left:0;padding:6px 0 0;border-top:3px solid var(--brand)}
+  .grpA{padding:24px}
+  .partA{grid-template-columns:200px repeat(3,minmax(0,1fr));align-items:end}
+  .partA .pn{grid-column:auto;align-self:center}
+  .mapA li{grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;column-gap:12px}
+  .mapA .arr{display:block;color:var(--ink-faint);text-align:center}
+  .noteA .tx{font-size:14px;line-height:22px}
+}
+
+/* ================= Dirección B · El tablero de estado ================= */
+.hsB{padding:16px}
+.hsB .hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.hsB .hd .sp{flex:1}
+.hsB .hd .row{width:100%}
+.dlB{margin-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;font-variant-numeric:tabular-nums}
+.dlB dt{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.dlB dd{margin-top:2px;overflow-wrap:anywhere}
+.nextB{margin-top:12px;padding-top:12px;border-top:1px solid var(--hair);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:var(--ink-mid)}
+.grpB{margin-top:16px;border-top:1px solid var(--ink);padding-top:12px}
+.grpB .gh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grpB .gh .t{flex:1;min-width:220px}
+.bB{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:10px 0 10px 12px;border-top:1px solid var(--hair);margin-left:0}
+.bB .t{flex:1;min-width:200px}
+.bB.wait{color:var(--ink-faint)}
+.mapB{width:100%;margin-top:8px;font-variant-numeric:tabular-nums;table-layout:fixed}
+.mapB th{font:500 12px/16px var(--sans);color:var(--ink-faint);text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--hair-firm)}
+.mapB td{padding:6px 8px 6px 0;border-bottom:1px solid var(--hair);vertical-align:middle}
+.mapB col.n{width:56px}
+.mapB .sel{height:36px}
+.mapB .s{display:block;margin-top:2px}
+.mapB .s.need{color:var(--watch);font-weight:500}
+.pipeB{margin-top:20px}
+.pipeB .ph2{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.dlgB dl{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px;margin-top:12px;padding:12px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.dlgB dt{color:var(--ink-faint)}
+.dlgB dd b{font-weight:600}
+@container (min-width:768px){
+  .hsB{padding:16px 20px}
+  .hsB .hd .row{width:auto}
+  .dlB{grid-template-columns:1.2fr 1fr 1.4fr 1.4fr}
+}
+</style>
+</head>
+<body>
+<div class="doc">
+  <p class="eyebrow">conector-hubspot · Varo · 2026-12-11 · datos inventados (empresa ficticia «Andina Logística»), ningún cliente real · sin logos de HubSpot</p>
+  <h1>Conector HubSpot: cuatro superficies, dos direcciones</h1>
+  <p class="intro">Mismo flujo (Maga, F1–F4 y D14), mismos textos y mismo sistema (<b>DESIGN.md</b>: tokens de <code>styles.css</code>, Space Grotesk sólo para títulos y cifras, DM Sans para el resto; Card, Button, Sheet, Dialog, Checkbox, Select y DropdownMenu ya existen). Lo que cambia es <b>qué cuenta la tarjeta mientras HubSpot se conecta</b> y <b>cómo se muestra la nota antes de escribirla</b>. Caso normal: el Owner acaba de conectar y HubSpot está leyendo. Los otros estados de la tarjeta y el error de la nota van aparte, al final de cada dirección. 1440 px escalado: clic para tamaño real.</p>
+  <div class="reco">
+    <h2>Recomiendo A · «El recorrido a la vista»</h2>
+    <ol>
+      <li>Resuelve con la forma las dos dudas más caras de Maga: U1 («¿está leyendo, cuánto falta, dónde aparece?») y U3 («¿por qué no llegan los deals?»). Los cuatro pasos están a la vista desde antes de conectar, como el seguimiento de una transferencia de Wise.</li>
+      <li>La nota se ve como va a quedar en HubSpot, con el pie «Desde Nokko» pegado al texto: es lo único que Nokko escribe afuera y no se puede borrar desde acá (D1, D7, CA7). Se muestra la cosa, no un formulario.</li>
+      <li>No suma nada al sistema: cifras en <code>metric</code> (§3), filete índigo de 3 px sobre lo que espera tu acción y tinta de 2 px sobre lo hecho (el mismo código que P16). Cuando termina la puesta en marcha, el recorrido desaparece y la tarjeta queda tan compacta como la de B.</li>
+    </ol>
+  </div>
+  <p class="jump"><a href="#a">A · El recorrido a la vista (recomendada)</a><a href="#a-est">A · estados aparte</a><a href="#b">B · El tablero de estado</a><a href="#b-est">B · estados aparte</a></p>
+
+  <!-- ====================== A ====================== -->
+  <section class="dir" id="a">
+    <div class="dir-head">
+      <div>
+        <p class="tag">Dirección A · recomendada</p>
+        <h2>El recorrido a la vista</h2>
+        <p class="mand">Mientras HubSpot se conecta, la tarjeta muestra el camino entero (Conectar · Leer · Revisar en Entrada · Traer deals) y la cifra de lo que va leyendo. La nota se muestra como va a quedar.</p>
+        <span class="rec">Recomendada: el orden (empresas → contactos → deals) se ve, no se explica.</span>
+      </div>
+      <dl>
+        <dt>Referentes</dt>
+        <dd><b>Seguimiento de transferencias de Wise</b> (wise.com/help/articles/2452305, verificado hoy): el estado en palabras, en secuencia («Your money's being processed» → «Money received» → «Transfer sent»), para que nadie pregunte «¿y ahora?». · <b>Gráficos de The Economist</b> (DESIGN.md §2): la conclusión arriba y la cifra clave en el único color vivo. · <b>Guía de migración de Close</b> (close.com/blog/migrate-hubspot-to-close-14-days, verificada hoy): cada etapa de HubSpot «se mapea o se deja», de a una, con su par al lado.</dd>
+        <dt>Qué la distingue</dt>
+        <dd>Tarjeta a todo el ancho con los 4 pasos; el actual lleva el filete índigo de 3 px, los hechos tinta de 2 px. Las cifras leídas van en <code>metric</code> (28 px). En Entrada, el grupo HubSpot abre con el mismo filete y numera «1 Empresas · 2 Contactos · 3 Deals». El mapeo pone «En HubSpot → En Nokko» lado a lado. La nota es una hoja con su pie fijo.</dd>
+        <dt>Riesgo</dt>
+        <dd>La tarjeta es alta durante la puesta en marcha (unos 260 px en escritorio). Se acota: el recorrido sólo vive hasta que llega el primer lote de deals (o el Owner marca «No traer» todos los pipelines); después queda una línea quieta.</dd>
+      </dl>
+    </div>
+    <h3 class="screen-name">1 · Conexiones, tarjeta HubSpot <span>· Owner, segundos después de volver de HubSpot: «Leyendo»</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-con"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-con"></div></div></figure>
+    </div>
+    <h3 class="screen-name">2 · Leads → Entrada, grupo «HubSpot · primera lectura» <span>· un líder, «Ver filas» abierto en empresas</span></h3>
+    <div class="pair">
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-ent"></div></div></figure>
+    </div>
+    <h3 class="screen-name">3 · Panel «Etapas de deals» <span>· sobre Conexiones; 5 sugeridas, 2 por elegir, un pipeline «No traer»</span></h3>
+    <div class="pair">
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-map"></div></div></figure>
+    </div>
+    <h3 class="screen-name">4 · «Guardar nota en HubSpot» desde una cuenta <span>· Más acciones › Guardar nota en HubSpot, con el texto escrito</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-dlg"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-dlg"></div></div></figure>
+    </div>
+    <h3 class="screen-name">4b · Casilla en el formulario de toque <span>· ABM, D14 (a): marcada, el texto se ve como va a quedar</span></h3>
+    <div class="pair">
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-touch"></div></div></figure>
+    </div>
+    <h3 class="screen-name" id="a-est">Estados aparte · A <span>· la tarjeta por estado y rol, y el error de la nota</span></h3>
+    <div class="gal" data-gal="A"></div>
+  </section>
+
+  <!-- ====================== B ====================== -->
+  <section class="dir" id="b">
+    <div class="dir-head">
+      <div>
+        <p class="tag">Dirección B</p>
+        <h2>El tablero de estado</h2>
+        <p class="mand">La tarjeta es una línea de tablero: estado, cuenta, última sincronización, qué trajo y qué falló, siempre en el mismo lugar. Lo siguiente se dice en una frase al pie. La nota es un formulario corto.</p>
+      </div>
+      <dl>
+        <dt>Referentes</dt>
+        <dd><b>Attio</b> (DESIGN.md §2): densidad de herramienta, el dato en su columna, sin adorno. · <b>Tablero de salidas de aeropuerto</b> (en.wikipedia.org/wiki/Split-flap_display, verificado hoy): una línea por cosa y el estado en palabra que cambia en el lugar («larger flaps can display whole words»). · <b>Deel, aprobar en lote</b> (biblioteca de gusto de Marcelo): el conteo dentro de la acción, «Aprobar todo de HubSpot (5.052)».</dd>
+        <dt>Qué la distingue</dt>
+        <dd>Tarjeta con cuatro datos en columnas (Cuenta · Última sincronización · Trajo · Errores) y las acciones en la cabecera; igual el primer día y el día cien. En Entrada, el grupo HubSpot es una fila de cabecera con la acción y el conteo, y debajo los lotes como hoy. El mapeo es una tabla con la cantidad de deals por etapa. La nota: destino en una fila, campo de texto y el pie como línea gris.</dd>
+        <dt>Riesgo</dt>
+        <dd>Correcta y densa, pero el primer día no cuenta el camino: «¿y los deals?» se responde con una frase al pie que se lee tarde (U3). En la nota, el pie «Desde Nokko» queda fuera del texto y el Owner no ve exactamente lo que se escribe.</dd>
+      </dl>
+    </div>
+    <h3 class="screen-name">1 · Conexiones, tarjeta HubSpot <span>· Owner, segundos después de volver de HubSpot: «Leyendo»</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-con"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-con"></div></div></figure>
+    </div>
+    <h3 class="screen-name">2 · Leads → Entrada, grupo «HubSpot · primera lectura» <span>· un líder, «Ver filas» abierto en empresas</span></h3>
+    <div class="pair">
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-ent"></div></div></figure>
+    </div>
+    <h3 class="screen-name">3 · Panel «Etapas de deals» <span>· sobre Conexiones; 5 sugeridas, 2 por elegir, un pipeline «No traer»</span></h3>
+    <div class="pair">
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-map"></div></div></figure>
+    </div>
+    <h3 class="screen-name">4 · «Guardar nota en HubSpot» desde una cuenta <span>· Más acciones › Guardar nota en HubSpot, con el texto escrito</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-dlg"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-dlg"></div></div></figure>
+    </div>
+    <h3 class="screen-name">4b · Casilla en el formulario de toque <span>· ABM, D14 (a): marcada, el pie como línea gris</span></h3>
+    <div class="pair">
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-touch"></div></div></figure>
+    </div>
+    <h3 class="screen-name" id="b-est">Estados aparte · B <span>· la tarjeta por estado y rol, y el error de la nota</span></h3>
+    <div class="gal" data-gal="B"></div>
+  </section>
+</div>
+
+<script>
+/* ---------- Datos de ejemplo (empresa ficticia) ---------- */
+const ORG="Andina Logística", ME="Laura R.";
+const NOTE_TXT="Llamada con Marta (Compras). Quieren arrancar el piloto en febrero con 3 depósitos. Próximo paso: enviar propuesta antes del 18 dic.";
+const TOUCH_TXT="Demo a Operaciones: pidieron integración con su WMS. Mandar caso de Transportes Pampa.";
+
+/* ---------- Shell ---------- */
+const NAV=["Inicio","Sugerencias","Cuentas","Leads","Pipeline","Métricas"];
+function shell(o){
+  const side=NAV.map(n=>`<a class="${n===o.nav?"on":""}">${n}</a>`).join("")+(o.nav==="Leads"?`<a class="sub on">Entrada</a>`:"");
+  const bot=["Inicio","Sugerencias","Leads","Pipeline","Agente"].map(n=>`<a class="${n===o.nav?"on":""}">${n}</a>`).join("");
+  return `<div class="cq ${o.dir}${o.locked?" locked":""}"><div class="app">
+  <aside class="side"><div class="brand"><i>{</i>Nokko</div>${side.replace(`<a class="on">Leads</a><a class="sub on">`,`<a>Leads</a><a class="sub on">`)}
+    <p class="grp${o.nav==="Estrategia"?" on":""}">Estrategia</p><p class="grp${o.nav==="Más"?" on":""}">Más${o.nav==="Más"?" · Conexiones":""}</p></aside>
+  <div class="col">
+    <div class="top-m"><span class="brand"><i>{</i>Nokko</span><span class="tm"><span>Buscar</span><span>Avisos</span><span>Menú</span></span></div>
+    <div class="top-d"><span class="search">Buscar o ir a…<kbd>⌘K</kbd></span><span class="sp"></span><span class="btn out">Avisos</span><span class="btn ink">Agente<kbd>⌘J</kbd></span></div>
+    <main class="pg"><p class="eyebrow">${o.eyebrow}</p><h1 class="ptitle">${o.title}</h1>${o.body}</main>
+    <nav class="bottom">${bot}</nav>
+  </div></div>${o.over||""}</div>`;
+}
+const st=(k,w)=>`<span class="st ${k}"><i></i>${w}</span>`;
+const DRIVE=`<div class="panel drive"><div class="hd"><span style="font-weight:500">Drive de tu empresa</span><span class="meta">Tu cuenta</span></div><p class="meta" style="margin-top:4px">Cuenta: <b>drive@andina.example</b> · conectada por ${ME} el 2 dic</p></div>`;
+
+/* ---------- Tarjeta HubSpot · A ---------- */
+const STEPS={
+  none:[["now","Conectar","Eliges la cuenta en una ventana de HubSpot"],["todo","Leer HubSpot","Empresas y contactos"],["todo","Revisar en Entrada","Nada entra sin tu aprobación"],["todo","Traer deals","Después de aprobar las empresas"]],
+  reading:[["done","Conectar",`${ORG} · hoy, 10:31`],["now","Leer HubSpot","Leyendo empresas y contactos"],["todo","Revisar en Entrada","Cuando termine la lectura"],["todo","Traer deals","Después de aprobar las empresas"]],
+  review:[["done","Conectar",`${ORG} · hoy, 10:31`],["done","Leer HubSpot","1.240 empresas · 3.812 contactos"],["now","Revisar en Entrada","Listo para revisar"],["todo","Traer deals","Después de aprobar las empresas"]],
+  empty:[["done","Conectar",`${ORG} · hoy, 10:31`],["done","Leer HubSpot","0 empresas · 0 contactos"],["todo","Revisar en Entrada","Nada que revisar"],["todo","Traer deals","Después de aprobar las empresas"]]
+};
+const stepsA=k=>`<ol class="stepsA" aria-label="Puesta en marcha de HubSpot">${STEPS[k].map(([c,n,v],i)=>`<li class="${c}"${c==="now"?` aria-current="step"`:""}><p class="eyebrow">Paso ${i+1} · ${n}</p><p class="sv">${v}</p></li>`).join("")}</ol>`;
+const DESC=`<p class="lede">Trae tus empresas, contactos y deals para revisar en Entrada. En HubSpot solo escribe las notas que tú confirmes.</p>`;
+const MORE=`<button class="btn out">Más acciones <span class="car">▾</span></button>`;
+function cardA(s,role="owner"){
+  const owner=role==="owner", lead=role==="lead";
+  const who=s==="none"?"":`<span class="meta who">Cuenta: <b>${ORG}</b> · conectada por ${ME} el 11 dic</span>`;
+  const status={none:st("","Sin conectar"),reading:st("read","Leyendo"),review:st("ok","Conectado"),empty:st("ok","Conectado"),daily:st("ok","Conectado"),sync:st("read","Sincronizando"),watch:st("watch","Atención"),reco:st("alarm","Reconectar"),ae:st("ok","Conectado")}[s];
+  let body="";
+  if(s==="none") body=`${DESC}${stepsA("none")}<div class="actsA">${owner?`<button class="btn pri">Conectar HubSpot</button>`:``}</div>${owner?``:`<p class="quietA">Solo el Owner puede conectar o reconectar HubSpot. Avísale.</p>`}`;
+  if(s==="reading") body=`${stepsA("reading")}<div class="nowA" role="status" aria-live="polite"><p class="fig"><span class="metric">840</span><span class="l">empresas leídas</span></p><p class="fig"><span class="metric">2.315</span><span class="l">contactos leídos</span></p><p class="say">Puedes seguir trabajando: te avisamos cuando esté listo para revisar.</p></div>
+    <div class="actsA"><button class="btn out">Elegir etapas de deals</button>${MORE}</div>`;
+  if(s==="review") body=`${stepsA("review")}<div class="nowA"><p class="head" style="flex-basis:100%">Listo para revisar: 1.240 empresas y 3.812 contactos</p><p class="say" style="margin-top:-8px">12 contactos sin email: no se traen.</p></div>
+    <div class="actsA"><button class="btn pri">Revisar en Entrada</button><button class="btn out">Elegir etapas de deals</button>${MORE}</div>`;
+  if(s==="empty") body=`${stepsA("empty")}<p class="quietA">Tu HubSpot no tiene empresas ni contactos todavía. Cuando los cargues, llegan en la sincronización diaria.</p><div class="actsA"><button class="btn out">Sincronizar ahora</button>${MORE}</div>`;
+  if(s==="daily") body=`<p class="quietA">Última sincronización: hoy, 06:10 · Sin cambios en HubSpot desde el 10 dic.</p><div class="actsA"><button class="btn out">Sincronizar ahora</button><button class="btn ghost">Etapas de deals</button>${MORE}</div>`;
+  if(s==="sync") body=`<p class="quietA">Última sincronización: hoy, 06:10 · Sincronizando ahora: 14 cambios leídos.</p><div class="actsA"><button class="btn off" aria-disabled="true">Sincronizando…</button></div>`;
+  if(s==="watch") body=`<div class="watchl"><p><b>Se llegó al límite de HubSpot; se reintenta mañana.</b></p><p class="mid">Lo leído hasta ahora ya está en Entrada. 12 contactos sin email: no se traen · <span class="lnk">Ver filas</span></p></div><div class="actsA"><button class="btn out">Sincronizar ahora</button>${MORE}</div>`;
+  if(s==="reco") body=`<div class="alert"><p><b>HubSpot pidió reconectar.</b> Nokko dejó de leer el 10 dic. Lo ya traído se conserva y no se duplica nada al volver.</p></div>${owner?`<div class="actsA"><button class="btn pri">Volver a conectar</button>${MORE}</div>`:`<p class="quietA">Solo el Owner puede conectar o reconectar HubSpot. Avísale.</p>`}`;
+  if(s==="ae") body=`<p class="quietA">Última sincronización: hoy, 06:10 · 3 contactos nuevos en Entrada.</p><p class="meta" style="margin-top:8px">Solo el Owner puede conectar o desconectar HubSpot; el Owner y los Sales Leader sincronizan.</p>`;
+  return `<section class="panel hsA" aria-label="HubSpot"><div class="hd"><h3 class="head">HubSpot</h3>${status}${who}</div>${body}</section>`;
+}
+
+/* ---------- Tarjeta HubSpot · B ---------- */
+function cardB(s,role="owner"){
+  const owner=role==="owner";
+  const status={none:st("","Sin conectar"),reading:st("read","Leyendo"),review:st("ok","Conectado"),empty:st("ok","Conectado"),daily:st("ok","Conectado"),sync:st("read","Sincronizando"),watch:st("watch","Atención"),reco:st("alarm","Reconectar"),ae:st("ok","Conectado")}[s];
+  const acts={none:owner?`<button class="btn pri">Conectar HubSpot</button>`:"",
+    reading:`<button class="btn out">Etapas de deals</button>${MORE}`,
+    review:`<button class="btn pri">Revisar en Entrada</button>${MORE}`,
+    empty:`<button class="btn out">Sincronizar ahora</button>${MORE}`,
+    daily:`<button class="btn out">Sincronizar ahora</button>${MORE}`,
+    sync:`<button class="btn off" aria-disabled="true">Sincronizando…</button>`,
+    watch:`<button class="btn out">Sincronizar ahora</button>${MORE}`,
+    reco:owner?`<button class="btn pri">Volver a conectar</button>${MORE}`:"",
+    ae:""}[s];
+  const D=(c,u,t,e)=>`<dl class="dlB"><div><dt>Cuenta</dt><dd>${c}</dd></div><div><dt>Última sincronización</dt><dd>${u}</dd></div><div><dt>Trajo</dt><dd>${t}</dd></div><div><dt>Errores</dt><dd>${e}</dd></div></dl>`;
+  const dl={none:D("Sin conectar","—","—","—"),
+    reading:D(ORG,"En curso, desde las 10:31","840 empresas · 2.315 contactos, leyendo…","Ninguno"),
+    review:D(ORG,"Hoy, 10:38","1.240 empresas · 3.812 contactos","12 contactos sin email: no se traen"),
+    empty:D(ORG,"Hoy, 10:33","0 empresas · 0 contactos","Ninguno"),
+    daily:D(ORG,"Hoy, 06:10","Sin cambios desde el 10 dic","Ninguno"),
+    sync:D(ORG,"En curso, desde las 11:02","14 cambios, leyendo…","Ninguno"),
+    watch:D(ORG,"Hoy, 06:10 · se cortó","312 contactos","<span style='color:var(--watch);font-weight:500'>Se llegó al límite de HubSpot; se reintenta mañana</span>"),
+    reco:D(ORG,"10 dic, 06:10","—","<span style='color:var(--alarm);font-weight:500'>HubSpot pidió reconectar</span>"),
+    ae:D(ORG,"Hoy, 06:10","3 contactos nuevos","Ninguno")}[s];
+  const next={none:owner?"Se abre una ventana de HubSpot. En HubSpot solo se escriben las notas que confirmes.":"Solo el Owner puede conectar o reconectar HubSpot. Avísale.",
+    reading:"Siguiente: revisar en Entrada. Los deals llegan cuando apruebes las empresas.",
+    review:"Siguiente: aprobar las empresas en Entrada; después se traen los deals.",
+    empty:"Tu HubSpot no tiene empresas ni contactos todavía.",
+    daily:"Lo ya aprobado está en Cuentas, Leads y Pipeline.",
+    sync:"Una sincronización a la vez: el botón vuelve cuando termine.",
+    watch:"Lo leído hasta ahora ya está en Entrada.",
+    reco:owner?"Lo ya traído se conserva y no se duplica nada al volver.":"Solo el Owner puede conectar o reconectar HubSpot. Avísale.",
+    ae:"Solo el Owner puede conectar o desconectar HubSpot; el Owner y los Sales Leader sincronizan."}[s];
+  return `<section class="panel hsB" aria-label="HubSpot"><div class="hd"><h3 class="stitle">HubSpot</h3>${status}<span class="sp"></span>${acts?`<span class="row">${acts}</span>`:""}</div>${dl}<p class="nextB"><span>${next}</span>${s==="reading"||s==="review"?`<span class="lnk">Ir a Entrada</span>`:""}</p></section>`;
+}
+
+/* ---------- 1 · Conexiones ---------- */
+function con(d,over){
+  return shell({dir:d,nav:"Más",eyebrow:"Stack comercial",title:"Conexiones",locked:!!over,over,
+    body:`<div class="ph" style="margin-top:24px">Gasto de IA y tope mensual · sin cambios</div>
+      <section style="margin-top:32px"><h2 class="stitle">Conexiones de tu empresa</h2><p class="lede">Estado real de cada servicio. Las claves nunca se muestran ni las recibe el agente.</p>
+      <div style="margin-top:16px;display:grid;gap:16px">${DRIVE}${d==="A"?cardA("reading"):cardB("reading")}</div>
+      <div class="ph" style="margin-top:16px">Webhook, CSV y MCP · Stripe · PostHog · LinkedIn · Buzón · sin cambios. «Aún sin conexión nativa» deja de nombrar a HubSpot.</div></section>`});
+}
+
+/* ---------- 2 · Entrada ---------- */
+const ROWS=[["1","Ferretera del Sur","ferreteradelsur.example","Nueva cuenta","Pendiente"],
+  ["2","Grupo Litoral","grupolitoral.example","Actualiza «Grupo Litoral» (mismo dominio)","Pendiente"],
+  ["3","Lumen Foods","lumenfoods.example","Nueva cuenta","Pendiente"],
+  ["4","Distribuidora Norte","distnorte.example","Actualiza «Distribuidora Norte» (ya enlazada)","Pendiente"],
+  ["5","(sin nombre)","—","No entra: sin nombre ni dominio","Se salta"]];
+const rowsT=`<table class="rowsT"><thead><tr><th>Fila</th><th>Registro</th><th class="mvc">Dominio</th><th>Qué pasará</th><th>Estado</th></tr></thead><tbody>${ROWS.map(r=>`<tr><td class="x">${r[0]}</td><td>${r[1]}</td><td class="mvc x">${r[2]}</td><td>${r[3]}</td><td class="x">${r[4]}</td></tr>`).join("")}</tbody></table><p class="meta" style="margin-top:8px">Mostrando 5 de 1.240 · <span class="lnk">Ver más</span></p>`;
+const CSV=`<div style="margin-top:32px;border-top:1px solid var(--hair);padding-top:12px"><p style="font-weight:500">CSV de cuentas · cuentas · 48 filas</p><p class="meta">10/12/26 17:02 · Pendiente · 40 nuevas, 8 actualizadas</p><p class="meta" style="margin-top:4px">Lote de otra fuente · sin cambios</p></div>`;
+function entA(){
+  const part=(n,l,a,b,c,la,lb,lc)=>`<div class="partA"><p class="pn"><span class="eyebrow">${n}</span><br><b>${l}</b></p><p class="f"><span class="metric">${a}</span><span class="l">${la}</span></p><p class="f"><span class="metric">${b}</span><span class="l">${lb}</span></p><p class="f"><span class="metric">${c}</span><span class="l">${lc}</span></p></div>`;
+  return shell({dir:"A",nav:"Leads",eyebrow:"Leads · Entrada",title:"5.052 filas de HubSpot esperan tu aprobación",
+    body:`<p class="lede">No entra nada en Cuentas, Leads ni Pipeline hasta que lo apruebes.</p>
+    <section class="panel grpA" style="margin-top:24px" aria-label="HubSpot, primera lectura"><p class="eyebrow">HubSpot · primera lectura · hoy, 10:38</p><h2 class="head" style="margin-top:4px">1.240 empresas y 3.812 contactos para aprobar</h2>
+      <div class="partsA">${part("1 · entran primero","Empresas","1.114","114","12","nuevas","actualizan una cuenta","no entran")}${part("2","Contactos","3.640","160","12","nuevos","actualizan un lead","no entran: sin email")}
+      <div class="partA wait"><span class="eyebrow">3</span> · <b style="color:var(--ink)">Deals</b> · Llegan cuando apruebes las empresas. Etapas: faltan 2 por elegir · <span class="lnk">Elegir etapas</span></div></div>
+      <div class="row" style="margin-top:16px"><button class="btn pri">Aprobar todo de HubSpot</button><button class="btn out">Ocultar filas</button><button class="btn ghost">Descartar</button><span class="meta">Primero entran las empresas y después los contactos. Se deshace como cualquier lote.</span></div>
+      <p class="stitle" style="margin-top:20px">Empresas</p>${rowsT}</section>${CSV}`});
+}
+function entB(){
+  return shell({dir:"B",nav:"Leads",eyebrow:"Leads · Entrada",title:"5.052 filas de HubSpot esperan tu aprobación",
+    body:`<p class="lede">No entra nada en Cuentas, Leads ni Pipeline hasta que lo apruebes.</p>
+    <section class="grpB" style="margin-top:24px" aria-label="HubSpot, primera lectura"><div class="gh"><p class="t"><span class="stitle">HubSpot · primera lectura</span><br><span class="meta">hoy, 10:38 · 2 lotes · empresas primero, después contactos</span></p><button class="btn pri">Aprobar todo de HubSpot (5.052)</button><button class="btn out">Descartar</button></div>
+      <div class="bB" style="margin-top:8px"><p class="t"><span style="font-weight:500">Empresas · 1.240 filas</span><br><span class="meta">1.114 nuevas · 114 actualizan una cuenta · 12 no entran</span></p><button class="btn sm ghost">Ocultar filas</button></div>
+      <div style="padding-left:12px">${rowsT}</div>
+      <div class="bB"><p class="t"><span style="font-weight:500">Contactos · 3.812 filas</span><br><span class="meta">3.640 nuevos · 160 actualizan un lead · 12 no entran: sin email</span></p><button class="btn sm ghost">Ver filas</button></div>
+      <div class="bB wait"><p class="t"><span style="font-weight:500">Deals</span><br><span class="meta">Llegan cuando apruebes las empresas · faltan 2 etapas por elegir</span></p><span class="lnk">Elegir etapas</span></div></section>${CSV}`});
+}
+
+/* ---------- 3 · Mapeo ---------- */
+const P1=[["Cita agendada",31,null],["Calificado para comprar",22,"Cualificado","nombre parecido"],["Presentación agendada",18,"Demo / prueba","nombre parecido"],["Decision maker bought-in",9,null],["Propuesta enviada",14,"Propuesta","mismo nombre"],["Cerrado ganado",96,"Ganado","ganado en HubSpot"],["Cerrado perdido",124,"Perdido","perdido en HubSpot"]];
+const mapFoot=`<div class="sfoot"><span class="meta" role="status">Faltan 2 etapas por elegir</span><button class="btn ghost">Cancelar</button><button class="btn off" aria-disabled="true">Guardar y traer deals</button></div>`;
+const mapIntro=`<p class="lede" style="margin-top:8px">Elige a qué etapa de Nokko va cada etapa de HubSpot. Las de HubSpot no crean etapas nuevas en Nokko.</p><p class="watchl" style="margin-top:12px">Los deals llegan cuando apruebes las empresas en Entrada.</p>`;
+function sheetA(){
+  return `<div class="scrim"><aside class="sheet" role="dialog" aria-label="Etapas de deals"><div class="sb">
+    <div class="sh"><div><p class="eyebrow">HubSpot · ${ORG}</p><h2>Etapas de deals</h2></div><button class="btn sm ghost">× Cerrar</button></div>${mapIntro}
+    <section class="pipeA"><div class="ph2"><p><span class="stitle">Ventas nuevas</span> <span class="meta">· 7 etapas · 314 deals</span></p><span class="cb"><i></i>No traer este pipeline</span></div>
+      <ol class="mapA">${P1.map(([h,n,k,w])=>`<li><p class="hs"><b>${h}</b><br><span class="meta">${n} deals en HubSpot</span></p><span class="arr" aria-hidden="true">→</span><div><span class="sel${k?"":" need"}" role="combobox" aria-label="Etapa de Nokko para ${h}">${k||"Elige"}</span><p class="meta why${k?"":" need"}">${k?`Sugerida: ${w}`:"Falta elegir"}</p></div></li>`).join("")}</ol></section>
+    <section class="pipeA"><div class="ph2"><p><span class="stitle">Renovaciones</span> <span class="meta">· 4 etapas · 38 deals</span></p><span class="cb on"><i>✓</i>No traer este pipeline</span></div><p class="meta">Sus 38 deals se quedan en HubSpot.</p></section>
+  </div>${mapFoot}</aside></div>`;
+}
+function sheetB(){
+  return `<div class="scrim"><aside class="sheet" role="dialog" aria-label="Etapas de deals"><div class="sb">
+    <div class="sh"><div><p class="eyebrow">HubSpot · ${ORG}</p><h2>Etapas de deals</h2></div><button class="btn sm ghost">× Cerrar</button></div>${mapIntro}
+    <section class="pipeB"><div class="ph2"><span class="stitle">Ventas nuevas · 314 deals</span><span class="cb"><i></i>No traer</span></div>
+      <table class="mapB"><colgroup><col><col class="n"><col></colgroup><thead><tr><th>Etapa en HubSpot</th><th class="tab">Deals</th><th>Etapa en Nokko</th></tr></thead><tbody>
+      ${P1.map(([h,n,k])=>`<tr><td>${h}</td><td class="tab">${n}</td><td><span class="sel${k?"":" need"}" role="combobox" aria-label="Etapa de Nokko para ${h}">${k||"Elige"}</span><span class="meta s${k?"":" need"}">${k?"sugerida":"falta elegir"}</span></td></tr>`).join("")}</tbody></table></section>
+    <section class="pipeB"><div class="ph2"><span class="stitle">Renovaciones · 38 deals</span><span class="cb on"><i>✓</i>No traer</span></div><p class="meta" style="margin-top:4px">4 etapas · se quedan en HubSpot.</p></section>
+  </div>${mapFoot}</aside></div>`;
+}
+
+/* ---------- 4 · Nota ---------- */
+function acct(d,over){
+  return shell({dir:d,nav:"Cuentas",eyebrow:"Cuenta",title:"Grupo Litoral",locked:true,over,
+    body:`<div class="row" style="margin-top:16px;position:relative"><span class="sel" style="width:136px">Sana</span><span class="sel" style="width:96px">Tier A</span><button class="btn out">Más acciones <span class="car">▾</span></button></div>
+    <div class="ph" style="margin-top:24px;height:180px">Puntaje, uso del producto y campos de encaje · sin cambios</div>
+    <div class="ph" style="margin-top:16px;height:260px">Pestañas: Plan de cuenta · Informe · Señales · Stakeholders · sin cambios</div>`});
+}
+const dlgFootA=(err)=>`<div class="sfoot">${err?`<button class="btn out">Copiar texto</button><button class="btn ghost">Cerrar</button>`:`<span class="meta">Desde Nokko no se puede borrar.</span><button class="btn ghost">Cancelar</button><button class="btn pri">Guardar en HubSpot</button>`}</div>`;
+function dlgA(err){
+  return `<div class="scrim c"><aside class="sheet" role="dialog" aria-modal="true" aria-label="Guardar nota en HubSpot"><div class="sb">
+    <div class="sh"><div><p class="eyebrow">Nota para HubSpot</p><h2>Guardar nota en HubSpot</h2></div><button class="btn sm ghost">× Cerrar</button></div>
+    <p class="destA"><span class="meta">Se guarda en</span><b>Empresa Grupo Litoral</b><span class="meta">en HubSpot · ${ORG}</span></p>
+    ${err?`<div class="alert" role="alert"><p><b>Ya no existe en HubSpot.</b> La empresa se borró o se fusionó allá. No se ha guardado nada: copia el texto si lo quieres conservar.</p></div>`:""}
+    <div class="noteA${err?"":" focus"}"><p class="tx" role="textbox" aria-multiline="true" aria-label="Texto de la nota">${NOTE_TXT}</p><p class="ft meta"><span>Desde Nokko · ${ME}</span><span>se agrega al pie</span></p></div>
+  </div>${dlgFootA(err)}</aside></div>`;
+}
+function dlgB(err){
+  return `<div class="scrim c"><aside class="sheet dlgB" role="dialog" aria-modal="true" aria-label="Guardar nota en HubSpot"><div class="sb">
+    <div class="sh"><h2>Guardar nota en HubSpot</h2><button class="btn sm ghost">× Cerrar</button></div>
+    <dl><dt>Destino</dt><dd><b>Empresa Grupo Litoral</b> · HubSpot</dd><dt>Al pie</dt><dd>Desde Nokko · ${ME}</dd></dl>
+    ${err?`<div class="alert" role="alert"><p><b>Ya no existe en HubSpot.</b> No se ha guardado nada: copia el texto si lo quieres conservar.</p></div>`:""}
+    <label class="lab" style="margin-top:16px">Texto de la nota</label><p class="fld" style="min-height:112px">${NOTE_TXT}</p>
+    <p class="meta" style="margin-top:8px">Desde Nokko no se puede borrar.</p>
+  </div><div class="sfoot">${err?`<button class="btn out">Copiar texto</button><button class="btn ghost">Cerrar</button>`:`<span class="grow"></span><button class="btn ghost">Cancelar</button><button class="btn pri">Guardar en HubSpot</button>`}</div></aside></div>`;
+}
+
+/* ---------- 4b · Toque (ABM) ---------- */
+function touch(d){
+  const extra=d==="A"
+    ?`<div style="flex-basis:100%"><p class="lab" style="margin-top:4px">Así se guarda en HubSpot, en la empresa Grupo Litoral</p><div class="noteA ro" style="margin-top:0"><p class="tx">Toque · Reunión · ${TOUCH_TXT}</p><p class="ft meta"><span>Desde Nokko · ${ME}</span><span>Desde Nokko no se puede borrar</span></p></div></div>`
+    :`<p class="meta" style="flex-basis:100%">Se guarda en la empresa Grupo Litoral en HubSpot, con «Desde Nokko · ${ME}» al pie. Desde Nokko no se puede borrar.</p>`;
+  return shell({dir:d,nav:"Estrategia",eyebrow:"Account-based y canal",title:"ABM y partners",
+    body:`<div class="ph" style="margin-top:24px">Pestañas y tabla de cuentas objetivo · sin cambios</div>
+    <div class="panel" style="margin-top:16px;padding:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+      <div style="width:220px"><span class="lab">Toque en Grupo Litoral</span><span class="sel">Reunión (+3)</span></div>
+      <div style="flex:1;min-width:280px"><span class="lab">Nota</span><p class="fld">${TOUCH_TXT}</p></div>
+      <span class="cb on" style="flex-basis:100%"><i>✓</i>Guardar también como nota en HubSpot</span>${extra}
+      <div class="row"><button class="btn pri">Registrar y guardar en HubSpot</button><button class="btn ghost">× Cancelar</button></div></div>
+    <div class="ph" style="margin-top:16px">Otras cuentas · sin cambios</div>`});
+}
+
+/* ---------- Galería de estados ---------- */
+const GAL=[["none","owner","Sin conectar · Owner"],["none","ae","Sin conectar · AE o Sales Leader"],["review","owner","Listo para revisar · Owner (F1 P4)"],["empty","owner","Vacío: HubSpot sin datos"],["daily","owner","Día a día: conectado, sin cambios"],["sync","lead","Sincronizando · Sales Leader (CA12)"],["watch","owner","Atención: límite de HubSpot y filas que no entran"],["reco","owner","Reconectar · Owner (CA9)"],["reco","ae","Reconectar · AE: sin botones muertos (U8)"],["ae","ae","Conectado · AE (CA1)"]];
+document.querySelectorAll("[data-gal]").forEach(g=>{
+  const d=g.dataset.gal, f=d==="A"?cardA:cardB;
+  g.innerHTML=GAL.map(([s,r,l])=>`<figure><figcaption>${l}</figcaption><div class="cq gc">${f(s,r)}</div></figure>`).join("")
+   +`<figure><figcaption>Nota · error «Ya no existe en HubSpot» (S8): el diálogo no se cierra y el texto se queda</figcaption><div class="phone" style="width:100%;height:520px;border-radius:12px">${acct(d,d==="A"?dlgA(true):dlgB(true))}</div></figure>`;
+});
+
+const T={
+  "a-con":con("A"),"a-ent":entA(),"a-map":con("A",sheetA()),"a-dlg":acct("A",dlgA(false)),"a-touch":touch("A"),
+  "b-con":con("B"),"b-ent":entB(),"b-map":con("B",sheetB()),"b-dlg":acct("B",dlgB(false)),"b-touch":touch("B")
+};
+document.querySelectorAll("[data-tpl]").forEach(el=>{el.innerHTML=T[el.dataset.tpl]});
+function fit(){document.querySelectorAll(".desk").forEach(d=>{
+  const inner=d.querySelector(".desk-in");
+  if(d.classList.contains("real")){d.style.height="900px";return}
+  const s=d.clientWidth/1440;inner.style.transform=`scale(${s})`;d.style.height=(900*s)+"px";})}
+document.querySelectorAll(".desk").forEach(d=>d.addEventListener("click",()=>{d.classList.toggle("real");fit()}));
+addEventListener("resize",fit);fit();
+</script>
+</body>
+</html>
