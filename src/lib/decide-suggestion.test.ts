@@ -16,7 +16,7 @@ vi.mock("@/lib/memory.server", () => ({ rememberDecision: remember }));
 import { decideSuggestionCore } from "@/lib/agent.functions";
 
 type Call = {
-  kind: "select" | "update" | "rpc";
+  kind: "select" | "update" | "insert" | "rpc";
   table: string;
   payload?: unknown;
   filters: unknown[][];
@@ -32,11 +32,15 @@ function fakeDb(suggestion: Record<string, unknown> | null, rpcData: string | nu
         get(_t, prop: string) {
           if (prop === "then")
             return (f: (v: unknown) => unknown) =>
-              Promise.resolve({ data: null, error: null }).then(f);
+              // An insert answers with its id; a list read of this fake finds nothing.
+              Promise.resolve({
+                data: c.kind === "insert" ? { id: "new-1" } : null,
+                error: null,
+              }).then(f);
           return (...a: unknown[]) => {
             if (prop === "maybeSingle") return Promise.resolve({ data: suggestion, error: null });
-            if (prop === "update") {
-              c.kind = "update";
+            if (prop === "update" || prop === "insert") {
+              c.kind = prop;
               c.payload = a[0];
             } else if (!["select", "single", "order", "limit"].includes(prop))
               c.filters.push([prop, ...a]);
@@ -216,7 +220,12 @@ function fakeDbByTable(
           if (prop === "then")
             return (f: (v: unknown) => unknown) =>
               Promise.resolve({
-                data: c.kind === "update" && selected ? [{ id: "x" }] : null,
+                data:
+                  c.kind === "update" && selected
+                    ? [{ id: "x" }]
+                    : c.kind === "select"
+                      ? (rows[`${table}:list`] ?? null)
+                      : null,
                 error: null,
               }).then(f);
           return (...a: unknown[]) => {
@@ -245,7 +254,7 @@ function fakeDbByTable(
   return { db: { from, rpc } as unknown as ToolCtx["db"], calls };
 }
 const typed = (
-  action_type: "experiment" | "commercial_action",
+  action_type: "experiment" | "commercial_action" | "strategy_change",
   over: Record<string, unknown> = {},
 ) => {
   const m = buildStrategySuggestion({
@@ -306,6 +315,16 @@ describe("decideSuggestionCore: snooze, dismiss and other types keep working wit
         p_decision: "dismiss",
       });
     });
+  // specs/cola-unica D25: accepting over an old proposal that cannot be reused says so.
+  it("approve over a proposal already decided warns and saves no other one", async () => {
+    const { db, calls } = fakeDbByTable({
+      suggestions: typed("strategy_change"),
+      "strategy_changes:list": [{ id: "old", status: "applied" }],
+    });
+    const r = await decideSuggestionCore(ctx(db), "s1", "approve");
+    expect(r.message).toMatch(/ya había una propuesta guardada/);
+    expect(calls.filter((c) => c.table === "strategy_changes" && c.kind === "insert")).toEqual([]);
+  });
   it("approve with a valid draft decides, creates the experiment and links it", async () => {
     const { db, calls } = fakeDbByTable({ suggestions: typed("experiment") }, "exp-1");
     await decideSuggestionCore(ctx(db), "s1", "approve", {

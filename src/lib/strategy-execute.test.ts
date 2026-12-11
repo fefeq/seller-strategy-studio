@@ -22,6 +22,7 @@ import { icpUncoveredWins } from "@/lib/proactive/detectors/strategy-icp";
 import type { Snapshot } from "@/lib/proactive/types";
 
 const NOW = new Date("2026-10-27T10:00:00Z");
+const ORIGIN_AT = "2026-10-20T10:00:00Z";
 const BY = "u1";
 const payload: ChangePayload = {
   table: "icp_profiles",
@@ -167,15 +168,16 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
       row("Logística", plan().field_sources),
       LEADER,
       new Date("2026-10-28T09:59:00Z"),
+      ORIGIN_AT,
     );
     expect(u).toMatchObject({ ok: true, remove: false, values: { industries: "Salud" } });
     expect(u.ok && u.field_sources).toEqual(auto);
   });
   it("not after 24 hours, and not if the value was edited since", () => {
     expect(
-      planUndo(applied(), row("Logística"), LEADER, new Date("2026-10-28T10:01:00Z")),
+      planUndo(applied(), row("Logística"), LEADER, new Date("2026-10-28T10:01:00Z"), ORIGIN_AT),
     ).toMatchObject({ ok: false, message: expect.stringContaining("24 horas") });
-    expect(planUndo(applied(), row("Otra"), LEADER, NOW)).toMatchObject({
+    expect(planUndo(applied(), row("Otra"), LEADER, NOW, ORIGIN_AT)).toMatchObject({
       ok: false,
       message: expect.stringContaining("editó"),
     });
@@ -188,6 +190,7 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
       row("Logística", p.field_sources),
       LEADER,
       NOW,
+      ORIGIN_AT,
     );
     expect(u.ok && u.field_sources).toEqual({});
     const c = planUndo(
@@ -195,11 +198,13 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
         op: "create",
         status: "applied",
         previous: { values: { industries: null }, sources: {} },
+        applied_at: NOW.toISOString(),
         undo_until: undoUntil(NOW),
       }),
-      row("Logística"),
+      { ...row("Logística")!, created_at: NOW.toISOString() },
       LEADER,
       NOW,
+      ORIGIN_AT,
     );
     expect(c).toMatchObject({ ok: true, remove: true });
   });
@@ -308,6 +313,7 @@ describe("CA-38 a role that cannot apply sees the proposal and cannot apply it",
         row("Logística"),
         ["ae"],
         NOW,
+        ORIGIN_AT,
       ),
     ).toMatchObject({ ok: false });
   });

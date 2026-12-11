@@ -161,7 +161,8 @@ const change = (id: string, op = "update") => ({
 });
 
 const rows = (r: Partial<QueueRows>) => {
-  h.rows = { ...emptyRows(), accountNames: { acc1: "Acme" }, ...r };
+  const origins = { x: { title: "Origen", status: "approved", strategy: null } };
+  h.rows = { ...emptyRows(), accountNames: { acc1: "Acme" }, origins, ...r };
 };
 const drop = (id: string) => {
   const r = h.rows as QueueRows;
@@ -730,6 +731,21 @@ describe("a refresh that fails never covers or revives the queue", () => {
     h.down = false;
     await tick(33_000);
     expect(options()).toHaveLength(1);
+  });
+
+  it("if the good read still brings it, it comes back", async () => {
+    rows({ suggestions: [sug("a"), sug("b")] });
+    await open();
+    h.decide.mockImplementationOnce(async () => {
+      h.down = true;
+      return { message: "ok" };
+    });
+    await press("e");
+    await tick(8_000);
+    expect(options()).toHaveLength(1);
+    h.down = false;
+    await tick(33_000);
+    expect(options()).toHaveLength(2);
   });
 
   it("«Ya se decidió en otro lugar» goes away by itself", async () => {

@@ -29,7 +29,11 @@ type Loose = { from: (t: string) => any };
 const loose = (db: Db) => db as unknown as Loose;
 
 async function readRow(ctx: Ctx, table: ChangeTable, id: string): Promise<CurrentRow> {
-  const cols = [...WRITABLE[table], ...(HAS_SOURCES[table] ? ["field_sources"] : [])].join(",");
+  const cols = [
+    ...WRITABLE[table],
+    ...(HAS_SOURCES[table] ? ["field_sources"] : []),
+    "created_at",
+  ].join(",");
   const { data } = await loose(ctx.db)
     .from(table)
     .select(cols)
@@ -37,8 +41,12 @@ async function readRow(ctx: Ctx, table: ChangeTable, id: string): Promise<Curren
     .eq("org_id", ctx.orgId)
     .maybeSingle();
   if (!data) return null;
-  const { field_sources, ...values } = data as Record<string, unknown>;
-  return { values: values as Record<string, Value>, field_sources };
+  const { field_sources, created_at, ...values } = data as Record<string, unknown>;
+  return {
+    values: values as Record<string, Value>,
+    field_sources,
+    created_at: created_at as string | null,
+  };
 }
 
 const CHANGE_COLS =
@@ -47,15 +55,19 @@ type ChangeRow = StoredChange & { id: string; suggestion_id: string; element: st
 
 const BAD_ORIGIN =
   "No puedo comprobar que esta propuesta coincida con la sugerencia de la que sale; no se ha modificado nada. Recházala o pídele a un Owner que la revise.";
-/** D22, read with the person's own client: a suggestion they cannot see is not an origin they can check. */
-async function fromItsSuggestion(ctx: Ctx, c: ChangeRow) {
+/**
+ * D22 and D25, read with the person's own client: the accepted suggestion the change comes from, or null when it cannot
+ * be seen, is not accepted or does not say what the change says.
+ */
+async function originOfChange(ctx: Ctx, c: ChangeRow) {
   const { data } = await ctx.db
     .from("suggestions")
-    .select("strategy")
+    .select("strategy,status,created_at")
     .eq("id", c.suggestion_id)
     .eq("org_id", ctx.orgId)
     .maybeSingle();
-  return matchesOrigin(c, parseStrategy((data as { strategy: unknown } | null)?.strategy));
+  const s = data as { strategy: unknown; status: string; created_at: string } | null;
+  return s?.status === "approved" && matchesOrigin(c, parseStrategy(s.strategy)) ? s : null;
 }
 async function readChange(ctx: Ctx, id: string): Promise<ChangeRow> {
   const { data } = await ctx.db
@@ -74,6 +86,15 @@ const link = (
   ref_id: string,
 ) => ctx.db.from("strategy_links").insert({ org_id: ctx.orgId, suggestion_id, kind, ref_id });
 
+/** D25: there is already a proposal for this suggestion and it cannot be reused. Nothing was written. */
+export class ProposalConflict extends Error {
+  constructor() {
+    super(
+      "Aceptada, pero ya había una propuesta guardada para esta sugerencia que no coincide con ella o ya está decidida; no he cambiado nada.",
+    );
+  }
+}
+
 /**
  * CA-32: accepting a suggestion that changes ICP, segment, positioning, competitor or product saves a pending proposal and reads the
  * current value only to remember it. Idempotent per suggestion. Without a payload it is a manual proposal (nothing to write).
@@ -81,14 +102,25 @@ const link = (
 export async function proposeChange(ctx: Ctx, s: { id: string; strategy: unknown }) {
   const meta = parseStrategy(s.strategy);
   if (!meta || meta.action_type !== "strategy_change" || meta.element === "experiment") return null;
+  const p = meta.change;
+  // Any member may insert rows here: every one is looked at, and only a pending one that says the same is reused.
   const { data: existing } = await ctx.db
     .from("strategy_changes")
-    .select("id")
+    .select("id,element,op,target_table,target_id,values,status")
     .eq("suggestion_id", s.id)
-    .eq("org_id", ctx.orgId)
-    .maybeSingle();
-  if (existing) return (existing as unknown as { id: string }).id;
-  const p = meta.change;
+    .eq("org_id", ctx.orgId);
+  const stored = (existing ?? []) as unknown as ChangeRow[];
+  if (stored.length) {
+    const good = stored.find(
+      (c) =>
+        c.status === "pending" &&
+        (p
+          ? matchesOrigin(c, meta)
+          : c.op === "manual" && c.element === meta.element && !c.target_table),
+    );
+    if (good) return good.id;
+    throw new ProposalConflict();
+  }
   const row = p?.op === "update" && p.id ? await readRow(ctx, p.table, p.id) : null;
   const { data, error } = await ctx.db
     .from("strategy_changes")
@@ -130,7 +162,7 @@ export async function applyChange(
     c.op !== "manual" &&
     c.status === "pending" &&
     canApplyChange(ctx.roles, c.target_table) &&
-    !(await fromItsSuggestion(ctx, c))
+    !(await originOfChange(ctx, c))
   )
     return { ok: false, code: "origin", message: BAD_ORIGIN };
   const row =
@@ -257,15 +289,12 @@ export async function markDoneByHand(ctx: Ctx, id: string, now = new Date()): Pr
 
 export async function undoChange(ctx: Ctx, id: string, now = new Date()): Promise<ApplyResult> {
   const c = await readChange(ctx, id);
-  if (
-    c.status === "applied" &&
-    canApplyChange(ctx.roles, c.target_table) &&
-    !(await fromItsSuggestion(ctx, c))
-  )
-    return { ok: false, code: "undo", message: BAD_ORIGIN };
+  const checks = c.status === "applied" && canApplyChange(ctx.roles, c.target_table);
+  const origin = checks ? await originOfChange(ctx, c) : null;
+  if (checks && !origin) return { ok: false, code: "undo", message: BAD_ORIGIN };
   const row =
     c.target_table && c.target_id ? await readRow(ctx, c.target_table, c.target_id) : null;
-  const plan = planUndo(c, row, ctx.roles, now);
+  const plan = planUndo(c, row, ctx.roles, now, origin?.created_at ?? null);
   if (!plan.ok) return { ok: false, code: "undo", message: plan.message };
   const t = loose(ctx.db).from(c.target_table!);
   const { data, error } = plan.remove

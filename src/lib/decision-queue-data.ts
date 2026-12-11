@@ -167,6 +167,20 @@ export async function loadDecisionQueue(db: Db, scope: QueueScope): Promise<Deci
               return q.order("id").range(a, b);
             })
           ).rows;
+          // D25: without its suggestion a change is not listed, so a failed read is a failed source.
+          const ids = unique(rows.changes.map((c) => c.suggestion_id));
+          for (let i = 0; i < ids.length; i += 200) {
+            let q = db
+              .from("suggestions")
+              .select("id,title,status,strategy")
+              .eq("org_id", orgId)
+              .in("id", ids.slice(i, i + 200));
+            // The RLS of suggestions: members read their own and unassigned ones, leaders all of them.
+            if (!canSeeTeam(roles)) q = q.or(`user_id.is.null,user_id.eq.${userId}`);
+            const { data, error } = await q;
+            if (error) throw error;
+            for (const s of data ?? []) rows.origins[s.id] = s;
+          }
         })
       : null,
   ]);
@@ -183,7 +197,7 @@ export async function loadDecisionQueue(db: Db, scope: QueueScope): Promise<Deci
   ]);
   const tools = unique(rows.actions.map((a) => a.tool)).filter((t) => t in SPEND_TOOLS);
 
-  const [accounts, people, titles] = await Promise.all([
+  const [accounts, people] = await Promise.all([
     lookup(accountIds, (ids) =>
       db.from("accounts").select("id,name").eq("org_id", orgId).in("id", ids),
     ),
@@ -194,11 +208,6 @@ export async function loadDecisionQueue(db: Db, scope: QueueScope): Promise<Deci
       ]),
       (ids) => db.from("profiles").select("id,full_name").in("id", ids),
     ),
-    lookup(unique(rows.changes.map((c) => c.suggestion_id)), (ids) => {
-      const q = db.from("suggestions").select("id,title").eq("org_id", orgId).in("id", ids);
-      // The RLS of suggestions: members read their own and unassigned ones, leaders all of them.
-      return canSeeTeam(roles) ? q : q.or(`user_id.is.null,user_id.eq.${userId}`);
-    }),
     ...tools.map(async (tool) => {
       rows.costs[tool] = await spendAmounts(db, orgId, tool);
       return [];
@@ -207,7 +216,6 @@ export async function loadDecisionQueue(db: Db, scope: QueueScope): Promise<Deci
   for (const a of accounts as { id: string; name: string }[]) rows.accountNames[a.id] = a.name;
   for (const p of people as { id: string; full_name: string | null }[])
     if (p.full_name) rows.people[p.id] = p.full_name;
-  for (const t of titles as { id: string; title: string }[]) rows.changeTitles[t.id] = t.title;
 
   const decisions = await lookup(unique(rows.changes.map((c) => c.suggestion_id)), (ids) =>
     db

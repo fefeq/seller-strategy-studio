@@ -1,8 +1,9 @@
 // T8 (specs/cola-unica D8, CA5): one number. The daily email and the agent say what loadDecisionQueue counts, and no
 // other reader counts the queue tables on its own. Fictional data.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildDailyContent } from "@/lib/daily-email.server";
+import { buildDailyContent, SERVER_DETECTORS } from "@/lib/daily-email.server";
+import { buildStrategySuggestion } from "@/lib/strategy-suggestions";
 import { DEFAULT_DAILY, dailyEmailBody, dailySubject } from "@/lib/daily-email";
 import { executeTool } from "@/lib/agent/tools";
 import { loadDecisionQueue } from "@/lib/decision-queue-data";
@@ -26,12 +27,14 @@ const SEED: Record<string, unknown[]> = {
   suggestions: [
     {
       ...base,
+      // This fake ignores filters: the one row is both the pending suggestion and the accepted origin of c1.
+      status: "approved",
       id: "s1",
       user_id: ME,
       priority: 1,
       title: "Llamar a Acme",
       body: "",
-      detector: "x",
+      detector: "stale_deal",
       dedupe_key: "x:1",
       strategy: null,
     },
@@ -51,7 +54,7 @@ const SEED: Record<string, unknown[]> = {
   ],
   approvals: [{ ...base, id: "ap1", kind: "other", title: "Descuento", created_by: null }],
   strategy_changes: [
-    { ...base, id: "c1", suggestion_id: "s9", element: "icp", op: "manual", target_table: null },
+    { ...base, id: "c1", suggestion_id: "s1", element: "icp", op: "manual", target_table: null },
   ],
 };
 
@@ -117,6 +120,64 @@ describe("one number everywhere", () => {
       "Aprobación pendiente",
     ]);
     expect((await listed({ agent_pending_actions: [], approvals: [] }))[0]).toBe("Llamar a Acme");
+  });
+
+  // D25: a member can insert a suggestion with any title; only what the server writes travels by email.
+  it("a suggestion the server did not generate goes by its type only", async () => {
+    const one = async (over: Record<string, unknown>) =>
+      (
+        await buildDailyContent(
+          db([], {
+            ...SEED,
+            agent_pending_actions: [],
+            approvals: [],
+            strategy_changes: [],
+            suggestions: [{ ...(SEED.suggestions![0] as object), ...over }],
+          }),
+          ME,
+          ORG,
+          NOW,
+          DEFAULT_DAILY,
+        )
+      ).decisions[0];
+    for (const detector of ["inventado", "setup_question", "strategy_icp"])
+      expect(await one({ detector })).toBe("Sugerencia pendiente");
+    expect(await one({ detector: "lead_enriched" })).toBe("Llamar a Acme");
+    const strategy = buildStrategySuggestion({
+      element: "icp",
+      kind: "change",
+      action_type: "experiment",
+      cause: "x",
+      priority: 2,
+      title: "t",
+      body: "b",
+      evidence: [{ table: "deals", id: "d1", label: "D" }],
+    }).strategy;
+    // A strategic suggestion is only listed while it is open.
+    const open = { detector: "strategy_icp", strategy, status: "pending" };
+    expect(await one(open)).toBe("Llamar a Acme");
+  });
+
+  it("a strategy change keeps a title only when the server wrote its suggestion", async () => {
+    const c = await buildDailyContent(
+      db([], { ...SEED, agent_pending_actions: [], approvals: [] }),
+      ME,
+      ORG,
+      NOW,
+      DEFAULT_DAILY,
+    );
+    expect(c.decisions).toContain("Cambio de estrategia");
+  });
+
+  it("every detector of the proactive rules counts as the server's", () => {
+    const dir = "src/lib/proactive/detectors";
+    const ids = readdirSync(dir)
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+      .flatMap((f) =>
+        [...readFileSync(`${dir}/${f}`, "utf8").matchAll(/detector: "(\w+)"/g)].map((m) => m[1]!),
+      );
+    expect(ids.length).toBeGreaterThan(10);
+    expect(ids.filter((id) => !SERVER_DETECTORS.has(id))).toEqual([]);
   });
 
   it("with a source unread the email says «al menos», and never «nada pendiente»", async () => {

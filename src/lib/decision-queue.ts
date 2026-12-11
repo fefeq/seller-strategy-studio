@@ -91,8 +91,8 @@ export type QueueRows = {
   moves: Record<string, StageMove>;
   /** suggestion id → who accepted it. */
   acceptedBy: Record<string, string[]>;
-  /** suggestion id → title of the strategic suggestion a change came from. */
-  changeTitles: Record<string, string>;
+  /** suggestion id → the suggestion a change came from. */
+  origins: Record<string, { title: string; status: string; strategy: unknown }>;
   /** tool → what the company's own measured history says it costs. */
   costs: Record<string, Cost[]>;
 };
@@ -105,7 +105,7 @@ export const emptyRows = (): QueueRows => ({
   accountNames: {},
   meetingAccounts: {},
   people: {},
-  changeTitles: {},
+  origins: {},
   moves: {},
   acceptedBy: {},
   costs: {},
@@ -146,8 +146,8 @@ export type QueueItem = Base &
     | { kind: "action"; action: ActionRow }
     | { kind: "pilot"; accountName: string | null; steps: PilotStep[] }
     | { kind: "approval"; approval: ApprovalItemRow; move: StageMove | null }
-    /** proposedBy: set when whoever saved the proposal is not who accepted the suggestion (D22). */
-    | { kind: "change"; change: ChangeRow; proposedBy: string | null }
+    /** proposedBy: set unless whoever saved the proposal is who accepted the suggestion (D22, D25). */
+    | { kind: "change"; change: ChangeRow; proposedBy: string | null; fromServer: boolean }
   );
 
 export type QueueKind = QueueItem["kind"];
@@ -334,25 +334,33 @@ export function decisionQueue(
       })
     : [];
   const changes: QueueItem[] = rows.changes
-    .filter((c) => canApplyChange(who.roles, c.target_table as ChangeTable | null))
+    .filter(
+      (c) =>
+        canApplyChange(who.roles, c.target_table as ChangeTable | null) &&
+        // D25: only what comes from an accepted suggestion is a decision waiting.
+        rows.origins[c.suggestion_id]?.status === "approved",
+    )
     .map((c) => ({
       kind: "change" as const,
       key: `c:${c.id}`,
       id: c.id,
       priority: 3 as const,
       title:
-        rows.changeTitles[c.suggestion_id] ??
+        rows.origins[c.suggestion_id]?.title ??
         `${ELEMENT_LABEL[c.element as keyof typeof ELEMENT_LABEL] ?? "Estrategia"}: cambio propuesto`,
       origin: "Cambio de estrategia",
       createdAt: c.created_at,
       spend: NO_SPEND,
       change: c,
+      // D25: a proposal with no author is not the accepter's either.
       proposedBy:
-        c.created_by && !rows.acceptedBy[c.suggestion_id]?.includes(c.created_by)
-          ? rows.people[c.created_by]
+        c.created_by && rows.acceptedBy[c.suggestion_id]?.includes(c.created_by)
+          ? null
+          : c.created_by && rows.people[c.created_by]
             ? shortName(rows.people[c.created_by]!)
-            : "otra persona"
-          : null,
+            : "otra persona",
+      /** The server wrote its suggestion («strategy» is only the server's), so its title can travel. */
+      fromServer: rows.origins[c.suggestion_id]?.strategy != null,
     }));
   return [
     ...suggestionItems(rows.suggestions, who, now),

@@ -6,7 +6,7 @@ import type { Db } from "@/lib/org-data";
 import { autoWork, todayItems } from "@/lib/briefing";
 import { fetchAll } from "@/lib/fetch-all";
 import { loadDecisionQueue } from "@/lib/decision-queue-data";
-import { queueCount } from "@/lib/decision-queue";
+import { queueCount, type QueueItem } from "@/lib/decision-queue";
 import { formatMoney } from "@/lib/money";
 import {
   DEFAULT_DAILY,
@@ -21,6 +21,54 @@ import { safeErrorLog } from "@/lib/agent/safe-error-log";
 
 const BASE = () => process.env["APP_URL"] || "https://nokko.ai";
 const MAX_PER_RUN = 300;
+
+/**
+ * Detectors whose rows the server writes. A member may insert a suggestion with any title (migration 0118 grants it),
+ * so by email only these keep theirs; the questions of the AI («setup_question») are saved from the browser.
+ */
+export const SERVER_DETECTORS: ReadonlySet<string> = new Set([
+  // src/lib/proactive/detectors
+  "account_missing_key",
+  "account_signal",
+  "followup_sequence",
+  "late_lead",
+  "low_coverage",
+  "meddpicc_gaps",
+  "meeting_no_notes",
+  "meeting_no_prep",
+  "no_decision_maker",
+  "onboarding_stalled",
+  "past_close_date",
+  "product_qualified",
+  "registration_expiring",
+  "setup_incomplete",
+  "stale_deal",
+  "trial_conversion",
+  "unassigned_accounts",
+  "usage_drop",
+  // jobs and server cores
+  "account_assigned",
+  "account_cooling",
+  "account_researched",
+  "custom_play",
+  "discoveries",
+  "field_proposal",
+  "lead_enriched",
+  "meeting_prepped",
+  "plays_diagnosis",
+  "weekly_report",
+]);
+
+/** specs/cola-unica D24 and D25: free text anyone could have written stays in the app. */
+function emailLine(i: QueueItem): string {
+  if (i.kind === "approval") return "Aprobación pendiente";
+  if (i.kind === "action" || i.kind === "pilot") return "Acción del agente";
+  if (i.kind === "change") return i.fromServer ? i.title : "Cambio de estrategia";
+  // «strategy» is only written by the server, so a strategy_* name alone proves nothing.
+  return i.row.strategy != null || SERVER_DETECTORS.has(i.row.detector)
+    ? i.title
+    : "Sugerencia pendiente";
+}
 
 export async function buildDailyContent(
   db: Db,
@@ -169,16 +217,7 @@ export async function buildDailyContent(
   });
   const rest = queueCount(queue.items) - 3;
   const decisions = [
-    // specs/cola-unica D24: free text of approvals and agent actions stays in the app.
-    ...queue.items
-      .slice(0, 3)
-      .map((i) =>
-        i.kind === "approval"
-          ? "Aprobación pendiente"
-          : i.kind === "action" || i.kind === "pilot"
-            ? "Acción del agente"
-            : i.title,
-      ),
+    ...queue.items.slice(0, 3).map(emailLine),
     ...(rest > 0 ? [`y ${rest} más en Sugerencias`] : []),
   ];
   return {
