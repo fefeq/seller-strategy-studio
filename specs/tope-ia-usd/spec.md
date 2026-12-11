@@ -1,6 +1,6 @@
 # Tope mensual de IA en USD por empresa
 
-Estado: **construida** (rama `feat/tope-ia-usd`, migración 0120 sin aplicar; decisiones de Marcelo del 2026-12-10 en D7 y D8). Carril: Mediano (toca esquema, gasto y una pantalla).
+Estado: **publicada** (2026-12-11: PR #198 mergeado en `3923ea5a`; 0120 aplicada por Lovable con 0121 de comentario y tipos en `ada9cf13`; nokko.ai la sirve). Menores abiertos: R-015 a R-020. Carril: Mediano (toca esquema, gasto y una pantalla).
 Fecha: 2026-12-10.
 
 ## 1. Problema

@@ -1,6 +1,6 @@
 # Estado actual — Nokko
 
-Última actualización: 2026-12-10.
+Última actualización: 2026-12-11.
 
 ## En qué estamos
 
@@ -20,8 +20,8 @@ mano en producción.
   - Se están sacando las capturas de 5 flujos, desde el navegador de Orca con la sesión de Marcelo.
   - Varo está armando `DESIGN.md`.
   - Después vienen Paul (los 5 flujos) y, más tarde, Maga y Varo en modo revisión.
-- **Para Marcelo:** fijarse en Lovable, en Cloud → Auth, si está prendido «Confirm email». Si está apagado, O-005
-  pasa a ser crítico.
+- **Confirmación de mail** (2026-12-11): prendida («Auto-confirm» apagado), así que O-005 sigue 🟡. Nuevo O-011:
+  contraseña mínima de 6 caracteres.
 
 ## Tanda desatendida (desde 2026-12-10, D8 de `specs/gasto-integraciones/spec.md`)
 
@@ -40,15 +40,14 @@ mano en producción.
   3. Publicar.
   4. Si hay migración: control → aplicar → foto.
   5. Marcar los hallazgos como cerrados.
-- `tope-usd-build`: **en curso** (worker de Orca, rama `feat/tope-ia-usd`; lleva migración, que se aplica por Lovable
-  después del merge).
 - **Specs D6 y D7** (`specs/cola-unica/`, `specs/onboarding-v2/`): spec, plan técnico, flujo (Maga), visual (Varo) y
   escenarios (Elisa) hechos; Sergio: LISTA CON CONDICIONES en las dos. Direcciones elegidas por Claude (delegado):
   cola A · Libro, onboarding B · Tarjeta con la cuenta (`docs/design/direcciones-*.html`, para que Marcelo las mire).
   Sigue: build en workers de Orca, revisión independiente + Oli (cola), merge y publicar.
-- `tope-usd-build`: ronda 2 hecha (D9 memoria: chat automático, notas manual; D10 sin tope por defecto); falta la
-  revisión del delta y la salida: merge → control → 0120 por Lovable → foto → tipos → publicar.
-  PR #198 construido y sin mergear: revisión del delta aprobada con menores, D11 anotada y `main` integrado.
+- `tope-usd-build`: **hecho y publicado** (2026-12-11). PR #198 mergeado (`3923ea5a`) tras tres rondas. Control
+  previo OK, Lovable aplicó 0120 (con 0121 de comentario), foto OK (columna opcional, CHECK ≥ 0, permisos sin cambio,
+  0 empresas con tope), tipos regenerados (`ada9cf13`), nokko.ai ya sirve el bloque «IA este mes». Menores en
+  R-015 a R-020.
 - **Decisiones de Marcelo (2026-12-10, tarde):**
   1. El modo desatendido se amplía a `cola-unica` y `onboarding-v2`: construir, mergear con revisión independiente
      aprobada y publicar en Lovable. Ninguna de las dos puede llevar migración; si aparece una, se frena.
@@ -98,7 +97,9 @@ mano en producción.
 
 | Qué                                                                                                                     | Quién            |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Tope de IA en USD: revisar y mergear el PR de `feat/tope-ia-usd`, aplicar la migración 0120, publicar y regenerar tipos | Nosotros         |
+| Construir, revisar, mergear y publicar cola única y onboarding v2; después UAT con Fede                                 | Nosotros         |
+| Ratificar D19 de la cola (AE y SDR no ven cambios de estrategia) y mirar `docs/design/direcciones-*.html`              | Marcelo          |
+| Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                                                       | Marcelo          |
 | ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                                        | Marcelo con Fede |
 | Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                                  | Nosotros, con OK |
 | El enlace de invitación del proyecto de Lovable deja editar a cualquiera                                                | Marcelo (Admin)  |
