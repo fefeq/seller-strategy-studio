@@ -43,7 +43,13 @@ mano en producción.
 - **Specs D6 y D7** (`specs/cola-unica/`, `specs/onboarding-v2/`): spec, plan técnico, flujo (Maga), visual (Varo) y
   escenarios (Elisa) hechos; Sergio: LISTA CON CONDICIONES en las dos. Direcciones elegidas por Claude (delegado):
   cola A · Libro, onboarding B · Tarjeta con la cuenta (`docs/design/direcciones-*.html`, para que Marcelo las mire).
-  Sigue: build en workers de Orca, revisión independiente + Oli (cola), merge y publicar.
+  Builds hechos (2026-12-11): onboarding v2 = PR #204 (worker `onboarding-build`), cola única = PR #205 (worker
+  `cola-build`); los dos sin migración y con los 4 chequeos en verde. En revisión independiente (+ Oli en la cola).
+  Sigue: arreglos si hacen falta → merge → publicar → borrar worktrees → avisar a Marcelo para la UAT con Fede.
+- **Discovery de competencia** (2026-12-11, `docs/discovery/competencia/`, doc «Nokko frente a la competencia: qué
+  pulir y roadmap»): propuesta. Pendiente de Marcelo: (1) qué va primero tras cola y onboarding (bucle visible vs.
+  envío con un clic), (2) revisión estratégica sola cada lunes vs. a pedido, (3) tope de IA pedido en la Puesta en
+  marcha vs. D10. Entrevistas a compradores con la guía de `03-segmento.md`.
 - `tope-usd-build`: **hecho y publicado** (2026-12-11). PR #198 mergeado (`3923ea5a`) tras tres rondas. Control
   previo OK, Lovable aplicó 0120 (con 0121 de comentario), foto OK (columna opcional, CHECK ≥ 0, permisos sin cambio,
   0 empresas con tope), tipos regenerados (`ada9cf13`), nokko.ai ya sirve el bloque «IA este mes». Menores en
