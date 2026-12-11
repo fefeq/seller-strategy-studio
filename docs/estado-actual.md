@@ -66,9 +66,10 @@ mano en producción.
 
 ## Cola única (2026-12-11)
 
-`cola-build`: construida en la rama `feat/cola-unica`, con PR contra `main`. Sin migración. **Falta:** revisión
-independiente + Oli, mirada visual a 375, 768 y 1440 (no se hizo en el build), merge y publicar. La lista de prueba
-manual está al final de `specs/cola-unica/escenarios.md`.
+`cola-build`: construida en la rama `feat/cola-unica`, PR #205. Sin migración. Ronda 2 hecha (hallazgos de la
+revisión independiente y de Oli, D22–D24). **Falta:** mirada visual a 375, 768 y 1440 (no se hizo), merge y publicar.
+**Queda abierto (pide migración, D22):** el `insert` de `strategy_changes` admite filas que ya dicen «aplicada». La
+lista de prueba manual está al final de `specs/cola-unica/escenarios.md`.
 
 ## Cómo se trabaja
 
