@@ -39,14 +39,22 @@ Un recorrido de pasos guiados: un cartel (coachmark) anclado sobre cada acción 
 - **D10 (Marcelo, 2026-12-11, U3).** El cierre es un aviso («Puedes volver a verlo desde tu menú»), no un paso anclado al menú.
 - **D11 (Marcelo, 2026-12-11, U2).** Un clic fuera del cartel no lo cierra; sólo Saltar, No mostrar más, Esc o Terminar.
 - **D12 (Marcelo, 2026-12-11, Varo).** «No mostrar más» se queda en el cartel, discreto (como en `diseno.md` «Visual»).
+- **D14 (Marcelo, 2026-12-11, Sergio).** Un Owner **invitado** (no creó la empresa) se trata como cualquier invitado
+  (D8): le arranca en su primera entrada. Sólo el Owner que creó la empresa espera a terminar su Puesta en marcha (S5).
+  Manda sobre el plan técnico v2, que asumía lo contrario.
 - **D13 (Marcelo, 2026-12-11, Varo).** El aviso final dice «Puedes volver a verlo desde tu menú › Ver recorrido».
 
 ## 5. Criterios de aceptación (borrador, los completa Elisa)
 
-- CA1. Primera entrada tras la Puesta en marcha: arranca el recorrido en Inicio.
+- CA1. Arranca solo, en Inicio, en la primera entrada (sin fila en `user_tour_state`) si: hay empresa, no es demo, no
+  está en `/onboarding*`, no tiene la Puesta en marcha a medias y, si creó la empresa (`organizations.created_by`), ya
+  la terminó. Un invitado (cualquier rol, también Owner) sin Puesta en marcha arranca igual (D8, D14).
+- CA1b (técnica, 2026-12-11). «Navegar por su cuenta» = cualquier cambio de ruta que no dispare el recorrido (barra,
+  menú, ⌘K, atrás): pausa y guarda `last_step`.
 - CA2. Cada paso apunta a una acción visible; si la acción no está en pantalla (rol, datos vacíos), el paso se salta.
 - CA3. «No mostrar más» lo apaga en todos los dispositivos de esa cuenta.
-- CA4. «Saltar» lo cierra por ahora y se puede retomar; el menú de ayuda lo reabre desde el principio.
+- CA4. «Saltar» lo cierra y guarda el paso; nunca se reabre solo; el menú de la cuenta dice «Seguir recorrido · X de
+  Y» y retoma donde quedó. Tras «Terminar» (limpia el paso guardado), «Ver recorrido» reinicia desde el principio (D9).
 - CA5. Funciona a 375 y 1440 px, con teclado (Esc cierra, flechas navegan) y lector de pantalla.
 - CA6. Textos en español neutro con «tú», breves (título + una o dos líneas).
 
@@ -77,7 +85,25 @@ Sergio (plan técnico) → patrones (DESIGN.md §8; Mobbin si no lo cubre) → M
 
 ## Revisión de Sergio
 
-Sergio: NO LISTA · 2026-12-11 · Plan: `specs/recorrido-guiado/plan-tecnico.md`
+Sergio: LISTA CON CONDICIONES · 2026-12-11 (v2, tras D7–D13) · Plan: `specs/recorrido-guiado/plan-tecnico.md`
+
+S1 y S2 resueltos (carril GRANDE, D7; §6c y §6d escritos). Siguen S3, S4 (ahora 0124), S6 y S7; S5 se precisa en S8.
+
+- **S8 CONDICIÓN (arranque, D4 + D8 sin romper S5):** arranca solo si `seen_at` y `dismissed_at` son nulos, hay
+  empresa, no es demo, fuera de `/onboarding*`, y: Owner sólo con `onboardingDone`; otro rol, si no tiene sesión de
+  Puesta en marcha en la empresa actual o la terminó (si la empezó y no la terminó, espera). Un error al leer la
+  sesión o el estado = no arranca (no se reusa `useOnboarding`, que convierte el error en «sin sesión»). Test en `tour.test.ts`.
+- **S9 CONDICIÓN (salidas, D9–D13):** al arrancar se marca `seen_at`; Saltar/Esc/navegar guardan `last_step` y nada
+  lo reabre solo; Terminar pone `last_step = null` sin tocar `dismissed_at`; No mostrar más pone `dismissed_at` y
+  `last_step = null`; clic fuera no hace nada. El menú muestra «Seguir recorrido · X de Y» sólo con un `last_step`
+  válido para el rol actual; si no, «Ver recorrido» desde el paso 1.
+- **S10 CONDICIÓN:** migración `0124_user_tour_state` (la 0123 está ocupada) o la siguiente libre, al final del
+  journal. Los cambios en `ui/popover.tsx` y `styles.css` se limitan a exportar `PopoverArrow` y sumar `--scrim`.
+- **S11 CONDICIÓN (Elisa):** CA1 quedó desfasado respecto de D8; antes del build suma al invitado sin Puesta en
+  marcha y el caso «la empezó y no la terminó → no arranca». CA4 ya refleja D9.
+- **S12 NOTA:** quien ya usa Nokko no tiene fila y lo verá una vez en su próxima entrada (coherente con §1).
+
+Historial v1:
 
 - **S1 BLOQUEANTE (carril):** la feature crea una tabla con RLS y GRANT: va por carril GRANDE, no MEDIANO. Se
   resuelve reclasificando y con el OK de Marcelo al plan técnico; no hace falta ADR (copia el patrón de 0106).
@@ -99,3 +125,5 @@ Sergio: NO LISTA · 2026-12-11 · Plan: `specs/recorrido-guiado/plan-tecnico.md`
 
 Maga: flujo propuesto · 5 pasos (antes 4) · 2026-12-11
 Varo: diseno.md · 14 estados · 2026-12-11
+Sergio: LISTA CON CONDICIONES · 2026-12-11 · S3, S4, S6–S11 (ver «Revisión de Sergio»)
+Elisa: escenarios.md · 25 escenarios (ALTA 15) · 2026-12-11
