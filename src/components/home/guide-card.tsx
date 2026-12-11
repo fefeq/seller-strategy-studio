@@ -18,32 +18,24 @@ import {
 } from "@/lib/guide";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { useAgent } from "@/components/agent";
-import { useSuggestions } from "@/components/suggestions";
-import { SuggestionDeck } from "@/components/suggestion-deck";
+import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { RoadmapCard } from "@/components/onboarding/home-card";
 import { Empty } from "@/components/page";
 import { homeFocus } from "@/lib/today-inbox";
 
-type Suggestion = NonNullable<ReturnType<typeof useSuggestions>["data"]>[number];
-
 /**
  * Ronda 2B: the one protagonist card in Inicio («Ahora»), in priority order (homeFocus, tested): unfinished
- * onboarding (create the company, then the onboarding) → incomplete strategy (leaders, RoadmapCard) → the best
- * suggestion of the deck with its buttons → an actionable empty state.
+ * onboarding (create the company, then the onboarding) → incomplete strategy (leaders, RoadmapCard) → an
+ * actionable empty state, only when nothing waits. Suggestions are decided only in Sugerencias (specs/cola-unica D18).
  */
-export function NowCard({
-  strategyPending,
-  suggestion,
-}: {
-  strategyPending: boolean;
-  suggestion: Suggestion | null;
-}) {
+export function NowCard({ strategyPending }: { strategyPending: boolean }) {
   const { data: me } = useMe();
   const orgId = me?.currentOrg?.org_id;
   const { data: onboarding } = useOnboarding();
   const { open: openAgent } = useAgent();
   const [hidden, setHidden] = useState(false);
   const [creating, setCreating] = useState(false);
+  const { data: queue } = useDecisionQueue();
   // Same per-company «Ocultar» as the old guide, read after hydration.
   useEffect(() => {
     setHidden(!!orgId && storageGet("local", guideKey(orgId, "hidden")) === "1");
@@ -58,7 +50,7 @@ export function NowCard({
   const cur = currentStep(steps);
   const onboardingPending =
     !!me && !!cur && (cur.id === "company" || (cur.id === "onboarding" && !hidden));
-  const focus = homeFocus({ onboardingPending, strategyPending, hasSuggestion: !!suggestion });
+  const focus = homeFocus({ onboardingPending, strategyPending });
 
   if (focus === "onboarding" && cur) {
     return (
@@ -106,13 +98,8 @@ export function NowCard({
     );
   }
   if (focus === "strategy") return <RoadmapCard />;
-  if (focus === "suggestion" && suggestion)
-    return (
-      <section aria-label="Ahora: tu siguiente mejor paso">
-        <p className="eyebrow mb-2">Ahora · Tu siguiente mejor paso</p>
-        <SuggestionDeck items={[suggestion]} keyboard={false} />
-      </section>
-    );
+  // With decisions waiting (or unread), «Hoy» says it below; this card never claims everything is decided.
+  if (!queue || queue.items.length || queue.failed.length) return null;
   return (
     <Empty
       title="Nada urgente ahora"

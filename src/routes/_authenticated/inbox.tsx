@@ -1,14 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useJob } from "@/components/background";
-import { Page, Empty, ScreenState } from "@/components/page";
-import { SuggestionInbox, useRecheckSuggestions, useSuggestions } from "@/components/suggestions";
-import { AssistantActions } from "@/components/assistant-actions";
-import { StrategyChanges } from "@/components/strategy-execute";
+import { Page } from "@/components/page";
+import { PartialErrorStrip, QueueView } from "@/components/queue/queue-view";
+import { AppliedChanges } from "@/components/strategy-execute";
 import { SuggestionBoard } from "@/components/suggestion-board";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { suggestionsHeadline } from "@/lib/headlines";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { useDecisionQueue } from "@/hooks/use-decision-queue";
+import { queueCount } from "@/lib/decision-queue";
 import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
@@ -33,10 +34,9 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 });
 
 function Inbox() {
-  const { data = [], isPending, error, refetch } = useSuggestions();
+  const { data, isError } = useDecisionQueue({ live: true });
   const { data: me } = useMe();
   const qc = useQueryClient();
-  const recheck = useRecheckSuggestions();
   const weekly = useJob("weekly_report", {
     onDone: () => qc.invalidateQueries({ queryKey: ["suggestions"] }),
   });
@@ -45,11 +45,12 @@ function Inbox() {
     <Page
       eyebrow="Sugerencias"
       title={
-        isPending
+        !data
           ? "Sugerencias"
           : suggestionsHeadline({
-              pending: data.length,
-              urgent: data.filter((s) => s.priority === 1).length,
+              pending: queueCount(data.items),
+              urgent: data.items.filter((i) => i.priority === 1).length,
+              partial: isError || data.failed.length > 0,
             })
       }
       actions={
@@ -60,6 +61,7 @@ function Inbox() {
         ) : undefined
       }
     >
+      <PartialErrorStrip />
       <Tabs defaultValue="me">
         <TabsList className="mb-6">
           <TabsTrigger value="me">Para mí</TabsTrigger>
@@ -69,32 +71,8 @@ function Inbox() {
           <SuggestionBoard />
         </TabsContent>
         <TabsContent value="me">
-          <AssistantActions />
-          <StrategyChanges />
-          <ScreenState isPending={isPending} error={error} refetch={refetch}>
-            {data.length === 0 ? (
-              <Empty
-                title="Sugerencias al día"
-                action={
-                  <Button size="sm" onClick={recheck}>
-                    Buscar sugerencias ahora
-                  </Button>
-                }
-                secondaryAction={
-                  <Button size="sm" variant="outline" asChild>
-                    <Link to="/deals" search={{ deal: undefined }}>
-                      Ir al pipeline
-                    </Link>
-                  </Button>
-                }
-              >
-                No hay sugerencias pendientes. Te aviso aquí cuando detecte un riesgo o un próximo
-                paso.
-              </Empty>
-            ) : (
-              <SuggestionInbox items={data} />
-            )}
-          </ScreenState>
+          <QueueView />
+          <AppliedChanges />
         </TabsContent>
       </Tabs>
     </Page>

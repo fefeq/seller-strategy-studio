@@ -156,7 +156,7 @@ export async function autopilotForOrg(db: Admin, orgId: string, now = new Date()
             0,
             200,
           ),
-          body: `Confirma las acciones pendientes en Hoy → Pendientes del agente:\n${lines.join("\n")}`.slice(
+          body: `Confirma las acciones pendientes en Sugerencias:\n${lines.join("\n")}`.slice(
             0,
             4000,
           ),

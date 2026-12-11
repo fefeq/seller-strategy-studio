@@ -5,7 +5,8 @@
 import type { Db } from "@/lib/org-data";
 import { autoWork, todayItems } from "@/lib/briefing";
 import { fetchAll } from "@/lib/fetch-all";
-import { digest } from "@/lib/proactive";
+import { loadDecisionQueue } from "@/lib/decision-queue-data";
+import { queueCount } from "@/lib/decision-queue";
 import { formatMoney } from "@/lib/money";
 import {
   DEFAULT_DAILY,
@@ -48,9 +49,6 @@ export async function buildDailyContent(
     tasks,
     deals,
     followups,
-    approvals,
-    pending,
-    open,
   ] = await Promise.all([
     db.from("organizations").select("name,currency").eq("id", orgId).maybeSingle(),
     db.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
@@ -121,25 +119,6 @@ export async function buildDailyContent(
       .eq("org_id", orgId)
       .lte("next_step_at", clock.day)
       .limit(500),
-    db
-      .from("approvals")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", orgId)
-      .eq("status", "pending"),
-    db
-      .from("agent_pending_actions")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", orgId)
-      .eq("user_id", userId)
-      .eq("status", "pending"),
-    db
-      .from("suggestions")
-      .select("title,priority,created_at")
-      .eq("org_id", orgId)
-      .eq("status", "pending")
-      .or(mineOrOpen)
-      .not("dedupe_key", "like", "strategy_product_price:price:%")
-      .limit(200),
   ]);
   const currency = org.data?.currency ?? "EUR";
   // Spend keeps the currency it was charged in; everything else is the company's.
@@ -182,24 +161,34 @@ export async function buildDailyContent(
       closed: closedKeys.has(d.stage) || d.stage === "won" || d.stage === "lost",
     })),
   });
+  // The one number of pending decisions (specs/cola-unica D8): this client has no RLS, the loader filters explicitly.
+  const queue = await loadDecisionQueue(db, {
+    orgId,
+    userId,
+    roles: (member.data ?? []).map((m) => m.role),
+  });
+  const rest = queueCount(queue.items) - 3;
   const decisions = [
-    ...digest(open.data ?? [], 3).map((s) => s.title),
-    ...(leader && approvals.count
-      ? [
-          `${approvals.count} ${approvals.count === 1 ? "aprobación pendiente" : "aprobaciones pendientes"}`,
-        ]
-      : []),
-    ...(pending.count
-      ? [
-          `${pending.count} ${pending.count === 1 ? "acción del agente por confirmar" : "acciones del agente por confirmar"}`,
-        ]
-      : []),
+    // specs/cola-unica D24: free text of approvals and agent actions stays in the app.
+    ...queue.items
+      .slice(0, 3)
+      .map((i) =>
+        i.kind === "approval"
+          ? "Aprobación pendiente"
+          : i.kind === "action" || i.kind === "pilot"
+            ? "Acción del agente"
+            : i.title,
+      ),
+    ...(rest > 0 ? [`y ${rest} más en Sugerencias`] : []),
   ];
   return {
     name: prof.data?.full_name?.split(" ")[0] ?? "",
     orgName: org.data?.name ?? "Nokko",
     auto,
     decisions,
+    pending: queueCount(queue.items),
+    // A failed read of the roles also leaves the count short.
+    partial: queue.failed.length > 0 || !!member.error,
     today,
     hour: prefs.daily_email_hour,
   };

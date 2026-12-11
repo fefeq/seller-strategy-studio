@@ -81,6 +81,35 @@ export function parseChange(v: unknown): ChangePayload | null {
   return { table, op: c.op, ...(c.op === "update" ? { id: c.id as string } : {}), values };
 }
 
+/**
+ * specs/cola-unica D22: any member may insert a row in strategy_changes, but only the server writes what a suggestion
+ * says. So a change is only trusted when it is exactly what its suggestion proposed: element, operation, target and
+ * values. After applying a «create», the row keeps the id of the new record: that one is not compared.
+ */
+export function matchesOrigin(
+  c: {
+    element: string;
+    op: string;
+    target_table: string | null;
+    target_id: string | null;
+    values: Record<string, unknown>;
+    status: string;
+  },
+  meta: { element: string; action_type: string; change?: ChangePayload } | null,
+): boolean {
+  const p = meta?.change;
+  if (!meta || !p || meta.action_type !== "strategy_change" || c.element !== meta.element)
+    return false;
+  if (c.op !== p.op || c.target_table !== p.table) return false;
+  if (p.op === "update" && c.target_id !== p.id) return false;
+  if (p.op === "create" && c.status === "pending" && c.target_id) return false;
+  const keys = Object.keys(c.values);
+  return (
+    keys.length === Object.keys(p.values).length &&
+    keys.every((k) => k in p.values && same(c.values[k], p.values[k]))
+  );
+}
+
 /** CA-38: who may confirm a change. Leaders change strategy; prices and the catalog also belong to deal desk (same as canPrice). */
 export function canApplyChange(roles: readonly string[], table: ChangeTable | null): boolean {
   const leader = roles.some((r) => r === "owner" || r === "sales_leader");
@@ -242,6 +271,7 @@ export function planUndo(
       message: "El valor se editó después del cambio; no lo deshago para no pisar esa edición.",
     };
   const marks = { ...readSources(row.field_sources) };
+  const previous = c.previous.values;
   for (const f of fields) {
     if (c.previous.sources[f]) marks[f] = c.previous.sources[f]!;
     else delete marks[f];
@@ -249,7 +279,8 @@ export function planUndo(
   return {
     ok: true,
     remove: c.op === "create",
-    values: c.previous.values,
+    // Only what the change wrote is written back, whatever else the stored copy says.
+    values: Object.fromEntries(fields.map((f) => [f, previous[f] ?? null])),
     ...(HAS_SOURCES[c.target_table!] ? { field_sources: marks } : {}),
   };
 }

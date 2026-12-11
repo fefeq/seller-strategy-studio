@@ -12,6 +12,6 @@ describe("setup questions", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].detector).toBe("setup_question");
     expect(rows[0].dedupe_key).toBe(questionKey("el ticket objetivo es 500 €/mes o 119 €/perfil"));
-    expect(rows[0].body).toContain("Resolver");
+    expect(rows[0].body).toContain("«Responder con el agente»");
   });
 });

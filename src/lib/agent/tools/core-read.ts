@@ -436,7 +436,8 @@ export const CORE_READ_TOOLS: AgentTool[] = [
   def({
     name: "list_suggestions",
     kind: "read",
-    description: "Sugerencias proactivas pendientes del motor (riesgos y próximos pasos).",
+    description:
+      "Sugerencias proactivas pendientes del motor (riesgos y próximos pasos), como mucho 15. total_pendientes_de_decision es todo lo que espera un sí o un no de la persona, el mismo número que la pantalla Sugerencias: usa ese al decir cuántas hay; con incompleto = true es un mínimo.",
     input: z.object({}),
     run: async (c) => {
       const r = await c.db
@@ -449,13 +450,17 @@ export const CORE_READ_TOOLS: AgentTool[] = [
         .limit(40);
       // Price suggestions are only for roles that may see prices (CA-19).
       const { canViewStrategy } = await import("@/lib/strategy-suggestions");
-      return ok({
-        ...r,
-        data: (r.data ?? [])
+      const { loadDecisionQueue } = await import("@/lib/decision-queue-data");
+      const { queueCount } = await import("@/lib/decision-queue");
+      const queue = await loadDecisionQueue(c.db, c);
+      return {
+        total_pendientes_de_decision: queueCount(queue.items),
+        incompleto: queue.failed.length > 0,
+        sugerencias: (ok(r) ?? [])
           .filter((x) => canViewStrategy(x, c.roles))
           .slice(0, 15)
           .map(({ detector: _d, dedupe_key: _k, ...rest }) => rest),
-      });
+      };
     },
   }),
   def({

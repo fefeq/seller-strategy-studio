@@ -1,13 +1,12 @@
-// Ronda 2B: the single «Hoy» list in Inicio — meetings, approvals, tasks, agent actions, replies and suggestions
-// in clean rows with a colored dot per kind. Reads what each screen already reads (RLS) and links to where it is
-// decided. Order and rows are pure in src/lib/today-inbox.ts (tested).
+// Ronda 2B: «Hoy» in Inicio. It opens with the queue in one line (QueueSummary, nothing is decided here) and lists what
+// is attended — meetings, tasks and replies — in clean rows with a colored dot and the kind in words. Order and rows
+// are pure in src/lib/today-inbox.ts (tested).
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
-import { useSuggestions } from "@/components/suggestions";
-import { canDecideApprovals } from "@/lib/roles";
+import { QueueSummary } from "@/components/home/queue-summary";
 import { KIND_LABEL, mergeInbox, type InboxItem, type InboxKind } from "@/lib/today-inbox";
 import { pausedNote, splitByBudget, type TimeBudget } from "@/lib/daily-queue";
 
@@ -16,11 +15,8 @@ const MAX_ROWS = 8;
 // One categorical color per kind (series palette): red, amber and green stay reserved for state.
 const DOT: Record<InboxKind, string> = {
   reunion: "bg-series-1",
-  aprobacion: "bg-series-2",
   tarea: "bg-series-3",
-  agente: "bg-series-4",
   respuesta: "bg-series-5",
-  sugerencia: "bg-series-rest",
 };
 
 type Meeting = {
@@ -32,13 +28,10 @@ type Meeting = {
 
 export function TodayInbox({
   meetings,
-  excludeSuggestionId,
   budget,
   controls,
 }: {
   meetings: Meeting[];
-  /** The suggestion already shown in «Ahora», so it is not repeated here. */
-  excludeSuggestionId?: string | null;
   /** V2 time budget: only the highest-signal rows that fit; the rest stays paused, never overdue. */
   budget?: TimeBudget;
   /** Shown beside the «Hoy» title (the time selector). */
@@ -47,35 +40,18 @@ export function TodayInbox({
   const { data: me } = useMe();
   const userId = me?.user.id;
   const orgId = me?.currentOrg?.org_id;
-  const approver = canDecideApprovals(me?.roles ?? []);
-  const { data: suggestions = [] } = useSuggestions();
-  const { data } = useQuery({
-    queryKey: ["today-inbox", userId, approver],
+  const { data: tasks } = useQuery({
+    queryKey: ["today-inbox", userId],
     enabled: !!userId,
-    queryFn: async () => {
-      const [appr, tasks, acts] = await Promise.all([
-        approver
-          ? supabase
-              .from("approvals")
-              .select("id,title,created_at")
-              .eq("status", "pending")
-              .limit(50)
-          : Promise.resolve({ data: [] as { id: string; title: string; created_at: string }[] }),
-        supabase
+    queryFn: async () =>
+      (
+        await supabase
           .from("tasks")
           .select("id,title,due_date,created_at,account_id")
           .eq("done", false)
           .eq("owner_id", userId!)
-          .limit(50),
-        supabase
-          .from("agent_pending_actions")
-          .select("id,summary,created_at")
-          .eq("status", "pending")
-          .eq("user_id", userId!)
-          .limit(50),
-      ]);
-      return { approvals: appr.data ?? [], tasks: tasks.data ?? [], actions: acts.data ?? [] };
-    },
+          .limit(50)
+      ).data ?? [],
   });
   // Replies only exist with a linked mailbox; without one the row is not shown at all.
   const { data: replies } = useQuery({
@@ -97,17 +73,7 @@ export function TodayInbox({
     },
   });
   const today = new Date().toISOString().slice(0, 10);
-  const items = mergeInbox(
-    {
-      suggestions: suggestions.filter((s) => s.id !== excludeSuggestionId),
-      approvals: data?.approvals ?? [],
-      tasks: data?.tasks ?? [],
-      actions: data?.actions ?? [],
-      meetings,
-      replies,
-    },
-    today,
-  );
+  const items = mergeInbox({ tasks: tasks ?? [], meetings, replies }, today);
   const { shown, paused } = budget
     ? splitByBudget(items, budget)
     : { shown: items.slice(0, MAX_ROWS), paused: 0 };
@@ -119,15 +85,11 @@ export function TodayInbox({
           Hoy
         </h2>
         {controls}
-        {!budget && items.length > MAX_ROWS && (
-          <Link to="/inbox" className="py-2 text-xs text-signal md:py-0">
-            Ver las {items.length} →
-          </Link>
-        )}
       </div>
+      <QueueSummary />
       {shown.length === 0 ? (
         <p className="border-t border-hairline py-6 text-sm text-ink-mid">
-          Nada pendiente para hoy: ni reuniones, ni tareas, ni decisiones.
+          Sin reuniones, tareas ni respuestas para hoy.
         </p>
       ) : (
         <ul className="divide-y divide-hairline border-y border-hairline">
@@ -138,14 +100,7 @@ export function TodayInbox({
           ))}
         </ul>
       )}
-      {note && (
-        <p className="mt-2 text-xs text-ink-mid">
-          {note}{" "}
-          <Link to="/inbox" className="underline underline-offset-4 hover:text-ink">
-            Ver todo
-          </Link>
-        </p>
-      )}
+      {note && <p className="mt-2 text-xs text-ink-mid">{note}</p>}
     </section>
   );
 }

@@ -64,6 +64,13 @@ mano en producción.
   3. La dirección visual la elige Claude: la que recomiende Varo, sin cambiar `DESIGN.md`, anotada en la spec para que
      Marcelo la revise después.
 
+## Cola única (2026-12-11)
+
+`cola-build`: construida en la rama `feat/cola-unica`, PR #205. Sin migración. Ronda 2 hecha (hallazgos de la
+revisión independiente y de Oli, D22–D24). **Falta:** mirada visual a 375, 768 y 1440 (no se hizo), merge y publicar.
+**Queda abierto (pide migración, D22):** el `insert` de `strategy_changes` admite filas que ya dicen «aplicada». La
+lista de prueba manual está al final de `specs/cola-unica/escenarios.md`.
+
 ## Cómo se trabaja
 
 - Una sola sesión de control (worktree `control-main`) trabaja directo en `fefeq/seller-strategy-studio`; el fork ya
@@ -104,14 +111,14 @@ mano en producción.
 
 ## Pendientes
 
-| Qué                                                                                                                     | Quién            |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Construir, revisar, mergear y publicar cola única y onboarding v2; después UAT con Fede                                 | Nosotros         |
-| Mirar `docs/design/direcciones-*.html` (D19 de la cola ratificada el 2026-12-11)                                      | Marcelo          |
-| Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                                                       | Marcelo          |
-| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                                                        | Marcelo con Fede |
-| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)                                  | Nosotros, con OK |
-| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                                                | Marcelo (Admin)  |
+| Qué                                                                                     | Quién            |
+| --------------------------------------------------------------------------------------- | ---------------- |
+| Construir, revisar, mergear y publicar cola única y onboarding v2; después UAT con Fede | Nosotros         |
+| Mirar `docs/design/direcciones-*.html` (D19 de la cola ratificada el 2026-12-11)        | Marcelo          |
+| Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                        | Marcelo          |
+| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                        | Marcelo con Fede |
+| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)  | Nosotros, con OK |
+| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                | Marcelo (Admin)  |
 
 ## Cosas útiles
 

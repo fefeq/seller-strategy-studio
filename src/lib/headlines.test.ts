@@ -13,21 +13,26 @@ import {
 const money = (n: number) => `${n.toLocaleString("es-ES")} €`;
 
 describe("headlines", () => {
-  it("home puts risk first, then approvals, meetings and pipeline", () => {
+  it("home names the queue first, then risk, meetings and pipeline", () => {
     const base = {
       riskDeals: 0,
       riskAmount: 0,
-      pendingApprovals: 0,
+      decisions: 0,
       meetingsToday: 0,
       openDeals: 0,
       openAmount: 0,
       money,
       fallback: "Hola, Ana",
     };
-    expect(homeHeadline({ ...base, riskDeals: 2, riskAmount: 48000, pendingApprovals: 3 })).toBe(
+    expect(homeHeadline({ ...base, decisions: 5, meetingsToday: 2, riskDeals: 1 })).toBe(
+      "5 decisiones te esperan y 2 reuniones hoy",
+    );
+    expect(homeHeadline({ ...base, decisions: 1, partial: true })).toBe(
+      "Al menos 1 decisión te espera",
+    );
+    expect(homeHeadline({ ...base, riskDeals: 2, riskAmount: 48000 })).toBe(
       "2 deals en riesgo: 48.000 € en juego",
     );
-    expect(homeHeadline({ ...base, pendingApprovals: 1 })).toBe("1 cambio espera tu aprobación");
     expect(homeHeadline({ ...base, meetingsToday: 3 })).toBe("Hoy tienes 3 reuniones");
     expect(homeHeadline({ ...base, openDeals: 5, openAmount: 120000 })).toBe(
       "120.000 € en 5 deals abiertos, ninguno en riesgo",
@@ -65,10 +70,13 @@ describe("headlines", () => {
     expect(leadsHeadline({ open: 6, late: 0 })).toBe("6 leads abiertos, todos al día");
     expect(accountsHeadline({ total: 8, atRisk: 2 })).toBe("2 cuentas en riesgo de 8");
     expect(accountsHeadline({ total: 8, atRisk: 0 })).toBe("8 cuentas, ninguna en riesgo");
-    expect(suggestionsHeadline({ pending: 4, urgent: 1 })).toBe(
-      "4 sugerencias esperan tu decisión, 1 urgente",
+    expect(suggestionsHeadline({ pending: 4, urgent: 1 })).toBe("4 esperan tu decisión, 1 urgente");
+    expect(suggestionsHeadline({ pending: 1, urgent: 0 })).toBe("1 espera tu decisión");
+    expect(suggestionsHeadline({ pending: 4, urgent: 1, partial: true })).toBe(
+      "Al menos 4 esperan tu decisión",
     );
-    expect(suggestionsHeadline({ pending: 0, urgent: 0 })).toBe("No hay sugerencias pendientes");
+    expect(suggestionsHeadline({ pending: 0, urgent: 0 })).toBe("Estás al día");
+    expect(suggestionsHeadline({ pending: 0, urgent: 0, partial: true })).toBe("Sugerencias");
   });
   it("isOverdue compares calendar days", () => {
     const now = new Date("2026-10-20T10:00:00Z");

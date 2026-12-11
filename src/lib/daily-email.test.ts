@@ -42,6 +42,8 @@ describe("Email diario", () => {
       orgName: "Postin",
       auto: [{ text: "Investigué 2 cuentas nuevas.", link: "/accounts" as const }],
       decisions: ["Revisar lead Acme"],
+      pending: 1,
+      partial: false,
       today: [],
       hour: 8,
     };

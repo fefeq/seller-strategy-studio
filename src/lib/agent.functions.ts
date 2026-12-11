@@ -95,6 +95,8 @@ export const sendAgentMessage = createServerFn({ method: "POST" })
     if (request) {
       const { pendingAutopilotState } = await import("@/lib/agent/tools/autopilot");
       const state = await pendingAutopilotState(ctx);
+      // Only what is proposed here gets «Confirmar» here; the rest is decided in Sugerencias (CA4).
+      let proposed: { id: string; summary: string; status: string }[] = [];
       if (request.kind === "threshold") {
         if (!state.canChange)
           throw new Error(
@@ -105,24 +107,27 @@ export const sendAgentMessage = createServerFn({ method: "POST" })
           throw new Error(
             "Indica el umbral en la moneda de tu empresa; no se convierten importes.",
           );
-        const { error } = await ctx.db.from("agent_pending_actions").insert({
-          org_id: ctx.orgId,
-          user_id: ctx.userId,
-          conversation_id: conversationId,
-          tool: "set_autopilot_threshold",
-          args: { threshold: request.threshold, currency },
-          summary: `Cambiar umbral del piloto a ${request.threshold} ${currency} por acción`,
-        });
+        const { data: rows, error } = await ctx.db
+          .from("agent_pending_actions")
+          .insert({
+            org_id: ctx.orgId,
+            user_id: ctx.userId,
+            conversation_id: conversationId,
+            tool: "set_autopilot_threshold",
+            args: { threshold: request.threshold, currency },
+            summary: `Cambiar umbral del piloto a ${request.threshold} ${currency} por acción`,
+          })
+          .select("id,summary,status");
         if (error) throw error;
+        proposed = rows ?? [];
       }
-      const latest = request.kind === "threshold" ? await pendingAutopilotState(ctx) : state;
-      const text = `Umbral actual del piloto: ${state.threshold} ${state.currency} por acción. ${state.threshold === 0 ? "Todo requiere confirmación." : "Los costes desconocidos o en otra moneda requieren confirmación."}\n\n${request.kind === "threshold" ? "Cambio propuesto, todavía no guardado. Confirma la acción para aplicarlo." : latest.pending.length ? "Estas son tus acciones pendientes." : "No tienes acciones pendientes."}`;
+      const text = `Umbral actual del piloto: ${state.threshold} ${state.currency} por acción. ${state.threshold === 0 ? "Todo requiere confirmación." : "Los costes desconocidos o en otra moneda requieren confirmación."}\n\n${request.kind === "threshold" ? "Cambio propuesto, todavía no guardado. Confirma la acción para aplicarlo." : state.pending.length ? "Tus acciones pendientes se deciden en [Sugerencias](/inbox)." : "No tienes acciones pendientes."}`;
       const { error } = await ctx.db.from("agent_messages").insert([
         { conversation_id: conversationId, role: "user", content: data.text },
         { conversation_id: conversationId, role: "assistant", content: text },
       ]);
       if (error) throw error;
-      return { conversationId, text, pending: latest.pending };
+      return { conversationId, text, pending: proposed };
     }
     const { runAgent } = await import("@/lib/agent/agent.server");
     const out = await runAgent(ctx, {

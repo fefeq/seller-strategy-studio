@@ -64,7 +64,12 @@ export type DailyContent = {
   name: string;
   orgName: string;
   auto: BriefItem[];
+  /** The most urgent titles of the queue and, if there are more, how many. */
   decisions: string[];
+  /** How many decisions wait: the same number as Sugerencias. */
+  pending: number;
+  /** Some source could not be read: the number is a floor and «nada pendiente» is never said. */
+  partial: boolean;
   today: BriefItem[];
   hour: number;
 };
@@ -75,9 +80,9 @@ const href = (base: string, l: BriefLink | null) =>
   l == null ? null : typeof l === "string" ? `${base}${l}` : `${base}/accounts/${l.account}`;
 
 export function dailySubject(c: DailyContent): string {
-  const n = c.decisions.length;
+  const n = c.pending;
   return n
-    ? `${c.orgName} · ${n} ${n === 1 ? "cosa necesita" : "cosas necesitan"} tu decisión hoy`
+    ? `${c.orgName} · ${c.partial ? "al menos " : ""}${n} ${n === 1 ? "cosa necesita" : "cosas necesitan"} tu decisión hoy`
     : `${c.orgName} · Tu resumen de hoy`;
 }
 
@@ -94,7 +99,9 @@ export function dailyEmailBody(c: DailyContent, base: string): { text: string; h
       {
         title: "Necesita tu decisión",
         items: c.decisions.map((t) => ({ text: t, link: `${base}/inbox` })),
-        empty: "Nada pendiente de ti.",
+        empty: c.partial
+          ? "No pude leer todo lo pendiente: míralo en Sugerencias."
+          : "Nada pendiente de ti.",
       },
       {
         title: "Hoy",

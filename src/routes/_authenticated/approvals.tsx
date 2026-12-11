@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -15,11 +15,14 @@ export const Route = createFileRoute("/_authenticated/approvals")({
   head: () => ({
     meta: [
       { title: "Aprobaciones — Nokko" },
-      { name: "description", content: "Cambios importantes con evidencia: aplicar u omitir." },
+      {
+        name: "description",
+        content: "Cambios importantes con evidencia: propuestas e historial.",
+      },
       { property: "og:title", content: "Aprobaciones — Nokko" },
       {
         property: "og:description",
-        content: "Cambios importantes con evidencia: aplicar u omitir.",
+        content: "Cambios importantes con evidencia: propuestas e historial.",
       },
     ],
   }),
@@ -46,28 +49,15 @@ function Approvals() {
   const [title, setTitle] = useState("");
   const [ev, setEv] = useState("");
 
-  async function decide(a: (typeof data)[number], status: "applied" | "skipped") {
-    if (status === "applied" && a.kind === "stage_change") {
-      try {
-        const p = JSON.parse(a.evidence ?? "");
-        if (p.deal_id)
-          await supabase
-            .from("deals")
-            .update({ stage: p.stage, probability: p.stage === "won" ? 100 : undefined })
-            .eq("id", p.deal_id);
-      } catch {
-        /* evidence not structured */
-      }
-    }
-    const { error } = await supabase.from("approvals").update({ status }).eq("id", a.id);
-    if (error) return toast.error(errorText(error));
-    qc.invalidateQueries();
-  }
   async function propose() {
-    await supabase.from("approvals").insert({ kind: "other", title, evidence: ev });
+    const { error } = await supabase
+      .from("approvals")
+      .insert({ kind: "other", title, evidence: ev });
+    if (error) return toast.error(errorText(error));
     setTitle("");
     setEv("");
     qc.invalidateQueries({ queryKey: ["approvals"] });
+    qc.invalidateQueries({ queryKey: ["suggestions"] });
   }
   const pending = data.filter((a) => a.status === "pending");
   const done = data.filter((a) => a.status !== "pending");
@@ -76,12 +66,18 @@ function Approvals() {
     <Page eyebrow="Humano en el bucle" title="Aprobaciones">
       {!can && (
         <p className="mb-4 text-sm text-muted-foreground">
-          Puedes proponer cambios. Solo Owner, Sales Leader o Deal Desk pueden aplicarlos.
+          Puedes proponer cambios. Solo Owner, Sales Leader o Deal Desk pueden aplicarlos, desde
+          Sugerencias.
         </p>
       )}
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-3">
           {pending.length === 0 && <Empty>Nada pendiente.</Empty>}
+          {can && pending.length > 0 && (
+            <Link to="/inbox" className="inline-block min-h-9 py-2 text-sm text-accent-text">
+              Se deciden en Sugerencias →
+            </Link>
+          )}
           {pending.map((a) => (
             <div key={a.id} className="rounded-lg border bg-card p-4">
               <p className="eyebrow">{KIND[a.kind] ?? a.kind}</p>
@@ -90,16 +86,6 @@ function Approvals() {
                 <pre className="mt-2 whitespace-pre-wrap rounded bg-muted p-2 font-mono text-xs [overflow-wrap:anywhere]">
                   {a.evidence}
                 </pre>
-              )}
-              {can && (
-                <div className="mt-3 flex gap-2">
-                  <Button size="sm" onClick={() => decide(a, "applied")}>
-                    Aplicar
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => decide(a, "skipped")}>
-                    Omitir
-                  </Button>
-                </div>
               )}
             </div>
           ))}

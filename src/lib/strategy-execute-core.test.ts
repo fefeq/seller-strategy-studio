@@ -98,7 +98,9 @@ const person = {
 };
 const ctx = (db: Db, roles = ["sales_leader"]) => ({ db, orgId: ORG, userId: ME, roles });
 const byTable = (map: Record<string, Reply | ((q: Q) => Reply)>) => (q: Q) => {
-  const r = map[`${q.table}:${q.op}`] ?? map[q.table];
+  // Every change comes from a suggestion: applying and undoing check it against that origin (specs/cola-unica D22).
+  const all: typeof map = { "suggestions:select": { data: sug(payload) }, ...map };
+  const r = all[`${q.table}:${q.op}`] ?? all[q.table];
   return typeof r === "function" ? r(q) : r;
 };
 
@@ -237,6 +239,9 @@ describe("CA-33 / CA-39: only an explicit confirmation writes, with the origin a
     const { db, log } = fakeDb(
       byTable({
         "strategy_changes:select": { data: change({ op: "create", target_id: null, base: {} }) },
+        "suggestions:select": {
+          data: sug({ table: "icp_profiles", op: "create", values: payload.values } as never),
+        },
         "strategy_changes:update": { data: [{ id: "c1" }] },
         "icp_profiles:insert": { data: { id: "new-1" } },
       }),
@@ -387,5 +392,80 @@ describe("CA-39: nothing is sent to anyone", () => {
       expect(fs.readFileSync(`src/lib/${f}`, "utf8")).not.toMatch(
         /fetch\(|telegram|resend|sendEmail|ai-gateway/i,
       );
+  });
+});
+
+describe("specs/cola-unica D22: a change only writes what its suggestion said", () => {
+  const attempt = async (
+    stored: Record<string, unknown>,
+    origin: unknown = { data: sug(payload) },
+  ) => {
+    const f = fakeDb(
+      byTable({
+        "strategy_changes:select": { data: change(stored) },
+        "suggestions:select": origin as Reply,
+        "icp_profiles:select": { data: target("Salud", auto) },
+        "strategy_changes:update": { data: [{ id: "c1" }] },
+        "icp_profiles:update": { data: [{ id: "i1" }] },
+        "icp_profiles:insert": { data: { id: "new-1" } },
+      }),
+    );
+    return { r: await applyChange(ctx(f.db), "c1", { now: NOW, overwrite: true }), log: f.log };
+  };
+  it.each([
+    ["another value", { values: { industries: "Banca" } }],
+    ["an extra field", { values: { industries: "Logística", anti_icp: "x" } }],
+    ["another record", { target_id: "i2" }],
+    ["another table", { target_table: "segments" }],
+    ["another element", { element: "segment" }],
+    ["a create instead of an update", { op: "create", target_id: null }],
+  ])("refuses %s and writes nothing", async (_name, stored) => {
+    const { r, log } = await attempt(stored);
+    expect(r).toMatchObject({ ok: false, code: "origin" });
+    expect(writes(log)).toEqual([]);
+  });
+  it.each([
+    ["the suggestion cannot be read", { data: null }],
+    ["the suggestion carried no value to write", { data: sug() }],
+    ["the suggestion was not a strategy change", { data: sug(payload, "experiment") }],
+  ])("refuses when %s", async (_name, origin) => {
+    const { r, log } = await attempt({}, origin);
+    expect(r).toMatchObject({ ok: false, code: "origin" });
+    expect(writes(log)).toEqual([]);
+  });
+  it("a role that may not apply is told so before anything about the origin", async () => {
+    const f = fakeDb(byTable({ "strategy_changes:select": { data: change({ target_id: "i2" }) } }));
+    expect(await applyChange(ctx(f.db, ["ae"]), "c1", { now: NOW })).toMatchObject({
+      code: "role",
+    });
+  });
+  const applied = (over: Record<string, unknown>) =>
+    change({
+      status: "applied",
+      previous: { values: { industries: "Salud" }, sources: {} },
+      undo_until: "2026-10-28T10:00:00.000Z",
+      ...over,
+    });
+  const undo = async (stored: Record<string, unknown>) => {
+    const f = fakeDb(
+      byTable({
+        "strategy_changes:select": { data: applied(stored) },
+        "icp_profiles:select": { data: target("Logística") },
+        "icp_profiles:update": { data: [{ id: "i1" }] },
+        "strategy_changes:update": { data: [{ id: "c1" }] },
+      }),
+    );
+    return { r: await undoChange(ctx(f.db), "c1", NOW), log: f.log };
+  };
+  it("undo refuses a row that does not match its suggestion", async () => {
+    const { r, log } = await undo({ target_id: "i2" });
+    expect(r).toMatchObject({ ok: false });
+    expect(writes(log)).toEqual([]);
+  });
+  it("undo restores only the fields the change wrote", async () => {
+    const { log } = await undo({
+      previous: { values: { industries: "Salud", anti_icp: "inyectado" }, sources: {} },
+    });
+    expect(writes(log, "icp_profiles")[0]!.payload).not.toHaveProperty("anti_icp");
   });
 });

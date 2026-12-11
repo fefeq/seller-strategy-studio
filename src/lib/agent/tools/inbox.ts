@@ -13,6 +13,7 @@ import {
   resolveStage,
   type AgentTool,
 } from "../tool-kit";
+import { stageMoveOf } from "@/lib/decision-queue";
 
 export const INBOX_TOOLS: AgentTool[] = [
   def({
@@ -140,8 +141,8 @@ export const INBOX_TOOLS: AgentTool[] = [
         evidence: string | null;
         status: string;
       }>(c, "approvals", a.approval_id, "esa aprobación", "id,kind,title,evidence,status");
-      if (ap.status !== "pending")
-        return { estado: ap.status, mensaje: "Esa aprobación ya estaba decidida." };
+      const already = { mensaje: "Esa aprobación ya estaba decidida.", ya_decidida: true };
+      if (ap.status !== "pending") return { estado: ap.status, ...already };
       const status = a.decision === "apply" ? "applied" : "skipped";
       // Claim first: a double confirmation cannot apply it twice, and nothing moves if the decision is refused.
       const claimed = ok(
@@ -153,40 +154,32 @@ export const INBOX_TOOLS: AgentTool[] = [
           .eq("status", "pending")
           .select("id"),
       );
-      if (!claimed?.length)
-        return { estado: status, mensaje: "Esa aprobación ya estaba decidida." };
-      if (status === "applied" && ap.kind === "stage_change") {
-        // Like the Aprobaciones screen: evidence that is not structured is applied as a plain decision.
-        let p: { deal_id?: string; stage?: string } = {};
+      if (!claimed?.length) return { estado: status, ...already };
+      // specs/cola-unica D23: the same reading as the screen. Anything else is applied as a plain decision.
+      const move = status === "applied" ? stageMoveOf(ap) : null;
+      if (move) {
         try {
-          p = JSON.parse(ap.evidence ?? "{}");
-        } catch {
-          /* evidence not structured */
-        }
-        if (p.deal_id && p.stage) {
-          try {
-            const st = await resolveStage(c, p.stage);
-            ok(
-              await c.db
-                .from("deals")
-                .update({ stage: st.key, probability: st.probability })
-                .eq("org_id", c.orgId)
-                .eq("id", p.deal_id)
-                .select("id")
-                .single(),
-            );
-          } catch (e) {
-            const back = await c.db
-              .from("approvals")
-              .update({ status: "pending" })
+          const st = await resolveStage(c, move.stage);
+          ok(
+            await c.db
+              .from("deals")
+              .update({ stage: st.key, probability: st.probability })
               .eq("org_id", c.orgId)
-              .eq("id", ap.id);
-            throw new Error(
-              back.error
-                ? `No se ha podido mover el deal y la aprobación ha quedado como aplicada: revísala en Aprobaciones. ${(e as Error).message}`
-                : `No se ha podido mover el deal; la aprobación sigue pendiente. ${(e as Error).message}`,
-            );
-          }
+              .eq("id", move.dealId)
+              .select("id")
+              .single(),
+          );
+        } catch (e) {
+          const back = await c.db
+            .from("approvals")
+            .update({ status: "pending" })
+            .eq("org_id", c.orgId)
+            .eq("id", ap.id);
+          throw new Error(
+            back.error
+              ? `No se ha podido mover el deal y la aprobación ha quedado como aplicada: revísala en Aprobaciones. ${(e as Error).message}`
+              : `No se ha podido mover el deal; la aprobación sigue pendiente. ${(e as Error).message}`,
+          );
         }
       }
       return {

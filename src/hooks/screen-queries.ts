@@ -12,7 +12,7 @@ export const homeQuery = queryOptions({
   retry: retryWhileOpen(3),
   queryFn: async () => {
     assertSessionOpen(); // NK-0169
-    const [deals, meetings, approvals, people, accounts] = await Promise.all([
+    const [deals, meetings, people, accounts] = await Promise.all([
       supabase.from("deals").select("id,name,stage,amount,probability,health,close_date,owner_id"),
       supabase
         .from("meetings")
@@ -20,14 +20,12 @@ export const homeQuery = queryOptions({
         .gte("scheduled_at", new Date(Date.now() - 864e5).toISOString())
         .order("scheduled_at")
         .limit(6),
-      supabase.from("approvals").select("id").eq("status", "pending"),
       supabase.from("people").select("id,tier,crm_stage"),
       supabase.from("accounts").select("id,name,health"),
     ]);
     return {
       deals: deals.data ?? [],
       meetings: meetings.data ?? [],
-      approvals: approvals.data ?? [],
       people: people.data ?? [],
       accounts: accounts.data ?? [],
     };

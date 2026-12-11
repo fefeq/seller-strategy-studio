@@ -1,5 +1,5 @@
 // Executing a strategic suggestion (SDD-20261027 F3): the editable form that turns an accepted «prueba» into an experiment (CA-35) or
-// an «acción comercial» into a task (CA-36), and the panel of proposed changes to confirm, reject or undo (CA-32, CA-33, CA-34, CA-38).
+// an «acción comercial» into a task (CA-36), and the 24 h undo of applied changes (CA-34). Pending changes are decided in the queue.
 // Nothing is saved until the person confirms. «tú», no icons.
 import { X } from "lucide-react";
 import { IconText } from "@/components/icon-text";
@@ -22,14 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { askConfirm } from "@/components/confirm-dialog";
 import { decideSuggestion } from "@/lib/agent.functions";
-import {
-  applyStrategyChange,
-  doneByHandStrategyChange,
-  rejectStrategyChange,
-  undoStrategyChange,
-} from "@/lib/strategy.functions";
+import { undoStrategyChange } from "@/lib/strategy.functions";
 import { errorText } from "@/lib/errors";
 import {
   canApplyChange,
@@ -221,56 +215,48 @@ export function ExecuteDialog({
 
 type Change = {
   id: string;
-  suggestion_id: string;
   element: string;
   op: string;
   target_table: string | null;
   values: Record<string, unknown>;
   base: Record<string, unknown>;
-  status: string;
-  undo_until: string | null;
-  created_at: string;
 };
 const VALUE = (v: unknown) =>
   Array.isArray(v) ? v.join(", ") : v == null || v === "" ? "vacío" : String(v);
 
-/** Proposals waiting for a person (and the last 24 hours of applied ones, to undo). Everyone sees them; only some roles confirm (CA-38). */
-export function StrategyChanges() {
+/**
+ * What was applied in the last 24 hours, to undo (CA-34, S18). Pending proposals are items of the queue; this block
+ * lives outside the list and outside the count, and only for who may apply them (D19).
+ */
+export function AppliedChanges() {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const orgId = me?.currentOrg?.org_id;
   const roles = me?.roles ?? [];
-  const apply = useServerFn(applyStrategyChange),
-    reject = useServerFn(rejectStrategyChange),
-    undo = useServerFn(undoStrategyChange),
-    hand = useServerFn(doneByHandStrategyChange);
+  const undo = useServerFn(undoStrategyChange);
   const { data: rows = [] } = useQuery({
     queryKey: ["strategy-changes", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("strategy_changes")
-        .select("id,suggestion_id,element,op,target_table,values,base,status,undo_until,created_at")
+        .select("id,element,op,target_table,values,base")
         .eq("org_id", orgId!)
-        .or(`status.eq.pending,and(status.eq.applied,undo_until.gte.${since})`)
+        .eq("status", "applied")
+        .gte("undo_until", new Date().toISOString())
         .order("created_at", { ascending: false })
         .limit(50);
+      if (error) throw error;
       return (data ?? []) as unknown as Change[];
     },
   });
   const [busy, setBusy] = useState<string | null>(null);
-  if (!rows.length) return null;
-  async function run(
-    id: string,
-    fn: () => Promise<{ ok: boolean; message: string; code?: string; fields?: string[] }>,
-    overwrite?: () => Promise<boolean>,
-  ) {
+  const mine = rows.filter((c) => canApplyChange(roles, c.target_table as ChangeTable | null));
+  if (!mine.length) return null;
+  async function run(id: string) {
     setBusy(id);
     try {
-      let r = await fn();
-      if (!r.ok && r.code === "needs_confirmation" && overwrite && (await overwrite()))
-        r = await apply({ data: { id, overwrite: true } });
+      const r = await undo({ data: { id } });
       (r.ok ? toast.success : toast.error)(r.message);
       qc.invalidateQueries({ queryKey: ["strategy-changes"] });
       qc.invalidateQueries({ queryKey: ["strategy"] });
@@ -281,100 +267,33 @@ export function StrategyChanges() {
     }
   }
   return (
-    <section className="mb-8">
-      <h2 className="mb-3 text-2xl">Cambios propuestos</h2>
+    <section className="mt-8">
+      <h2 className="mb-3 text-xl">Cambios de estrategia aplicados</h2>
       <p className="mb-3 max-w-2xl text-sm text-muted-foreground">
-        Nada de esto se ha aplicado sin ti. Confirma para escribirlo con origen «Revisión
-        estratégica»; podrás deshacerlo durante 24 horas.
+        Puedes deshacerlos durante 24 horas.
       </p>
-      <div className="grid gap-3 md:grid-cols-2">
-        {rows.map((c) => {
-          const can = canApplyChange(roles, c.target_table as ChangeTable | null);
-          const keys = Object.keys(c.values);
-          return (
-            <div key={c.id} className="rounded-lg border bg-card p-4">
-              <p className="font-mono text-xs uppercase text-muted-foreground">
-                {ELEMENT_LABEL[
-                  (c.element === "competitor"
-                    ? "competitor"
-                    : c.element) as keyof typeof ELEMENT_LABEL
-                ] ?? c.element}{" "}
-                · {c.status === "applied" ? "Aplicado" : "Pendiente de confirmar"}
-              </p>
-              {c.op === "manual" ? (
-                <p className="mt-1 text-sm">
-                  Propuesta sin valor que escribir: aplícala a mano y márcala como hecha.
-                </p>
-              ) : (
-                <ul className="mt-1 space-y-1 text-sm">
-                  {keys.map((k) => (
-                    <li key={k} className="break-words">
-                      <span className="text-muted-foreground">{k}:</span>{" "}
-                      {c.op === "update" ? `${VALUE(c.base[k])} → ` : ""}
-                      <span className="font-medium">{VALUE(c.values[k])}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!can && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Tu rol puede verla, pero no aplicarla.
-                </p>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {c.status === "pending" && c.op !== "manual" && (
-                  <Button
-                    size="sm"
-                    disabled={!can || busy === c.id}
-                    onClick={() =>
-                      run(
-                        c.id,
-                        () => apply({ data: { id: c.id } }),
-                        () =>
-                          askConfirm("¿Sustituir un valor escrito por una persona?", {
-                            body: "Esta propuesta cambia un valor que alguien escribió o confirmó. Se sustituye solo si lo confirmas aquí.",
-                            confirmLabel: "Sustituir",
-                          }),
-                      )
-                    }
-                  >
-                    Confirmar
-                  </Button>
-                )}
-                {c.status === "pending" && c.op === "manual" && (
-                  <Button
-                    size="sm"
-                    disabled={!can || busy === c.id}
-                    onClick={() => run(c.id, () => hand({ data: { id: c.id } }))}
-                  >
-                    Marcar como hecha
-                  </Button>
-                )}
-                {c.status === "pending" && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={!can || busy === c.id}
-                    onClick={() => run(c.id, () => reject({ data: { id: c.id } }))}
-                  >
-                    Descartar
-                  </Button>
-                )}
-                {c.status === "applied" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!can || busy === c.id}
-                    onClick={() => run(c.id, () => undo({ data: { id: c.id } }))}
-                  >
-                    Deshacer
-                  </Button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <ul className="divide-y divide-hairline border-y border-hairline">
+        {mine.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+            <span className="min-w-0 break-words text-sm">
+              <span className="text-muted-foreground">
+                {ELEMENT_LABEL[c.element as keyof typeof ELEMENT_LABEL] ?? c.element}
+                {c.op === "manual" ? " · hecho a mano" : " · "}
+              </span>
+              {c.op !== "manual" &&
+                Object.keys(c.values)
+                  .map(
+                    (k) =>
+                      `${k}: ${c.op === "update" ? `${VALUE(c.base[k])} → ` : ""}${VALUE(c.values[k])}`,
+                  )
+                  .join(" · ")}
+            </span>
+            <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => run(c.id)}>
+              Deshacer
+            </Button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
