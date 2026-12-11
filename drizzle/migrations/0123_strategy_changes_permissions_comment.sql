@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.strategy_changes IS 'Strategy changes: insert only via create_strategy_change (0122).';

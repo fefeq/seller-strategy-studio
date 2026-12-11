@@ -6547,6 +6547,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_strategy_change: {
+        Args: {
+          p_base: Json
+          p_by: string
+          p_op: string
+          p_org_id: string
+          p_suggestion_id: string
+          p_target_id: string
+          p_target_table: string
+          p_values: Json
+        }
+        Returns: string
+      }
       current_org: { Args: Record<PropertyKey, never>; Returns: string }
       decide_strategy_suggestion: {
         Args: {

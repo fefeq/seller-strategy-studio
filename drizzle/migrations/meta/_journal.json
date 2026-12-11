@@ -848,6 +848,13 @@
       "when": 1796986199178,
       "tag": "0122_strategy_changes_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796987723253,
+      "tag": "0123_strategy_changes_permissions_comment",
+      "breakpoints": true
     }
   ]
 }
