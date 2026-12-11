@@ -56,10 +56,15 @@ publicado.
   **Mergeados** (2026-12-11) tras dos rondas de revisión independiente (+ Oli en la cola): onboarding v2 = PR #204
   (`26935c1e`) y cola única = PR #205 (`12f94213`), sin migración. O2 y O4 de Oli cerrados; O-012 a O-015 y R-021/R-022
   en hallazgos. #208 (`a466028d`) endureció `strategy_changes` sin migración (O-015 cerrado, O-014 acotado; O-016/O-017). Publicado; sigue la UAT con Fede.
-- **Discovery de competencia** (2026-12-11, `docs/discovery/competencia/`, doc «Nokko frente a la competencia: qué
-  pulir y roadmap»): propuesta. Pendiente de Marcelo: (1) qué va primero tras cola y onboarding (bucle visible vs.
-  envío con un clic), (2) revisión estratégica sola cada lunes vs. a pedido, (3) tope de IA pedido en la Puesta en
-  marcha vs. D10. Entrevistas a compradores con la guía de `03-segmento.md`.
+- **Discovery de competencia** (2026-12-11, `docs/discovery/competencia/`): **decidido por Marcelo (2026-12-11)**:
+  1. Lo próximo es el **bucle visible** («esto pasó → proponemos cambiar tu estrategia», 05 «Siguiente» 1 y 06 «El
+     recorrido del bucle visible»). «Envías tú con un clic» queda para después de las entrevistas (H1).
+  2. La **revisión estratégica con IA corre sola cada lunes** con el informe semanal (M12), dentro del tope de gasto.
+  3. La **Puesta en marcha pide un tope de IA**: el Owner elige el número (Nokko no lo sugiere) o lo salta con aviso
+     (cambia D10 de `tope-ia-usd`).
+  4. **Conector HubSpot: escribir ya la spec** en sólo lectura + notas (GRANDE), en paralelo a las entrevistas.
+  Orden propuesto: tope en la Puesta en marcha (CHICO/MEDIANO) y spec del bucle visible (GRANDE) en paralelo; la spec
+  de HubSpot después. Cada uno entra por su spec.
 - `onboarding-build` (PR #204): para que lo mire Marcelo, un punto que espera un dato (por ejemplo un segmento nuevo
   sin win rate) no se guarda hasta que se escribe. Falta la «Prueba antes del merge» de
   `specs/onboarding-v2/escenarios.md`.
