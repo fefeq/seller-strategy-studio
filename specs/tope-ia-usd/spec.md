@@ -104,7 +104,8 @@ producción (ver D8).
 - **Pendiente:** regenerar `src/integrations/supabase/types.ts` después de aplicar la migración, sumar la columna a
   `field-catalog.ts` (lo va a pedir `field-coverage.test.ts`) y quitar los dos casts locales.
 - **Queda afuera:** `completeAccount` nunca llega a leer la web (el planner no lista `firecrawl` en
-  `enrich_account`); es anterior a este cambio.
+  `enrich_account`); es anterior a este cambio. Un test del planner lo fija: si se agrega esa opción, hay que dejar
+  salir `AiPausedError` de ese paso y chequear el tope en el piloto.
 - **El tope es aproximado con llamadas concurrentes:** se chequea antes de llamar, así que varias llamadas a la vez
   pueden pasar todas y superar el monto por lo que cuesten. Sumar el mes en SQL (y cerrar esa ventana) queda para
   R-015. El piloto chequea una sola vez, antes de reservar la acción.
