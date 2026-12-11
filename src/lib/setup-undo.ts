@@ -8,6 +8,7 @@ export const UNDO_TABLES = [
   "accounts",
   "segments",
   "deals",
+  "products",
 ] as const;
 export type UndoTable = (typeof UNDO_TABLES)[number];
 export type UndoRef = { table: UndoTable; id: string };
@@ -17,6 +18,8 @@ const CREATES: Record<string, UndoTable> = {
   create_pillar: "messaging_pillars",
   create_account: "accounts",
   create_deal: "deals",
+  // upsert_product only creates (an existing name is refused), so its row is always one this batch made.
+  upsert_product: "products",
 };
 
 /** The record a tool call created, or null when it updated something or returned no id. */

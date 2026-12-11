@@ -14,15 +14,6 @@ vi.mock("@/integrations/supabase/client", () => ({
     }),
   },
 }));
-vi.mock("@/hooks/use-me", () => ({
-  useMe: () => ({ data: { roles: ["owner"], user: { id: "user-ana" } } }),
-}));
-vi.mock("@/components/confirm-dialog", () => ({
-  askConfirm: vi.fn(),
-  askText: vi.fn(),
-  askUnsaved: vi.fn(),
-}));
-
 import { ReadingStep } from "./reading";
 
 afterEach(cleanup);
@@ -37,7 +28,6 @@ function show(status: string, step: string | null) {
         sources={["Web · https://postinapp.com"]}
         onNext={() => {}}
         onBack={() => {}}
-        onChange={async () => {}}
       />
     </QueryClientProvider>,
   );

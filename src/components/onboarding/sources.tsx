@@ -168,6 +168,7 @@ export function SourcesStep({
         depth,
         url,
         text: [notes, text].filter((t) => t.trim()).join("\n\n"),
+        pasted: text,
         sources: refs,
       };
       const r = await start({ data: { kind: "onboarding_read", input } });

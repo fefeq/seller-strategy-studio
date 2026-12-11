@@ -49,6 +49,13 @@ vi.mock("@tanstack/react-start", async (orig) => ({
   useServerFn: (f: unknown) => f,
 }));
 vi.mock("@/components/onboarding/blocks", () => ({ BlocksStep: () => null }));
+// The finished job the reading step polls (T21).
+vi.mock("@tanstack/react-query", async (orig) => ({
+  ...(await orig<typeof import("@tanstack/react-query")>()),
+  useQuery: () => ({
+    data: { status: "done", step: null, error: null, input: { depth: "express" } },
+  }),
+}));
 vi.mock("@/lib/background.functions", () => ({
   startBackgroundJob: (...a: unknown[]) => state.start(...a),
 }));
@@ -92,7 +99,7 @@ describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
     expect(state.start).not.toHaveBeenCalled();
   });
 
-  it("«6. Aprobar» stays disabled without a proposal", () => {
+  it("«6. Revisión» stays disabled without a proposal", () => {
     state.session = {
       step: "sources",
       depth: "express",
@@ -102,9 +109,9 @@ describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
       basics,
     };
     render(<Onboarding />);
-    expect((screen.getByRole("button", { name: "6. Aprobar" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(
+      (screen.getByRole("button", { name: "6. Revisión" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it("«Seguir sin lectura» in «Tus fuentes» saves step diagnosis, a proposal from the answers and starts no reading", () => {
@@ -160,5 +167,21 @@ describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
     expect(patch.step).toBe("roadmap");
     expect(patch.diagnosis.input).toBeTruthy();
     expect(patch.diagnosis.result).toBeTruthy();
+  });
+});
+
+describe("a saved session is taken up where it was (specs/onboarding-v2 D16, T21)", () => {
+  it("on «Lectura» with the reading already done it moves on to the business lines", () => {
+    state.session = {
+      step: "reading",
+      depth: "express",
+      proposal: null,
+      read_job_id: "job-1",
+      diagnosis: null,
+      basics,
+    };
+    render(<Onboarding />);
+    expect(state.save).toHaveBeenCalledWith({ step: "diagnosis" });
+    expect(state.start).not.toHaveBeenCalled();
   });
 });

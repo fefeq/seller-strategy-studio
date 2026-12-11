@@ -50,6 +50,9 @@ mano en producción.
   pulir y roadmap»): propuesta. Pendiente de Marcelo: (1) qué va primero tras cola y onboarding (bucle visible vs.
   envío con un clic), (2) revisión estratégica sola cada lunes vs. a pedido, (3) tope de IA pedido en la Puesta en
   marcha vs. D10. Entrevistas a compradores con la guía de `03-segmento.md`.
+- `onboarding-build` (PR #204): para que lo mire Marcelo, un punto que espera un dato (por ejemplo un segmento nuevo
+  sin win rate) no se guarda hasta que se escribe. Falta la «Prueba antes del merge» de
+  `specs/onboarding-v2/escenarios.md`.
 - `tope-usd-build`: **hecho y publicado** (2026-12-11). PR #198 mergeado (`3923ea5a`) tras tres rondas. Control
   previo OK, Lovable aplicó 0120 (con 0121 de comentario), foto OK (columna opcional, CHECK ≥ 0, permisos sin cambio,
   0 empresas con tope), tipos regenerados (`ada9cf13`), nokko.ai ya sirve el bloque «IA este mes». Menores en

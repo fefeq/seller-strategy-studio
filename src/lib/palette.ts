@@ -25,7 +25,7 @@ export const PALETTE_SCREENS = [
   { to: "/replies", label: "Respuestas de tus leads", keywords: "bandeja respuestas gmail email" },
   {
     to: "/onboarding",
-    label: "Onboarding",
+    label: "Puesta en marcha",
     keywords: "configurar empezar lectura fuentes estrategia",
   },
 ] as const;

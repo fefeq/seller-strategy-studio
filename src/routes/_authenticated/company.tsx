@@ -167,7 +167,7 @@ function Company() {
                 onChange={(e) => set("website")(e.target.value)}
               />
               <span className="block text-xs text-muted-foreground">
-                El Onboarding la usa para leer tu empresa.
+                La puesta en marcha la usa para leer tu empresa.
               </span>
             </label>
             <label className="block space-y-1">
@@ -211,7 +211,7 @@ function Company() {
                 </li>
                 <li>
                   <Link to="/onboarding" className="text-signal">
-                    Onboarding
+                    Puesta en marcha
                   </Link>{" "}
                   — que Nokko vuelva a leer tu empresa
                 </li>

@@ -163,7 +163,7 @@ const AREA: Record<string, string> = {
   leads: "Leads",
   strategy: "Estrategia",
   metrics: "Métricas",
-  onboarding: "Onboarding",
+  onboarding: "Puesta en marcha",
   products: "Productos",
   abm: "ABM",
 };

@@ -84,7 +84,7 @@ describe("measured times (D11, CA12)", () => {
     }
   });
   it("the depth card speaks of the person's review, never of a machine time over the measured one", () => {
-    expect(depthTimeText("deep")).toBe("Nokko lee en menos de 3 min · Tu revisión: 30 min o más");
-    expect(depthTimeText("express")).toMatch(/^Nokko lee en menos de 2 min · /);
+    expect(depthTimeText("deep")).toBe("Lectura en menos de 3 min · Tu revisión: 30 min o más");
+    expect(depthTimeText("express")).toMatch(/^Lectura en menos de 2 min · /);
   });
 });

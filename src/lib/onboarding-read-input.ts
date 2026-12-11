@@ -9,6 +9,8 @@ export const onboardingReadInput = z
     depth: z.enum(["express", "standard", "deep"]),
     url: z.string().trim().max(500).default(""),
     text: z.string().max(40_000).default(""),
+    // Only what the person pasted, for its entry in Conocimiento (`text` also carries the core answers).
+    pasted: z.string().max(40_000).optional(),
     files: z
       .array(
         z.object({

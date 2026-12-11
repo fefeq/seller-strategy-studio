@@ -1,14 +1,11 @@
-// NK-0009 CA-4: a failed reading offers «Hacer solo el diagnóstico». The real step with a fictitious job; the database is replaced.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+// specs/onboarding-v2 · CA1, CA9, D1, D19 · T1, T2: the reading shows only its progress, moves on by itself and, when
+// it fails, offers to go back to the sources or to go on without it. A fictitious job; the database is replaced.
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  job: { status: "failed", step: null, error: "La web no responde." } as {
-    status: string;
-    step: string | null;
-    error: string | null;
-  },
+  job: null as null | { status: string; step: string | null; error: string | null; input: unknown },
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -18,52 +15,76 @@ vi.mock("@/integrations/supabase/client", () => ({
     }),
   },
 }));
-vi.mock("@/hooks/use-me", () => ({
-  useMe: () => ({ data: { roles: ["owner"], user: { id: "user-ana" } } }),
-}));
-vi.mock("@/components/confirm-dialog", () => ({
-  askConfirm: vi.fn(),
-  askText: vi.fn(),
-  askUnsaved: vi.fn(),
-}));
 
 import { ReadingStep } from "./reading";
 
 afterEach(cleanup);
 
-function show(status: string, onSkip = vi.fn()) {
-  state.job = { status, step: null, error: status === "failed" ? "La web no responde." : null };
+const finding = (text: string) => ({ at: "2026-12-11T10:00:00Z", text, source: null });
+
+function show(status: string, error: string | null = null) {
+  state.job = {
+    status,
+    step: status === "running" ? "Leyendo tu web" : null,
+    error,
+    input: { depth: "standard", url: "ficticia.example" },
+  };
+  const calls = { next: vi.fn(), back: vi.fn(), skip: vi.fn() };
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ReadingStep
         jobId="job-1"
-        findings={[]}
-        sources={["Web · https://ejemplo.test"]}
-        onNext={() => {}}
-        onBack={() => {}}
-        onSkip={onSkip}
-        onChange={async () => {}}
+        findings={[finding("Empiezo a leer tus fuentes")]}
+        sources={["Web · https://ficticia.example", "plan.pdf", "Tus respuestas"]}
+        onNext={calls.next}
+        onBack={calls.back}
+        onSkip={calls.skip}
+        frame={(title, children) => (
+          <>
+            <h1>{title}</h1>
+            {children}
+          </>
+        )}
       />
     </QueryClientProvider>,
   );
-  return onSkip;
+  return calls;
 }
 
-describe("ReadingStep: «Hacer solo el diagnóstico» (NK-0009 CA-4)", () => {
-  it("is offered when the job failed and calls onSkip", async () => {
-    const onSkip = show("failed");
-    fireEvent.click(await screen.findByRole("button", { name: "Hacer solo el diagnóstico" }));
-    expect(onSkip).toHaveBeenCalledTimes(1);
+describe("ReadingStep", () => {
+  it("T1: while it runs there is only progress: each source with its state and no button at all", async () => {
+    const calls = show("running");
+    await screen.findByRole("progressbar");
+    expect(screen.getByRole("heading", { name: "Estoy leyendo tus fuentes" })).toBeTruthy();
+    expect(screen.getAllByRole("listitem").map((x) => x.textContent)).toEqual([
+      "Web · https://ficticia.exampleleyendo",
+      "plan.pdfleyendo",
+    ]);
+    expect(screen.queryByRole("button")).toBeNull();
+    // The log of the job is not shown and nothing asks to be confirmed.
+    expect(screen.queryByText("Empiezo a leer tus fuentes")).toBeNull();
+    expect(screen.getByText("Puedes salir: te avisamos cuando termine.")).toBeTruthy();
+    expect(calls.next).not.toHaveBeenCalled();
   });
 
-  it("is offered when the job was cancelled", async () => {
-    show("cancelled");
-    expect(await screen.findByRole("button", { name: "Hacer solo el diagnóstico" })).toBeTruthy();
+  it("T1: when it finishes it moves on by itself, once", async () => {
+    const calls = show("done");
+    await waitFor(() => expect(calls.next).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("is not offered when the reading is done (the normal button leads to the diagnosis)", async () => {
-    show("done");
-    expect(await screen.findByRole("button", { name: "Seguir a tu diagnóstico" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Hacer solo el diagnóstico" })).toBeNull();
-  });
+  it.each(["failed", "cancelled"])(
+    "T2: a %s reading says why and offers the two ways on",
+    async (status) => {
+      const calls = show(status, status === "failed" ? "La web no responde." : null);
+      await screen.findByRole("heading", { name: "No pude terminar la lectura" });
+      if (status === "failed") expect(screen.getByText("La web no responde.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Volver a tus fuentes" }));
+      fireEvent.click(screen.getByRole("button", { name: "Seguir sin lectura" }));
+      expect(calls.back).toHaveBeenCalledTimes(1);
+      expect(calls.skip).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByRole("button")).toHaveLength(2);
+      expect(calls.next).not.toHaveBeenCalled();
+    },
+  );
 });

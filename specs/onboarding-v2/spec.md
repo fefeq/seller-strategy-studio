@@ -57,6 +57,7 @@ Pasos: `src/routes/_authenticated/onboarding.tsx:39-47` (render `:137-237`); ord
 - **D19 (técnica, 2026-12-11).** «Seguir sin lectura» (E3) lleva a Líneas de negocio con la propuesta vacía; la revisión pide lo que falta (D15).
 - **D20 (técnica, 2026-12-11).** «El pipeline que necesitas» muestra cifras enteras en la moneda de la empresa (redondeo normal, sin decimales); el win rate pedido admite lo que ya admite `upsert_segment` (mayor que 0 y hasta 100, con decimales).
 - **D21 (técnica, 2026-12-11, S8).** Una entrada de Conocimiento cuenta como editada por una persona si tiene `updated_by` no nulo (Nokko escribe con `updated_by` nulo). El implementador verifica que la edición desde `/hub` setee `updated_by`; si no lo hace, Nokko nunca actualiza una entrada existente. Sin migración.
+- **D22 (técnica, 2026-12-11, aceptada en la revisión).** Las entradas de Conocimiento se reconocen por su título. Si alguien renombra una en `/hub`, la lectura siguiente crea otra con el título original; la renombrada no se toca. Reconocerlas de otra forma pediría una columna (migración), fuera de esta spec.
 
 ## 5. Criterios de aceptación
 

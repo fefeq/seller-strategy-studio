@@ -95,5 +95,5 @@ export const DEPTH_REVIEW: Record<"express" | "standard" | "deep", string> = {
 };
 export function depthTimeText(depth: "express" | "standard" | "deep"): string {
   const m = readingMinutes(depth);
-  return `Nokko lee en ${m === 1 ? "menos de 1 min" : `menos de ${m} min`} · ${DEPTH_REVIEW[depth]}`;
+  return `Lectura en ${m === 1 ? "menos de 1 min" : `menos de ${m} min`} · ${DEPTH_REVIEW[depth]}`;
 }
