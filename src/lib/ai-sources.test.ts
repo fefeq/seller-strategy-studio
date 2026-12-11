@@ -48,6 +48,46 @@ describe("every path to an AI provider records its cost (CA2)", () => {
     expect(importers.filter((p) => !p.startsWith("lib/gtm-lab/"))).toEqual([]);
   });
 
+  // G6: not only the file records, every call in it does. A new call site changes a count here and needs its branch
+  // tests (ai-usage.test.ts, agent-usage.test.ts, measured-ai.test.ts).
+  const code = (path: string) => files.find((f) => f.path === path)!.code;
+  const REACH = /\$\{(OPENROUTER_BASE|GEMINI_BASE)\}|ai\.gateway\.lovable\.dev\/v1\//g;
+
+  it.each([
+    ["lib/ai-gateway.ts", 3],
+    ["lib/jev.server.ts", 1],
+  ])("%s: each function that calls a provider records it", (path, calls) => {
+    const functions = code(path).split(/^(?=(?:export )?(?:async )?function )/m);
+    const calling = functions.filter((f) => f.match(REACH));
+    expect(calling).toHaveLength(calls);
+    for (const f of calling) {
+      expect(f.match(REACH)).toHaveLength(1);
+      expect(f).toContain("logAiCall(");
+    }
+  });
+
+  it("the chat agent: every SDK client gets a metered fetch, and nothing else calls out", () => {
+    const agent = code("lib/agent/agent.server.ts");
+    const clients = agent.split("createOpenAI({").slice(1);
+    expect(clients).toHaveLength(3);
+    for (const c of clients) {
+      const options = c.slice(0, c.indexOf("model = provider."));
+      expect(options).toMatch(/\bsend\(|fetch: metered/);
+      expect(options).not.toMatch(/(?<![.\w])fetch\(/);
+    }
+    expect(agent).toContain("const send = meteredFetch(");
+    expect(agent).toContain("const metered = meteredFetch(");
+    // The one bare fetch is the base of the metered one.
+    expect(agent.match(/(?<![.\w])fetch\(/g)).toHaveLength(1);
+  });
+
+  it.each([
+    ["lib/ai-pinned.ts", /\bfetchImpl\(/g],
+    ["lib/plays/custom/measured-ai.server.ts", /\bfetcher\(/g],
+  ])("%s makes one call, recorded by its caller", (path, call) => {
+    expect(code(path).match(call)).toHaveLength(1);
+  });
+
   it("only the inbox and custom plays use the calls recorded outside the ledger", () => {
     expect(where(/import \{[^}]*\baskPinned\b[^}]*\} from/)).toEqual([
       "lib/reply-inbox/classification-provider.server.ts",

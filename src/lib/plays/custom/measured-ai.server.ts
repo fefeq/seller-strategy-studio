@@ -112,12 +112,11 @@ export async function selectSignals(
   } catch (e) {
     return unanswered(e);
   }
+  // An error inside a 200 is not an HTTP rejection: the request ran, so it keeps a «sin dato» cost.
   if (raw.error)
-    throw new ProviderError(
-      openrouterErrorMessage(raw.error.code),
-      raw.error.code,
-      "",
-      "openrouter",
+    throw Object.assign(
+      new ProviderError(openrouterErrorMessage(raw.error.code), raw.error.code, "", "openrouter"),
+      { playCost: unknown },
     );
   const choice = raw.choices?.[0];
   const usage = raw.usage;

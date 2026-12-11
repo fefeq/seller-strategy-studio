@@ -184,17 +184,15 @@ async function askOpenRouter(system: string, user: string, opts: TrackedAskOpts)
       "OpenRouter devolvió una respuesta inválida tras la petición. Revisa la actividad antes de repetirla.",
     );
   }
-  const cost = openrouterCost(json.usage);
-  if (json.error) {
-    if (cost !== null) await logAiCall(opts.usage, cost);
+  // An error inside a 200 is not an HTTP rejection: the request ran, so it is recorded, with its cost if said.
+  await logAiCall(opts.usage, openrouterCost(json.usage));
+  if (json.error)
     throw new ProviderError(
       openrouterErrorMessage(json.error.code ?? 502),
       json.error.code ?? 502,
       body,
       "openrouter",
     );
-  }
-  await logAiCall(opts.usage, cost);
   return json.choices?.[0]?.message?.content ?? "";
 }
 
@@ -275,13 +273,14 @@ async function askLovable(system: string, user: string, opts: TrackedAskOpts) {
       "El uso de IA está bloqueado para este espacio de trabajo (límite o permisos). Revisa la configuración de IA.",
     );
   }
+  // Answered (even with nothing to read) is a call; only an HTTP rejection is not.
+  if (res.ok) await logAiCall(opts.usage, null);
   if (!res.ok || !res.body) {
     console.error("AI gateway error", res.status, {
       bodyLength: (await res.text().catch(() => "")).length,
     });
     throw new Error("La IA no respondió");
   }
-  await logAiCall(opts.usage, null);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";

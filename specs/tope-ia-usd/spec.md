@@ -94,13 +94,14 @@ producción (ver D8).
 
 - **Proveedor de producción confirmado (D8):** OpenRouter con Gemini de respaldo; no existe `AI_PROVIDER`.
 - **Una fila por llamada:** una petición rechazada (HTTP de error) no es un cargo y no deja fila; una que salió y no
-  tuvo respuesta deja «sin dato».
+  tuvo respuesta, o que contestó 200 con un error adentro, deja «sin dato» (o el costo, si lo informa).
+- **Una llamada automática que no se puede registrar falla** (G1): si no, nunca llegaría al tope.
 - **«Automático»** = nadie lo pidió: piloto que actúa solo, jobs programados y flujo de leads. Un job de fondo que
   lanzó una persona es manual, y una acción del piloto que confirma una persona también.
 - **El total en EUR no incluye nada de IA:** `monthBudget` filtra las filas de IA y ya no lee los receipts de la
   bandeja (G2). Todo eso va en el bloque «IA este mes».
-- **Orden de salida:** primero la migración 0120 y después publicar. Al revés, la lectura del tope falla y la IA
-  automática queda en pausa.
+- **Orden de salida:** 1) merge, 2) consulta de control, 3) migración 0120 por Lovable, 4) foto, 5) regenerar tipos,
+  6) publicar. Publicar sin la 0120 frena toda la IA automática (la lectura del tope falla).
 - **Pendiente:** regenerar `src/integrations/supabase/types.ts` después de aplicar la migración, sumar la columna a
   `field-catalog.ts` (lo va a pedir `field-coverage.test.ts`) y quitar los dos casts locales.
 - **Queda afuera:** `completeAccount` nunca llega a leer la web (el planner no lista `firecrawl` en

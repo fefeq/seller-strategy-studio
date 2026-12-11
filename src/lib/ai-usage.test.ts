@@ -173,6 +173,61 @@ describe("one row per AI call (CA2, CA3)", () => {
   });
 });
 
+// G6: every way a provider call can end. Only an HTTP rejection is not a charge; the rest leaves a row.
+describe("every branch of a provider call", () => {
+  const only = (provider: "openrouter" | "gemini" | "lovable") => {
+    vi.stubEnv("OPENROUTER_API_KEY", provider === "openrouter" ? "synthetic" : "");
+    vi.stubEnv("GEMINI_API_KEY", provider === "gemini" ? "synthetic" : "");
+    vi.stubEnv("LOVABLE_API_KEY", provider === "lovable" ? "synthetic" : "");
+    vi.stubEnv("AI_LOVABLE_FALLBACK", "off");
+  };
+  const offline = () => new Error("socket");
+
+  it.each([
+    ["gemini", "no answer", offline],
+    ["gemini", "an unreadable body", () => reply("<html>")],
+    ["openrouter", "an unreadable body", () => reply("<html>")],
+    ["openrouter", "an error inside a 200", () => reply({ error: { code: 502 } })],
+    ["lovable", "no answer", offline],
+    ["lovable", "a 200 with no body", () => new Response(null, { status: 200 })],
+  ] as const)("%s, %s: one «sin dato» row", async (provider, _name, response) => {
+    only(provider);
+    const l = ledger();
+    answers(response());
+    await expect(ask("s", "u", { usage: l.usage })).rejects.toThrow();
+    expect(l.rows()).toEqual([expect.objectContaining({ cost: null, cost_kind: "unknown" })]);
+  });
+
+  it("an error inside a 200 that says what it charged keeps the amount", async () => {
+    only("openrouter");
+    const l = ledger();
+    answers(reply({ error: { code: 502 }, usage: { is_byok: false, cost: 0.003 } }));
+    await expect(ask("s", "u", { usage: l.usage })).rejects.toThrow();
+    expect(l.rows()).toEqual([expect.objectContaining({ cost: 0.003, cost_kind: "measured" })]);
+  });
+
+  it.each(["gemini", "openrouter", "lovable"] as const)(
+    "%s rejects the request: no row",
+    async (provider) => {
+      only(provider);
+      const l = ledger();
+      answers(reply(BODY, 400));
+      await expect(ask("s", "u", { usage: l.usage })).rejects.toThrow();
+      expect(l.rows()).toEqual([]);
+    },
+  );
+
+  it("Lovable Jev: no answer is a row, a rejection is not", async () => {
+    only("lovable");
+    const request = { model: "m", state: {}, questions: {} };
+    const l = ledger();
+    answers(offline(), reply(BODY, 400));
+    await expect(askJev(request, l.usage)).rejects.toThrow();
+    await expect(askJev(request, l.usage)).rejects.toThrow();
+    expect(l.rows()).toEqual([expect.objectContaining({ cost: null, cost_kind: "unknown" })]);
+  });
+});
+
 describe("the brake before paying (CA5, D7)", () => {
   it("automatic work over the cap never reaches a provider; a person's request does", async () => {
     const l = ledger(capped);

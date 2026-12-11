@@ -110,6 +110,20 @@ describe("the chat agent's spend", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
+  it("the Lovable gateway: no answer is one «sin dato» row per attempt", async () => {
+    h.chain = ["lovable"];
+    vi.stubEnv("LOVABLE_API_KEY", "synthetic-not-a-secret");
+    fetcher.mockImplementation(async () => new Response("{}", { status: 400 }));
+    const rejected = capped();
+    await expect(turn(rejected.db)).rejects.toThrow();
+    expect(rejected.tables["integration_usage"] ?? []).toEqual([]);
+    fetcher.mockReset().mockRejectedValue(new Error("socket hang up"));
+    const silent = capped();
+    await expect(turn(silent.db)).rejects.toThrow();
+    expect(fetcher.mock.calls.length).toBeGreaterThan(0);
+    expect(silent.tables["integration_usage"]).toHaveLength(fetcher.mock.calls.length);
+  });
+
   it("a request that got no answer is one «sin dato» row", async () => {
     fetcher.mockRejectedValue(new TypeError("socket hang up"));
     const { db, tables } = capped();

@@ -75,6 +75,7 @@ describe("NK-0171 CA-4 measured selection", () => {
       },
     ],
     ["an unreadable body", async () => new Response("<html>")],
+    ["an error inside a 200", async () => Response.json({ error: { code: 502 } })],
   ])("%s leaves a «sin dato» cost", async (_name, fetcher) => {
     await expect(
       selectSignals("Evento", [], { OPENROUTER_API_KEY: "synthetic" }, fetcher as typeof fetch),
