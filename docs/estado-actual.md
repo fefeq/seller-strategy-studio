@@ -95,6 +95,10 @@ publicado.
 - **Construido (2026-12-11)** en `fix/uat-fede-1`, con PR abierto: F-007 a F-011, chequeos en verde (detalle y prueba
   manual en la sección «Build» de la spec). Las causas de F-007 y F-008 no están confirmadas: quedan defensas. Falta
   la revisión independiente, el merge y publicar.
+- **Pedido de Fede (2026-12-11): UI más amigable**, con referencias Clay (home con pregunta central «¿Qué construimos?»,
+  tarjetas de sugerencias con icono de color, barra lateral clara por secciones, ilustraciones) y Vercel (panel con
+  tarjetas de estado, uso con barra, listas limpias). Choca con el mandato de `DESIGN.md` §1 (aprobado 2026-12-10):
+  pide MODO DIRECCIÓN de Varo con 2 direcciones y que Marcelo (con Fede) elija; spec propia, después de los bugs.
 
 ## Tanda de hallazgos medianos (2026-12-11)
 
