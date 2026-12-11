@@ -4,9 +4,7 @@ import type { Db } from "@/lib/org-data";
 import { ask } from "@/lib/ai-gateway";
 import { SETUP_EXTRACTION_SCHEMA, type SetupProposal } from "@/lib/setup-extraction";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
-
-const PRIVATE_HOST =
-  /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[?::1)/i;
+import { safeFetch } from "@/lib/safe-fetch.server";
 
 async function fetchSite(raw: string) {
   let url: URL;
@@ -15,13 +13,15 @@ async function fetchSite(raw: string) {
   } catch {
     throw new Error("La web no es válida");
   }
-  if (!/^https?:$/.test(url.protocol) || PRIVATE_HOST.test(url.hostname))
-    throw new Error("La web no es válida");
-  const res = await fetch(url, {
+  if (!/^https?:$/.test(url.protocol)) throw new Error("La web no es válida");
+  // O-004: resolves the host, rejects internal addresses and validates every redirect hop.
+  const res = await safeFetch(url.toString(), {
     headers: { "User-Agent": "NokkoBot/1.0", Accept: "text/html" },
-    redirect: "follow",
     signal: AbortSignal.timeout(20_000),
-  }).catch(() => null);
+  }).catch((e: unknown) => {
+    if (e instanceof Error && e.message === "La web no es válida") throw e;
+    return null;
+  });
   if (!res || !res.ok) throw new Error("No he podido leer esa web. Prueba a pegar el texto.");
   const html = (await res.text()).slice(0, 400_000);
   return html
