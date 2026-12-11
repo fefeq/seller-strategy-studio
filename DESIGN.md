@@ -206,3 +206,4 @@ uno lleva ID (X1…) para que la revisión lo mida y lo cierre.
 - 2026-11-06 · ScreenState para carga, error y sin permiso · SDD ux-core-screens-pattern U-1.
 - NK-0168 · Icono siempre con texto, un icono por concepto · legibilidad; test icon-rule.
 - 2026-12-10 · DESIGN.md documenta lo existente como vara de la revisión visual; X1–X17 abiertos · Marcelo.
+- 2026-12-11 · P15 se construye con el material de Popover + token `--scrim` (velo suave, tinta 32 % / negro 55 %) y aro `ring-2 ring-focus`; el aro viaja entre anclas · Varo, specs/recorrido-guiado.
