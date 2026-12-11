@@ -270,6 +270,7 @@ describe("CA-33 / CA-39: only an explicit confirmation writes, with the origin a
     const applied = change({
       status: "applied",
       previous: { values: { industries: "Salud" }, sources: auto },
+      applied_at: "2026-10-27T10:00:00.000Z",
       undo_until: "2026-10-28T10:00:00.000Z",
     });
     const { db, log } = fakeDb(
@@ -285,7 +286,7 @@ describe("CA-33 / CA-39: only an explicit confirmation writes, with the origin a
     expect((await undoChange(ctx(db), "c1", NOW)).ok).toBe(true);
     expect(writes(log, "icp_profiles")[0]!.payload).toMatchObject({
       industries: "Salud",
-      field_sources: auto,
+      field_sources: {},
     });
     expect(writes(log, "strategy_changes")[0]!.payload).toMatchObject({ status: "undone" });
   });
@@ -324,6 +325,7 @@ describe("CA-38: a role that cannot apply sees the proposal and nothing is writt
           data: change({
             status: "applied",
             previous: { values: {}, sources: {} },
+            applied_at: "2026-10-27T10:00:00.000Z",
             undo_until: "2026-10-28T10:00:00.000Z",
           }),
         },
@@ -456,6 +458,7 @@ describe("specs/cola-unica D22: a change only writes what its suggestion said", 
     change({
       status: "applied",
       previous: { values: { industries: "Salud" }, sources: {} },
+      applied_at: "2026-10-27T10:00:00.000Z",
       undo_until: "2026-10-28T10:00:00.000Z",
       ...over,
     });
@@ -489,7 +492,7 @@ describe("specs/cola-unica D25: a row that claims to be applied is not believed"
       status: "applied",
       previous: { values: { industries: "Salud" }, sources: {} },
       applied_at: "2026-10-27T09:00:00.000Z",
-      undo_until: "2026-10-28T10:00:00.000Z",
+      undo_until: "2026-10-28T09:00:00.000Z",
       ...over,
     });
   const undo = async (
@@ -568,9 +571,42 @@ describe("specs/cola-unica D25: a row that claims to be applied is not believed"
   });
 
   it.each([
+    ["it was applied in the future", { applied_at: "2026-10-27T10:05:00.000Z" }],
+    ["the window is longer than 24 hours", { undo_until: "2026-11-27T09:00:00.000Z" }],
+    [
+      "24 hours passed since it was applied",
+      { applied_at: "2026-10-26T09:00:00.000Z", undo_until: "2026-10-28T09:00:00.000Z" },
+    ],
+    ["it does not say when it was applied", { applied_at: null }],
+  ])("the undo window is not taken from the row when %s", async (_n, over) => {
+    const { r, log } = await undo(applied(over));
+    expect(r).toMatchObject({ ok: false });
+    expect(writes(log)).toEqual([]);
+  });
+
+  it("a real create keeps the database's clock, so a fast app clock does not block its undo", async () => {
+    const dbNow = "2026-10-27T09:50:00.000Z"; // the app runs ten minutes ahead
+    const f = fakeDb(
+      byTable({
+        "strategy_changes:select": { data: change({ op: "create", target_id: null, base: {} }) },
+        "suggestions:select": { data: sug(created) },
+        "strategy_changes:update": { data: [{ id: "c1" }] },
+        "icp_profiles:insert": { data: { id: "new-1", created_at: dbNow } },
+      }),
+    );
+    expect((await applyChange(ctx(f.db), "c1", { now: NOW })).ok).toBe(true);
+    expect(writes(f.log, "strategy_changes").pop()!.payload).toEqual({
+      target_id: "new-1",
+      applied_at: dbNow,
+      undo_until: "2026-10-28T09:50:00.000Z",
+    });
+  });
+
+  it.each([
+    ["an automatic mark", auto.industries],
     ["a person wrote it", person.industries],
     ["a person confirmed it", { source: "apollo", at: "t", confirmed: true }],
-  ])("undo does not bring back a mark saying %s", async (_n, mark) => {
+  ])("undo gives no mark back, whatever the row says: %s", async (_n, mark) => {
     const { log } = await undo(
       applied({ previous: { values: { industries: "Salud" }, sources: { industries: mark } } }),
       target("Logística", { industries: { source: "strategic_review", at: "t" } }),
@@ -602,6 +638,8 @@ describe("specs/cola-unica D25: an old proposal that cannot be trusted is said, 
   ])("%s: warns and writes nothing", async (_n, over) => {
     const { run, log } = await propose([stored(over)]);
     await expect(run()).rejects.toBeInstanceOf(ProposalConflict);
+    // D25: the way out is by hand until the permissions migration (O-012).
+    await expect(run()).rejects.toThrow(/aplícalo a mano/);
     expect(writes(log)).toEqual([]);
   });
   it("a good pending one among forged ones is the one returned", async () => {

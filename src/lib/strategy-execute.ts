@@ -258,8 +258,23 @@ export const undoUntil = (now: Date) => new Date(now.getTime() + UNDO_HOURS * HO
 export type UndoPlan =
   | { ok: true; values: Record<string, Value>; field_sources?: FieldSources; remove: boolean }
   | { ok: false; message: string };
-/** «applied_at» is stamped by the app and «created_at» by the database: their clocks may differ a little. */
+/** The app, the database and the browser keep their own clocks, which may differ a little. */
 const CLOCK_SKEW = 60_000;
+/**
+ * D25: whether the 24 hours of undo are still open. «applied_at» and «undo_until» are columns a member may have
+ * inserted, so a window in the future or longer than 24 hours is not believed.
+ */
+export function undoWindow(
+  c: { applied_at: string | null; undo_until: string | null },
+  now: Date,
+): "open" | "expired" | "unproven" {
+  const at = Date.parse(c.applied_at ?? ""),
+    until = Date.parse(c.undo_until ?? ""),
+    end = at + UNDO_HOURS * HOUR,
+    t = now.getTime();
+  if (!(at <= t + CLOCK_SKEW && until <= end + CLOCK_SKEW)) return "unproven";
+  return t <= until && t <= end ? "open" : "expired";
+}
 const NOT_PROVEN =
   "No puedo comprobar qué había antes de este cambio; no lo deshago. Corrígelo a mano si hace falta.";
 /**
@@ -278,7 +293,9 @@ export function planUndo(
     return { ok: false, message: "Tu rol no puede deshacer este cambio." };
   if (c.status !== "applied" || !c.previous)
     return { ok: false, message: "Este cambio no está aplicado." };
-  if (!c.undo_until || now.getTime() > new Date(c.undo_until).getTime())
+  const window = undoWindow(c, now);
+  if (window === "unproven") return { ok: false, message: NOT_PROVEN };
+  if (window === "expired")
     return {
       ok: false,
       message: "Ya pasaron 24 horas: el cambio no se puede deshacer desde aquí.",
@@ -300,15 +317,10 @@ export function planUndo(
     ))
       return { ok: false, message: NOT_PROVEN };
   }
+  // D25: «who wrote this before» cannot be checked from the row, so no mark is given back to the fields touched:
+  // an unmarked value already counts as the person's (personFields).
   const marks = { ...readSources(row.field_sources) };
-  for (const f of fields) {
-    const mark = c.previous.sources[f];
-    const origin = originOf(mark);
-    // «A person wrote or confirmed it» cannot be checked from the row, so it is not given back: unmarked already
-    // counts as the person's (personFields).
-    if (mark && origin && origin.kind !== "persona" && !origin.confirmed) marks[f] = mark;
-    else delete marks[f];
-  }
+  for (const f of fields) delete marks[f];
   return {
     ok: true,
     remove: c.op === "create",

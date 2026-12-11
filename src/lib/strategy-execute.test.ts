@@ -157,12 +157,17 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
     expect(p.previous).toEqual({ values: { industries: "Salud" }, sources: auto });
   });
   const applied = () =>
-    stored({ status: "applied", previous: plan().previous, undo_until: undoUntil(NOW) });
+    stored({
+      status: "applied",
+      previous: plan().previous,
+      applied_at: NOW.toISOString(),
+      undo_until: undoUntil(NOW),
+    });
   it("undo window is 24 hours", () => {
     expect(UNDO_HOURS).toBe(24);
     expect(undoUntil(NOW)).toBe("2026-10-28T10:00:00.000Z");
   });
-  it("undo within the window restores value and mark", () => {
+  it("undo within the window restores the value and leaves it as the person's (D25)", () => {
     const u = planUndo(
       applied(),
       row("Logística", plan().field_sources),
@@ -171,7 +176,7 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
       ORIGIN_AT,
     );
     expect(u).toMatchObject({ ok: true, remove: false, values: { industries: "Salud" } });
-    expect(u.ok && u.field_sources).toEqual(auto);
+    expect(u.ok && u.field_sources).toEqual({});
   });
   it("not after 24 hours, and not if the value was edited since", () => {
     expect(
@@ -186,7 +191,12 @@ describe("CA-33 confirming applies it with origin «Revisión estratégica» and
     const p = planApply(stored(), row("Salud", {}), LEADER, BY, NOW, true);
     if (!p.ok) throw new Error(p.message);
     const u = planUndo(
-      stored({ status: "applied", previous: p.previous, undo_until: undoUntil(NOW) }),
+      stored({
+        status: "applied",
+        previous: p.previous,
+        applied_at: NOW.toISOString(),
+        undo_until: undoUntil(NOW),
+      }),
       row("Logística", p.field_sources),
       LEADER,
       NOW,
@@ -308,6 +318,7 @@ describe("CA-38 a role that cannot apply sees the proposal and cannot apply it",
         stored({
           status: "applied",
           previous: { values: {}, sources: {} },
+          applied_at: NOW.toISOString(),
           undo_until: undoUntil(NOW),
         }),
         row("Logística"),

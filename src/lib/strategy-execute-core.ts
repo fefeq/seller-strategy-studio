@@ -90,7 +90,7 @@ const link = (
 export class ProposalConflict extends Error {
   constructor() {
     super(
-      "Aceptada, pero ya había una propuesta guardada para esta sugerencia que no coincide con ella o ya está decidida; no he cambiado nada.",
+      "Aceptada, pero ya había una propuesta guardada para esta sugerencia que no coincide con ella o ya está decidida; no he cambiado nada. Si quieres hacer el cambio, aplícalo a mano.",
     );
   }
 }
@@ -201,7 +201,7 @@ export async function applyChange(
       ? loose(ctx.db)
           .from(c.target_table!)
           .insert({ ...patch, org_id: ctx.orgId })
-          .select("id")
+          .select("id,created_at")
           .single()
       : loose(ctx.db)
           .from(c.target_table!)
@@ -232,12 +232,21 @@ export async function applyChange(
         "No pude aplicar el cambio; no se ha modificado nada. Comprueba que tu rol puede editar esa parte de la estrategia.",
     };
   }
-  if (c.op === "create")
+  if (c.op === "create") {
+    const born = written as { id: string; created_at?: string };
+    // D25: the window of a create is stamped with the clock of the record itself, so undo can ask «was it born with
+    // this change?» without depending on the app's clock.
     await ctx.db
       .from("strategy_changes")
-      .update({ target_id: (written as { id: string }).id })
+      .update({
+        target_id: born.id,
+        ...(born.created_at
+          ? { applied_at: born.created_at, undo_until: undoUntil(new Date(born.created_at)) }
+          : {}),
+      })
       .eq("id", id)
       .eq("org_id", ctx.orgId);
+  }
   return {
     ok: true,
     message: "Aplicado con origen «Revisión estratégica». Puedes deshacerlo durante 24 horas.",
