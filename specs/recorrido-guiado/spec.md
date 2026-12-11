@@ -42,6 +42,10 @@ Un recorrido de pasos guiados: un cartel (coachmark) anclado sobre cada acción 
 - **D14 (Marcelo, 2026-12-11, Sergio).** Un Owner **invitado** (no creó la empresa) se trata como cualquier invitado
   (D8): le arranca en su primera entrada. Sólo el Owner que creó la empresa espera a terminar su Puesta en marcha (S5).
   Manda sobre el plan técnico v2, que asumía lo contrario.
+- **D15 (Marcelo, 2026-12-11) · modo desatendido sólo para esta spec, hasta dejarla lista para UAT.** Autoriza sin
+  preguntar: construir en worker, rondas de corrección, mergear el PR con revisión independiente + Oli aprobadas y
+  chequeos en verde, aplicar 0124 por Lovable (control antes y foto después; si algo sale raro, se frena), pedirle a
+  Lovable regenerar `types.ts` y publicar. Cualquier otra acción, o tocar datos existentes, espera a Marcelo.
 - **D13 (Marcelo, 2026-12-11, Varo).** El aviso final dice «Puedes volver a verlo desde tu menú › Ver recorrido».
 
 ## 5. Criterios de aceptación (borrador, los completa Elisa)
