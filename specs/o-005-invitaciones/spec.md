@@ -83,3 +83,12 @@ Sergio: LISTA CON CONDICIONES · 2026-12-11 · Plan: `specs/o-005-invitaciones/p
 - **S6 (CONDICIÓN de la spec, cumplida en §4b–4d).** Faltan «Datos y seguridad», «Fuera de alcance» y «Riesgos y vuelta atrás»; las escribe el orquestador con Marcelo antes del build (insumos en el plan: Datos, Permisos, vuelta atrás).
 - **S7 (NOTA, para Oli).** Una cuenta sin verificar creada con un mail ajeno sigue bloqueando el alta de la persona real; queda fuera de alcance.
 - Docs: actualizar `docs/BASE-DE-DATOS.md:134-135`. ADR: no hace falta.
+
+## Build
+
+Construido 2026-12-11 en `fix/o-005-invitaciones` (Sonnet). Cumple S1–S3; S4 ya estaba hecha (§4b); S5 queda para después del PR.
+- **Migración** `drizzle/migrations/0128_invites_require_verified_email.sql` (idx 126 del journal, al final): `handle_new_user()` sólo crea el perfil; `accept_invites()` lee email y `email_confirmed_at` de `auth.users` por `auth.uid()` (líneas 24-27 del SQL) y devuelve 0 sin escribir si falta alguno; repite `revoke … from public, anon` + `grant execute … to authenticated`. Sin trigger, tabla, columna ni fila nueva.
+- **Tests** `src/test/o-005-invites.test.ts` (13, PGlite; `auth.users` y `auth.jwt()` simulados en el test, `build()` intacto): CA1, CA2, CA3, CA4 (migración aplicada dos veces sin cambiar filas), idempotencia, Google ya verificado, varias invitaciones (la más vieja = empresa actual), mayúsculas, sin sesión / sin invitación / sesión sin fila en `auth.users`, JWT con mail falsificado, `anon` sin `EXECUTE`, `security definer` + `search_path`. Primero en rojo (9 de 13) con la migración vacía.
+- **Docs** `docs/BASE-DE-DATOS.md` (tabla de funciones). Código de la app sin cambios.
+- **Chequeos:** lint 0 errores (57 warnings previos), `tsc --noEmit`, `npm test` (548 archivos, 7815 tests) y `npm run build` en verde.
+- **Pendiente (S5, D1):** control previo Q1–Q5, aviso y sí de Marcelo, aplicación por Lovable, foto posterior, prueba manual (alta invitada, confirmar, entrar).

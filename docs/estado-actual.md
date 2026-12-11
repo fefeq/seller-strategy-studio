@@ -32,6 +32,7 @@ publicado.
   - Después vienen Paul (los 5 flujos) y, más tarde, Maga y Varo en modo revisión.
 - **Confirmación de mail** (2026-12-11): prendida («Auto-confirm» apagado), así que O-005 sigue 🟡. Nuevo O-011:
   contraseña mínima de 6 caracteres.
+- **O-005** (2026-12-11): migración `0128_invites_require_verified_email` construida en `fix/o-005-invitaciones` (PR abierto); falta revisión + Oli, control previo Q1–Q5, sí de Marcelo y que Lovable la aplique (`specs/o-005-invitaciones/`).
 
 ## Tanda desatendida (desde 2026-12-10, D8 de `specs/gasto-integraciones/spec.md`)
 
