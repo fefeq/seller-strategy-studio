@@ -35,6 +35,9 @@ Un recorrido de pasos guiados: un cartel (coachmark) anclado sobre cada acción 
 - **D6.** Recordar también hasta qué paso llegó, para retomar si cerró a la mitad («Saltar» ≠ «No mostrar más»).
 - **D7 (Marcelo, 2026-12-11).** Plan técnico aprobado: tabla nueva `user_tour_state`, una fila por persona.
 - **D8 (Marcelo, 2026-12-11).** A un invitado que nunca hizo la Puesta en marcha (AE, SDR…) el recorrido le arranca solo en su primera entrada, con los pasos de su rol.
+- **D9 (Marcelo, 2026-12-11, U1 camino B).** Tras «Saltar» el recorrido nunca se reabre solo; el menú de la cuenta dice «Seguir recorrido · X de Y» y reabre donde quedó (CA4 cambia: el menú retoma, no reinicia; al terminar, «Ver recorrido» reinicia).
+- **D10 (Marcelo, 2026-12-11, U3).** El cierre es un aviso («Puedes volver a verlo desde tu menú»), no un paso anclado al menú.
+- **D11 (Marcelo, 2026-12-11, U2).** Un clic fuera del cartel no lo cierra; sólo Saltar, No mostrar más, Esc o Terminar.
 
 ## 5. Criterios de aceptación (borrador, los completa Elisa)
 
