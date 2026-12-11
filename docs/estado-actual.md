@@ -40,11 +40,16 @@ mano en producción.
   3. Publicar.
   4. Si hay migración: control → aplicar → foto.
   5. Marcar los hallazgos como cerrados.
-- **Después:**
-  1. El tope de IA en USD (`specs/tope-ia-usd/`): construido en `feat/tope-ia-usd`, sin mergear. Producción usa
-     OpenRouter con Gemini de respaldo. Sale con la migración 0120 antes de publicar.
-  2. Las specs D6 (cola única) y D7 (onboarding, que suma F-001 a F-006) con Sergio → Maga → Varo. Marcelo elige
-     la dirección visual cuando vuelve.
+- `tope-usd-build`: **construido**, PR #198 sin mergear (rama `feat/tope-ia-usd`; ronda 2 de revisión aplicada, D9 y
+  D10). Orden de salida: merge → consulta de control → migración 0120 por Lovable → foto → regenerar tipos → publicar.
+- **Specs D6 y D7** (`specs/cola-unica/`, `specs/onboarding-v2/`): spec + plan técnico de Sergio, carril GRANDE, sin
+  migración. Sigue Maga → Varo → build.
+- **Decisiones de Marcelo (2026-12-10, tarde):**
+  1. El modo desatendido se amplía a `cola-unica` y `onboarding-v2`: construir, mergear con revisión independiente
+     aprobada y publicar en Lovable. Ninguna de las dos puede llevar migración; si aparece una, se frena.
+  2. Planes técnicos de las dos specs aprobados; ADR-002 aceptado.
+  3. La dirección visual la elige Claude: la que recomiende Varo, sin cambiar `DESIGN.md`, anotada en la spec para que
+     Marcelo la revise después.
 
 ## Cómo se trabaja
 
