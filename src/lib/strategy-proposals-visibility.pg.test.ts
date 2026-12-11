@@ -162,8 +162,8 @@ describe("D18: decide_strategy_suggestion checks the role for the three decision
     async (what) => {
       for (const uid of [U.aeA, SDR]) {
         const id = await suggestion("segment");
-        const signed = await decide(uid, id, what, uid).catch(() => [{ status: null }]);
-        expect(signed[0]!.status ?? null).toBeNull();
+        // With the session RLS hides the row: the function finds nothing and answers NULL, without an error.
+        expect((await decide(uid, id, what, uid))[0]!.status).toBeNull();
         await expect(decide(null, id, what, uid)).rejects.toThrow(/does not decide/);
         expect(await statusOf(id)).toBe("pending");
         expect(
@@ -190,5 +190,64 @@ describe("D18: decide_strategy_suggestion checks the role for the three decision
   it("a suggestion without a change is still postponed or dismissed by an AE, as before", async () => {
     const id = await suggestion("manual");
     expect((await decide(U.aeA, id, "dismiss", U.aeA))[0]!.status).toBe("dismissed");
+  });
+});
+
+describe("round 4 (Oli): what 0126 leaves alone", () => {
+  it("the service role (bypasses RLS) inserts a segment proposal with a change and updates its status", async () => {
+    const meta = {
+      element: "segment",
+      kind: "change",
+      evidence: [{ table: "deals", id: "d1", label: "Deal 1", link: "/deals?deal=d1" }],
+      evidence_level: "low",
+      sample_size: 1,
+      action_type: "strategy_change",
+      fingerprint: "abc12345",
+      change: { table: "segments", op: "update", id: "s1", values: { win_rate_target: 30 } },
+    };
+    const [row] = await asUser(
+      null,
+      `insert into suggestions (org_id, detector, dedupe_key, title, strategy)
+       values ($1,'strategy_segment',$2,'t',$3::jsonb) returning id`,
+      [A, `strategy_segment:review:svc${++seq}`, JSON.stringify(meta)],
+    );
+    const updated = await asUser(
+      null,
+      "update suggestions set status = 'dismissed' where id = $1 returning status",
+      [row!.id],
+    );
+    expect(updated).toEqual([{ status: "dismissed" }]);
+  });
+  it("a row with strategy NULL stays visible to an AE", async () => {
+    const [row] = await rows(
+      `insert into suggestions (org_id, detector, dedupe_key, title) values ($1,'weekly_report',$2,'t') returning id`,
+      [A, `edge${++seq}`],
+    );
+    expect(await sees(U.aeA, row!.id)).toBe(true);
+  });
+  it("a strategy row with «change»: null stays visible to an AE", async () => {
+    const meta = {
+      element: "segment",
+      kind: "change",
+      evidence: [{ table: "deals", id: "d1", label: "Deal 1", link: "/deals?deal=d1" }],
+      evidence_level: "low",
+      sample_size: 1,
+      action_type: "strategy_change",
+      fingerprint: "abc12345",
+      change: null,
+    };
+    const [row] = await rows(
+      `insert into suggestions (org_id, detector, dedupe_key, title, strategy)
+       values ($1,'strategy_segment',$2,'t',$3::jsonb) returning id`,
+      [A, `strategy_segment:review:edge${++seq}`, JSON.stringify(meta)],
+    );
+    expect(await sees(U.aeA, row!.id)).toBe(true);
+  });
+  it("Deal Desk accepts one about products through the privileged client", async () => {
+    const id = await suggestion("products");
+    expect((await decide(null, id, "accept", DESK))[0]!.status).toBe("approved");
+    expect(
+      await rows("select decided_by from strategy_decisions where suggestion_id = $1", [id]),
+    ).toEqual([{ decided_by: DESK }]);
   });
 });
