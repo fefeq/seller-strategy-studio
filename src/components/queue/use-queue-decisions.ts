@@ -6,7 +6,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { invalidateSetup } from "@/hooks/setup-invalidation";
-import { QUEUE_KEY } from "@/hooks/use-decision-queue";
 import { SPENDING_READS } from "@/lib/agent/spend-confirm";
 import { decideAgentAction, decideSuggestion } from "@/lib/agent.functions";
 import { decideApprovalNow } from "@/lib/approvals.functions";
@@ -202,10 +201,10 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
       toast.error(errorText(e));
       giveBack(key);
     }
-    // A confirmed action, approval or change may have written anything: ask everything again.
-    if (item.kind !== "suggestion") void qc.invalidateQueries();
-    await qc.invalidateQueries({ queryKey: QUEUE_KEY });
-    await qc.invalidateQueries({ queryKey: ["suggestions"] });
+    // The queue lives under «suggestions». A confirmed action, approval or change may have written anything.
+    await qc.invalidateQueries(
+      item.kind === "suggestion" ? { queryKey: ["suggestions"] } : undefined,
+    );
     toggle(setHidden, key, false);
   }
 
