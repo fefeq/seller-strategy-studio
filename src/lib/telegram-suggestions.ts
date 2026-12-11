@@ -4,6 +4,7 @@ import { actionTool } from "@/lib/json";
 import type { Json } from "@/integrations/supabase/types";
 import {
   canAcceptStrategy,
+  canViewStrategy,
   needsExecuteForm,
   ONLY_LEADER_ACCEPTS,
 } from "@/lib/strategy-suggestions";
@@ -17,6 +18,14 @@ export type UrgentRow = {
   strategy: unknown;
 };
 export type DigestRow = { id: string; title: string; strategy: unknown };
+
+/** specs/bucle-visible S3: Telegram (urgent and digest) offers only what the person may see and decide. */
+export const visibleTo = <
+  T extends { detector?: string | null; dedupe_key?: string | null; strategy?: unknown },
+>(
+  rows: T[],
+  roles: readonly string[],
+): T[] => rows.filter((r) => canViewStrategy(r, roles));
 
 export function urgentMessage(
   s: UrgentRow,

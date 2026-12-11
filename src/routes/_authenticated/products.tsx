@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { StrategyChangeMark } from "@/components/strategy-change-mark";
 import { duplicateOf } from "@/lib/match";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -165,6 +166,7 @@ function Products() {
           : "Qué vendes"
       }
     >
+      <StrategyChangeMark table="products" />
       <p className="mb-6 max-w-2xl text-sm text-muted-foreground">
         Cada producto lleva su precio y su coste por periodo, en {symbol}. Al añadirlo a un deal, la
         línea copia el precio y el coste de ese momento: cambiar el catálogo no reescribe deals ya

@@ -1,7 +1,9 @@
 // Loads what the strategic review reads (SDD-20261027 F4, CA-40) as anonymised sources. Takes the client and the company
 // explicitly, like the agent tools. Free-text notes are cut short and names are masked later by buildReviewInput (CA-48).
 import type { Db } from "@/lib/org-data";
-import type { ReviewSource } from "@/lib/strategy-review";
+import { safeErrorLog } from "@/lib/agent/safe-error-log";
+import type { CurrentValues, ReviewSource } from "@/lib/strategy-review";
+import { WRITABLE, type ChangeTable, type Value } from "@/lib/strategy-execute";
 
 const cut = (v: string | null | undefined, n = 400) =>
   (v ?? "").replace(/\s+/g, " ").trim().slice(0, n) || null;
@@ -217,4 +219,48 @@ export async function loadReviewSources(db: Db, orgId: string): Promise<ReviewSo
       }),
     ),
   ];
+}
+
+/**
+ * specs/bucle-visible S8, S9: what the records a change may touch hold now (only the writable fields), so a proposal can
+ * say «Antes» and its key carries the current values. Same limits as the sources above; filtered by company explicitly.
+ */
+/** R7: one typed query per table of the closed list (no dynamic table name), filtered by company. */
+function readCurrent(db: Db, t: ChangeTable, orgId: string, limit: number) {
+  switch (t) {
+    case "icp_profiles":
+      return db.from("icp_profiles").select("*").eq("org_id", orgId).limit(limit);
+    case "segments":
+      return db.from("segments").select("*").eq("org_id", orgId).limit(limit);
+    case "positioning":
+      return db.from("positioning").select("*").eq("org_id", orgId).limit(limit);
+    case "products":
+      return db.from("products").select("*").eq("org_id", orgId).limit(limit);
+  }
+}
+
+export async function loadCurrentValues(db: Db, orgId: string): Promise<CurrentValues> {
+  const limits: Record<ChangeTable, number> = {
+    icp_profiles: 20,
+    segments: 20,
+    positioning: 1,
+    products: 40,
+  };
+  const out: CurrentValues = new Map();
+  await Promise.all(
+    (Object.keys(WRITABLE) as ChangeTable[]).map(async (t) => {
+      const { data, error } = await readCurrent(db, t, orgId, limits[t]);
+      // R8: a table that cannot be read proposes nothing on it; the others go on.
+      if (error) {
+        console.error("strategy review: current values not read", t, safeErrorLog(error));
+        return;
+      }
+      for (const r of (data ?? []) as Record<string, unknown>[]) {
+        const values: Record<string, Value> = {};
+        for (const k of WRITABLE[t]) if (k in r) values[k] = r[k] as Value;
+        out.set(`${t}:${String(r.id)}`, values);
+      }
+    }),
+  );
+  return out;
 }

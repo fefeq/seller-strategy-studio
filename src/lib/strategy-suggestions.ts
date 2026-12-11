@@ -40,6 +40,16 @@ export type StrategyMeta = {
   fingerprint: string;
   /** What accepting would write, when the rule can say it from data (F3). Without it, accepting leaves a manual proposal. */
   change?: import("@/lib/strategy-execute").ChangePayload;
+  /** specs/bucle-visible D6: why the review proposes it and what was there when it did. Written by the server only. */
+  why?: StrategyWhy;
+};
+export type StrategyWhy = {
+  /** «Qué pasó»: up to 3 lines with figures from the records. */
+  happened: string[];
+  /** «Si aceptas: …», or null when the review did not say it. */
+  if_accepted: string | null;
+  /** The value of each changed field when the review read it (only with a change; empty for a create). */
+  before?: Record<string, import("@/lib/strategy-execute").Value>;
 };
 export type StrategySuggestion = Suggestion & { strategy: StrategyMeta };
 
@@ -145,6 +155,7 @@ export type StrategyInput = {
   sample_size?: number;
   link?: string | null;
   change?: import("@/lib/strategy-execute").ChangePayload;
+  why?: StrategyWhy;
 };
 
 /**
@@ -178,6 +189,7 @@ export function buildStrategySuggestion(i: StrategyInput): StrategySuggestion {
     action_type: none ? "data_to_complete" : i.action_type,
     fingerprint: evidenceFingerprint(evidence),
     ...(i.change && !none ? { change: i.change } : {}),
+    ...(i.why ? { why: !none && i.change ? i.why : withoutBefore(i.why) } : {}),
   };
   return {
     detector: `strategy_${i.element}`,
@@ -193,6 +205,25 @@ export function buildStrategySuggestion(i: StrategyInput): StrategySuggestion {
 }
 
 const isStr = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+
+const withoutBefore = ({ before: _b, ...w }: StrategyWhy): StrategyWhy => w;
+
+/** Reads the stored «why»: text only, at most 3 lines; `before` only next to a change. */
+export function readWhy(v: unknown, withChange: boolean): StrategyWhy | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const w = v as Record<string, unknown>;
+  const happened = (Array.isArray(w.happened) ? w.happened : [])
+    .filter((x): x is string => typeof x === "string" && x.trim() !== "")
+    .slice(0, 3);
+  const ifAccepted =
+    typeof w.if_accepted === "string" && w.if_accepted.trim() ? w.if_accepted : null;
+  const before =
+    withChange && w.before && typeof w.before === "object" && !Array.isArray(w.before)
+      ? (w.before as Record<string, import("@/lib/strategy-execute").Value>)
+      : undefined;
+  if (!happened.length && !ifAccepted && !before) return null;
+  return { happened, if_accepted: ifAccepted, ...(before ? { before } : {}) };
+}
 
 const readChange = (v: unknown) =>
   parseChange(v) as import("@/lib/strategy-execute").ChangePayload | null;
@@ -229,6 +260,9 @@ export function parseStrategy(v: unknown): StrategyMeta | null {
     action_type: m.action_type as StrategyAction,
     fingerprint: m.fingerprint,
     ...(readChange(m.change) ? { change: readChange(m.change)! } : {}),
+    ...(readWhy(m.why, !!readChange(m.change))
+      ? { why: readWhy(m.why, !!readChange(m.change))! }
+      : {}),
   };
 }
 
@@ -438,7 +472,23 @@ export const needsPriceAccess = (r: { detector?: string | null; dedupe_key?: str
 export const PRICE_ROLES = ["owner", "sales_leader", "deal_desk"] as const;
 export const canSeePrices = (roles: readonly string[]) =>
   roles.some((x) => (PRICE_ROLES as readonly string[]).includes(x));
-export const canViewStrategy = <T extends { detector?: string | null; dedupe_key?: string | null }>(
+/** specs/bucle-visible D13, S3: a strategy proposal that carries a change, read by whoever reads it. */
+export const isProposalWithChange = (strategy: unknown) => {
+  const m = parseStrategy(strategy);
+  return !!m?.change && m.action_type === "strategy_change" && m.element !== "experiment";
+};
+
+/**
+ * Who may see a strategic suggestion, the one rule of the queue, the team board, the server decider, the agent and Telegram.
+ * A price suggestion only for roles that see prices (CA-19). A proposal with a change only for who may accept it
+ * (specs/bucle-visible D13, S3): Owner and Sales Leader every one, Deal Desk those about products; nobody else lists,
+ * accepts, rejects or postpones it.
+ */
+export const canViewStrategy = <
+  T extends { detector?: string | null; dedupe_key?: string | null; strategy?: unknown },
+>(
   r: T,
   roles: readonly string[],
-): boolean => !needsPriceAccess(r) || canSeePrices(roles);
+): boolean =>
+  (!needsPriceAccess(r) || canSeePrices(roles)) &&
+  (!isProposalWithChange(r.strategy) || canAcceptStrategy(roles, r.strategy));

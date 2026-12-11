@@ -44,13 +44,14 @@ export function PartialErrorStrip() {
   );
 }
 
-export function QueueView() {
+/** `initialKey`: the item a deep link opens (specs/bucle-visible D15); an unknown or decided one shows the queue. */
+export function QueueView({ initialKey }: { initialKey?: string } = {}) {
   const { data, dataUpdatedAt, isPending, isError, error, refetch } = useDecisionQueue({
     live: true,
   });
   const mobile = useIsMobile();
   const recheck = useRecheckSuggestions();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialKey ?? null);
   const lastIndex = useRef(0);
   const engine = useQueueDecisions(setSelected);
   const api = useQueueActions(engine);

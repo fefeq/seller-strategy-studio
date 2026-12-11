@@ -735,14 +735,17 @@ describe("the proactive route hides price suggestions in the query (structure)",
     const src = readFileSync("src/routes/api/public/jobs/proactive.ts", "utf8").replace(/\s+/g, "");
     const queries = [
       ...src.matchAll(
-        /(applyPriceVisibility\()?db\.from\("suggestions"\)\.select\("[^"]+"\)(.*?)\.limit\(\d+\)/g,
+        /(applyPriceVisibility\(applyProposalVisibility\()?db\.from\("suggestions"\)\.select\("[^"]+"\)(.*?)\.limit\(\d+\)/g,
       ),
     ];
     expect(queries).toHaveLength(3);
     expect(queries.filter((q) => q[1]).length).toBe(2);
     for (const q of queries) {
       if (q[0]!.includes("account_assigned")) continue; // that query already filters by detector
-      expect(q[0], q[0]).toMatch(/^applyPriceVisibility\(.*,canSee,?\)\.limit\(/);
+      // specs/bucle-visible R3: the proposals of who may not decide them are also filtered before `.limit(`.
+      expect(q[0], q[0]).toMatch(
+        /^applyPriceVisibility\(applyProposalVisibility\(.*\),canSee,?\)\.limit\(/,
+      );
     }
   });
   it('roles are read once per run with `.in("user_id"` and crossed by organisation and person, not through channelCtx', async () => {

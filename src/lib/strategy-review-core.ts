@@ -10,6 +10,7 @@ import {
   REVIEW_SCHEMA,
   type ReviewDepth,
   type ReviewMode,
+  type CurrentValues,
   type ReviewSource,
 } from "@/lib/strategy-review";
 import type { StrategySuggestion } from "@/lib/strategy-suggestions";
@@ -27,6 +28,8 @@ export type ReviewResult = {
   fingerprint: string | null;
   notice: string | null;
   discarded: number;
+  /** Why an «error»: the provider failed (retryable) or its answer could not be read (it already cost). */
+  failure?: "ask" | "invalid";
 };
 export type ReviewDeps = {
   sources: ReviewSource[];
@@ -41,6 +44,8 @@ export type ReviewDeps = {
   ) => Promise<string>;
   /** Extra names to mask besides those the sources declare. */
   names?: string[];
+  /** What the records a change may touch hold now (specs/bucle-visible S8); without it no change is proposed. */
+  current?: CurrentValues;
 };
 
 export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
@@ -85,12 +90,13 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
     return {
       ...base,
       status: "error",
+      failure: "ask",
       notice:
         "No hemos podido hacer la revisión ahora. Se conserva la anterior; inténtalo de nuevo en unos minutos.",
     };
   }
   try {
-    const parsed = parseReview(raw, refs, [...names, ...(d.names ?? [])]);
+    const parsed = parseReview(raw, refs, [...names, ...(d.names ?? [])], d.current);
     return {
       status: "fresh",
       suggestions: parsed.suggestions,
@@ -103,6 +109,7 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
     return {
       ...base,
       status: "error",
+      failure: "invalid",
       notice: "La IA no devolvió una revisión válida. Se conserva la anterior; inténtalo de nuevo.",
     };
   }

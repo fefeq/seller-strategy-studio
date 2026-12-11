@@ -64,6 +64,20 @@ function build() {
           noteCount: r.notes.length,
         };
       });
+      // specs/bucle-visible S5: Monday report and strategy review of this company (idempotent, once per Monday).
+      const weekly = await step.run("weekly", async () => {
+        const { safeWeekly, weeklyForOrg } = await import("@/lib/strategy-weekly.server");
+        // R2: never fails the step, so the steps after it run.
+        const r = await safeWeekly(async () => weeklyForOrg(await admin(), orgId));
+        // Durable step output: counters only.
+        return {
+          skipped: r.skipped ?? null,
+          reviewed: r.reviewed,
+          created: r.created,
+          telegram: r.telegram,
+          email: r.email,
+        };
+      });
       const leads = await step.run("leads-to-enrich", async () =>
         t.leadsToEnrich(await admin(), orgId),
       );
@@ -81,6 +95,7 @@ function build() {
         signals,
         discoveries: discoveries.skipped ?? discoveries.added,
         autopilot,
+        weekly,
         leads: leads.length,
       };
     },

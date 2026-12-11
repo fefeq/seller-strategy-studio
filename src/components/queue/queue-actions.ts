@@ -8,7 +8,12 @@ import { useMe } from "@/hooks/use-me";
 import type { QueueItem, SuggestionRow } from "@/lib/decision-queue";
 import { actionTool } from "@/lib/json";
 import { SETUP_QUESTION } from "@/lib/setup-questions";
-import { canAcceptStrategy, ONLY_LEADER_ACCEPTS, parseStrategy } from "@/lib/strategy-suggestions";
+import {
+  canAcceptStrategy,
+  isProposalWithChange,
+  ONLY_LEADER_ACCEPTS,
+  parseStrategy,
+} from "@/lib/strategy-suggestions";
 
 export type QueueButton = { label: string; run: () => void; disabled?: boolean };
 export type QueueActions = {
@@ -56,6 +61,13 @@ export function useQueueActions(engine: QueueEngine) {
       // CA9: a question is answered, never marked as done.
       if (row.detector === SETUP_QUESTION)
         return { primary: { label: "Responder con el agente", run: answer }, ...rest };
+      // specs/bucle-visible D5, P16: a review proposal with a change is one decision. Aplicar · Rechazar · Más tarde.
+      if (isProposalWithChange(row.strategy) && canAcceptStrategy(roles, row.strategy))
+        return {
+          primary: { label: "Aplicar", run: say("yes") },
+          later: rest.later,
+          no: { label: "Rechazar", run: say("no") },
+        };
       const extra = { label: "Resolver con el agente", run: answer };
       // D26: who cannot create the proposal can postpone or dismiss, not accept.
       if (!canAcceptStrategy(roles, row.strategy))
@@ -108,7 +120,8 @@ export function useQueueActions(engine: QueueEngine) {
           label: "Sustituir",
           run: () => decide(item, { verdict: "yes", overwrite: true }),
         },
-        no: { label: "Dejar el mío", run: () => engine.keepMine(item.key) },
+        // D15 (2): «Dejar el actual» rejects the change; the item leaves and does not come back without new data.
+        no: { label: "Dejar el actual", run: () => decide(item, { verdict: "no" }) },
         noShortcuts: true,
       };
     // D23: a stage change moves a deal. Only a deliberate click, and only knowing which deal and where.

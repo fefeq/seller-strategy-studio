@@ -7,6 +7,7 @@ import { readSla } from "@/lib/lead-funnel";
 import { readStaleDays } from "@/lib/stale";
 import { formatMoney } from "@/lib/money";
 import { reportText, weekStart, weeklyReport, type WeeklyReport } from "@/lib/weekly-report";
+import { weekDeltas } from "@/lib/strategy-weekly";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 
 export const WEEKLY_DETECTOR = "weekly_report";
@@ -20,7 +21,7 @@ export async function buildOrgReport(
   db: Db,
   orgId: string,
   now = new Date(),
-): Promise<{ report: WeeklyReport; text: string; currency: string }> {
+): Promise<{ report: WeeklyReport; text: string; currency: string; happened: string[] }> {
   const since = new Date(now.getTime() - 8 * 86_400_000).toISOString();
   const [org, deals, hist, leads, segs, settings, stages] = await Promise.all([
     db.from("organizations").select("currency").eq("id", orgId).maybeSingle(),
@@ -61,17 +62,40 @@ export async function buildOrgReport(
     money,
     stages: (stages.data ?? []) as Stage[],
   });
-  return { report, text: reportText(report, money), currency };
+  return {
+    report,
+    text: reportText(report, money),
+    currency,
+    // specs/bucle-visible D8: «Esto pasó», only for Owner and Sales Leader (never in the stored body, D14).
+    happened: weekDeltas({
+      deals: (deals.data ?? []).map((d) => ({
+        segment_id: d.segment_id,
+        created_at: d.created_at,
+      })),
+      leads: leads.data ?? [],
+      segments: (segs.data ?? []).map((x) => ({ id: x.id, name: x.name })),
+      now,
+    }),
+  };
 }
 
-/** Creates this week's report for every company (idempotent) and delivers the ones not sent yet. */
+/**
+ * This week's report for every company, inline (without Inngest): each one through weeklyForOrg, which also runs its
+ * Monday strategy review (specs/bucle-visible S5), at most MAX_REVIEWS_INLINE reviews per run. Idempotent.
+ */
 export async function runWeeklyReports(
   db: Db,
   now = new Date(),
-): Promise<{ created: number; telegram: number; email: number; skipped?: string }> {
+): Promise<{
+  created: number;
+  telegram: number;
+  email: number;
+  reviews?: number;
+  skipped?: string;
+}> {
   if (!isReportTime(now))
     return { created: 0, telegram: 0, email: 0, skipped: "not monday morning" };
-  const weekOf = weekStart(now);
+  const { weeklyForOrg, MAX_REVIEWS_INLINE } = await import("@/lib/strategy-weekly.server");
   const { data: orgs } = await db
     .from("organizations")
     .select("id,name")
@@ -80,71 +104,33 @@ export async function runWeeklyReports(
     .limit(200);
   let created = 0,
     telegram = 0,
-    email = 0;
+    email = 0,
+    reviews = 0;
   for (const o of orgs ?? []) {
     try {
-      const key = weeklyKey(o.id, weekOf);
-      const { data: existing } = await db
-        .from("suggestions")
-        .select("id,notified_at")
-        .eq("org_id", o.id)
-        .eq("dedupe_key", key)
-        .maybeSingle();
-      let id = existing?.id;
-      let text: string | null = null;
-      let title: string | null = null;
-      if (!existing) {
-        const built = await buildOrgReport(db, o.id, now);
-        text = built.text;
-        title = `Informe del lunes: ${built.report.headline}`;
-        const { data: row, error } = await db
-          .from("suggestions")
-          .insert({
-            org_id: o.id,
-            detector: WEEKLY_DETECTOR,
-            dedupe_key: key,
-            priority: 2,
-            title,
-            body: text,
-            link: "/deals",
-            action: null,
-            user_id: null,
-            status: "pending",
-          })
-          .select("id")
-          .single();
-        if (error) throw error;
-        id = row.id;
-        created++;
-      }
-      if (!id || existing?.notified_at) continue;
-      if (text == null || title == null) {
-        const { data: row } = await db
-          .from("suggestions")
-          .select("title,body")
-          .eq("id", id)
-          .single();
-        title = row?.title ?? "Informe del lunes";
-        text = row?.body ?? "";
-      }
-      const sent = await deliver(db, o.id, o.name, title, text, id);
-      telegram += sent.telegram;
-      email += sent.email;
-      await db.from("suggestions").update({ notified_at: now.toISOString() }).eq("id", id);
+      const r = await weeklyForOrg(db, o.id, now, { review: reviews < MAX_REVIEWS_INLINE });
+      if (r.reviewed) reviews++;
+      if (r.created) created++;
+      telegram += r.telegram;
+      email += r.email;
     } catch (e) {
       console.error("weekly report failed", o.id, safeErrorLog(e));
     }
   }
-  return { created, telegram, email };
+  return { created, telegram, email, reviews };
 }
 
-async function deliver(
+/** Extra text for Owner and Sales Leader only (specs/bucle-visible D14): before the shared body in mail and Telegram. */
+export type LeaderTexts = { mail: string; telegram: string };
+
+export async function deliver(
   db: Db,
   orgId: string,
   orgName: string,
   title: string,
   text: string,
   suggestionId: string,
+  leader: LeaderTexts = { mail: "", telegram: "" },
 ) {
   const out = { telegram: 0, email: 0 };
   const { data: members } = await db
@@ -166,7 +152,7 @@ async function deliver(
       .in("user_id", userIds);
     for (const l of links ?? []) {
       try {
-        await sendText(l.chat_id!, `${title}\n\n${text}`, [
+        await sendText(l.chat_id!, [title, leader.telegram, text].filter(Boolean).join("\n\n"), [
           [
             { text: "Visto", data: `s:${suggestionId}:approve` },
             { text: "Descartar", data: `s:${suggestionId}:dismiss` },
@@ -191,11 +177,12 @@ async function deliver(
       href: `${process.env["APP_URL"] || "https://nokko.ai"}/deals`,
       label: "Abrir la pipeline en Nokko",
     };
+    const body = [leader.mail, text].filter(Boolean).join("\n\n");
     const r = await sendEmail({
       to,
       subject: `${orgName} · ${title}`,
-      text: `${text}\n\n${link.label}: ${link.href}`,
-      html: textToHtml(title, text, link),
+      text: `${body}\n\n${link.label}: ${link.href}`,
+      html: textToHtml(title, body, link),
     });
     if (r.sent) out.email = to.length;
   }

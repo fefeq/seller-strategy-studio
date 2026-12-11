@@ -85,7 +85,9 @@ describe("applied strategy changes", () => {
     h.undo.mockResolvedValue({ ok: true, message: "ok" });
     wrap();
     fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
-    expect(screen.getByText(/Retail → Logística/)).toBeInTheDocument();
+    // specs/bucle-visible D9 (T18): human labels and the deadline on each row.
+    expect(screen.getByText(/Sectores: Retail → Logística/)).toBeInTheDocument();
+    expect(screen.getByText(/Puedes deshacerlo hasta el /)).toBeInTheDocument();
     await waitFor(() => expect(h.undo).toHaveBeenCalledWith({ data: { id: "c1" } }));
   });
 

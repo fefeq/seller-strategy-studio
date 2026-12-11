@@ -2,8 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { canSeePrices } from "@/lib/strategy-suggestions";
-import { applyPriceVisibility, loadMemberRoles, rolesOf } from "@/lib/telegram-roles";
-import { digestMessage, urgentMessage } from "@/lib/telegram-suggestions";
+import {
+  applyPriceVisibility,
+  applyProposalVisibility,
+  loadMemberRoles,
+  rolesOf,
+} from "@/lib/telegram-roles";
+import { digestMessage, urgentMessage, visibleTo } from "@/lib/telegram-suggestions";
 
 const BATCH = 100;
 
@@ -70,13 +75,9 @@ export const Route = createFileRoute("/api/public/jobs/proactive")({
               });
             if (queued) {
               await notifyUrgent(db);
-              const { runWeeklyReports } = await import("@/lib/weekly-report.server");
-              const weekly = await runWeeklyReports(db, now).catch((e) => {
-                console.error("weekly reports failed", safeErrorLog(e));
-                return null;
-              });
+              // The Monday report and strategy review run per company in org-maintenance («weekly» step, specs/bucle-visible S5).
               const daily = await runDaily(db, now);
-              return Response.json({ orgs: orgs?.length ?? 0, mode: "background", weekly, daily });
+              return Response.json({ orgs: orgs?.length ?? 0, mode: "background", daily });
             }
           }
           const { loadSnapshot, syncSuggestions } = await import("@/lib/org-data");
@@ -216,28 +217,33 @@ async function notifyUrgent(db: Admin) {
       .maybeSingle();
     if (!prof?.current_org_id) continue;
     const canSee = canSeePrices(rolesOf(roles, prof.current_org_id, l.user_id));
+    const who = rolesOf(roles, prof.current_org_id, l.user_id);
     const { data: urgent } = await applyPriceVisibility(
-      db
-        .from("suggestions")
-        .select("id,title,body,action,strategy")
-        .eq("org_id", prof.current_org_id)
-        .eq("status", "pending")
-        .eq("priority", 1)
-        .is("notified_at", null)
-        .or(`user_id.is.null,user_id.eq.${l.user_id}`),
+      applyProposalVisibility(
+        db
+          .from("suggestions")
+          .select("id,title,body,action,strategy,detector,dedupe_key")
+          .eq("org_id", prof.current_org_id)
+          .eq("status", "pending")
+          .eq("priority", 1)
+          .is("notified_at", null)
+          .or(`user_id.is.null,user_id.eq.${l.user_id}`),
+        who,
+      ),
       canSee,
     ).limit(3);
     // «Te han asignado N cuentas» goes to its person too, though it is not urgent.
     const { data: assigned } = await db
       .from("suggestions")
-      .select("id,title,body,action,strategy")
+      .select("id,title,body,action,strategy,detector,dedupe_key")
       .eq("org_id", prof.current_org_id)
       .eq("status", "pending")
       .eq("detector", "account_assigned")
       .eq("user_id", l.user_id)
       .is("notified_at", null)
       .limit(3);
-    for (const s of [...(urgent ?? []), ...(assigned ?? [])]) {
+    // specs/bucle-visible S3: a strategy proposal with a change only reaches who may decide it.
+    for (const s of visibleTo([...(urgent ?? []), ...(assigned ?? [])], who)) {
       try {
         const m = urgentMessage(s, rolesOf(roles, prof.current_org_id, l.user_id));
         await sendText(l.chat_id!, m.text, m.buttons);
@@ -277,15 +283,18 @@ async function sendDigests(db: Admin) {
     if (!prof?.current_org_id) continue;
     const canSee = canSeePrices(rolesOf(roles, prof.current_org_id, l.user_id));
     const { data: items } = await applyPriceVisibility(
-      db
-        .from("suggestions")
-        .select("id,title,priority,created_at,strategy")
-        .eq("org_id", prof.current_org_id)
-        .eq("status", "pending")
-        .or(`user_id.is.null,user_id.eq.${l.user_id}`),
+      applyProposalVisibility(
+        db
+          .from("suggestions")
+          .select("id,title,priority,created_at,strategy,detector,dedupe_key")
+          .eq("org_id", prof.current_org_id)
+          .eq("status", "pending")
+          .or(`user_id.is.null,user_id.eq.${l.user_id}`),
+        rolesOf(roles, prof.current_org_id, l.user_id),
+      ),
       canSee,
     ).limit(50);
-    const top = digest(items ?? [], 3);
+    const top = digest(visibleTo(items ?? [], rolesOf(roles, prof.current_org_id, l.user_id)), 3);
     const name = prof.full_name?.split(" ")[0] ?? "";
     const m = digestMessage(top, name, rolesOf(roles, prof.current_org_id, l.user_id));
     try {

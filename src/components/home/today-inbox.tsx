@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { QueueSummary } from "@/components/home/queue-summary";
 import { KIND_LABEL, mergeInbox, type InboxItem, type InboxKind } from "@/lib/today-inbox";
+import { StrategyWeekLine } from "@/components/home/strategy-week-line";
 import { pausedNote, splitByBudget, type TimeBudget } from "@/lib/daily-queue";
 
 const MAX_ROWS = 8;
@@ -89,6 +90,7 @@ export function TodayInbox({
         </h2>
         {controls}
       </div>
+      <StrategyWeekLine />
       <QueueSummary />
       {shown.length === 0 ? (
         <p className="border-t border-hairline py-6 text-sm text-ink-mid">
