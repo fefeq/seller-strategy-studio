@@ -42,6 +42,12 @@ const PRICE_CHANGE: Change = {
   values: { price: 100 },
 };
 
+/** What the targets hold: the base a proposal over them remembers. */
+const BASES = {
+  icp_profiles: { industries: "Salud", company_size: "" },
+  products: { price: 49 },
+};
+
 let seq = 0;
 /** A strategic suggestion as the server leaves it (superuser insert). */
 const suggestion = async (
@@ -86,11 +92,12 @@ type Args = {
   target?: string | null;
   values?: Record<string, unknown>;
   by?: string | null;
+  base?: unknown;
 };
 const argsOf = (c: Change | null): Args =>
   c
-    ? { op: c.op, table: c.table, target: c.id, values: c.values }
-    : { op: "manual", table: null, target: null, values: {} };
+    ? { op: c.op, table: c.table, target: c.id, values: c.values, base: BASES[c.table] }
+    : { op: "manual", table: null, target: null, values: {}, base: {} };
 const create = async (uid: string | null, sid: string, a: Args = argsOf(ICP_CHANGE)) =>
   (
     await asUser(
@@ -103,7 +110,7 @@ const create = async (uid: string | null, sid: string, a: Args = argsOf(ICP_CHAN
         a.table,
         a.target,
         JSON.stringify(a.values),
-        "{}",
+        JSON.stringify(a.base ?? {}),
         a.by === undefined ? uid : a.by,
       ],
     )
@@ -117,6 +124,7 @@ beforeAll(async () => {
   await db.exec(`
     insert into org_members (org_id, user_id, role) values ('${A}','${SL}','sales_leader'),('${A}','${DESK}','deal_desk');
     insert into profiles (id, current_org_id) values ('${SL}','${A}'),('${DESK}','${A}');
+    grant all on public.org_members to service_role; -- as 0002 does
     create table public.suggestions (
       id uuid primary key default gen_random_uuid(), org_id uuid not null references public.organizations(id) on delete cascade, user_id uuid,
       detector text not null, dedupe_key text not null, priority int not null default 2, title text not null,
@@ -134,6 +142,9 @@ beforeAll(async () => {
     create policy "org insert" on public.suggestions for insert to authenticated with check (public.is_org_member(org_id));
     create policy "org update" on public.suggestions for update to authenticated using (org_id = public.current_org() and public.is_org_member(org_id) and (user_id is null or user_id = auth.uid())) with check (public.is_org_member(org_id));
     create table public.deals (id uuid primary key default gen_random_uuid(), org_id uuid default public.current_org(), name text);
+    create table public.products (id uuid primary key, org_id uuid not null, name text not null, price numeric not null default 0, active boolean not null default true);
+    insert into products (id, org_id, name, price) values ('${PRODUCT}','${A}','Producto 1', 49.00);
+    insert into icp_profiles (id, org_id, name, industries) values ('${ICP}','${A}','ICP 1','Salud');
   `);
   await migrate(db, [
     "0013_suggestions_team_visibility.sql",
@@ -386,7 +397,213 @@ describe("O-012: decide_strategy_suggestion signs with the session", () => {
   });
   it("the privileged client keeps naming the person it acts for", async () => {
     const sid = await suggestion({ status: "pending" });
-    expect((await decide(null, sid, U.aeA))[0]!.status).toBe("approved");
-    expect(await log(sid)).toEqual([{ decided_by: U.aeA }]);
+    expect((await decide(null, sid, SL))[0]!.status).toBe("approved");
+    expect(await log(sid)).toEqual([{ decided_by: SL }]);
+  });
+});
+
+describe("round 2 · the role is checked against the suggestion, not against what the caller says", () => {
+  it("deal desk cannot pass a manual proposal «on products» over an ICP suggestion", async () => {
+    const sid = await suggestion();
+    await expect(create(DESK, sid, { ...argsOf(null), table: "products" })).rejects.toThrow(
+      REFUSED,
+    );
+    expect(await stored(sid)).toHaveLength(0);
+  });
+  it.each([
+    ["a leader", SL, ICP_CHANGE],
+    ["deal desk", DESK, PRICE_CHANGE],
+  ])("%s cannot turn a suggestion with a change into a manual one", async (_n, uid, change) => {
+    const sid = await suggestion({ change });
+    await expect(create(uid, sid, argsOf(null))).rejects.toThrow(REFUSED);
+    expect(await stored(sid)).toHaveLength(0);
+  });
+});
+
+describe("round 2 · p_base is the current value of the target", () => {
+  it.each([
+    ["an invented value", { industries: "Otra", company_size: "" }],
+    ["a field missing", { industries: "Salud" }],
+    ["a field more", { ...BASES.icp_profiles, name: "x" }],
+    ["nothing", {}],
+  ])("%s is refused", async (_n, base) => {
+    const sid = await suggestion();
+    await expect(create(SL, sid, { ...argsOf(ICP_CHANGE), base })).rejects.toThrow(REFUSED);
+    expect(await stored(sid)).toHaveLength(0);
+  });
+  it("a number is compared by value", async () => {
+    const sid = await suggestion({ change: PRICE_CHANGE });
+    await create(SL, sid, argsOf(PRICE_CHANGE));
+    expect((await stored(sid))[0]!.base).toEqual({ price: 49 });
+  });
+  it("a record that is gone, or of another company, reads as empty", async () => {
+    const change = { ...PRICE_CHANGE, id: "00000000-0000-4000-8000-0000000000c9" };
+    const sid = await suggestion({ change });
+    await create(SL, sid, { ...argsOf(change), base: { price: null } });
+    expect(await stored(sid)).toHaveLength(1);
+  });
+});
+
+describe("round 2 · accepting a strategy change takes the same role as creating it", () => {
+  const decide = (uid: string | null, id: string, by: string, what = "accept") =>
+    asUser(uid, `select public.decide_strategy_suggestion($1,$2,$3,null,null,$4) as status`, [
+      id,
+      A,
+      what,
+      by,
+    ]);
+  const pendingOne = (over: Parameters<typeof suggestion>[0] = {}) =>
+    suggestion({ status: "pending", ...over });
+  const untouched = async (id: string) => {
+    expect((await one("select status from suggestions where id = $1", [id])).status).toBe(
+      "pending",
+    );
+    expect(
+      await rows("select 1 from strategy_decisions where suggestion_id = $1", [id]),
+    ).toHaveLength(0);
+  };
+
+  it.each([
+    ["an AE", U.aeA, U.aeA, ICP_CHANGE],
+    ["deal desk, on the ICP", DESK, DESK, ICP_CHANGE],
+    ["deal desk, with nothing to write", DESK, DESK, null],
+    ["the privileged client for an AE", null, U.aeA, ICP_CHANGE],
+  ])("%s is refused and it stays pending", async (_n, uid, by, change) => {
+    const sid = await pendingOne({ change });
+    await expect(decide(uid, sid, by)).rejects.toThrow(/does not decide/);
+    await untouched(sid);
+  });
+  it("deal desk accepts a change of products", async () => {
+    const sid = await pendingOne({ change: PRICE_CHANGE });
+    expect((await decide(DESK, sid, DESK))[0]!.status).toBe("approved");
+  });
+  it.each(["postpone", "dismiss"])("an AE can still %s a strategy change", async (what) => {
+    const sid = await pendingOne();
+    expect((await decide(U.aeA, sid, U.aeA, what))[0]!.status).not.toBeNull();
+  });
+  it("an AE still accepts an experiment", async () => {
+    const sid = await pendingOne({ change: null, actionType: "experiment" });
+    expect((await decide(U.aeA, sid, U.aeA))[0]!.status).toBe("approved");
+  });
+});
+
+describe("round 2 · O-014: an update cannot forge an applied row", () => {
+  const GUARD = /strategy_changes:/;
+  const CREATE_CHANGE = { table: "products", op: "create", values: { name: "Nuevo" } };
+  const row = async (change: Change | null = ICP_CHANGE) => {
+    const sid = await suggestion({ change });
+    return create(SL, sid, argsOf(change));
+  };
+  const createRow = async () => {
+    const sid = await suggestion({ change: CREATE_CHANGE as unknown as Change });
+    return create(SL, sid, {
+      op: "create",
+      table: "products",
+      target: null,
+      values: CREATE_CHANGE.values,
+      base: { name: null },
+    });
+  };
+  const set = (id: string, what: string, uid = SL) =>
+    asUser(uid, `update strategy_changes set ${what} where id = $1 returning status`, [id]);
+  // The writes of strategy-execute-core.ts, column by column.
+  const APPLY = `status = 'applied', applied_at = now(), undo_until = now() + interval '24 hours', decided_by = '${SL}', decided_at = now(), previous = '{"values":{},"sources":{}}'`;
+  const ROLLBACK = `status = 'pending', applied_at = null, undo_until = null, decided_by = null, decided_at = null, previous = null`;
+  const CLOSE = (status: string) =>
+    `status = '${status}', decided_by = '${SL}', decided_at = now()`;
+  const SEAL = `target_id = '${PRODUCT}', applied_at = now(), undo_until = now() + interval '24 hours'`;
+
+  it("the update policy checks the new row like the old one", async () => {
+    const p = await one(
+      "select qual, with_check from pg_policies where tablename = 'strategy_changes' and cmd = 'UPDATE'",
+    );
+    expect(p.with_check).toBe(p.qual);
+  });
+
+  it("apply, undo; apply, roll back, apply again", async () => {
+    const id = await row();
+    await set(id, APPLY);
+    await set(id, ROLLBACK);
+    await set(id, APPLY);
+    expect(await set(id, CLOSE("undone"))).toHaveLength(1);
+  });
+  it.each(["rejected", "done_by_hand"])("pending to %s", async (status) => {
+    expect(await set(await row(null), CLOSE(status))).toHaveLength(1);
+  });
+  it("a create is sealed once with the id and the clock of the record", async () => {
+    const id = await createRow();
+    await set(id, APPLY);
+    expect(await set(id, SEAL)).toHaveLength(1);
+    await expect(set(id, `target_id = '${ICP}'`)).rejects.toThrow(GUARD);
+    await expect(set(id, "applied_at = now()")).rejects.toThrow(GUARD);
+    expect(await set(id, CLOSE("undone"))).toHaveLength(1);
+  });
+  it("a create without a record clock is sealed with the id alone", async () => {
+    const id = await createRow();
+    await set(id, APPLY);
+    expect(await set(id, `target_id = '${PRODUCT}'`)).toHaveLength(1);
+  });
+
+  it.each([
+    ["id", "gen_random_uuid()"],
+    ["org_id", "gen_random_uuid()"],
+    ["suggestion_id", "gen_random_uuid()"],
+    ["element", "'segment'"],
+    ["op", "'create'"],
+    ["target_table", "'segments'"],
+    ['"values"', `'{"industries":"x"}'`],
+    ["base", `'{"industries":"x"}'`],
+    ["created_by", `'${U.ownerA}'`],
+    ["created_at", "now() - interval '1 year'"],
+    ["target_id", `'${PRODUCT}'`],
+  ])("%s never changes, not even while applying", async (column, value) => {
+    const id = await row();
+    await expect(set(id, `${column} = ${value}`)).rejects.toThrow(GUARD);
+    await expect(set(id, `${APPLY}, ${column} = ${value}`)).rejects.toThrow(GUARD);
+  });
+
+  it.each([
+    ["previous", `'{"values":{"industries":"x"},"sources":{}}'`],
+    ["applied_at", "now()"],
+    ["undo_until", "now() + interval '1 year'"],
+    ["decided_by", `'${U.ownerA}'`],
+    ["decided_at", "now()"],
+  ])("%s is not written without a decision, pending or applied", async (column, value) => {
+    const id = await row();
+    await expect(set(id, `${column} = ${value}`)).rejects.toThrow(GUARD);
+    await set(id, APPLY);
+    const later = value === "now()" ? "now() + interval '1 hour'" : value;
+    await expect(set(id, `${column} = ${later}`)).rejects.toThrow(GUARD);
+  });
+
+  it.each(["rejected", "done_by_hand"])("previous does not travel with %s", async (status) => {
+    await expect(set(await row(), `${CLOSE(status)}, previous = '{}'`)).rejects.toThrow(GUARD);
+  });
+  it("previous does not change while undoing, nor survive a roll back", async () => {
+    const id = await row();
+    await set(id, APPLY);
+    await expect(set(id, `${CLOSE("undone")}, previous = '{}'`)).rejects.toThrow(GUARD);
+    await expect(set(id, "status = 'pending'")).rejects.toThrow(GUARD);
+  });
+
+  it.each([
+    [[], "undone"],
+    [[APPLY], "rejected"],
+    [[APPLY], "done_by_hand"],
+    [[CLOSE("rejected")], "pending"],
+    [[CLOSE("rejected")], "applied"],
+    [[CLOSE("done_by_hand")], "pending"],
+    [[APPLY, CLOSE("undone")], "applied"],
+    [[APPLY, CLOSE("undone")], "pending"],
+  ])("after %j there is no way to %s", async (steps, status) => {
+    const id = await row();
+    for (const step of steps) await set(id, step);
+    await expect(set(id, `status = '${status}'`)).rejects.toThrow(GUARD);
+  });
+
+  it("deal desk moves a change of products on, with the same limits", async () => {
+    const id = await row(PRICE_CHANGE);
+    await expect(set(id, "base = '{}'", DESK)).rejects.toThrow(GUARD);
+    expect(await set(id, CLOSE("rejected"), DESK)).toHaveLength(1);
   });
 });
