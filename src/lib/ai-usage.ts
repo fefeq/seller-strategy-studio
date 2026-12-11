@@ -15,7 +15,7 @@ export type AiUsage = {
   need: string;
   /** Only for the pilot's actions, whose measured history estimates the next one. */
   tool?: string;
-  /** The caller must not go on without the row (the pilot). */
+  /** The caller must not go on without the row (the pilot). Automatic calls never do. */
   required?: boolean;
 };
 
@@ -54,7 +54,8 @@ export async function logAiCall(a: AiUsage, cost: number | null) {
   } catch (e) {
     console.error("integration_usage insert failed", safeErrorLog(e));
   }
-  if (!saved && a.required)
+  // Automatic AI that cannot be recorded would never reach the cap: it stops instead of going on unseen.
+  if (!saved && (a.required || a.trigger === "automatic"))
     throw new Error(
       "No se pudo registrar el coste de IA. Revisa la actividad antes de volver a intentarlo.",
     );
@@ -107,11 +108,14 @@ export function meteredFetch(
     }
     if (!res.ok) return res;
     if (!res.body) {
-      writes.push(logAiCall(usage, null));
+      await logAiCall(usage, null);
       return res;
     }
     const [forCaller, forCost] = res.body.tee();
-    writes.push(streamCost(forCost).then((cost) => logAiCall(usage, cost)));
+    const write = streamCost(forCost).then((cost) => logAiCall(usage, cost));
+    // The turn awaits it later; this keeps an early refusal from being reported as unhandled meanwhile.
+    write.catch(() => undefined);
+    writes.push(write);
     return new Response(forCaller, res);
   };
 }

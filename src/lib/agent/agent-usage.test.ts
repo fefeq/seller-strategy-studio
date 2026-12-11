@@ -33,9 +33,9 @@ const stream = (usage: object) =>
     { headers: { "content-type": "text/event-stream" } },
   );
 
-const turn = (db: never) =>
+const turn = (db: never, trigger?: "automatic") =>
   runAgent(
-    { db, orgId: "o1", userId: "u1", roles: ["ae"], currency: "EUR" },
+    { db, orgId: "o1", userId: "u1", roles: ["ae"], currency: "EUR", trigger },
     {
       conversationId: "c1",
       text: "frase-secreta-del-prompt",
@@ -94,6 +94,20 @@ describe("the chat agent's spend", () => {
     expect(tables["integration_usage"]).toEqual([
       expect.objectContaining({ cost: null, cost_kind: "unknown" }),
     ]);
+  });
+
+  it("an automatic turn whose row is refused fails, with no second provider", async () => {
+    h.chain = ["openrouter", "gemini"];
+    fetcher.mockResolvedValue(stream({ cost: 0.007, is_byok: false }));
+    const { db } = fakeDb(
+      {},
+      {
+        fail: (o) =>
+          o.op === "insert" && o.table === "integration_usage" ? { message: "no" } : null,
+      },
+    );
+    await expect(turn(db, "automatic")).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledOnce();
   });
 
   it("a request that got no answer is one «sin dato» row", async () => {

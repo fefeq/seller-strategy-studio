@@ -149,6 +149,20 @@ describe("one row per AI call (CA2, CA3)", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  // G1: automatic AI that cannot be recorded would never reach the cap, so it stops.
+  it.each([
+    ["an answer", () => openrouter({ is_byok: false, cost: 0.02 })],
+    ["no answer", () => new Error("socket")],
+    ["an answer without a cost", () => openrouter()],
+  ])("an automatic call whose row is refused fails (%s)", async (_name, response) => {
+    const l = ledger({}, (o) => (o.op === "insert" ? { message: "no" } : null));
+    answers(response());
+    await expect(ask("s", "u", { usage: { ...l.usage, trigger: "automatic" } })).rejects.toThrow(
+      "No se pudo registrar el coste de IA",
+    );
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   it("keeps only counters and cost: no prompt, answer or provider error text (CA9)", async () => {
     const l = ledger();
     answers(openrouter({ is_byok: false, cost: 0.02 }), reply(BODY, 500), gemini());
