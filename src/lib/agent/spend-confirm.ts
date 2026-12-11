@@ -111,13 +111,8 @@ export async function spendEstimateLine(db: Db, orgId: string, tool: string): Pr
   return (await spendEstimate(db, orgId, tool, "EUR")).line;
 }
 
-/** A numeric estimate is comparable only in the organization's currency, with no foreign subtotal. */
-export async function spendEstimate(
-  db: Db,
-  orgId: string,
-  tool: string,
-  currency: string,
-): Promise<{ line: string; value: number | null }> {
+/** The measured history of one tool in this company; a failed read is an empty history («sin dato»). */
+async function measuredRows(db: Db, orgId: string, tool: string): Promise<SpendRow[]> {
   try {
     const { data, error } = await db
       .from("integration_usage")
@@ -127,22 +122,62 @@ export async function spendEstimate(
       .eq("cost_kind", "measured")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (error) return { line: estimateText([], tool), value: null };
-    const rows = (data ?? []) as SpendRow[];
-    const other = rows.some((r) => r.currency !== currency);
-    return {
-      line: estimateText(rows, tool),
-      value: other ? null : estimateCost(rows, tool, currency).value,
-    };
+    return error ? [] : ((data ?? []) as SpendRow[]);
   } catch {
-    return { line: estimateText([], tool), value: null };
+    return [];
   }
 }
+
+/** A numeric estimate is comparable only in the organization's currency, with no foreign subtotal. */
+export async function spendEstimate(
+  db: Db,
+  orgId: string,
+  tool: string,
+  currency: string,
+): Promise<{ line: string; value: number | null }> {
+  const rows = await measuredRows(db, orgId, tool);
+  const other = rows.some((r) => r.currency !== currency);
+  return {
+    line: estimateText(rows, tool),
+    value: other ? null : estimateCost(rows, tool, currency).value,
+  };
+}
+
+/** The same figures as the «coste aprox.» line, one per currency and never converted; empty means «sin dato». */
+export async function spendAmounts(
+  db: Db,
+  orgId: string,
+  tool: string,
+): Promise<{ currency: string; value: number }[]> {
+  const rows = await measuredRows(db, orgId, tool);
+  return ["EUR", "USD"].flatMap((currency) => {
+    const { value } = estimateCost(rows, tool, currency);
+    return value === null ? [] : [{ currency, value }];
+  });
+}
+
+const PROVIDER: Record<string, string> = {
+  apollo: "Apollo",
+  clay: "Clay",
+  apify: "Apify",
+  parallel: "Parallel",
+  web: "Búsqueda web",
+  ia: "IA",
+  "apollo/clay/web": "Apollo, Clay o la web",
+  "apollo/clay": "Apollo o Clay",
+};
+
+/** Who charges for a tool, in words; null for a tool that does not spend. */
+export const providerLabel = (tool: string): string | null => {
+  const svc = SPEND_TOOLS[tool];
+  return svc ? (PROVIDER[svc] ?? svc) : null;
+};
 
 /** Summary shown on the confirmation card: what, who charges, and the estimate. */
 export function withEstimate(summary: string, tool: string, line: string): string {
   const svc = SPEND_TOOLS[tool];
-  return `${summary} · gasta ${svc === "web" ? "búsqueda web" : (svc ?? "créditos")} · ${line}`;
+  const who = svc === "web" ? "búsqueda web" : svc === "ia" ? "saldo de IA" : (svc ?? "créditos");
+  return `${summary} · gasta ${who} · ${line}`;
 }
 
 /** What the person sees after confirming a spending read: the full result, clipped so a message stays readable. */
