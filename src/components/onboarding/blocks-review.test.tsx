@@ -12,10 +12,14 @@ const state = vi.hoisted(() => ({
   roles: ["owner"] as string[],
   tables: {} as Record<string, unknown[]>,
   apply: vi.fn(),
-  undo: vi.fn(async () => ({})),
+  undo: vi.fn(async () => ({ undone: 1, failed: 0 })),
+  toastError: vi.fn(),
   hold: false,
 }));
 
+vi.mock("sonner", () => ({
+  toast: { error: state.toastError, warning: vi.fn(), success: vi.fn() },
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (table: string) => {
@@ -143,6 +147,7 @@ beforeEach(() => {
   state.tables = {};
   state.hold = false;
   state.undo.mockClear();
+  state.toastError.mockClear();
   state.apply.mockReset();
   state.apply.mockImplementation(async ({ data }: { data: { items: Item[] } }) =>
     data.items.map((_, i) => ({ ok: true, undo: { table: "segments", id: String(i) } })),
@@ -208,6 +213,19 @@ describe("approving", () => {
     } as Status);
     await screen.findByText("Deshacer lo puede hacer el Owner.");
     expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  });
+
+  it("an undo that could not delete everything says so and the block stays approved", async () => {
+    withQuota();
+    state.undo.mockResolvedValueOnce({ undone: 1, failed: 2 });
+    const { saved } = show(fourSegments(), {
+      segments: { status: "approved", at: "x", undo: [{ table: "segments", id: "1" }], count: 4 },
+    } as Status);
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(state.toastError).toHaveBeenCalledTimes(1));
+    expect(state.toastError.mock.calls[0]![0]).toContain("2 sin borrar");
+    expect(saved).toEqual([]);
+    expect(screen.getByText("Aprobado · 4 puntos")).toBeTruthy();
   });
 
   it("T8: nothing marked disables approving; skipping writes nothing and can be reopened", async () => {
@@ -296,8 +314,11 @@ describe("what no source gave", () => {
     state.apply.mockClear();
     show(proposal({ products: [product("Plan Extra", null)] }));
     await screen.findByRole("heading", { name: "Productos" });
-    type("Precio (EUR) · Plan Extra", "99");
     type("Cobro · Plan Extra", "annual");
+    type("Precio (EUR) · Plan Extra", "0");
+    expect(button("Aprobar y ver tu pipeline").disabled).toBe(true);
+    expect(screen.getByLabelText("Precio (EUR) · Plan Extra")).toHaveAttribute("aria-invalid");
+    type("Precio (EUR) · Plan Extra", "99");
     fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
     await waitFor(() => expect(state.apply).toHaveBeenCalled());
     expect(sent()[0]!.args).toMatchObject({ price: 99, billing: "annual" });
@@ -332,8 +353,36 @@ describe("currency", () => {
     fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
     await waitFor(() => expect(state.apply).toHaveBeenCalledTimes(2));
     expect(sent()).toEqual([
-      { tool: "set_currency", args: { currency: "USD" } },
       { tool: "set_quota", args: { amount: 30000 } },
+      { tool: "set_currency", args: { currency: "USD" } },
     ]);
+  });
+
+  it("when nothing could be saved the company currency is not changed", async () => {
+    state.apply.mockResolvedValue([{ ok: false, error: "sin permiso" }]);
+    const { saved } = show(proposal({ currency: "USD", quarter_quota: 30000 }), {
+      company: { status: "skipped", at: "x" },
+    } as Status);
+    await screen.findByRole("heading", { name: "Objetivos y cuota" });
+    type("Moneda de los importes", "USD");
+    fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
+    await waitFor(() => expect(state.toastError).toHaveBeenCalledTimes(1));
+    expect(sent().map((i) => i.tool)).toEqual(["set_quota"]);
+    expect(saved).toEqual([]);
+  });
+
+  it("saved but the currency could not be changed: it warns and the block is approved", async () => {
+    state.apply
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce([{ ok: false, error: "sin permiso" }]);
+    const { saved } = show(proposal({ currency: "USD", quarter_quota: 30000 }), {
+      company: { status: "skipped", at: "x" },
+    } as Status);
+    await screen.findByRole("heading", { name: "Objetivos y cuota" });
+    type("Moneda de los importes", "USD");
+    fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(state.toastError.mock.calls[0]![0]).toContain("no pude cambiar la moneda");
+    expect(saved[0]!.goals).toMatchObject({ status: "approved" });
   });
 });

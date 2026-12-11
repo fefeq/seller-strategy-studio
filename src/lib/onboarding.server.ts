@@ -1,6 +1,7 @@
 // «Nokko lee» (onboarding_read background job): reads the founder's sources, writes each finding with its source to
 // the onboarding session as it goes (the screen shows it as a live ticker), proposes the strategy and, in «A fondo»,
 // adds market and competitors and a short C-Levels opinion per block. Respects the monthly budget.
+import { withoutAnswers } from "@/lib/onboarding-basics";
 import { limitReached } from "@/lib/orchestrator/planner";
 import type { ToolCtx } from "@/lib/agent/tool-kit";
 import type { Json } from "@/integrations/supabase/types";
@@ -176,8 +177,8 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
   }
 
   // A web or a document was given and nothing at all could be read (the core answers are not a source): proposing
-  // from nothing would invent a strategy. Jobs queued before `pasted` existed count their whole text.
-  const text0 = input.pasted === undefined ? text : pasted;
+  // from nothing would invent a strategy. Jobs queued before `pasted` existed carry both in `text`.
+  const text0 = input.pasted === undefined ? withoutAnswers(text) : pasted;
   if ((url || refs.length) && !site && !docs.trim() && !text0.trim() && !files.length)
     throw new Error(
       "No he podido leer ninguna de tus fuentes. Revisa la web o los documentos y vuelve a leer, o sigue sin lectura.",

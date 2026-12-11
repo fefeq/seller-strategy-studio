@@ -61,6 +61,13 @@ describe("products (D9)", () => {
     }
   });
 
+  it("D9: a price of 0 is never accepted, typed or edited", () => {
+    const [asked] = build({ products: [product("Plan Equipo", null, "monthly")] });
+    expect(fillItem(asked!, { value: "0" })).toBeNull();
+    const [read] = build({ products: [product("Plan Pro", 49, "monthly")] });
+    expect(fillItem({ ...read!, args: { ...read!.args, price: 0 } }, {})).toBeNull();
+  });
+
   it("T12: a name already in Productos (any case or spacing) is marked and never sent", () => {
     const [it0] = build(
       { products: [product("  plan PRO ", 49, "monthly")] },

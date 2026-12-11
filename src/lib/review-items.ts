@@ -87,13 +87,18 @@ export function reviewItems(
 /** The item ready to be saved with what the person typed, or null while it still waits (or must not be sent). */
 export function fillItem(it: ReviewItem, typed: Typed): ReviewItem | null {
   if (it.exists) return null;
+  // D9: a product is never created at 0, wherever the figure comes from (typed or edited).
+  if (it.tool === "upsert_product" && it.args.price != null && !(Number(it.args.price) > 0))
+    return null;
   if (!it.needs) return it;
   const n = parseAmount(typed.value ?? "");
   if (it.needs === "price") {
     // The price from a source stays; only what is missing is taken from the person.
     const price = (it.args.price as number | undefined) ?? n;
     const billing = (it.args.billing as Billing | undefined) ?? typed.billing;
-    return price != null && billing ? { ...it, args: { ...it.args, price, billing } } : null;
+    return price != null && price > 0 && billing
+      ? { ...it, args: { ...it.args, price, billing } }
+      : null;
   }
   if (n == null || n <= 0) return null;
   if (it.needs === "quota") return { ...it, args: { amount: n } };

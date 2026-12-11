@@ -128,6 +128,20 @@ describe("the reading keeps what it read", () => {
     expect(mocks.logUsage).not.toHaveBeenCalled();
   });
 
+  it("a job queued before `pasted` existed does not count the core answers as a source", async () => {
+    mocks.readSite.mockRejectedValue(new Error("caída"));
+    const answers =
+      "--- Tus respuestas ---\nQué vendo: x\nA quién se lo vendo: y\nCómo lo vendo hoy: z";
+    await expect(
+      runOnboardingRead(context().c, { url: "a.example", text: answers }, step),
+    ).rejects.toThrow("No he podido leer ninguna de tus fuentes");
+    expect(mocks.extract).not.toHaveBeenCalled();
+    // Pasted text that followed the answers in that old `text` is still a source.
+    await expect(
+      runOnboardingRead(context().c, { url: "a.example", text: `${answers}\n\nmis notas` }, step),
+    ).resolves.toBeTruthy();
+  });
+
   it("T3: a limit above 0 already reached stops before any provider", async () => {
     mocks.budget.mockResolvedValue({ counted: 10, limit: 10 });
     const f = context();

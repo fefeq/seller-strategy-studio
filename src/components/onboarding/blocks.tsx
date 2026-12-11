@@ -235,12 +235,6 @@ export function BlocksStep({
         .filter((i) => !off.has(i.key))
         .flatMap((i) => fillItem(i, typed[i.key] ?? {}) ?? []);
       if (!chosen.length) return;
-      if (foreign(b) && currencyChoice === proposed) {
-        const [c] = await apply({
-          data: { items: [{ tool: "set_currency", args: { currency: proposed } }] },
-        });
-        if (!c?.ok) throw new Error(c?.error ?? "No se pudo cambiar la moneda.");
-      }
       const r = await apply({ data: { items: chosen.map(({ tool, args }) => ({ tool, args })) } });
       const bad = r.filter((x) => !x.ok);
       const count = r.length - bad.length;
@@ -248,6 +242,16 @@ export function BlocksStep({
       if (!count) throw new Error(bad[0]?.error ?? "No se guardó nada.");
       if (bad.length)
         toast.warning(`${count} guardados, ${bad.length} con error: ${bad[0]?.error ?? ""}`);
+      // The company currency changes only once something was saved with those figures.
+      if (foreign(b) && currencyChoice === proposed) {
+        const [c] = await apply({
+          data: { items: [{ tool: "set_currency", args: { currency: proposed } }] },
+        }).catch((e) => [{ ok: false, error: errorText(e) }]);
+        if (!c?.ok)
+          toast.error(
+            `Guardé los puntos, pero no pude cambiar la moneda a ${proposed}: ${c?.error ?? "sin detalle"}. Cámbiala en Empresa antes de usar esos importes.`,
+          );
+      }
       const refs = r.flatMap((x) => (x.undo ? [x.undo] : []));
       const done = await onStatus({
         ...status,
@@ -278,7 +282,14 @@ export function BlocksStep({
   const undoBlock = (b: BlockId) =>
     run(async () => {
       const refs = status[b]?.undo ?? [];
-      if (refs.length) await undo({ data: { refs } });
+      const r = refs.length ? await undo({ data: { refs } }) : null;
+      if (r?.failed) {
+        await qc.invalidateQueries();
+        toast.error(
+          `No pude deshacer todo: quedan ${r.failed} sin borrar. El bloque sigue aprobado.`,
+        );
+        return;
+      }
       await reopen(b);
       await qc.invalidateQueries();
       setSnapshot(null);

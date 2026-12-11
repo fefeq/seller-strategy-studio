@@ -162,11 +162,11 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
       const errors: string[] = [];
       for (const it of chosen) {
         if (productIncomplete(it)) {
-          errors.push(`${it.label}: sin precio o sin cobro no se crea`);
+          errors.push(`${it.label} (${it.key}): sin precio o sin cobro no se crea`);
           continue;
         }
         if (it.tool in SPEND_TOOLS) {
-          errors.push(`${it.label}: gasta saldo`);
+          errors.push(`${it.label} (${it.key}): gasta saldo`);
           continue;
         }
         try {
@@ -175,9 +175,18 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
           const u = undoRefFor(it.tool, it.args, r);
           if (u) undo.push(u);
         } catch (e) {
-          errors.push(`${it.label}: ${(e as Error).message}`);
+          errors.push(`${it.label} (${it.key}): ${(e as Error).message}`);
         }
       }
+      // Approved means everything chosen was saved: otherwise the block stays pending, on screen and in the chat.
+      if (!saved || errors.length)
+        throw new Error(
+          `«${BLOCK_LABEL[a.block]}» sigue pendiente: ${saved} guardado(s) y ${errors.length} con error. ${
+            errors.length
+              ? `${errors.slice(0, 5).join("; ")}. Puedes repetir dejando fuera esas claves.`
+              : "No quedó ningún punto para guardar."
+          }`,
+        );
       const next = {
         ...status,
         [a.block]: { status: "approved", at: new Date().toISOString(), undo },
@@ -188,13 +197,7 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
         .eq("org_id", c.orgId)
         .eq("user_id", c.userId);
       if (error) throw new Error(error.message);
-      return {
-        guardados: saved,
-        errores: errors.slice(0, 5),
-        mensaje: errors.length
-          ? `${saved} guardados, ${errors.length} con error.`
-          : `«${BLOCK_LABEL[a.block]}» aprobado.`,
-      };
+      return { guardados: saved, mensaje: `«${BLOCK_LABEL[a.block]}» aprobado.` };
     },
   }),
 ];
