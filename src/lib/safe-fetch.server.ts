@@ -114,9 +114,7 @@ export const dohResolve: Resolver = async (host) => {
     );
     if (!res.ok) throw new Error("dns");
     const body = (await res.json()) as { Answer?: { type: number; data: string }[] };
-    return (body.Answer ?? [])
-      .filter((a) => a.type === (type === "A" ? 1 : 28))
-      .map((a) => a.data);
+    return (body.Answer ?? []).filter((a) => a.type === (type === "A" ? 1 : 28)).map((a) => a.data);
   };
   const [a, aaaa] = await Promise.all([query("A"), query("AAAA")]);
   return [...a, ...aaaa];
@@ -136,14 +134,16 @@ async function assertPublic(url: URL, resolve: Resolver): Promise<void> {
   if (ips.length === 0 || ips.some(isBlockedIp)) throw new Error(INVALID);
 }
 
-/** fetch() for a user-typed URL: validates the address and every redirect hop. */
+/** Fetches a user-typed URL: validates the address and every redirect hop. */
 export async function safeFetch(
   raw: string,
   init: RequestInit = {},
   opts: { resolve?: Resolver; fetcher?: Fetcher; maxRedirects?: number } = {},
 ): Promise<Response> {
   const resolve = opts.resolve ?? dohResolve;
-  const fetcher: Fetcher = opts.fetcher ?? ((u, i) => fetch(u, i));
+  const fetcher: Fetcher =
+    opts.fetcher ??
+    ((u, i) => fetch(u, { ...i, signal: i?.signal ?? AbortSignal.timeout(20_000) }));
   const maxRedirects = opts.maxRedirects ?? 5;
   let url: URL;
   try {

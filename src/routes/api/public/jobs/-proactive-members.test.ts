@@ -22,7 +22,9 @@ vi.mock("@/lib/telegram.server", () => ({
 // The hourly path with background jobs ready: it reaches notifyUrgent without running the per-company work.
 vi.mock("@/lib/notices.server", () => ({ flushHeldNotices: async () => 0 }));
 vi.mock("@/lib/reply-inbox/sync.server", () => ({ syncReplies: async () => undefined }));
-vi.mock("@/lib/reply-inbox/classify-pass.server", () => ({ classifyReplies: async () => undefined }));
+vi.mock("@/lib/reply-inbox/classify-pass.server", () => ({
+  classifyReplies: async () => undefined,
+}));
 vi.mock("@/lib/inngest/send.server", () => ({
   trySend: async () => undefined,
   inngestReady: async () => true,

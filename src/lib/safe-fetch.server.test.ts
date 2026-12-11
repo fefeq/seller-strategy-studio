@@ -63,7 +63,10 @@ describe("safeFetch", () => {
     "http://metadata.google.internal/",
   ])("rejects %s without fetching it", async (url) => {
     const fetcher = vi.fn(async () => okResponse());
-    const resolve = resolverFor({ localhost: ["127.0.0.1"], "metadata.google.internal": [PUBLIC_IP] });
+    const resolve = resolverFor({
+      localhost: ["127.0.0.1"],
+      "metadata.google.internal": [PUBLIC_IP],
+    });
     await expect(safeFetch(url, {}, { fetcher, resolve })).rejects.toThrow();
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -71,7 +74,9 @@ describe("safeFetch", () => {
   it("rejects a host that resolves to an internal address", async () => {
     const fetcher = vi.fn(async () => okResponse());
     const resolve = resolverFor({ "evil.example.com": [PUBLIC_IP, "10.0.0.7"] });
-    await expect(safeFetch("https://evil.example.com/", {}, { fetcher, resolve })).rejects.toThrow();
+    await expect(
+      safeFetch("https://evil.example.com/", {}, { fetcher, resolve }),
+    ).rejects.toThrow();
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -96,7 +101,7 @@ describe("safeFetch", () => {
 
   it("does not follow a public site that redirects to an internal one", async () => {
     const fetcher = vi.fn(
-      async () =>
+      async (_url: string, _init?: RequestInit) =>
         new Response(null, {
           status: 302,
           headers: { location: "http://169.254.169.254/latest/meta-data/" },
@@ -144,9 +149,7 @@ describe("safeFetch", () => {
   it("reads a public site, following a public redirect", async () => {
     const fetcher = vi
       .fn<(url: string, init?: RequestInit) => Promise<Response>>()
-      .mockResolvedValueOnce(
-        new Response(null, { status: 301, headers: { location: "/home" } }),
-      )
+      .mockResolvedValueOnce(new Response(null, { status: 301, headers: { location: "/home" } }))
       .mockResolvedValueOnce(okResponse());
     const resolve = resolverFor({ "public.example.com": [PUBLIC_IP] });
     const res = await safeFetch("https://public.example.com/", {}, { fetcher, resolve });

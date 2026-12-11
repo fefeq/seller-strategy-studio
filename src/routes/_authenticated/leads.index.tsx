@@ -297,10 +297,7 @@ function LeadsPage() {
               </div>
             </div>
             {data.leads.length === 0 ? (
-              <Empty
-                title="Aún no hay leads"
-                action={<UploadLeadsButton variant="default" />}
-              >
+              <Empty title="Aún no hay leads" action={<UploadLeadsButton variant="default" />}>
                 Sube un CSV con tus leads, créalos con «+ Nuevo lead» o conecta tus formularios y tu
                 CRM en{" "}
                 <Link to="/leads/entrada" className="underline">
