@@ -161,3 +161,17 @@ Inicio. Corregido, con test:
 - Teclas: sólo se capturan con la tarjeta visible y nunca en un campo de texto. Cambia lo que cubría T17: entre
   pantallas (hasta 2 s) los atajos de Sugerencias vuelven a responder; toda decisión conserva su ventana de deshacer.
 - El anuncio `aria-live` vive dentro de la tarjeta.
+
+### Cierre (2026-12-11, modo desatendido D15)
+
+- Verificación de la ronda 2: APROBADO. Nota aceptada: mientras se busca el ancla (hasta 2 s, sin tarjeta) Esc no
+  hace nada, porque no hay cartel que cerrar. S9 se lee con la ronda 2: `seen_at` se marca justo antes de la primera
+  tarjeta y salir antes de verla no guarda paso.
+- PR #221 mergeado (`f605ef67`). Control antes: tabla inexistente, migraciones 126/125. Lovable aplicó 0124 con 0125
+  de comentario y regeneró `types.ts` (`258ebf4c`). Foto después: RLS activo, 3 políticas propias
+  (`user_id = auth.uid()`), `authenticated` = INSERT, SELECT, UPDATE, sin anon ni PUBLIC, CHECK de largo, pkey, fkey,
+  trigger `user_tour_state_updated_at`, 0 filas, migraciones 128/127.
+- PR #222: tras regenerar tipos, se catalogaron las columnas nuevas (`field-catalog.ts`) y el test del journal pasó a
+  exigir «0124 justo después de 0123» en lugar de «última». Main en verde (7574 tests).
+- Publicado: nokko.ai sirve `index-RYnBleFV.js` con el recorrido.
+- Falta: prueba manual de Marcelo (T10, T18–T20 y «Prueba antes del merge» de `escenarios.md`).
