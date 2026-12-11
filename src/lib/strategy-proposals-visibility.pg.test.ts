@@ -33,7 +33,11 @@ const suggestion = async (kind: Kind, status = "pending") => {
           : null;
   const meta = {
     element:
-      kind === "experiment" ? "experiment" : change?.table === "products" ? "product_price" : "segment",
+      kind === "experiment"
+        ? "experiment"
+        : change?.table === "products"
+          ? "product_price"
+          : "segment",
     kind: "change",
     evidence: [{ table: "deals", id: "d1", label: "Deal 1", link: "/deals?deal=d1" }],
     evidence_level: "low",
@@ -58,11 +62,8 @@ const suggestion = async (kind: Kind, status = "pending") => {
 const sees = async (uid: string, id: string) =>
   (await asUser(uid, "select id from suggestions where id = $1", [id])).length === 1;
 const updates = async (uid: string, id: string) =>
-  (
-    await asUser(uid, "update suggestions set updated_at = now() where id = $1 returning id", [
-      id,
-    ])
-  ).length === 1;
+  (await asUser(uid, "update suggestions set updated_at = now() where id = $1 returning id", [id]))
+    .length === 1;
 const decide = (uid: string | null, id: string, what: string, by: string) =>
   asUser(uid, `select public.decide_strategy_suggestion($1,$2,$3,null,null,$4) as status`, [
     id,
