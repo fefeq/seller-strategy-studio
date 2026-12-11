@@ -149,7 +149,8 @@ function AiCapBlock() {
 
   const ai = !isError && data?.ai && !data.ai.readFailed ? data.ai : null;
   if (!isOwner || (saved == null && !ai)) return null;
-  const limit = saved ?? ai?.limit ?? null;
+  // The refreshed read wins; what was just saved covers the time until it arrives.
+  const limit = ai?.limit ?? saved;
 
   async function save(e: FormEvent) {
     e.preventDefault();

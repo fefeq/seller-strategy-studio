@@ -104,7 +104,11 @@ bloque en `pipeline.tsx`, ancla `tope-ia` en `AiMonth`. T1–T7 y T9 en `pipelin
 un caso D11 en `budget-panel.test.tsx` (los previos sin tocar). Los montos se muestran con `usd()` («US$ 20,00»), igual
 que en Gasto. Lint (0 errores), `tsc`, test (7588) y build en verde.
 Sin probar a mano: T1 a 375 y 1440 px, T5 invitado y demo, T8 (Gasto sin recargar), T9 (el ancla), T10.
-Pendiente: revisión independiente → merge → publicar.
+Revisión independiente (2026-12-11): APROBADO CON MENORES. Ronda 2, con test en rojo primero: un guardado que lanza
+(red) también avisa con `errorText()` (CA6); el monto son sólo dígitos con coma o punto opcional (se rechazan «1e3»,
+«0x10», «.5»), y D11 no aplica con parte entera 0 («0.125» vale); la línea de guardado sigue a la lectura refrescada.
+Tests: `ai-limit.test.ts` y dos casos en `pipeline.test.tsx`. Lint, `tsc`, test y build en verde.
+Pendiente: merge → publicar.
 
 ### Revisión de Sergio
 

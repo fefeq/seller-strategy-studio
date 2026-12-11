@@ -279,6 +279,30 @@ describe("PipelineStep · AI cap", () => {
     expect(state.toast.success).not.toHaveBeenCalled();
   });
 
+  it("T7b: a save that throws (network) also says why and keeps the amount", async () => {
+    const failure = new TypeError("Failed to fetch");
+    state.upsert.mockRejectedValue(failure);
+    owner();
+    const input = await field();
+    type(input, "20");
+    fireEvent.click(save());
+    await waitFor(() => expect(state.toast.error).toHaveBeenCalledWith(errorText(failure)));
+    await waitFor(() => expect(save()).not.toBeDisabled());
+    expect(input.value).toBe("20");
+    expect(screen.queryByRole("link", { name: "Cambiarlo en Conexiones" })).toBeNull();
+    expect(state.toast.success).not.toHaveBeenCalled();
+  });
+
+  it("the saved line follows the refreshed read once it arrives", async () => {
+    owner();
+    const input = await field();
+    type(input, "20");
+    state.status.mockResolvedValue(ai(25));
+    fireEvent.click(save());
+    const link = await screen.findByRole("link", { name: "Cambiarlo en Conexiones" });
+    await waitFor(() => expect(link.closest("p")).toHaveTextContent("US$ 25,00"));
+  });
+
   it("T9: with a cap already saved it only says it, in US$", async () => {
     state.status.mockResolvedValue(ai(50));
     owner();

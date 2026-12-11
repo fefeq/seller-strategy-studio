@@ -10,14 +10,18 @@ import type { TablesInsert } from "@/integrations/supabase/types";
 export const usd = (n: number) =>
   n > 0 && n < 0.01 ? "menos de US$ 0,01" : `US$ ${n.toFixed(2).replace(".", ",")}`;
 
-/** Comma or dot, 0 or more; empty is «no cap». «1.500» could be fifteen hundred or one and a half: refused. */
+/**
+ * Digits with an optional comma or dot; empty is «no cap». «1.500» could be fifteen hundred or one and a half, so it
+ * is refused; «0.125» cannot be thousands.
+ */
 export function parseAiLimit(text: string): { value: number | null } | { error: string } {
   const v = text.trim();
   if (v === "") return { value: null };
-  if (/^\d*[.,]\d{3}(?!\d)/.test(v))
+  const thousands = /^(\d+)[.,]\d{3}(?!\d)/.exec(v);
+  if (thousands && Number(thousands[1]) !== 0)
     return { error: "Escribe el monto sin separador de miles, por ejemplo 1500." };
-  const n = Number(v.replace(",", "."));
-  if (!Number.isFinite(n) || n < 0) return { error: "Escribe un importe en US$, por ejemplo 20." };
+  const n = /^\d+([.,]\d+)?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
+  if (!Number.isFinite(n)) return { error: "Escribe un importe en US$, por ejemplo 20." };
   return { value: n };
 }
 
@@ -28,9 +32,11 @@ export async function saveAiLimit(qc: QueryClient, value: number | null): Promis
     ai_monthly_limit_usd: value,
     updated_at: new Date().toISOString(),
   } as unknown as TablesInsert<"org_budgets">;
-  const { error } = await supabase.from("org_budgets").upsert(row, { onConflict: "org_id" });
-  if (error) {
-    toast.error(errorText(error));
+  try {
+    const { error } = await supabase.from("org_budgets").upsert(row, { onConflict: "org_id" });
+    if (error) throw error;
+  } catch (e) {
+    toast.error(errorText(e));
     return false;
   }
   toast.success(
