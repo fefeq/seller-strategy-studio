@@ -61,11 +61,18 @@ describe("products (D9)", () => {
     }
   });
 
-  it("D9: a price of 0 is never accepted, typed or edited", () => {
-    const [asked] = build({ products: [product("Plan Equipo", null, "monthly")] });
-    expect(fillItem(asked!, { value: "0" })).toBeNull();
+  it("F-010 (specs/uat-fede-1): a price of 0 typed or edited by the person is a free plan; empty stays «sin dato»", () => {
+    const [asked] = build({ products: [product("Plan Gratis", null, "monthly")] });
+    expect(fillItem(asked!, {})).toBeNull();
+    expect(fillItem(asked!, { value: "  " })).toBeNull();
+    expect(fillItem(asked!, { value: "0", billing: "monthly" })).toMatchObject({
+      args: { name: "Plan Gratis", price: 0, billing: "monthly" },
+    });
     const [read] = build({ products: [product("Plan Pro", 49, "monthly")] });
-    expect(fillItem({ ...read!, args: { ...read!.args, price: 0 } }, {})).toBeNull();
+    expect(fillItem({ ...read!, args: { ...read!.args, price: 0 } }, {})).toMatchObject({
+      args: { price: 0 },
+    });
+    expect(fillItem({ ...read!, args: { ...read!.args, price: -1 } }, {})).toBeNull();
   });
 
   it("T12: a name already in Productos (any case or spacing) is marked and never sent", () => {
@@ -142,5 +149,38 @@ describe("CA4: never «?» in a summary", () => {
     const text = itemDetail("upsert_segment", { name: "SMB" })!;
     expect(text).not.toContain("?");
     expect(text).toContain("sin dato");
+  });
+});
+
+describe("F-009 (b, c): the positioning point (specs/uat-fede-1)", () => {
+  it("keeps one field per idea and reads one «Campo: valor» per line", () => {
+    const [pos] = build({
+      positioning: {
+        best_customers: "Clínicas pequeñas",
+        target_customer: "clínicas con agenda llena",
+        differentiation: "Recordatorios",
+        differentiator: "recordamos cada cita por WhatsApp (hipótesis)",
+        one_liner: "Agenda online para clínicas",
+        category: "software de agenda",
+        trend: null,
+      },
+    });
+    expect(pos!.args.fields).toEqual({
+      target_customer: "clínicas con agenda llena",
+      differentiator: "recordamos cada cita por WhatsApp (hipótesis)",
+      one_liner: "Agenda online para clínicas",
+      category: "software de agenda",
+    });
+    expect(itemDetail("update_positioning", pos!.args)!.split("\n")).toEqual([
+      "Cliente objetivo: clínicas con agenda llena",
+      "Categoría: software de agenda",
+      "Diferenciador: recordamos cada cita por WhatsApp (hipótesis)",
+      "Frase de una línea: Agenda online para clínicas",
+    ]);
+  });
+
+  it("a field without its pair stays", () => {
+    const [pos] = build({ positioning: { best_customers: "Clínicas pequeñas" } });
+    expect(pos!.args.fields).toEqual({ best_customers: "Clínicas pequeñas" });
   });
 });

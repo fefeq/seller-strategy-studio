@@ -22,7 +22,10 @@ import {
 import { errorText, isNetworkError } from "@/lib/errors";
 import { mergeFiles } from "@/lib/onboarding-sources";
 import { AiProgress } from "@/components/ai-progress";
+import { PositioningLines } from "@/components/positioning-lines";
 import { questionSuggestions } from "@/lib/setup-questions";
+import { completarPrefill } from "@/lib/completar-prefill";
+import { KNOWLEDGE_TITLE } from "@/lib/onboarding-knowledge";
 import { askConfirm } from "@/components/confirm-dialog";
 
 // ---------------- AI fill ----------------
@@ -84,6 +87,53 @@ export function AiFill({
 
   const [expanded, setExpanded] = useState(false);
   const { data: me } = useMe();
+
+  // F-011 (specs/uat-fede-1): start from the web and the sources the Puesta en marcha already read, never empty.
+  const orgId = me?.currentOrg?.org_id;
+  const userId = me?.user?.id;
+  const website = me?.currentOrg?.website ?? null;
+  const prefillQ = useQuery({
+    queryKey: ["completar-prefill", orgId, userId, website],
+    enabled: !!orgId && !!userId,
+    queryFn: async () => {
+      const [session, knowledge] = await Promise.all([
+        supabase
+          .from("onboarding_sessions")
+          .select("sources")
+          .eq("org_id", orgId!)
+          .eq("user_id", userId!)
+          .maybeSingle(),
+        // RLS limits Conocimiento to the active company; the reading's entries share one title prefix.
+        supabase
+          .from("knowledge_docs")
+          .select("title,body")
+          .eq("section", "company")
+          .like("title", `${KNOWLEDGE_TITLE} · %`),
+      ]);
+      // A failed read only means starting empty, as before.
+      return completarPrefill(
+        {
+          website,
+          sessionSources: session.error ? null : (session.data?.sources ?? null),
+          knowledge: knowledge.error ? [] : knowledge.data,
+        },
+        TEXT_LIMIT,
+      );
+    },
+  });
+  const prefilled = useRef(false);
+  const [readBefore, setReadBefore] = useState<string[]>([]);
+  useEffect(() => {
+    const p = prefillQ.data;
+    if (!p || prefilled.current) return;
+    prefilled.current = true;
+    // Only empty fields: what the person already typed is never replaced.
+    if (p.url && !url) setUrl(p.url);
+    if (p.text && !text) {
+      setText(p.text);
+      setReadBefore(p.read);
+    }
+  }, [prefillQ.data, url, text]);
   async function run() {
     setBusy(true);
     try {
@@ -164,6 +214,12 @@ export function AiFill({
             {expanded ? "Reducir" : "Ampliar"}
           </button>
         </div>
+        {readBefore.length > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Ya leí en la Puesta en marcha: {readBefore.join(", ")}. Lo tienes aquí debajo; quita lo
+            que no quieras usar.
+          </p>
+        )}
         <Textarea
           id="setup-text"
           className="mt-1"
@@ -397,9 +453,13 @@ export function ProposalReview({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium">{i.label}</p>
-                      <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">
-                        {itemDetail(i.tool, i.args) ?? i.detail}
-                      </p>
+                      {i.tool === "update_positioning" ? (
+                        <PositioningLines fields={i.args.fields} />
+                      ) : (
+                        <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">
+                          {itemDetail(i.tool, i.args) ?? i.detail}
+                        </p>
+                      )}
                       {productIncomplete(i) && (
                         <p className="mt-1 text-sm">
                           Sin precio o sin cobro no se crea: añádelo en Productos.
@@ -506,20 +566,25 @@ export function Field({
   label,
   value,
   onChange,
+  multiline = false,
 }: {
   label: string;
   value: unknown;
   onChange: (v: string) => void;
+  /** F-008: a text the person must read whole to edit it (the positioning), always a text box. */
+  multiline?: boolean;
 }) {
   // Decided by the field, not by the length of its value: a name stays a one-line field even when the
   // AI made it long, and reopening the editor never switches the type.
-  const long = LONG_FIELDS.has(label);
+  const long = multiline || LONG_FIELDS.has(label);
   return (
     <label className="text-xs text-muted-foreground">
       {FIELD_LABELS[label] ?? label}
       {long ? (
         <Textarea
-          rows={3}
+          rows={
+            multiline ? Math.min(8, Math.max(2, Math.ceil(String(value ?? "").length / 60))) : 3
+          }
           defaultValue={String(value ?? "")}
           onBlur={(e) => onChange(e.target.value)}
         />
