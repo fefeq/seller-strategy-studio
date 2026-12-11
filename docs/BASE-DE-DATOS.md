@@ -131,8 +131,8 @@ Motor de sugerencias estratégicas: `strategy_decisions` (0068), `strategy_chang
 | `company_diagnosis(_org)` (0065) | Devuelve solo el diagnóstico sin abrir la política de `onboarding_sessions` |
 | `decide_strategy_suggestion`, `strategy_decisions_stamp`, `suggestions_strategy_guard` (0068–0073) | Único camino a decidir una sugerencia estratégica; el navegador no puede cambiar `status` ni `snoozed_until` sin la configuración transaccional `nokko.strategy_decision` |
 | `can_complete_setup_step` (0062) | Reglas de cierre de pasos de la guía |
-| `accept_invites` (0002) | Acepta invitaciones al entrar |
-| `handle_new_user` (0002) | Crea el perfil y las pertenencias por invitación pendiente |
+| `accept_invites` (0002, 0128) | Acepta invitaciones al entrar, solo si el mail está verificado: lee `email` y `email_confirmed_at` de `auth.users` por `auth.uid()` (no del JWT); sin verificar devuelve 0 y no escribe |
+| `handle_new_user` (0002, 0128) | Crea solo el perfil; desde 0128 ya no crea pertenencias ni marca invitaciones (O-005) |
 
 **Realtime** (`supabase_realtime`): `deals`, `lead_events`, `leads`, `background_jobs`, `research_runs`, `notifications`.
 

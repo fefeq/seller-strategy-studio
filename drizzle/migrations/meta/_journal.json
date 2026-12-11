@@ -883,6 +883,13 @@
       "when": 1797007655744,
       "tag": "0127_strategy_proposals_visibility_comment",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797010000000,
+      "tag": "0128_invites_require_verified_email",
+      "breakpoints": true
     }
   ]
 }
