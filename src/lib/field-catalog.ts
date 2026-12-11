@@ -926,7 +926,8 @@ export type ImporteNature =
   | "coste_recurrente"
   | "factura"
   | "ingreso_plan"
-  | "ingreso_real";
+  | "ingreso_real"
+  | "tope_gasto";
 export type ImporteSpan = "anual" | "trimestral" | "mensual" | "puntual" | "sin_dato";
 
 export type Binding = {
@@ -1618,6 +1619,15 @@ export const BINDINGS: Binding[] = [
     persistence: saved,
     nature: "ingreso_real",
     span: "trimestral",
+  },
+  {
+    table: "org_budgets",
+    column: "ai_monthly_limit_usd",
+    concept: "importe",
+    persistence: saved,
+    nature: "tope_gasto",
+    span: "mensual",
+    note: "Tope de IA en USD (specs/tope-ia-usd): nunca se suma al tope en EUR ni se convierte.",
   },
   // Origen
   {
