@@ -30,7 +30,13 @@ bugs lo cubría lo publicado hoy (tanda de hallazgos, O-005).
 
 ## Decisiones
 
-- (pendiente) Modo de trabajo y F-012.
+- **D1 — Modo desatendido** (Marcelo, 2026-12-11) para F-007 a F-011: construir, revisión independiente, mergear y
+  publicar. **Sin migración**: si aparece una, se frena. Vale sólo para esta spec.
+- **D2 — F-012 con fuente** (Marcelo, 2026-12-11): win rate inicial por tipo de negocio sólo si viene de un estudio
+  publicado, citado al lado; sin fuente, «sin dato»; luego se ajusta con los deals de cada empresa. Va en su propia
+  spec, después de estos bugs (fuera de este build).
+- **D3 — Sin datos de clientes en el código** (CLAUDE.md §7): el texto que Fede reescribió no se carga en el repo ni en
+  tests; los tests usan una empresa inventada.
 
 ## Criterios de aceptación
 
