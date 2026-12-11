@@ -88,6 +88,13 @@ bloque de Estrategia y se retome en el informe siguiente.
   (3) «Temprano» cuando N < 10 (usa la regla existente de `evidence_level`: baja y media). (4) Se suma el enlace directo
   `/inbox?item=<key>` (Inicio, mail y Telegram). (5) El origen se muestra «por la revisión con IA» salvo que el build
   distinga la semanal sin migración. (6) Editar el «Propuesto» antes de aplicar queda fuera.
+- **D16 — Dirección visual A «El cambio a la vista»** (Marcelo, 2026-12-11, mirando
+  `docs/design/direcciones-bucle-visible.html`). El botón E del ítem dice «Rechazar» (D5), no «Descartar» (Claude).
+- **D17 — Respuestas a Elisa** (Claude, 2026-12-11). (1) «Deshacer» dentro de las 24 h no pisa una edición
+  manual posterior: si el campo ya no tiene el valor aplicado, se bloquea con el aviso «Alguien cambió este campo
+  después; edítalo en Estrategia» (T17). (2) Si la revisión del lunes falla por el proveedor, el job horario reintenta
+  hasta las 12 UTC; después queda «no corrió» con el motivo (T3b). (3) La línea «NO LISTA» de Sergio queda como
+  historial; S1 y S2 se resolvieron en §5–§8 y el estado vigente es LISTA CON CONDICIONES (S3–S12).
 
 ## 4. Criterios de aceptación
 
@@ -146,11 +153,13 @@ bloque de Estrategia y se retome en el informe siguiente.
 
 S1 y S2 resueltos (§5, §6, D13, D14) con decisiones de Marcelo: **LISTA CON CONDICIONES** (S3–S12).
 Maga: flujo en `diseno.md` · 3 pasos (antes 5), 2 clics (antes 8) · 2026-12-11.
+Varo: direcciones-bucle-visible.html · 2 direcciones · P16 · 2026-12-11
+Elisa: escenarios.md · 25 escenarios (ALTA 19) · 2026-12-11
 Pendiente: patrones (Mobbin para «Antes | Propuesto», P16) → Maga → Varo (direcciones) → **Marcelo elige** → Elisa → build →
 revisión independiente + Oli → merge → migración (si hay) → publicar.
 
 ### Revisión de Sergio
-Sergio: NO LISTA · 2026-12-11 (plan: `specs/bucle-visible/plan-tecnico.md`; sin migración, sin ADR nuevo)
+Sergio: NO LISTA · 2026-12-11 (historial; vigente LISTA CON CONDICIONES, D17; plan: `specs/bucle-visible/plan-tecnico.md`; sin migración, sin ADR nuevo)
 
 - **S1 BLOQUEANTE.** Falta «Datos y seguridad». D11 dice «como hoy», pero hoy un AE/SDR ve y puede descartar las
   sugerencias de estrategia sin asignar (`canActOnSuggestion`; `decide_strategy_suggestion` sólo frena «aceptar»), y con

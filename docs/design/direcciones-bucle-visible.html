@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nokko · Bucle visible — dos direcciones</title>
+<!-- Las dos familias del sistema (DESIGN.md §3). Sin conexión cae a la del sistema; el resto es autocontenido. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Tokens de src/styles.css (tema claro). Nada fuera de acá. */
+:root{
+  --paper:#f6f6f4;--raised:#ffffff;--sunk:#ebebe7;--sunk60:#f3f3f0;
+  --ink:#14161a;--ink-mid:#4b5058;--ink-faint:#646a74;
+  --hair:#dddcd6;--hair-firm:#c9cac3;
+  --brand:#3b45d6;--brand-soft:#e8eaff;
+  --ok:#0f7a46;--watch:#8f5200;--alarm:#c4261b;
+  --scrim:rgba(20,22,26,.32);
+  --sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --disp:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --shadow-xs:0 1px 2px rgba(20,22,26,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);font-size:14px;line-height:20px;color:var(--ink);background:var(--sunk);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0}
+ol,ul{list-style:none}
+table{border-collapse:collapse}
+.tab{font-variant-numeric:tabular-nums}
+
+/* ------- Página de presentación (no es producto) ------- */
+.doc{max-width:1480px;margin:0 auto;padding:40px 24px 96px}
+.doc>h1{font:600 32px/38px var(--disp);letter-spacing:-.02em;max-width:34ch}
+.doc .intro{margin-top:12px;max-width:84ch;color:var(--ink-mid)}
+.reco{margin-top:24px;background:var(--raised);border:1px solid var(--hair);border-left:3px solid var(--brand);border-radius:12px;padding:20px 24px;max-width:980px}
+.reco h2{font:600 18px/24px var(--sans)}
+.reco ol{margin-top:8px;list-style:decimal;padding-left:20px;display:grid;gap:4px}
+.jump{margin-top:16px;display:flex;flex-wrap:wrap;gap:16px;font-weight:500}
+.jump a{color:var(--brand)}
+.dir{margin-top:64px;border-top:3px solid var(--ink);padding-top:24px}
+.dir-head{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1000px){.dir-head{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.dir-head .tag{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.dir-head h2{font:600 28px/34px var(--disp);letter-spacing:-.02em;margin-top:4px}
+.dir-head .mand{margin-top:8px;font-size:16px;line-height:24px}
+.dir-head dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px}
+.dir-head dt{font-weight:600}
+.dir-head dd{color:var(--ink-mid)}
+.dir-head .rec{display:inline-block;margin-top:12px;font-weight:600;color:var(--brand)}
+.screen-name{margin-top:40px;font:600 18px/24px var(--sans)}
+.screen-name span{font-weight:400;color:var(--ink-mid)}
+.pair{margin-top:12px;display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.pair figcaption{font:500 12px/16px var(--sans);color:var(--ink-faint);margin-bottom:8px}
+.phone-wrap{flex:none;width:377px}
+.phone{width:377px;height:780px;overflow:auto;border:1px solid var(--hair-firm);border-radius:24px;background:var(--paper);box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.desk-wrap{flex:1;min-width:480px}
+.desk{width:100%;overflow:hidden;border:1px solid var(--hair-firm);border-radius:12px;background:var(--paper);cursor:zoom-in;box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.desk-in{width:1440px;height:900px;overflow:auto;transform-origin:0 0}
+.desk.real{overflow:auto;cursor:zoom-out}
+.desk.real .desk-in{transform:none!important}
+.common p.note{color:var(--ink-mid);max-width:76ch;margin-top:8px}
+
+/* ------- Producto: shell (Page + nav), con container queries: 375 = celular, 1440 = escritorio ------- */
+.cq{container-type:inline-size;position:relative;background:var(--paper);min-height:100%;display:flex}
+.cq.locked{height:100%;overflow:hidden}
+.app{flex:1;display:flex;min-width:0}
+.side{display:none}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;min-height:100%}
+.brand{font:600 18px/24px var(--disp);letter-spacing:-.02em}
+.brand i{font-style:normal;color:#0e7490;margin-right:2px}
+.top-m{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 16px;background:var(--raised);border-bottom:1px solid var(--hair)}
+.top-m .tm{display:flex;gap:4px}
+.top-m .tm span{display:inline-flex;align-items:center;height:44px;padding:0 8px;font-weight:500;color:var(--ink-mid)}
+.top-d{display:none}
+.pg{flex:1;padding:24px 16px 32px;min-width:0}
+.eyebrow{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.ptitle{margin-top:4px;font:600 24px/30px var(--disp);letter-spacing:-.02em;max-width:48ch;text-wrap:balance}
+.trust{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--ink-mid)}
+.trust i{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.bar{position:sticky;bottom:56px;z-index:3;display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--raised);border-top:1px solid var(--hair)}
+.bar.stack{flex-direction:column;align-items:stretch}
+.bar .btns{display:flex;gap:8px}
+.bottom{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(5,1fr);height:56px;background:var(--raised);border-top:1px solid var(--hair)}
+.bottom a{display:flex;align-items:center;justify-content:center;font:500 12px/16px var(--sans);color:var(--ink-mid)}
+.bottom a.on{color:var(--ink);font-weight:600}
+kbd{font:500 12px/16px var(--sans);margin-left:8px;padding:0 4px;border:1px solid currentColor;border-radius:4px;opacity:.7}
+.meta{font-size:12px;line-height:16px;color:var(--ink-faint)}
+.mid{color:var(--ink-mid)}
+.lnk{color:var(--brand);font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.mobile-only{display:block}
+.desk-only{display:none}
+
+/* Botones: ui/button.tsx */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 16px;border-radius:10px;font:600 14px/20px var(--sans);white-space:nowrap;cursor:pointer}
+.btn.pri{background:var(--brand);color:#fff;box-shadow:var(--shadow-xs)}
+.btn.out{background:var(--raised);border:1px solid var(--hair-firm);box-shadow:var(--shadow-xs)}
+.btn.ink{background:var(--ink);color:#fff}
+.btn.ghost{background:transparent}
+.btn.sm{height:44px;padding:0 12px;font-size:13px}
+.grow{flex:1}
+
+/* Tarjeta / Panel (Card): borde fino + shadow-xs, uno solo */
+.panel{background:var(--raised);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--shadow-xs)}
+.stitle{font:600 14px/20px var(--sans)}
+.ph{border:1px dashed var(--hair-firm);border-radius:12px;padding:14px 16px;font-size:12px;line-height:16px;color:var(--ink-faint)}
+
+/* Sugerencias: mazo (celular) y libro (escritorio) — queue-deck.tsx / queue-book.tsx */
+.deck-top{display:flex;justify-content:space-between;gap:12px;margin:16px 0 8px}
+.dcard{background:var(--raised);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--shadow-xs);padding:20px}
+.dtitle{margin-top:8px;font:600 20px/26px var(--sans);letter-spacing:-.01em}
+.why{margin-top:16px;background:var(--sunk60);border-radius:8px;padding:16px}
+.why .wh{font:500 14px/20px var(--sans)}
+.k{font-weight:600}
+.hap{margin-top:4px}
+.hap li{position:relative;padding-left:14px;margin-top:4px;color:var(--ink-mid)}
+.hap li::before{content:"";position:absolute;left:2px;top:8px;width:4px;height:4px;border-radius:50%;background:var(--ink-mid)}
+.n{margin-top:6px}
+.n b{color:var(--ink);font-weight:600}
+.reason{margin-top:16px;display:block;width:100%;height:44px;padding:0 12px;border:1px solid var(--hair-firm);border-radius:10px;background:var(--raised);font-size:16px;color:var(--ink-faint);line-height:42px}
+.ask{margin-top:16px;font-weight:600}
+.acts{margin-top:20px;display:flex;flex-wrap:wrap;gap:8px}
+.acts.desk-only{display:none}
+.book{display:none}
+
+/* Aviso (sonner, P5) */
+.toast{position:sticky;z-index:6;margin:0 12px 8px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--raised);border:1px solid var(--hair);border-radius:10px;box-shadow:0 8px 24px rgba(20,22,26,.14);padding:12px 14px}
+.toast .tx{flex:1;min-width:180px}
+.toast .tt{font-weight:600}
+.toast .ta{display:flex;gap:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--hair-firm);border-radius:999px;background:var(--raised);font:500 13px/16px var(--sans);color:var(--ink-mid);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--ink)}
+
+/* Estrategia */
+.tabs{margin:20px 0 24px;display:flex;gap:4px;padding:4px;background:var(--sunk);border-radius:10px;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.tabs span{padding:6px 12px;border-radius:8px;color:var(--ink-mid);font-weight:500}
+.tabs span.on{background:var(--raised);color:var(--ink);box-shadow:var(--shadow-xs)}
+.blk{padding:20px}
+.chg{margin-top:4px;font-size:12px;line-height:16px;color:var(--ink-mid)}
+.chg .lnk{font-size:12px}
+.seg{width:100%;margin-top:16px;font-variant-numeric:tabular-nums}
+.seg th{font:500 12px/16px var(--sans);color:var(--ink-faint);text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--hair-firm)}
+.seg td{padding:12px 8px 12px 0;border-bottom:1px solid var(--hair)}
+.seg .mv{display:none}
+.r{text-align:right}
+
+/* Inicio «Hoy» — queue-summary.tsx */
+.hoy-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:32px 0 8px}
+.budget{display:flex;gap:4px;font-size:12px}
+.budget span{padding:2px 8px;border-radius:999px;color:var(--ink-mid)}
+.budget span.on{background:var(--ink);color:#fff}
+.qs{display:flex;align-items:center;gap:16px;min-height:64px;border-top:1px solid var(--ink);padding:12px 4px}
+.metric{font:600 28px/34px var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.qs .t{flex:1;min-width:0}
+.qs .t span{display:block}
+.qs .go{font-weight:500;color:var(--brand);white-space:nowrap}
+.today li{display:flex;gap:12px;justify-content:space-between;padding:12px 4px;border-top:1px solid var(--hair)}
+.today li:last-child{border-bottom:1px solid var(--hair)}
+.today .what{font-weight:500}
+
+@container (min-width:768px){
+  .side{display:flex;flex-direction:column;gap:2px;width:240px;flex:none;background:var(--raised);border-right:1px solid var(--hair);padding:16px 12px}
+  .side .brand{padding:4px 8px 16px}
+  .side a{display:block;padding:6px 8px;border-radius:8px;font-weight:500;color:var(--ink-mid)}
+  .side a.on,.side .grp.on{background:var(--brand-soft);color:var(--ink)}
+  .side .grp{margin-top:12px;padding:6px 8px;font-weight:600;color:var(--ink);border-radius:8px}
+  .top-m,.bottom,.bar{display:none}
+  .top-d{display:flex;align-items:center;gap:8px;height:56px;padding:0 40px;border-bottom:1px solid var(--hair)}
+  .top-d .search{display:flex;align-items:center;width:360px;height:36px;padding:0 12px;border:1px solid var(--hair);border-radius:10px;background:var(--raised);color:var(--ink-faint)}
+  .top-d .sp{flex:1}
+  .pg{padding:40px 40px 64px;max-width:1280px;width:100%}
+  .pg.home{max-width:1024px}
+  .ptitle{font-size:28px;line-height:34px}
+  .btn,.btn.sm{height:36px}
+  .chip{min-height:28px;padding:0 10px}
+  .reason{height:36px;line-height:34px;font-size:14px}
+  .mobile-only{display:none}
+  .desk-only{display:block}
+  .acts.desk-only{display:flex}
+  .deck{display:none}
+  .book{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);margin-top:32px;overflow:hidden}
+  .list{border-right:1px solid var(--hair);min-width:0}
+  .lrow{display:grid;grid-template-columns:7.4rem minmax(0,1fr) 8.5rem 5.5rem 3rem;gap:12px;align-items:center;min-height:52px;padding:4px 12px;border-bottom:1px solid var(--hair);position:relative}
+  .lrow.h{min-height:0;padding:8px 12px}
+  .lrow.on{background:var(--sunk)}
+  .lrow.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand)}
+  .lrow .q{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lrow .o,.lrow .s,.lrow .a{color:var(--ink-mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lrow .s,.lrow .a{text-align:right}
+  .pr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-mid)}
+  .pr i{width:8px;height:8px;border-radius:50%;background:var(--watch)}
+  .pr.u{color:var(--alarm);font-weight:500}.pr.u i{background:var(--alarm)}
+  .pr.c i{background:var(--hair-firm)}
+  .lfoot{padding:8px 12px}
+  .detail{padding:24px;min-width:0}
+  .toast{bottom:24px;margin:0 24px 24px auto;width:400px}
+  .tabs{margin:24px 0 32px}
+  .seg .mv{display:table-cell}
+  .blk{padding:24px}
+  .hoy-h{margin-top:40px}
+}
+
+/* ================= Dirección A · El cambio a la vista ================= */
+.cmpA{margin-top:16px}
+.cmpA .cols{margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.cmpA .c{padding-top:8px;border-top:1px solid var(--hair-firm);min-width:0}
+.cmpA .c.new{border-top:3px solid var(--brand);padding-top:6px}
+.cmpA .c.new.done{border-top:2px solid var(--ink);padding-top:7px}
+.cmpA .lab{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.cmpA.num .v{margin-top:2px;font:600 28px/34px var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cmpA.txt .v{margin-top:4px;font-weight:500;overflow-wrap:anywhere}
+.cmpA .old .v{color:var(--ink-mid)}
+.A .if{margin-top:16px;color:var(--ink)}
+.A .if b{font-weight:600}
+.A .toast{bottom:124px}
+.loopA{display:block;border-top:3px solid var(--brand);padding:12px 4px 14px}
+.loopA .l1{display:block;color:var(--ink-mid)}
+.loopA .l2{display:block;margin-top:2px;font:600 16px/24px var(--sans)}
+.loopA .more{font-weight:500;color:var(--brand)}
+.loopA .k2{color:var(--ink-mid);font-weight:500}
+.baA{margin-top:12px;background:var(--sunk60);border-radius:8px;padding:16px}
+.baA .who{margin-top:12px}
+.baA .undo{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.baA details{margin-top:16px;border-top:1px solid var(--hair);padding-top:12px}
+.baA summary{cursor:pointer;font-weight:500;min-height:28px}
+.baA .old-ch li{margin-top:8px}
+@container (min-width:768px){.A .toast{bottom:24px}}
+
+/* ================= Dirección B · El registro del cambio ================= */
+.cmpB{width:100%;margin-top:16px;font-variant-numeric:tabular-nums;table-layout:fixed}
+.cmpB th,.cmpB td{text-align:left;vertical-align:top;padding:8px 8px 8px 0;overflow-wrap:anywhere}
+.cmpB thead th{font:500 12px/16px var(--sans);color:var(--ink-faint);border-bottom:1px solid var(--hair-firm)}
+.cmpB tbody th{font-weight:500}
+.cmpB tbody th .meta,.cmpB td .meta{display:block;font-weight:400}
+.cmpB tbody tr+tr th,.cmpB tbody tr+tr td{border-top:1px solid var(--hair)}
+.cmpB .old{color:var(--ink-mid)}
+.cmpB .new{font-weight:600}
+.cmpB col.f{width:38%}
+.B .decide{margin-top:16px;padding-top:16px;border-top:1px solid var(--hair)}
+.B .decide .if,.B .bar .if{font-weight:500}
+.B .decide .acts{margin-top:12px}
+.B .bar .if{font-size:13px;line-height:18px}
+.B .toast{bottom:176px}
+.loopB{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;min-height:64px;border-top:1px solid var(--ink);padding:12px 4px}
+.loopB .l1{display:block;font-weight:500}
+.loopB .l2{display:block;color:var(--ink-mid)}
+.loopB .go{font-weight:500;color:var(--brand);white-space:nowrap}
+.scrim{position:absolute;inset:0;z-index:8;background:var(--scrim);display:flex;align-items:flex-end}
+.sheet{width:100%;max-height:88%;overflow:auto;background:var(--raised);border-radius:16px 16px 0 0;padding:20px 16px 24px;box-shadow:0 -8px 24px rgba(20,22,26,.12)}
+.sheet .sh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sheet h2{font:600 18px/24px var(--sans);margin-top:2px}
+.ent{margin-top:20px;padding-top:16px;border-top:1px solid var(--hair)}
+.ent .eh{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.ent .eh b{font-weight:600}
+.ent .undo{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.sub-h{margin-top:24px;font:600 14px/20px var(--sans)}
+@container (min-width:768px){
+  .B .toast{bottom:24px}
+  .scrim{justify-content:flex-end;align-items:stretch}
+  .sheet{width:460px;max-height:none;border-radius:0;padding:24px;box-shadow:-8px 0 24px rgba(20,22,26,.12)}
+}
+</style>
+</head>
+<body>
+<div class="doc">
+  <p class="eyebrow">bucle-visible · Varo · 2026-12-11 · datos inventados (empresa ficticia), ningún cliente real</p>
+  <h1>Bucle visible: la propuesta de la revisión con IA, en dos direcciones</h1>
+  <p class="intro">Mismo flujo (Maga, P1–P4 y P3b), mismos textos y mismo sistema (<b>DESIGN.md</b>: tokens de <code>styles.css</code>, Space Grotesk sólo para títulos y cifras, DM Sans para el resto; Card, Button, Sonner, Sheet y Collapsible ya existen). Lo que cambia es <b>qué se ve primero y dónde se abre el antes/después</b>. Cinco pantallas por dirección, a 375 px y a 1440 px (escalada: clic para verla a tamaño real). Caso normal: una propuesta numérica, y la siguiente de texto. El aviso de rechazo con motivos es igual en las dos: va aparte, al final.</p>
+  <div class="reco">
+    <h2>Recomiendo A · «El cambio a la vista»</h2>
+    <ol>
+      <li>Contesta «¿qué cambia?» de un vistazo, también en el celular del lunes: «25 % → 30 %» en cifra grande, como un dato de The Economist, con un solo color vivo (el filete índigo) sobre lo que escribe «Aplicar».</li>
+      <li>El antes/después del bloque de Estrategia se abre ahí mismo, con Deshacer al lado del cambio (el patrón de Snowflake y Evernote de Mobbin). No hay panel encima: el usuario no sale del bloque (P4 de Maga).</li>
+      <li>Usa lo que ya hay: cifras en Space Grotesk (§3), la caja «Por qué ahora» y el filete de 3 px (<code>rule-major</code>). No suma componentes.</li>
+    </ol>
+  </div>
+  <p class="jump"><a href="#a">A · El cambio a la vista (recomendada)</a><a href="#b">B · El registro del cambio</a><a href="#comun">Común: rechazo con motivos</a></p>
+
+  <!-- ====================== A ====================== -->
+  <section class="dir" id="a">
+    <div class="dir-head">
+      <div>
+        <p class="tag">Dirección A · recomendada</p>
+        <h2>El cambio a la vista</h2>
+        <p class="mand">Lo primero que ves es la cifra de antes y la propuesta, una al lado de la otra. El porqué va arriba, chico; el resultado, abajo.</p>
+        <span class="rec">Recomendada: resuelve U3 (clave cruda) y P4 (cambio a la vista) con la forma, no con texto.</span>
+      </div>
+      <dl>
+        <dt>Referentes</dt>
+        <dd><b>Gráficos de The Economist</b> (DESIGN.md §2): el dato clave en el único color vivo. · <b>Calculadora de Wise</b> (wise.com/send-money, verificada para onboarding-v2): dos cifras grandes con su rótulo, una al lado de la otra. · <b>Snowflake CoCo y Evernote IA</b> (Mobbin, 2026-12-11): Deshacer y Aceptar junto al cambio.</dd>
+        <dt>Qué la distingue</dt>
+        <dd>«Antes | Propuesto» con cifras a 28 px (<code>metric</code>) y el filete índigo de 3 px sólo sobre «Propuesto». Aplicado, el filete pasa a tinta y el rótulo dice «Después»: ya no hay nada que decidir. En Estrategia, «ver antes/después» despliega el mismo componente dentro del bloque. En Inicio, la línea abre «Hoy» con el filete índigo.</dd>
+        <dt>Riesgo</dt>
+        <dd>Las listas y los textos largos no ganan con la cifra grande: van a 14 px en las mismas dos columnas, y con 5 campos la caja crece. Se acota mostrando los 3 primeros y «y 2 campos más».</dd>
+      </dl>
+    </div>
+    <h3 class="screen-name">1 · Sugerencias, detalle con propuesta <span>· /inbox?item=… abre la propuesta, aunque no sea la primera</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-item"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-item"></div></div></figure>
+    </div>
+    <h3 class="screen-name">2 · Sustituir <span>· el valor actual lo escribió una persona: +1 clic, sin atajos</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-sub"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-sub"></div></div></figure>
+    </div>
+    <h3 class="screen-name">3 · Aviso aplicado <span>· pasa a la siguiente (una propuesta de texto, con «Temprano»)</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-done"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-done"></div></div></figure>
+    </div>
+    <h3 class="screen-name">4 · Estrategia, bloque cambiado <span>· «ver antes/después» abierto, dentro del plazo de deshacer</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-strat"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-strat"></div></div></figure>
+    </div>
+    <h3 class="screen-name">5 · Inicio, «Hoy» <span>· el lunes, sólo Owner y Sales Leader</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-home"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-home"></div></div></figure>
+    </div>
+  </section>
+
+  <!-- ====================== B ====================== -->
+  <section class="dir" id="b">
+    <div class="dir-head">
+      <div>
+        <p class="tag">Dirección B</p>
+        <h2>El registro del cambio</h2>
+        <p class="mand">El cambio se lee como una fila de historial, igual para números, listas y textos. Lo que acompaña al botón es la consecuencia: «Si aceptas…».</p>
+      </div>
+      <dl>
+        <dt>Referentes</dt>
+        <dd><b>Attio</b> (DESIGN.md §2): tabla densa, una fila por campo, sin adorno. · <b>Historial de versiones de Google Docs</b> (support.google.com/docs/answer/190843, verificado hoy): panel a la derecha con quién cambió qué y cuándo, y «restaurar». · <b>Snowflake, historial</b> (Mobbin, 2026-12-11): diff con autor y fecha.</dd>
+        <dt>Qué la distingue</dt>
+        <dd>«Antes | Propuesto» es una tabla de 14 px (Campo · Antes · Propuesto); lo propuesto se marca con el peso, sin color. «Si aceptas» sale de la caja y va pegado a los botones; en el celular viaja en la barra fija. En Estrategia, «ver antes/después» abre un panel lateral (Sheet) con el historial del bloque. En Inicio, la línea es una fila más de «Hoy».</dd>
+        <dt>Riesgo</dt>
+        <dd>Correcta pero callada: «25 % → 30 %» pesa lo mismo que el resto del texto y el apurado del lunes tiene que leer la tabla. El panel lateral tapa el bloque que acaba de cambiar.</dd>
+      </dl>
+    </div>
+    <h3 class="screen-name">1 · Sugerencias, detalle con propuesta <span>· /inbox?item=… abre la propuesta, aunque no sea la primera</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-item"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-item"></div></div></figure>
+    </div>
+    <h3 class="screen-name">2 · Sustituir <span>· el valor actual lo escribió una persona: +1 clic, sin atajos</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-sub"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-sub"></div></div></figure>
+    </div>
+    <h3 class="screen-name">3 · Aviso aplicado <span>· pasa a la siguiente (una propuesta de texto, con «Temprano»)</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-done"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-done"></div></div></figure>
+    </div>
+    <h3 class="screen-name">4 · Estrategia, bloque cambiado <span>· «ver antes/después» abre el panel con el historial</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-strat"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-strat"></div></div></figure>
+    </div>
+    <h3 class="screen-name">5 · Inicio, «Hoy» <span>· el lunes, sólo Owner y Sales Leader</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-home"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-home"></div></div></figure>
+    </div>
+  </section>
+
+  <!-- ====================== Común ====================== -->
+  <section class="dir common" id="comun">
+    <p class="tag eyebrow">Igual en las dos</p>
+    <h3 class="screen-name" style="margin-top:4px">Rechazo con motivos <span>· un solo aviso (P5); los chips son opcionales: ignorarlos cuesta 0 clics</span></h3>
+    <p class="note">Tocar un chip suma el motivo (se ve marcado, como «No es prioridad»); el texto libre sigue en «Motivo (opcional)» del detalle. Pasados los 5 s, el aviso se va y el rechazo queda.</p>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="c-reject"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="c-reject"></div></div></figure>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ---------- Datos de ejemplo (empresa ficticia) ---------- */
+const W={title:"Subir el win rate objetivo de Mid-market",pr:"Importante",early:false,n:11,
+  hap:["Mid-market: 3 deals nuevos (+2 vs. la semana pasada).","Mid-market: 4 de los 11 deals cerrados en 90 días fueron ganados.","El win rate objetivo de Mid-market no cambia desde septiembre."],
+  field:"Win rate objetivo",scope:"Mid-market",old:"25 %",nu:"30 %",num:true,
+  ifa:"el pipeline que necesitas para Mid-market se calcula con 30 % en vez de 25 %."};
+const I={title:"Sumar «Mayoristas de alimentos» a las industrias del ICP",pr:"Importante",early:true,n:6,
+  hap:["2 de los 3 deals ganados este mes son mayoristas de alimentos.","Ninguna industria de tu ICP los incluye hoy."],
+  field:"Industrias",scope:"ICP",old:"Distribución, Logística",nu:"Distribución, Logística, Mayoristas de alimentos",num:false,
+  ifa:"la búsqueda de cuentas por ICP incluye a los mayoristas de alimentos."};
+const P={title:"Bajar el ciclo objetivo de Pymes a 45 días"};
+const ROWS=[["u","Urgente","Distribuidora Norte: 12 días sin respuesta","Riesgo de deal","No gasta","1 d"],
+  ["i","Importante",W.title,"Revisión con IA","No gasta","2 h"],
+  ["i","Importante",I.title,"Revisión con IA","No gasta","2 h"],
+  ["c","Cuando puedas",P.title,"Revisión con IA","No gasta","2 h"],
+  ["c","Cuando puedas","Completar la industria de 8 cuentas","Del agente","No gasta","3 h"]];
+
+/* ---------- Shell ---------- */
+const NAV=["Inicio","Sugerencias","Cuentas","Leads","Pipeline","Métricas"];
+function shell(o){
+  const side=NAV.map(n=>`<a class="${n===o.nav?"on":""}">${n}</a>`).join("");
+  const bot=["Inicio","Sugerencias","Leads","Pipeline","Agente"].map(n=>`<a class="${n===o.nav?"on":""}">${n}</a>`).join("");
+  return `<div class="cq ${o.dir}${o.locked?" locked":""}"><div class="app">
+  <aside class="side"><div class="brand"><i>{</i>Nokko</div>${side}
+    <p class="grp${o.nav==="Estrategia"?" on":""}">Estrategia</p><p class="grp">Más</p></aside>
+  <div class="col">
+    <div class="top-m"><span class="brand"><i>{</i>Nokko</span><span class="tm"><span>Buscar</span><span>Avisos</span><span>Menú</span></span></div>
+    <div class="top-d"><span class="search">Buscar o ir a…<kbd>⌘K</kbd></span><span class="sp"></span><span class="btn out">Avisos</span><span class="btn ink">Agente<kbd>⌘J</kbd></span></div>
+    <main class="pg ${o.pg||""}"><p class="eyebrow">${o.eyebrow}</p><h1 class="ptitle">${o.title}</h1>${o.body}</main>
+    ${o.toast||""}${o.bar||""}
+    <nav class="bottom">${bot}</nav>
+  </div></div>${o.sheet||""}</div>`;
+}
+
+/* ---------- Piezas comunes ---------- */
+const nLine=it=>`<p class="n meta">${it.early?`<b>Temprano</b> · basado en ${it.n} datos`:`Basado en ${it.n} datos`}</p>`;
+const hap=it=>`<p class="k" style="margin-top:8px">Qué pasó</p><ul class="hap">${it.hap.map(h=>`<li>${h}</li>`).join("")}</ul>${nLine(it)}`;
+const ASK=`Tu equipo escribió «25 %» en Win rate objetivo. ¿Lo sustituyes por «30 %»?`;
+const eb=it=>`<p class="eyebrow">${it.pr} · Del agente · por la revisión con IA</p>`;
+const REASON=`<span class="reason" aria-label="Motivo de tu decisión (opcional)">Motivo (opcional)</span>`;
+const actsN=`<button class="btn pri">Aplicar<kbd>↵</kbd></button><button class="btn out">Más tarde<kbd>H</kbd></button><button class="btn ghost">Rechazar<kbd>E</kbd></button>`;
+const actsS=`<button class="btn pri">Sustituir</button><button class="btn out">Dejar el actual</button>`;
+const barN=`<div class="btns"><button class="btn pri grow">Aplicar</button><button class="btn out">Más tarde</button><button class="btn ghost">Rechazar</button></div>`;
+const barS=`<div class="btns"><button class="btn pri grow">Sustituir</button><button class="btn out grow">Dejar el actual</button></div>`;
+const toastOk=`<div class="toast" role="status"><div class="tx"><p class="tt">Estrategia actualizada</p><p class="meta">Puedes deshacerlo hasta el 16 dic, 17:34</p></div><div class="ta"><button class="btn sm out">Deshacer</button><button class="btn sm ghost">Ver en Estrategia</button></div></div>`;
+
+function list(sel,rows){
+  return `<div class="list"><div class="lrow h"><span class="eyebrow">Urgencia</span><span class="eyebrow">Qué espera tu decisión</span><span class="eyebrow">De dónde</span><span class="eyebrow r">Gasta</span><span class="eyebrow r">Hace</span></div>
+  ${rows.map(([c,p,q,o,s,a])=>`<div class="lrow${q===sel?" on":""}"><span class="pr ${c}"><i></i>${p}</span><span class="q">${q}</span><span class="o">${o}</span><span class="s">${s}</span><span class="a">${a}</span></div>`).join("")}
+  <p class="lfoot meta">↑↓ para moverte · ↵ la principal · E no</p></div>`;
+}
+function inbox(d,it,sub,rows,pos){
+  const inner=d==="A"?detailA(it,sub):detailB(it,sub);
+  const n=rows.length;
+  return {
+    eyebrow:"Sugerencias",title:`${n} sugerencias esperan tu decisión${rows[0][0]==="u"?", 1 urgente":""}`,nav:"Sugerencias",
+    body:`<div class="deck"><div class="deck-top meta"><span>${pos} de ${n}</span><span>${sub?"Decide con los botones":"→ aplicar · ← rechazar"}</span></div><article class="dcard">${inner}</article></div>
+      <div class="book panel">${list(it.title,rows)}<section class="detail" aria-label="Detalle de la decisión">${inner}${d==="A"?`<div class="acts desk-only">${sub?actsS:actsN}</div>`:""}</section></div>`,
+    bar:d==="A"?`<div class="bar stack">${sub?`<p class="ask" role="alert" style="margin:0">${ASK}</p>`:""}${sub?barS:barN}</div>`
+               :`<div class="bar stack">${sub?`<p class="ask" role="alert" style="margin:0">${ASK}</p>`:`<p class="if">Si aceptas: ${it.ifa}</p>`}${sub?barS:barN}</div>`
+  };
+}
+
+/* ---------- A ---------- */
+const cmpA=(it,lab2,applied,sub)=>`<div class="cmpA ${it.num?"num":"txt"}" role="group" aria-label="${it.field}, antes y ${lab2.toLowerCase()}">
+  <p class="eyebrow">${it.field} · ${it.scope}</p>
+  <div class="cols"><div class="c old"><p class="lab">Antes</p><p class="v">${it.old}</p>${sub?`<p class="meta">Escrito por tu equipo</p>`:""}</div>
+  <div class="c new${applied?" done":""}"><p class="lab">${lab2}</p><p class="v">${it.nu}</p></div></div></div>`;
+function detailA(it,sub){
+  return `${eb(it)}<h2 class="dtitle">${it.title}</h2>
+  <div class="why"><h3 class="wh">Por qué ahora</h3>${hap(it)}${cmpA(it,"Propuesto",false,sub)}<p class="if"><b>Si aceptas:</b> ${it.ifa}</p></div>
+  ${REASON}${sub?`<p class="ask desk-only" role="alert">${ASK}</p>`:""}`;
+}
+
+/* ---------- B ---------- */
+const cmpB=(it,lab2,sub)=>`<table class="cmpB"><colgroup><col class="f"><col><col></colgroup><thead><tr><th scope="col">Campo</th><th scope="col">Antes</th><th scope="col">${lab2}</th></tr></thead>
+  <tbody><tr><th scope="row">${it.field}<span class="meta">${it.scope}</span></th><td class="old">${it.old}${sub?`<span class="meta">escrito por tu equipo</span>`:""}</td><td class="new">${it.nu}</td></tr></tbody></table>`;
+function detailB(it,sub){
+  return `${eb(it)}<h2 class="dtitle">${it.title}</h2>
+  <div class="why"><h3 class="wh">Por qué ahora</h3>${hap(it)}${cmpB(it,"Propuesto",sub)}</div>
+  ${REASON}
+  <div class="decide desk-only">${sub?`<p class="ask" role="alert" style="margin:0">${ASK}</p>`:`<p class="if">Si aceptas: ${it.ifa}</p>`}<div class="acts">${sub?actsS:actsN}</div></div>`;
+}
+
+/* ---------- Estrategia ---------- */
+const TABS=["Plan GTM","Modelos de venta por segmento","Diagnóstico AARRR","Payback real","Presupuesto vs real","ICP","Posicionamiento","Mensajes","Revisión con IA","Reglas y voz"];
+const tabs=`<div class="tabs">${TABS.map(t=>`<span class="${t==="Modelos de venta por segmento"?"on":""}">${t}</span>`).join("")}</div>`;
+const segTable=`<table class="seg"><thead><tr><th>Segmento</th><th class="mv">Modelo de venta</th><th class="r">Win rate objetivo</th><th class="r">Ciclo objetivo</th></tr></thead><tbody>
+  <tr><td>Pymes</td><td class="mv">Inbound + inside sales</td><td class="r">20 %</td><td class="r">30 días</td></tr>
+  <tr><td>Mid-market</td><td class="mv">Outbound + AE</td><td class="r">30 %</td><td class="r">60 días</td></tr>
+  <tr><td>Enterprise</td><td class="mv">ABM</td><td class="r">15 %</td><td class="r">120 días</td></tr></tbody></table>`;
+const chgLine=(open)=>`<p class="chg">Cambiado el 15 dic por la revisión con IA · <span class="lnk" role="button" aria-expanded="${open}">ver antes/después</span></p>`;
+const OLD=[["1 dic","Ciclo objetivo · Pymes","45 días","30 días","a mano, por Ana R."],["24 nov","Modelo de venta · Enterprise","Outbound + AE","ABM","por la revisión con IA"]];
+function stratA(){
+  return shell({dir:"A",nav:"Estrategia",eyebrow:"Capa estratégica",title:"Estrategia GTM",
+    body:`${tabs}<section class="panel blk"><h2 class="stitle">Modelos de venta por segmento</h2>${chgLine(true)}
+      <div class="baA">${cmpA(W,"Después",true,false)}
+        <p class="meta who">Aplicado por ti el 15 dic, 17:34 · por la revisión con IA</p>
+        <div class="undo"><button class="btn sm out">Deshacer</button><span class="meta">Puedes deshacerlo hasta el 16 dic, 17:34</span></div>
+        <details><summary>y 2 cambios más</summary><ul class="old-ch">${OLD.map(([f,c,a,b,w])=>`<li><b>${f}</b> · ${c}: ${a} → ${b} <span class="meta">· ${w} · Ya no se puede deshacer: edítalo en este bloque</span></li>`).join("")}</ul></details>
+      </div>${segTable}</section>`});
+}
+function stratB(){
+  return shell({dir:"B",nav:"Estrategia",eyebrow:"Capa estratégica",title:"Estrategia GTM",locked:true,
+    body:`${tabs}<section class="panel blk"><h2 class="stitle">Modelos de venta por segmento</h2>${chgLine(true)}${segTable}</section>`,
+    sheet:`<div class="scrim"><aside class="sheet" role="dialog" aria-label="Antes y después de Modelos de venta por segmento">
+      <div class="sh"><div><p class="eyebrow">Modelos de venta por segmento</p><h2>Antes y después</h2></div><button class="btn sm ghost">× Cerrar</button></div>
+      <section class="ent"><p class="eh"><b>15 dic, 17:34</b><span class="meta">por la revisión con IA · aplicado por ti</span></p>${cmpB(W,"Después",false)}
+        <div class="undo"><button class="btn sm out">Deshacer</button><span class="meta">Puedes deshacerlo hasta el 16 dic, 17:34</span></div></section>
+      <p class="sub-h">y 2 cambios más</p>
+      ${OLD.map(([f,c,a,b,w])=>{const [fl,sc]=c.split(" · ");return `<section class="ent"><p class="eh"><b>${f}</b><span class="meta">${w}</span></p>${cmpB({field:fl,scope:sc,old:a,nu:b},"Después",false)}<p class="meta" style="margin-top:8px">Ya no se puede deshacer: edítalo en este bloque.</p></section>`}).join("")}
+    </aside></div>`});
+}
+
+/* ---------- Inicio ---------- */
+const QS=`<a class="qs"><span class="metric">5</span><span class="t"><span style="font-weight:500">esperan tu decisión</span><span class="meta"><span style="color:var(--alarm);font-weight:500">Urgente</span> · Distribuidora Norte: 12 días sin respuesta</span></span><span class="go">Ver todas →</span></a>`;
+const TODAY=`<ul class="today"><li><span><span class="meta">Reunión · 10:00</span><br><span class="what">Demo con Grupo Litoral</span></span></li>
+  <li><span><span class="meta">Tarea · vence hoy</span><br><span class="what">Enviar la propuesta a Comercial Andina</span></span></li>
+  <li><span><span class="meta">Respuesta</span><br><span class="what">Ferretera del Sur respondió a tu secuencia</span></span></li></ul>`;
+const L1=`Mid-market: 3 deals nuevos (+2 vs. la semana pasada)`, L2=`Subir el win rate objetivo de Mid-market`;
+function home(d){
+  const loop=d==="A"
+    ?`<a class="loopA" href="#"><span class="l1">Esto pasó: ${L1}</span><span class="l2"><span class="k2">Proponemos:</span> ${L2} <span class="more">· y 2 más →</span></span></a>`
+    :`<a class="loopB" href="#"><span><span class="l1">Esto pasó: ${L1}</span><span class="l2">Proponemos: ${L2}</span></span><span class="go">y 2 más →</span></a>`;
+  return shell({dir:d,nav:"Inicio",pg:"home",eyebrow:"Hola, Laura · GTM Owner",title:"5 sugerencias esperan tu decisión, 1 urgente",
+    body:`<p class="trust"><i></i>Nada sale sin tu permiso</p>
+      <div class="ph" style="margin-top:24px">Tarjeta «Ahora» y cifras de la empresa · sin cambios</div>
+      <div class="hoy-h"><h2 class="stitle">Hoy</h2><span class="budget"><span>15 min</span><span class="on">30 min</span><span>1 h</span></span></div>
+      ${loop}${QS}${TODAY}`});
+}
+
+/* ---------- Común: rechazo ---------- */
+const NEXT=ROWS.filter(r=>r[2]!==W.title);
+function reject(){
+  const o=inbox("A",I,false,ROWS.filter(r=>r[2]!==P.title),3);
+  return shell({dir:"A",...o,toast:`<div class="toast" role="status"><div class="tx"><p class="tt">Rechazado · ${P.title}</p><p class="meta">Se aplica en 5 s · Si quieres, dinos por qué:</p></div><div class="ta"><button class="btn sm out">Deshacer</button></div>
+    <div class="chips"><button class="chip" aria-pressed="false">No aplica</button><button class="chip" aria-pressed="true">No es prioridad</button><button class="chip" aria-pressed="false">Dato equivocado</button></div></div>`});
+}
+
+const T={
+  "a-item":shell({dir:"A",...inbox("A",W,false,ROWS,2)}),
+  "a-sub":shell({dir:"A",...inbox("A",W,true,ROWS,2)}),
+  "a-done":shell({dir:"A",...inbox("A",I,false,NEXT,2),toast:toastOk}),
+  "a-strat":stratA(),
+  "a-home":home("A"),
+  "b-item":shell({dir:"B",...inbox("B",W,false,ROWS,2)}),
+  "b-sub":shell({dir:"B",...inbox("B",W,true,ROWS,2)}),
+  "b-done":shell({dir:"B",...inbox("B",I,false,NEXT,2),toast:toastOk}),
+  "b-strat":stratB(),
+  "b-home":home("B"),
+  "c-reject":reject()
+};
+document.querySelectorAll("[data-tpl]").forEach(el=>{el.innerHTML=T[el.dataset.tpl]});
+function fit(){document.querySelectorAll(".desk").forEach(d=>{
+  const inner=d.querySelector(".desk-in");
+  if(d.classList.contains("real")){d.style.height="900px";return}
+  const s=d.clientWidth/1440;inner.style.transform=`scale(${s})`;d.style.height=(900*s)+"px";})}
+document.querySelectorAll(".desk").forEach(d=>d.addEventListener("click",e=>{if(e.target.closest("details"))return;d.classList.toggle("real");fit()}));
+addEventListener("resize",fit);fit();
+</script>
+</body>
+</html>
