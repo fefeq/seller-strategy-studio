@@ -25,12 +25,16 @@ import {
 import { MAX_SOURCES } from "@/lib/onboarding-files-limit";
 import { errorText } from "@/lib/errors";
 import { ONLY_SOURCED_NAMES } from "@/lib/market-relevance";
+import { knowledgeEntries, saveKnowledge } from "@/lib/onboarding-knowledge";
+import { safeErrorLog } from "@/lib/agent/safe-error-log";
 
 type Ctx = ToolCtx & { orgName: string };
 type Input = {
   depth?: Depth;
   url?: string;
   text?: string;
+  /** Only what the person pasted (`text` also carries their three core answers). */
+  pasted?: string;
   files?: { filename: string; dataUrl: string }[];
   sources?: SourceRef[];
 };
@@ -62,6 +66,7 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
   const url = String(input.url ?? "").trim();
   const text = String(input.text ?? "").slice(0, 40_000);
   const files = (input.files ?? []).slice(0, MAX_FILES);
+  const pasted = String(input.pasted ?? "").slice(0, 40_000);
 
   // A person asked for this reading: only a limit above 0 already reached stops it (D10).
   const b = await monthBudget(c);
@@ -116,6 +121,8 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
       await note(`Sin acceso a la web: ${(e as Error).message}`, host);
       return "";
     });
+    if (!site && !findings.some((f) => f.text.startsWith("Sin acceso a la web")))
+      await note("Sin acceso a la web: no trae texto", host);
     if (site) {
       await note(
         `Leída tu web (${Math.round(site.length / 1000)} mil caracteres)`,
@@ -137,6 +144,7 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
   const refs = (input.sources ?? []).slice(0, MAX_SOURCES);
   const statuses: SourceStatus[] = [];
   let docs = "";
+  const readDocs: { name: string; text: string }[] = [];
   if (refs.length) {
     await step(`Leyendo ${refs.length} ${refs.length === 1 ? "documento" : "documentos"}`);
     const texts: { s: SourceRef; text: string; total: number; reason?: string }[] = [];
@@ -156,6 +164,7 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
         t.reason ?? (t.text ? undefined : "está vacío"),
       );
       statuses.push(st);
+      if (st.state !== "unread") readDocs.push({ name: t.s.name, text: t.text });
       if (allowed[i] > 0) docs += `\n\n--- ${t.s.name} ---\n${t.text.slice(0, allowed[i])}`;
     });
     for (const st of statuses) await note(`${st.name}: ${statusLabel(st)}`.slice(0, 300), null);
@@ -164,6 +173,26 @@ export async function runOnboardingRead(c: Ctx, input: Input, step: (s: string) 
       .update({ source_status: statuses as unknown as NonNullable<Json> })
       .eq("org_id", c.orgId)
       .eq("user_id", c.userId);
+  }
+
+  // A web or a document was given and nothing at all could be read (the core answers are not a source): proposing
+  // from nothing would invent a strategy. Jobs queued before `pasted` existed count their whole text.
+  const text0 = input.pasted === undefined ? text : pasted;
+  if ((url || refs.length) && !site && !docs.trim() && !text0.trim() && !files.length)
+    throw new Error(
+      "No he podido leer ninguna de tus fuentes. Revisa la web o los documentos y vuelve a leer, o sigue sin lectura.",
+    );
+
+  // CA6 (onboarding-v2): what was read stays in Conocimiento. A failure here never loses the reading.
+  try {
+    await saveKnowledge(
+      c.db,
+      { orgId: c.orgId, userId: c.userId },
+      knowledgeEntries({ url, site, docs: readDocs, pasted }),
+    );
+  } catch (e) {
+    console.error("onboarding knowledge save failed", safeErrorLog(e));
+    await note("No he podido guardar lo leído en Conocimiento", null);
   }
 
   let extra = "";

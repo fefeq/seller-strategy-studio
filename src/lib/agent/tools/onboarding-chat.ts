@@ -68,7 +68,14 @@ export const ONBOARDING_CHAT_TOOLS: AgentTool[] = [
     run: async (c, a) => {
       // Same job row the Fuentes step creates. The screens' enqueue() reads the request host (server-only import that the
       // client graph of this registry cannot carry), so the chat path runs the job in this request, as enqueue does without Inngest.
-      const input = { depth: a.depth, url: a.url, text: a.text ?? "", files: [], sources: [] };
+      const input = {
+        depth: a.depth,
+        url: a.url,
+        text: a.text ?? "",
+        pasted: a.text ?? "",
+        files: [],
+        sources: [],
+      };
       const { data: job, error: jobErr } = await c.db
         .from("background_jobs")
         .insert({
