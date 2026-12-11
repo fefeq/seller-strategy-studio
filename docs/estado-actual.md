@@ -92,11 +92,12 @@ publicado.
 - **Tope en la Puesta en marcha** (`specs/tope-puesta-en-marcha/`): spec mergeada (#226); build mergeado en PR #227
   (`ed49a523`) tras dos rondas de revisión independiente, sin migración. **Publicado** (2026-12-11, segundo deploy;
   nokko.ai con `index-ycdhmdgp.js`, «Seguir sin tope» en `onboarding-Vci9Zhot.js`). Quedan para Marcelo los escenarios manuales T1 (375/1440), T5 (invitado, demo), T8–T10.
-- **Bucle visible** (`specs/bucle-visible/`): spec + plan técnico de Sergio (sin
-  migración) + flujo de Maga. Decisiones de Marcelo D13 y D14 (sólo Owner y Sales Leader ven propuestas y el bloque de
-  estrategia del informe). Dirección A elegida, escenarios de Elisa. **Build hecho** (2026-12-11, rama
-  `feat/bucle-visible`, sin migración, 7752 tests en verde): falta revisión independiente + Oli, la lista manual de
-  §9 de la spec, merge (Marcelo) y publicar.
+- **Bucle visible** (`specs/bucle-visible/`): dirección A (D16), escenarios de Elisa (25). PR #230 mergeado
+  (`5b28865d`) tras revisión independiente + Oli y cuatro rondas. Marcelo pidió cerrar S3 también en la base (D18):
+  migración 0126 (políticas RESTRICTIVE en `suggestions` + rol en `decide_strategy_suggestion`), aplicada por Lovable
+  con control antes y foto después OK (conteos iguales); Lovable registró su comentario como `0125_…` y #231 lo
+  renombró a 0127. **Publicado** (2026-12-11, nokko.ai con `index-DeWqDfbL.js`, «No es prioridad» en `inbox-CdSBup1T.js`). Hallazgos O-019 a O-022 cerrados. Queda la lista manual de §9 de la spec.
+- **Sigue:** avisar a Fede con las dos publicadas; después la spec de HubSpot (sólo spec).
 
 ## Cola única (2026-12-11)
 
