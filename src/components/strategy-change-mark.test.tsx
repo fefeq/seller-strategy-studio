@@ -143,6 +143,14 @@ describe("StrategyChangeMark", () => {
     expect(screen.queryByText(/Cambiado el/)).toBeNull();
   });
 
+  it("R10: a change without its date shows no line, never «NaN»", async () => {
+    h.changes = [{ ...change("c1", "s1", "Lema nuevo", 3), applied_at: null }];
+    wrap();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText(/Cambiado el/)).toBeNull();
+    expect(document.body.textContent).not.toContain("NaN");
+  });
+
   it.each([["ae"], ["sdr"], ["marketing"]])("%s sees nothing (E13)", async (role) => {
     h.roles = [role];
     wrap();

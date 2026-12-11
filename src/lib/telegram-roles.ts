@@ -9,6 +9,25 @@ type Notable<Q> = { not: (column: string, operator: string, value: string) => Q 
 export const applyPriceVisibility = <Q extends Notable<Q>>(query: Q, canSee: boolean): Q =>
   canSee ? query : query.not("dedupe_key", "like", `${PRICE_DEDUPE_PREFIX}%`);
 
+type Filterable<Q> = {
+  is: (column: string, value: null) => Q;
+  or: (filters: string) => Q;
+};
+/**
+ * specs/bucle-visible S3, R3: a strategy proposal with a change only reaches who may decide it. In the query, before
+ * `limit`, so proposals a person may not see never take the place of what they may: leaders see all of them, Deal Desk
+ * the ones about products, everybody else none. visibleTo() still checks each row afterwards.
+ */
+export function applyProposalVisibility<Q extends Filterable<Q>>(
+  query: Q,
+  roles: readonly string[],
+): Q {
+  if (roles.some((r) => r === "owner" || r === "sales_leader")) return query;
+  if (roles.includes("deal_desk"))
+    return query.or("strategy->change.is.null,strategy->change->>table.eq.products");
+  return query.is("strategy->change", null);
+}
+
 const key = (orgId: string, userId: string) => `${orgId}:${userId}`;
 
 /**

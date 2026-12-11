@@ -11,7 +11,8 @@ vi.mock("@tanstack/react-start", () => {
   return { createServerFn: () => chain };
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/memory.server", () => ({ rememberDecision: vi.fn() }));
+const remember = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/memory.server", () => ({ rememberDecision: remember }));
 import { decideSuggestionCore } from "@/lib/agent.functions";
 import { visibleTo } from "@/lib/telegram-suggestions";
 
@@ -151,5 +152,20 @@ describe("decideSuggestionCore refuses them to who may not decide (S3, T19)", ()
       "decide_strategy_suggestion",
       expect.objectContaining({ p_decision: "dismiss", p_reason: "No aplica" }),
     );
+  });
+});
+
+describe("O3: a proposal with a change leaves no shared memory", () => {
+  it("rejecting it does not write what every member and the agent read", async () => {
+    remember.mockClear();
+    const d = db({ ...row(segmentChange, "seg"), status: "pending", org_id: "org" });
+    await decideSuggestionCore(ctx(d.db, ["owner"]), "seg", "dismiss", { reason: "No aplica" });
+    expect(remember).not.toHaveBeenCalled();
+  });
+  it("a suggestion without a change still leaves its memory, as before", async () => {
+    remember.mockClear();
+    const d = db({ ...row(manual, "manual"), status: "pending", org_id: "org" });
+    await decideSuggestionCore(ctx(d.db, ["owner"]), "manual", "dismiss");
+    expect(remember).toHaveBeenCalledTimes(1);
   });
 });

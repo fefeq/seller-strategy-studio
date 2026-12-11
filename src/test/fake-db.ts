@@ -15,6 +15,15 @@ export function fakeDb(
   const log: FakeOp[] = [];
   let serial = 0;
 
+  // «col->a->>b»: a JSON path, as PostgREST reads it.
+  const val = (r: Row, col: string): unknown => {
+    const parts = col.split(/->>?/);
+    let v: unknown = r[parts[0]!];
+    for (const k of parts.slice(1))
+      v = v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined;
+    return v;
+  };
+
   function from(table: string) {
     const rows = (tables[table] ??= []);
     const filters: ((r: Row) => boolean)[] = [];
@@ -95,7 +104,7 @@ export function fakeDb(
       }),
       eq: chain((k: never, v: never) => filters.push((r) => r[k] === v)),
       in: chain((k: never, v: never) => filters.push((r) => (v as unknown[]).includes(r[k]))),
-      is: chain((k: never, v: never) => filters.push((r) => (r[k] ?? null) === v)),
+      is: chain((k: never, v: never) => filters.push((r) => (val(r, k) ?? null) === v)),
       not: chain((k: never) => filters.push((r) => (r[k] ?? null) !== null)),
       gte: chain((k: never, v: never) => filters.push((r) => String(r[k]) >= String(v))),
       gt: chain((k: never, v: never) => filters.push((r) => String(r[k]) > String(v))),
@@ -125,9 +134,9 @@ export function fakeDb(
         filters.push((r) =>
           terms.some((t) =>
             t.op === "is"
-              ? (r[t.col] ?? null) === null
+              ? (val(r, t.col) ?? null) === null
               : t.op === "eq"
-                ? String(r[t.col]) === t.value
+                ? String(val(r, t.col)) === t.value
                 : t.op === "lt"
                   ? r[t.col] != null && String(r[t.col]) < t.value
                   : false,

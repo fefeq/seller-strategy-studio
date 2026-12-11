@@ -176,4 +176,24 @@ describe("executeAutomaticReview", () => {
     }
     vi.restoreAllMocks();
   });
+  it("R1: an answer that cannot be read is «invalid», not a provider failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { db } = fakeDb();
+    const out = await executeAutomaticReview(db, "o1", MONDAY, gateway("esto no es json").ask);
+    expect(out.status).toBe("invalid");
+    vi.restoreAllMocks();
+  });
+  it("R5: if writing the suggestions fails, the review is not kept as reusable", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    sync.mockRejectedValueOnce(new Error("write failed"));
+    const { db, inserted } = fakeDb();
+    const g = gateway(answer);
+    const out = await executeAutomaticReview(db, "o1", MONDAY, g.ask);
+    expect(out.status).toBe("error");
+    expect(inserted.strategy_reviews ?? []).toHaveLength(0);
+    const again = await executeAutomaticReview(db, "o1", MONDAY, g.ask);
+    expect(again.status).toBe("fresh");
+    expect(g.fetch).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
+  });
 });

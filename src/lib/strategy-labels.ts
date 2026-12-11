@@ -83,6 +83,8 @@ export function shownValue(v: unknown): string {
 }
 
 const NUMBER = /^-?\d+(,\d+|\.\d+)?$/;
+/** «1.500» or «1,500»: thousands or decimals? Refused, like the amounts of tope-puesta-en-marcha D11. */
+const AMBIGUOUS = /^-?\d+[.,]\d{3}$/;
 const YES = ["true", "sí", "si", "yes"];
 const NO = ["false", "no"];
 
@@ -99,7 +101,7 @@ export function convertField(
   if (type === "text") return { ok: true, value: text.slice(0, 2000) };
   if (type === "number") {
     const compact = text.replace(/\s/g, "");
-    if (!NUMBER.test(compact)) return { ok: false };
+    if (!NUMBER.test(compact) || AMBIGUOUS.test(compact)) return { ok: false };
     const n = Number(compact.replace(",", "."));
     return Number.isFinite(n) ? { ok: true, value: n } : { ok: false };
   }

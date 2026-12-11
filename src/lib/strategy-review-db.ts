@@ -105,6 +105,11 @@ async function saveReview(
     return m ? [{ dedupe_key: r.dedupe_key, strategy: m }] : [];
   });
   const shown = dedupeAgainstFixed(res.suggestions, fixed);
+  // R5: the suggestions first. If writing them fails this throws before the review is stored, so the next run does
+  // not reuse a review whose suggestions never reached the queue.
+  // ADR-001: `strategy` is written by the server only. The role was checked by the caller and the sync filters by company.
+  const { trustedSuggestionsDb } = await import("@/lib/suggestions-writer.server");
+  await syncStrategySuggestions(await trustedSuggestionsDb(), orgId, shown, now);
   const { error } = await db.from("strategy_reviews").insert({
     org_id: orgId,
     mode: opts.mode,
@@ -114,14 +119,11 @@ async function saveReview(
     created_by: createdBy,
   });
   if (error) console.error("strategy review: save failed", safeErrorLog(error));
-  // ADR-001: `strategy` is written by the server only. The role was checked by the caller and the sync filters by company.
-  const { trustedSuggestionsDb } = await import("@/lib/suggestions-writer.server");
-  await syncStrategySuggestions(await trustedSuggestionsDb(), orgId, shown, now);
   return shown;
 }
 
 export type AutomaticStatus =
-  "fresh" | "reused" | "no_data" | "paused_cap" | "paused_unread" | "error";
+  "fresh" | "reused" | "no_data" | "paused_cap" | "paused_unread" | "error" | "invalid";
 export const AUTOMATIC_REVIEW = { mode: "normal", depth: "low" } as const;
 
 /**
@@ -157,7 +159,15 @@ export async function executeAutomaticReview(
       }),
   });
   if (res.status === "budget") return { status: "error", created: 0 };
+  // R1: an answer that could not be read already cost; only a provider failure is worth another try.
+  if (res.status === "error")
+    return { status: res.failure === "invalid" ? "invalid" : "error", created: 0 };
   if (res.status !== "fresh") return { status: res.status, created: 0 };
-  const shown = await saveReview(db, orgId, res, AUTOMATIC_REVIEW, null, now);
-  return { status: "fresh", created: shown.length };
+  try {
+    const shown = await saveReview(db, orgId, res, AUTOMATIC_REVIEW, null, now);
+    return { status: "fresh", created: shown.length };
+  } catch (e) {
+    console.error("monday strategy review: not saved", orgId, safeErrorLog(e));
+    return { status: "error", created: 0 };
+  }
 }

@@ -28,6 +28,8 @@ import type { TrackedAskOpts } from "@/lib/ai-gateway";
 export const WEEKLY_LOCK = (orgId: string) => `strategy_weekly:${orgId}`;
 /** D17(2): a review the provider failed is retried each hour until then; afterwards the report goes out without it. */
 export const REVIEW_DEADLINE_UTC = 12;
+/** R1: provider attempts per company and Monday; each one may cost, so the retries are capped. */
+export const MAX_REVIEW_ATTEMPTS = 3;
 /** S5: without Inngest the hourly request runs at most this many reviews. */
 export const MAX_REVIEWS_INLINE = 3;
 const LEASE_MS = 10 * 60_000;
@@ -35,7 +37,7 @@ const DAY = 86_400_000;
 
 type Ask = (system: string, user: string, opts: TrackedAskOpts) => Promise<string>;
 export type WeeklyOrgResult = {
-  skipped?: "not_time" | "done" | "locked" | "waiting_review" | "retry";
+  skipped?: "not_time" | "done" | "locked" | "waiting_review" | "retry" | "error";
   reviewed: boolean;
   created: boolean;
   telegram: number;
@@ -62,6 +64,31 @@ async function weekStatus(db: Db, orgId: string, now: Date): Promise<ReviewWeekS
   return data?.last_run_at && data.last_run_at >= mondayStart(now)
     ? readWeekStatus(data.paused_reason)
     : null;
+}
+
+/** R1: provider attempts already spent this Monday («attempt:N» in paused_reason until the review settles). */
+async function attemptsThisWeek(db: Db, name: string, now: Date): Promise<number> {
+  const { data } = await db
+    .from("job_locks")
+    .select("last_run_at,paused_reason")
+    .eq("name", name)
+    .maybeSingle();
+  if (!data?.last_run_at || data.last_run_at < mondayStart(now)) return 0;
+  const m = /^attempt:(\d+)$/.exec(String(data.paused_reason ?? ""));
+  return m ? Number(m[1]) : 0;
+}
+
+/**
+ * R2: the Monday of one company inside the org-maintenance step. It never throws: a failure is logged without its text and
+ * the step answers counters with skipped «error», so the steps after it still run; the next hour tries again.
+ */
+export async function safeWeekly(run: () => Promise<WeeklyOrgResult>): Promise<WeeklyOrgResult> {
+  try {
+    return await run();
+  } catch (e) {
+    console.error("monday report failed", safeErrorLog(e));
+    return none("error");
+  }
 }
 
 /**
@@ -147,7 +174,8 @@ export async function weeklyForOrg(
     let status = await weekStatus(db, orgId, now);
     if (!status) {
       const late = now.getUTCHours() >= REVIEW_DEADLINE_UTC;
-      if (opts.review !== false) {
+      const tries = await attemptsThisWeek(db, lock, now);
+      if (opts.review !== false && tries < MAX_REVIEW_ATTEMPTS) {
         reviewed = true;
         const ask = opts.ask ?? (await import("@/lib/ai-gateway")).ask;
         const { executeAutomaticReview } = await import("@/lib/strategy-review-db");
@@ -155,9 +183,24 @@ export async function weeklyForOrg(
           console.error("monday strategy review failed", orgId, safeErrorLog(e));
           return { status: "error" as const, created: 0 };
         });
-        if (r.status === "error" && !late) return none("retry", true);
-        status = r.status === "error" ? "not_run" : r.status;
-      } else if (late) status = "not_run";
+        if (r.status === "error") {
+          // R1, D17(2): only a provider failure is retried, each hour until 12 UTC and at most 3 times.
+          const n = tries + 1;
+          if (!late && n < MAX_REVIEW_ATTEMPTS) {
+            await db
+              .from("job_locks")
+              .update({ last_run_at: now.toISOString(), paused_reason: `attempt:${n}` })
+              .eq("name", lock);
+            return none("retry", true);
+          }
+          status = "not_run";
+        } else if (r.status === "paused_unread") {
+          // R6: the spend could not be read: nothing was asked, so it waits for the next hour until 12 UTC.
+          if (!late) return none("retry", true);
+          status = "not_run_unread";
+        } else if (r.status === "invalid") status = "not_run";
+        else status = r.status;
+      } else if (late || tries >= MAX_REVIEW_ATTEMPTS) status = "not_run";
       else return none("waiting_review");
       await db
         .from("job_locks")

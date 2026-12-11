@@ -65,7 +65,7 @@ export function StrategyChangeMark({ table }: { table: ChangeTable }) {
         .eq("org_id", orgId!)
         .eq("target_table", table)
         .eq("status", "applied")
-        .order("applied_at", { ascending: false })
+        .order("applied_at", { ascending: false, nullsFirst: false })
         .limit(10);
       if (error) throw error;
       const found = (data ?? []) as unknown as Omit<MarkChange, "review">[];
@@ -90,6 +90,8 @@ export function StrategyChangeMark({ table }: { table: ChangeTable }) {
       for (const c of found) {
         const s = origins.data?.find((o) => o.id === c.suggestion_id);
         if (!s || s.status !== "approved" || !matchesOrigin(c, parseStrategy(s.strategy))) continue;
+        // R10: a row without a readable date has no «Cambiado el …».
+        if (!c.applied_at || !Number.isFinite(Date.parse(c.applied_at))) continue;
         out.push({
           ...c,
           review: String(s.dedupe_key ?? "").includes(":review:"),
@@ -104,6 +106,8 @@ export function StrategyChangeMark({ table }: { table: ChangeTable }) {
   const [busy, setBusy] = useState<string | null>(null);
   if (!may || isError || !rows.length) return null;
   const last = rows[0]!;
+  const line = markLine(last);
+  if (!line) return null;
   const shown = all ? rows : rows.slice(0, SHOWN);
   const now = new Date();
 
@@ -124,7 +128,7 @@ export function StrategyChangeMark({ table }: { table: ChangeTable }) {
   return (
     <div className="mb-4">
       <p className="text-meta">
-        {markLine(last)} ·{" "}
+        {line} ·{" "}
         <button
           type="button"
           aria-expanded={open}

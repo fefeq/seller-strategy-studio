@@ -24,7 +24,7 @@ vi.mock("@/lib/email.server", () => ({
   textToHtml: (_t: string, text: string) => text,
 }));
 import { runWeeklyReports } from "@/lib/weekly-report.server";
-import { loadWeekLine, WEEKLY_LOCK, weeklyForOrg } from "@/lib/strategy-weekly.server";
+import { loadWeekLine, safeWeekly, WEEKLY_LOCK, weeklyForOrg } from "@/lib/strategy-weekly.server";
 
 const MONDAY_7 = new Date("2026-12-14T07:00:00Z");
 const at = (h: number, day = 14) => new Date(`2026-12-${day}T${String(h).padStart(2, "0")}:10:00Z`);
@@ -280,5 +280,65 @@ describe("loadWeekLine (D10, T21)", () => {
       kind: "status",
       status: "paused_cap",
     });
+  });
+});
+
+describe("ronda 2 (R1, R2, R6)", () => {
+  it("R1: an unreadable answer already cost: it is not retried, the report says it did not run", async () => {
+    review.mockResolvedValue({ status: "invalid", created: 0 });
+    const w = world();
+    await weeklyForOrg(w.db, ORG, MONDAY_7);
+    await weeklyForOrg(w.db, ORG, at(8));
+    expect(review).toHaveBeenCalledTimes(1);
+    expect(report(w)).toHaveLength(1);
+    expect(mails[0]!.text).toContain("La revisión de estrategia no corrió esta semana.");
+  });
+  it("R1: at most 3 provider attempts per company and Monday, even before 12 UTC", async () => {
+    review.mockResolvedValue({ status: "error", created: 0 });
+    const w = world();
+    for (const h of [7, 8, 9, 10, 11]) await weeklyForOrg(w.db, ORG, at(h));
+    expect(review).toHaveBeenCalledTimes(3);
+    expect(report(w)).toHaveLength(1);
+    expect(w.tables.job_locks!.find((l) => l.name === WEEKLY_LOCK(ORG))).toMatchObject({
+      paused_reason: "not_run",
+    });
+  });
+  it("R1: the attempts of last Monday do not count this one", async () => {
+    review.mockResolvedValue({ status: "error", created: 0 });
+    const w = world({
+      job_locks: [
+        { name: WEEKLY_LOCK(ORG), last_run_at: "2026-12-07T09:00:00Z", paused_reason: "attempt:3" },
+      ],
+    });
+    await weeklyForOrg(w.db, ORG, MONDAY_7);
+    expect(review).toHaveBeenCalledTimes(1);
+    expect(report(w)).toHaveLength(0);
+  });
+  it("R6: an unreadable spend is retried until 12 UTC, then «no corrió» with its reason", async () => {
+    review.mockResolvedValue({ status: "paused_unread", created: 0 });
+    const w = world();
+    await weeklyForOrg(w.db, ORG, MONDAY_7);
+    expect(report(w)).toHaveLength(0);
+    await weeklyForOrg(w.db, ORG, at(12));
+    expect(report(w)).toHaveLength(1);
+    expect(mails[0]!.text).toContain(
+      "La revisión de estrategia no corrió esta semana: no pude leer el gasto de IA.",
+    );
+  });
+  it("R2: a failing Monday never throws out of the org-maintenance step", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const out = await safeWeekly(async () => {
+      throw new Error("boom secreto");
+    });
+    expect(out).toEqual({
+      skipped: "error",
+      reviewed: false,
+      created: false,
+      telegram: 0,
+      email: 0,
+    });
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).not.toContain("secreto");
+    vi.restoreAllMocks();
   });
 });

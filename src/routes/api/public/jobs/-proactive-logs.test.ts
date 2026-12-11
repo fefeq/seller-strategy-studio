@@ -79,6 +79,7 @@ vi.mock("@/lib/telegram-roles", () => ({
   loadMemberRoles: async () => new Map<string, string[]>(),
   rolesOf: () => [] as string[],
   applyPriceVisibility: <Q>(q: Q) => q,
+  applyProposalVisibility: <Q>(q: Q) => q,
 }));
 
 import { Route } from "./proactive";

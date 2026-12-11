@@ -28,6 +28,8 @@ export type ReviewResult = {
   fingerprint: string | null;
   notice: string | null;
   discarded: number;
+  /** Why an «error»: the provider failed (retryable) or its answer could not be read (it already cost). */
+  failure?: "ask" | "invalid";
 };
 export type ReviewDeps = {
   sources: ReviewSource[];
@@ -88,6 +90,7 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
     return {
       ...base,
       status: "error",
+      failure: "ask",
       notice:
         "No hemos podido hacer la revisión ahora. Se conserva la anterior; inténtalo de nuevo en unos minutos.",
     };
@@ -106,6 +109,7 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
     return {
       ...base,
       status: "error",
+      failure: "invalid",
       notice: "La IA no devolvió una revisión válida. Se conserva la anterior; inténtalo de nuevo.",
     };
   }

@@ -65,3 +65,17 @@ describe("convertField (S8)", () => {
     expect(convertField("icp_profiles", "name", "   ")).toEqual({ ok: false });
   });
 });
+
+describe("ronda 2 · R4: amounts with a thousands separator are ambiguous (D11 of tope-puesta-en-marcha)", () => {
+  it.each(["1.500", "1,500", "-2.000", "12,345"])("refuses %s", (raw) => {
+    expect(convertField("products", "price", raw)).toEqual({ ok: false });
+  });
+  it.each([
+    ["1500", 1500],
+    ["1,5", 1.5],
+    ["12.50", 12.5],
+    ["0,25", 0.25],
+  ])("keeps %s", (raw, n) => {
+    expect(convertField("products", "price", raw)).toEqual({ ok: true, value: n });
+  });
+});

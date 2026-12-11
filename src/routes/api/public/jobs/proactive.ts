@@ -2,7 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { canSeePrices } from "@/lib/strategy-suggestions";
-import { applyPriceVisibility, loadMemberRoles, rolesOf } from "@/lib/telegram-roles";
+import {
+  applyPriceVisibility,
+  applyProposalVisibility,
+  loadMemberRoles,
+  rolesOf,
+} from "@/lib/telegram-roles";
 import { digestMessage, urgentMessage, visibleTo } from "@/lib/telegram-suggestions";
 
 const BATCH = 100;
@@ -212,15 +217,19 @@ async function notifyUrgent(db: Admin) {
       .maybeSingle();
     if (!prof?.current_org_id) continue;
     const canSee = canSeePrices(rolesOf(roles, prof.current_org_id, l.user_id));
+    const who = rolesOf(roles, prof.current_org_id, l.user_id);
     const { data: urgent } = await applyPriceVisibility(
-      db
-        .from("suggestions")
-        .select("id,title,body,action,strategy,detector,dedupe_key")
-        .eq("org_id", prof.current_org_id)
-        .eq("status", "pending")
-        .eq("priority", 1)
-        .is("notified_at", null)
-        .or(`user_id.is.null,user_id.eq.${l.user_id}`),
+      applyProposalVisibility(
+        db
+          .from("suggestions")
+          .select("id,title,body,action,strategy,detector,dedupe_key")
+          .eq("org_id", prof.current_org_id)
+          .eq("status", "pending")
+          .eq("priority", 1)
+          .is("notified_at", null)
+          .or(`user_id.is.null,user_id.eq.${l.user_id}`),
+        who,
+      ),
       canSee,
     ).limit(3);
     // «Te han asignado N cuentas» goes to its person too, though it is not urgent.
@@ -234,7 +243,6 @@ async function notifyUrgent(db: Admin) {
       .is("notified_at", null)
       .limit(3);
     // specs/bucle-visible S3: a strategy proposal with a change only reaches who may decide it.
-    const who = rolesOf(roles, prof.current_org_id, l.user_id);
     for (const s of visibleTo([...(urgent ?? []), ...(assigned ?? [])], who)) {
       try {
         const m = urgentMessage(s, rolesOf(roles, prof.current_org_id, l.user_id));
@@ -275,12 +283,15 @@ async function sendDigests(db: Admin) {
     if (!prof?.current_org_id) continue;
     const canSee = canSeePrices(rolesOf(roles, prof.current_org_id, l.user_id));
     const { data: items } = await applyPriceVisibility(
-      db
-        .from("suggestions")
-        .select("id,title,priority,created_at,strategy,detector,dedupe_key")
-        .eq("org_id", prof.current_org_id)
-        .eq("status", "pending")
-        .or(`user_id.is.null,user_id.eq.${l.user_id}`),
+      applyProposalVisibility(
+        db
+          .from("suggestions")
+          .select("id,title,priority,created_at,strategy,detector,dedupe_key")
+          .eq("org_id", prof.current_org_id)
+          .eq("status", "pending")
+          .or(`user_id.is.null,user_id.eq.${l.user_id}`),
+        rolesOf(roles, prof.current_org_id, l.user_id),
+      ),
       canSee,
     ).limit(50);
     const top = digest(visibleTo(items ?? [], rolesOf(roles, prof.current_org_id, l.user_id)), 3);

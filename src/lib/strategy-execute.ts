@@ -63,7 +63,8 @@ export function parseChange(v: unknown): ChangePayload | null {
   if (!v || typeof v !== "object") return null;
   const c = v as Record<string, unknown>;
   const table = c.table as ChangeTable;
-  if (!(table in WRITABLE) || (c.op !== "create" && c.op !== "update")) return null;
+  if (typeof c.table !== "string" || !Object.hasOwn(WRITABLE, table)) return null;
+  if (c.op !== "create" && c.op !== "update") return null;
   if (c.op === "update" && (typeof c.id !== "string" || !c.id)) return null;
   if (!c.values || typeof c.values !== "object" || Array.isArray(c.values)) return null;
   const values: Record<string, Value> = {};

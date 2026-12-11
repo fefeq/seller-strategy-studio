@@ -8,6 +8,7 @@ import { errorText } from "@/lib/errors";
 import { canActOnSuggestion } from "@/lib/suggestion-board";
 import {
   canViewStrategy,
+  isProposalWithChange,
   executeFormKind,
   needsPriceAccess,
   canAcceptStrategy,
@@ -468,8 +469,10 @@ export async function decideSuggestionCore(
     }
     if (r.message !== "Ya estaba gestionada") {
       const { rememberDecision } = await import("@/lib/memory.server");
-      // The memory is read by every member and by the agent: a price suggestion leaves none.
-      if (decision !== "snooze" && !needsPriceAccess(s)) await rememberDecision(ctx, s, decision);
+      // The memory is read by every member and by the agent: a price suggestion leaves none, nor a proposal with a
+      // change, which only who may decide it sees (specs/bucle-visible S3, O3).
+      if (decision !== "snooze" && !needsPriceAccess(s) && !isProposalWithChange(s.strategy))
+        await rememberDecision(ctx, s, decision);
     }
     return result;
   }

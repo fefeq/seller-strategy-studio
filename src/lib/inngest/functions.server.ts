@@ -66,8 +66,9 @@ function build() {
       });
       // specs/bucle-visible S5: Monday report and strategy review of this company (idempotent, once per Monday).
       const weekly = await step.run("weekly", async () => {
-        const { weeklyForOrg } = await import("@/lib/strategy-weekly.server");
-        const r = await weeklyForOrg(await admin(), orgId);
+        const { safeWeekly, weeklyForOrg } = await import("@/lib/strategy-weekly.server");
+        // R2: never fails the step, so the steps after it run.
+        const r = await safeWeekly(async () => weeklyForOrg(await admin(), orgId));
         // Durable step output: counters only.
         return {
           skipped: r.skipped ?? null,

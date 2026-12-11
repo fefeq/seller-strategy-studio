@@ -210,3 +210,9 @@ a 375 y 1440 px · T8 aviso con Deshacer y «Ver en Estrategia» · T10 sin ataj
 real a Owner/SL (y que AE no recibe el bloque) · T17 marca a 375 px · T19 invitado y demo · T22 enlace desde el celular ·
 T23 navegación tras Aplicar/Rechazar. Pendiente además: revisión independiente + Oli sobre las partes [OLI].
 
+
+Ronda 2: R1–R8, R10, O2–O4 resueltos (2026-12-11, misma rama, test en rojo primero en cada uno). R1: sólo la falla del
+proveedor se reintenta, hasta 12 UTC y máx. 3 intentos por empresa y lunes (`attempt:N` en `job_locks.paused_reason`);
+una respuesta ilegible queda «no corrió». R6: gasto sin leer se reintenta hasta 12 UTC y después «no corrió esta semana:
+no pude leer el gasto de IA». R5: las sugerencias se escriben antes de guardar la revisión. O1 (RLS restrictiva) queda
+fuera de este PR.

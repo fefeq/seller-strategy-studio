@@ -29,7 +29,7 @@ export const shortDateLocal = (iso: string) => {
 export const inboxLink = (key: string) => `/inbox?item=${encodeURIComponent(key)}`;
 
 export type ReviewWeekStatus =
-  "fresh" | "reused" | "no_data" | "paused_cap" | "paused_unread" | "not_run";
+  "fresh" | "reused" | "no_data" | "paused_cap" | "paused_unread" | "not_run" | "not_run_unread";
 export const REVIEW_WEEK_STATUSES: readonly ReviewWeekStatus[] = [
   "fresh",
   "reused",
@@ -37,6 +37,7 @@ export const REVIEW_WEEK_STATUSES: readonly ReviewWeekStatus[] = [
   "paused_cap",
   "paused_unread",
   "not_run",
+  "not_run_unread",
 ];
 export const readWeekStatus = (v: unknown): ReviewWeekStatus | null =>
   (REVIEW_WEEK_STATUSES as readonly unknown[]).includes(v) ? (v as ReviewWeekStatus) : null;
@@ -56,6 +57,8 @@ export function reviewStatusText(s: ReviewWeekStatus | null): string | null {
       return "Todavía no hay datos para revisar tu estrategia.";
     case "not_run":
       return "La revisión de estrategia no corrió esta semana.";
+    case "not_run_unread":
+      return "La revisión de estrategia no corrió esta semana: no pude leer el gasto de IA.";
     default:
       return null;
   }
@@ -224,6 +227,9 @@ export function weekLine(b: Pick<WeekBlock, "status" | "happened" | "proposals">
 export const NO_UNDO = "Ya no se puede deshacer: edítalo en este bloque.";
 export const originText = (review: boolean) =>
   review ? "por la revisión con IA" : "por una sugerencia de estrategia";
+/** R10: null when the date cannot be read, so a row never says «NaN undefined». */
 export const markLine = (c: { applied_at: string | null; review: boolean }) =>
-  `Cambiado el ${shortDateLocal(c.applied_at ?? "")} ${originText(c.review)}`;
+  c.applied_at && Number.isFinite(Date.parse(c.applied_at))
+    ? `Cambiado el ${shortDateLocal(c.applied_at)} ${originText(c.review)}`
+    : null;
 export const moreChanges = (n: number) => `y ${n} ${n === 1 ? "cambio más" : "cambios más"}`;

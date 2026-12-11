@@ -253,7 +253,7 @@ function buildChange(
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const c = raw as Record<string, unknown>;
   const table = c.table as ChangeTable;
-  if (typeof c.table !== "string" || !(table in WRITABLE)) return null;
+  if (typeof c.table !== "string" || !Object.hasOwn(WRITABLE, table)) return null;
   if (TABLE_ELEMENT[table] !== element) return null;
   if (c.op !== "update" && c.op !== "create") return null;
   let id: string | undefined;
@@ -297,8 +297,8 @@ function changeCause(
   const keys = Object.keys(p.values).sort();
   const now = keys.map((k) => canonical(before[k] ?? null)).join("|");
   const hash = fnv(`${element}|${p.table}|${p.op}|${p.id ?? ""}|${keys.join(",")}|${now}`);
-  // S7: a price change is read only by who may see prices (needsPriceAccess reads this prefix).
-  return `${p.table === "products" && "price" in p.values ? PRICE_CAUSE_PREFIX : ""}review:${hash}`;
+  // S7, O2: anything about product prices is read only by who may see prices (needsPriceAccess reads this prefix).
+  return `${element === "product_price" || (p.table === "products" && "price" in p.values) ? PRICE_CAUSE_PREFIX : ""}review:${hash}`;
 }
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>
   typeof v === "string" && (list as readonly string[]).includes(v);
@@ -374,7 +374,7 @@ export function parseReview(
       action_type: it.action_type as StrategyAction,
       cause: proposal
         ? changeCause(element, proposal.change, proposal.before)
-        : `review:${fnv(`${it.element}|${title.toLowerCase()}`)}`,
+        : `${element === "product_price" ? PRICE_CAUSE_PREFIX : ""}review:${fnv(`${it.element}|${title.toLowerCase()}`)}`,
       priority,
       title,
       body,
