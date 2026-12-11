@@ -57,6 +57,7 @@ mano en producción.
   previo OK, Lovable aplicó 0120 (con 0121 de comentario), foto OK (columna opcional, CHECK ≥ 0, permisos sin cambio,
   0 empresas con tope), tipos regenerados (`ada9cf13`), nokko.ai ya sirve el bloque «IA este mes». Menores en
   R-015 a R-020.
+- **Decisión de Marcelo (2026-12-11):** aplicar la migración de permisos de `strategy_changes` (D26 de `specs/cola-unica/spec.md`; cierra O-012, O-013 y el resto de O-014). Autoriza construirla, mergearla con revisión independiente + Oli y aplicarla por Lovable con control y foto.
 - **Decisiones de Marcelo (2026-12-10, tarde):**
   1. El modo desatendido se amplía a `cola-unica` y `onboarding-v2`: construir, mergear con revisión independiente
      aprobada y publicar en Lovable. Ninguna de las dos puede llevar migración; si aparece una, se frena.
