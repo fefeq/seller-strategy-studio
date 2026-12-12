@@ -18,7 +18,7 @@ export async function runActor(
   const lovable = process.env["LOVABLE_API_KEY"];
   const key = process.env["APIFY_API_KEY"];
   if (!lovable || !key)
-    throw new Error("Apify no está conectado en este proyecto. Conéctalo en Integraciones.");
+    throw new Error("Apify no está conectado en este proyecto. Conéctalo en Conexiones.");
   const p = new URLSearchParams({
     timeout: String(opts.timeoutSecs ?? 75),
     memory: "1024",

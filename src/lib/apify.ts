@@ -215,7 +215,7 @@ export function apifyErrorText(status: number, body = ""): string {
   )
     return "Se ha agotado el saldo mensual de Apify. Amplía el plan o espera al próximo mes.";
   if (status === 401)
-    return "La conexión con Apify no es válida. Vuelve a conectarla en Integraciones.";
+    return "La conexión con Apify no es válida. Vuelve a conectarla en Conexiones.";
   if (status === 402)
     return "Se ha agotado el saldo mensual de Apify. Amplía el plan o espera al próximo mes.";
   if (status === 404)
