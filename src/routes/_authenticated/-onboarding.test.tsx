@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   start: vi.fn(),
   confirm: vi.fn(async () => false),
   session: null as Record<string, unknown> | null,
+  loading: false,
 }));
 
 vi.mock("@/hooks/use-me", () => ({
@@ -22,6 +23,7 @@ vi.mock("@/components/confirm-dialog", () => ({
 vi.mock("@/hooks/use-onboarding", () => ({
   useOnboarding: () => ({
     data: state.session,
+    isLoading: state.loading,
     save: state.save,
     basics: state.session?.basics ?? null,
   }),
@@ -85,6 +87,30 @@ beforeEach(() => {
   state.confirm.mockClear();
 });
 afterEach(cleanup);
+
+// specs/tanda-flujos-menores CA10 (P-061): while the saved step is being read there is a skeleton, never step 1.
+describe("the /onboarding route while the session loads (P-061)", () => {
+  it("draws a skeleton and no stepper, then the saved step once it answers", () => {
+    state.loading = true;
+    state.session = null;
+    const { unmount } = render(<Onboarding />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^1\. / })).toBeNull();
+    unmount();
+    state.loading = false;
+    state.session = {
+      step: "sources",
+      depth: "express",
+      proposal: null,
+      read_job_id: null,
+      diagnosis: null,
+      basics,
+    };
+    render(<Onboarding />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("button", { name: "5. Líneas de negocio" })).toBeInTheDocument();
+  });
+});
 
 describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
   it("«5. Líneas de negocio» is enabled, saves the step and starts no reading", () => {
