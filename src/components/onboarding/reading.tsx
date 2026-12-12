@@ -1,5 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useMe } from "@/hooks/use-me";
+import { isLimitError, limitAdvice } from "@/lib/budget-copy";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import type { Finding } from "@/lib/onboarding";
@@ -46,6 +49,7 @@ export function ReadingStep({
       ).data;
     },
   });
+  const { data: me } = useMe();
   const done = job?.status === "done";
   const failed = job?.status === "failed" || job?.status === "cancelled";
 
@@ -56,25 +60,45 @@ export function ReadingStep({
     onNext();
   }, [done, onNext]);
 
-  if (failed)
+  if (failed) {
+    // The EUR limit stopped it: what to do depends on the role, and going on without the reading comes first.
+    const limit = isLimitError(job?.error);
+    const advice = limitAdvice(!!me?.roles.includes("owner"));
+    const back = (
+      <Button key="back" variant={limit && onSkip ? "outline" : "default"} onClick={onBack}>
+        Volver a tus fuentes
+      </Button>
+    );
+    const skip = onSkip && (
+      <Button key="skip" variant={limit ? "default" : "outline"} onClick={onSkip}>
+        Seguir sin lectura
+      </Button>
+    );
     return frame(
       "No pude terminar la lectura",
       <div role="alert" className="max-w-2xl space-y-4 border-t border-hairline py-6">
-        <p>{job?.error ?? "La lectura se canceló antes de terminar."}</p>
-        <p className="text-sm text-ink-mid">
-          Vuelve a tus fuentes para corregirlas y leer de nuevo, o sigue sin lectura: en la revisión
-          te pido lo que falte.
+        <p>
+          {limit
+            ? "Has llegado al límite mensual de gasto en fuentes."
+            : (job?.error ?? "La lectura se canceló antes de terminar.")}{" "}
+          {limit &&
+            (advice.owner ? (
+              <Link to="/integrations" className="underline underline-offset-4">
+                {advice.text}
+              </Link>
+            ) : (
+              advice.text
+            ))}
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={onBack}>Volver a tus fuentes</Button>
-          {onSkip && (
-            <Button variant="outline" onClick={onSkip}>
-              Seguir sin lectura
-            </Button>
-          )}
-        </div>
+        <p className="text-sm text-ink-mid">
+          {limit
+            ? "Puedes seguir sin lectura: en la revisión te pido lo que falte. O vuelve a tus fuentes."
+            : "Vuelve a tus fuentes para corregirlas y leer de nuevo, o sigue sin lectura: en la revisión te pido lo que falte."}
+        </p>
+        <div className="flex flex-wrap gap-2">{limit ? [skip, back] : [back, skip]}</div>
       </div>,
     );
+  }
 
   const step = job?.step ?? null;
   const progress = job && !done ? readingProgress(readingPlan(job.input), step) : null;
