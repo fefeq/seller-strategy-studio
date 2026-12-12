@@ -88,12 +88,24 @@ describe("homeScope: the strip and the headline share the role scope", () => {
 });
 
 // specs/tanda-flujos CA7, CA8 (P-049, P-050)
-import { CRM_IMPORT, emptyPipelineLink } from "./today-inbox";
+import { CRM_IMPORT, emptyPipelineLink, nothingUrgentPrimary } from "./today-inbox";
 
 describe("CA7 · empty Inicio names a path that exists", () => {
   it("«Importar desde tu CRM» goes to lead intake and says webhook or CSV", () => {
     expect(emptyPipelineLink()).toEqual(CRM_IMPORT);
     expect(CRM_IMPORT.to).toBe("/leads/entrada");
     expect(CRM_IMPORT.label).toBe("Traer deals por webhook o CSV");
+  });
+});
+
+describe("CA8 · «Nada urgente» primary by role", () => {
+  it.each([["owner"], ["sales_leader"]])("%s searches companies of the ICP", (r) => {
+    expect(nothingUrgentPrimary([r])).toBe("search");
+  });
+  it.each([["ae"], ["sdr"], [""]])("%s gets something they can use", (r) => {
+    expect(nothingUrgentPrimary([r])).toBe("accounts");
+  });
+  it("a person with several roles keeps the leader's search", () => {
+    expect(nothingUrgentPrimary(["ae", "sales_leader"])).toBe("search");
   });
 });
