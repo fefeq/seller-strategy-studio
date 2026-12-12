@@ -16,6 +16,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+vi.mock("@/hooks/use-me", () => ({ useMe: () => ({ data: { roles: ["owner"] } }) }));
+
 import { ReadingStep } from "./reading";
 
 afterEach(cleanup);

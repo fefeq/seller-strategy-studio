@@ -1,6 +1,9 @@
 import { useState, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/confirm-dialog";
+import { IconText } from "@/components/icon-text";
 import { supabase } from "@/integrations/supabase/client";
 import { Pick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
@@ -123,6 +126,22 @@ export function StageSettings({ canEdit }: { canEdit: boolean }) {
     });
   }
   async function remove(s: Stage) {
+    if (busy) return;
+    // The database refuses to drop a stage that still holds deals: count them first so the person knows.
+    const { count, error } = await supabase
+      .from("deals")
+      .select("id", { count: "exact", head: true })
+      .eq("stage", s.key);
+    if (error) return toast.error(errorText(error));
+    const n = count ?? 0;
+    const deals = `${n} ${n === 1 ? "deal" : "deals"}`;
+    if (n > 0)
+      return toast.error(`«${s.label}» tiene ${deals}. Muévelos a otra etapa y vuelve a borrarla.`);
+    const ok = await askConfirm(`¿Borrar la etapa «${s.label}»?`, {
+      body: `No tiene deals. Se borra para todo el equipo y no se puede deshacer.`,
+      confirmLabel: "Borrar",
+    });
+    if (!ok) return;
     await run(
       () => confirmed(supabase.from("deal_stages").delete().eq("id", s.id!).select("id")),
       `«${s.label}» borrada.`,
@@ -243,13 +262,13 @@ export function StageSettings({ canEdit }: { canEdit: boolean }) {
                       <span aria-hidden>↓</span>
                     </Button>
                     <Button
-                      size="icon"
                       variant="ghost"
+                      className="text-destructive"
                       aria-label={`Borrar ${s.label}`}
                       disabled={busy || opens.length === 1}
                       onClick={() => remove(s)}
                     >
-                      <span aria-hidden>×</span>
+                      <IconText icon={Trash2}>Borrar</IconText>
                     </Button>
                   </span>
                 ) : (

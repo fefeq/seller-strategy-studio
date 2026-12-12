@@ -330,7 +330,9 @@ export function HubScreen({ only }: { only?: readonly string[] } = {}) {
     onSuccess: () => {
       setSelected(null);
       qc.invalidateQueries({ queryKey: ["docs"] });
+      toast.success("Documento eliminado.");
     },
+    onError: (e: Error) => toast.error(errorText(e)),
   });
 
   return (

@@ -64,13 +64,13 @@ publicado.
   3. La **Puesta en marcha pide un tope de IA**: el Owner elige el número (Nokko no lo sugiere) o lo salta con aviso
      (cambia D10 de `tope-ia-usd`).
   4. **Conector HubSpot: escribir ya la spec** en sólo lectura + notas (GRANDE), en paralelo a las entrevistas.
-  **Decisión de Marcelo (2026-12-11, más tarde) · «versión completa» para la UAT de Fede = tope en la Puesta en
-  marcha + bucle visible (con la revisión de IA de los lunes).** HubSpot sólo spec. **Modo desatendido** para esas dos
-  specs (`specs/tope-puesta-en-marcha/`, `specs/bucle-visible/`): construir, revisión independiente (+ Oli si hay
-  permisos), mergear, migrar por Lovable con control y foto, regenerar tipos y publicar. Frena sólo para decisiones de
-  producto o gasto y para que Marcelo elija la dirección visual del bucle. Recién con las dos publicadas se le avisa a Fede.
-  Orden propuesto: tope en la Puesta en marcha (CHICO/MEDIANO) y spec del bucle visible (GRANDE) en paralelo; la spec
-  de HubSpot después. Cada uno entra por su spec.
+     **Decisión de Marcelo (2026-12-11, más tarde) · «versión completa» para la UAT de Fede = tope en la Puesta en
+     marcha + bucle visible (con la revisión de IA de los lunes).** HubSpot sólo spec. **Modo desatendido** para esas dos
+     specs (`specs/tope-puesta-en-marcha/`, `specs/bucle-visible/`): construir, revisión independiente (+ Oli si hay
+     permisos), mergear, migrar por Lovable con control y foto, regenerar tipos y publicar. Frena sólo para decisiones de
+     producto o gasto y para que Marcelo elija la dirección visual del bucle. Recién con las dos publicadas se le avisa a Fede.
+     Orden propuesto: tope en la Puesta en marcha (CHICO/MEDIANO) y spec del bucle visible (GRANDE) en paralelo; la spec
+     de HubSpot después. Cada uno entra por su spec.
 - `onboarding-build` (PR #204): para que lo mire Marcelo, un punto que espera un dato (por ejemplo un segmento nuevo
   sin win rate) no se guarda hasta que se escribe. Falta la «Prueba antes del merge» de
   `specs/onboarding-v2/escenarios.md`.
@@ -115,6 +115,12 @@ publicado.
 - **Build tanda de hallazgos (2026-12-11):** rama `fix/tanda-hallazgos`, los cinco con test (rojo primero), sin
   migración ni dependencias; checks en verde (7888 tests). Pendiente: revisión independiente + Oli (O-002, O-004),
   merge, publicar y cerrar en el registro. Detalle en la sección «Build» de la spec.
+
+## Tanda de flujos (2026-12-12)
+
+- **Build** `specs/tanda-flujos/` (P-043..P-050, los 8 🟡 de la auditoría de flujos): rama `fix/tanda-flujos`, un
+  commit por hallazgo con test en rojo primero, sin migración; 7994 tests en verde. Pendiente: revisión independiente,
+  merge, publicar y la prueba manual de la sección «Build» de la spec (`emailRedirectTo` sigue como P-046).
 
 ## Versión completa para Fede (2026-12-11, en curso, desatendido)
 
@@ -180,15 +186,15 @@ impide. La mirada visual a 375, 768 y 1440 no se hizo en el build. La lista de p
 
 ## Pendientes
 
-| Qué                                                                                     | Quién            |
-| --------------------------------------------------------------------------------------- | ---------------- |
-| UAT de cola única y onboarding v2 con Fede (publicados en nokko.ai) | Marcelo con Fede |
-| Probar el recorrido guiado (`specs/recorrido-guiado/escenarios.md`) | Marcelo |
-| Mirar `docs/design/direcciones-*.html` (D19 de la cola ratificada el 2026-12-11)        | Marcelo          |
-| Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                        | Marcelo          |
-| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                        | Marcelo con Fede |
-| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así)  | Nosotros, con OK |
-| El enlace de invitación del proyecto de Lovable deja editar a cualquiera                | Marcelo (Admin)  |
+| Qué                                                                                    | Quién            |
+| -------------------------------------------------------------------------------------- | ---------------- |
+| UAT de cola única y onboarding v2 con Fede (publicados en nokko.ai)                    | Marcelo con Fede |
+| Probar el recorrido guiado (`specs/recorrido-guiado/escenarios.md`)                    | Marcelo          |
+| Mirar `docs/design/direcciones-*.html` (D19 de la cola ratificada el 2026-12-11)       | Marcelo          |
+| Subir la contraseña mínima a 8 (O-011) en Lovable → Cloud → Auth                       | Marcelo          |
+| ¿Activar alguna de las cuatro migraciones de `drizzle/pending/`?                       | Marcelo con Fede |
+| Escáner de Lovable: la lectura global de avisos legales es intencionada (marcarla así) | Nosotros, con OK |
+| El enlace de invitación del proyecto de Lovable deja editar a cualquiera               | Marcelo (Admin)  |
 
 ## Cosas útiles
 
