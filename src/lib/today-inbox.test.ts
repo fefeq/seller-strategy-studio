@@ -86,3 +86,14 @@ describe("homeScope: the strip and the headline share the role scope", () => {
     expect(homeScope(deals, { leader: false, userId: undefined }).openDeals).toBe(0);
   });
 });
+
+// specs/tanda-flujos CA7, CA8 (P-049, P-050)
+import { CRM_IMPORT, emptyPipelineLink } from "./today-inbox";
+
+describe("CA7 · empty Inicio names a path that exists", () => {
+  it("«Importar desde tu CRM» goes to lead intake and says webhook or CSV", () => {
+    expect(emptyPipelineLink()).toEqual(CRM_IMPORT);
+    expect(CRM_IMPORT.to).toBe("/leads/entrada");
+    expect(CRM_IMPORT.label).toBe("Traer deals por webhook o CSV");
+  });
+});
