@@ -12,7 +12,7 @@ describe("toast de sesión vencida (P-053)", () => {
     const go = vi.fn();
     const opts = withEnterAction(SESSION_EXPIRED_TEXT, undefined, go);
     expect(opts?.action).toMatchObject({ label: "Entrar" });
-    (opts!.action as { onClick: () => void }).onClick();
+    (opts!.action as unknown as { onClick: () => void }).onClick();
     expect(go).toHaveBeenCalledTimes(1);
   });
 
