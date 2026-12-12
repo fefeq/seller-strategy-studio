@@ -149,6 +149,15 @@ describe("P-008: Reparto when the person cannot be read", () => {
   });
 });
 
+describe("P-056: Reparto sin rol", () => {
+  it("dice a quién pedirlo y ofrece volver a Cuentas", async () => {
+    me.data = { roles: ["ae"], user: { id: "u1" } };
+    show(Assignment);
+    expect(await screen.findByText(/Pídeselo al Owner o al Sales Leader/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Volver a Cuentas/ })).toBeInTheDocument();
+  });
+});
+
 describe("P-009: account page", () => {
   beforeEach(() => {
     vi.spyOn(Detail, "useParams").mockReturnValue({ id: "a1" } as never);

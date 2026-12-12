@@ -344,7 +344,16 @@ function Assignment() {
   if (!leader)
     return (
       <Page eyebrow="Cuentas" title="Reparto de cuentas">
-        <Empty>Solo el Owner y el Sales Leader preparan y aprueban el reparto de cuentas.</Empty>
+        <Empty
+          title="Solo el Owner y el Sales Leader preparan y aprueban el reparto de cuentas."
+          action={
+            <Button asChild variant="outline">
+              <Link to="/accounts">Volver a Cuentas</Link>
+            </Button>
+          }
+        >
+          Pídeselo al Owner o al Sales Leader.
+        </Empty>
       </Page>
     );
 
