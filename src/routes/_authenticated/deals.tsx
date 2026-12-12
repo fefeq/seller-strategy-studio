@@ -21,6 +21,8 @@ import { MEDDPICC } from "@/lib/roles";
 import { JargonTerm } from "@/components/jargon-term";
 import { stageGate, TRACKS } from "@/lib/bmad/tracks";
 import { errorText } from "@/lib/errors";
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
+import { dealFormDirty } from "@/lib/deal-form";
 import { mergeServerEdits } from "@/lib/merge-edits";
 import { isOverdue, pipelineHeadline } from "@/lib/headlines";
 import { staleDeals, staleThreshold } from "@/lib/stale";
@@ -441,27 +443,14 @@ function DealDetail({
     },
   });
   const total = MEDDPICC.reduce((s, [k]) => s + (m[k]?.score ?? 0), 0);
-  const FORM_KEYS = [
-    "name",
-    "amount",
-    "close_date",
-    "probability",
-    "health",
-    "meddpicc",
-    "forecast_category",
-    "source",
-    "segment_id",
-    "partner_id",
-  ] as const;
-  const dirty = FORM_KEYS.some(
-    (k) => JSON.stringify(d[k] ?? null) !== JSON.stringify(deal[k] ?? null),
-  );
+  const dirty = dealFormDirty(d, deal);
   const [saving, setSaving] = useState(false);
   // With product lines the amount is theirs (the database recomputes it): the form must not overwrite it.
   const { data: lines = [] } = useDealLines(deal.id);
   const hasLines = lines.length > 0;
 
-  async function save() {
+  /** True when the deal was saved (the guard lets the person leave only then). */
+  async function save(): Promise<boolean> {
     setSaving(true);
     const { error } = await supabase
       .from("deals")
@@ -479,10 +468,16 @@ function DealDetail({
       })
       .eq("id", d.id);
     setSaving(false);
-    if (error) return toast.error(errorText(error));
+    if (error) {
+      toast.error(errorText(error));
+      return false;
+    }
     toast.success("Deal guardado.");
     onSaved();
+    return true;
   }
+  // Closing the panel (Esc, ✕, outside click, another card) and «Abrir cuenta y plan →» all navigate: ask first (P14).
+  useUnsavedGuard(dirty, () => save());
   return (
     <div className="space-y-6">
       <SheetHeader>
