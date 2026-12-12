@@ -15,6 +15,7 @@ export function BudgetPauseLine() {
     enabled: !!me?.currentOrg?.org_id,
     queryFn: () => read(),
     staleTime: 60_000,
+    retry: false,
   });
   if (!data?.paused) return null;
   const owner = !!me?.roles.includes("owner");

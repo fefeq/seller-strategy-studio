@@ -128,7 +128,6 @@ export function homeScope(deals: Deal[], who: { leader: boolean; userId: string 
 
 /** Empty Inicio: the real way to bring deals in (webhook or CSV live in lead intake, not in Conexiones). */
 export const CRM_IMPORT = { to: "/leads/entrada", label: "Traer deals por webhook o CSV" } as const;
-export const emptyPipelineLink = () => CRM_IMPORT;
 
 /** «Nada urgente»: searching new companies is for Owner/Sales Leader (Descubiertos); the rest start from their accounts. */
 export function nothingUrgentPrimary(roles: string[]): "search" | "accounts" {

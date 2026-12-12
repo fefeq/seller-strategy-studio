@@ -88,11 +88,10 @@ describe("homeScope: the strip and the headline share the role scope", () => {
 });
 
 // specs/tanda-flujos CA7, CA8 (P-049, P-050)
-import { CRM_IMPORT, emptyPipelineLink, nothingUrgentPrimary } from "./today-inbox";
+import { CRM_IMPORT, nothingUrgentPrimary } from "./today-inbox";
 
 describe("CA7 · empty Inicio names a path that exists", () => {
   it("«Importar desde tu CRM» goes to lead intake and says webhook or CSV", () => {
-    expect(emptyPipelineLink()).toEqual(CRM_IMPORT);
     expect(CRM_IMPORT.to).toBe("/leads/entrada");
     expect(CRM_IMPORT.label).toBe("Traer deals por webhook o CSV");
   });

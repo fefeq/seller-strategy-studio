@@ -138,7 +138,7 @@ export function StageSettings({ canEdit }: { canEdit: boolean }) {
     if (n > 0)
       return toast.error(`«${s.label}» tiene ${deals}. Muévelos a otra etapa y vuelve a borrarla.`);
     const ok = await askConfirm(`¿Borrar la etapa «${s.label}»?`, {
-      body: `Hoy tiene ${deals}. Se borra para todo el equipo y no se puede deshacer.`,
+      body: `No tiene deals. Se borra para todo el equipo y no se puede deshacer.`,
       confirmLabel: "Borrar",
     });
     if (!ok) return;

@@ -56,6 +56,8 @@ Un commit por hallazgo, test escrito antes y visto en rojo. Sin migración, RLS 
 | CA7 · P-049   | «Traer deals por webhook o CSV» → `/leads/entrada`.                                                                                                                                                                                                                      | `src/lib/today-inbox.ts` (`CRM_IMPORT`), `src/routes/_authenticated/home.tsx`                                  | `today-inbox.test.ts`                                 |
 | CA8 · P-050   | `nothingUrgentPrimary(roles)`: leader → «Buscar empresas de tu ICP»; AE/SDR → «Ver mis cuentas» (`/accounts`), y el agente queda secundario.                                                                                                                             | `src/components/home/guide-card.tsx:105`, `src/lib/today-inbox.ts`                                             | `today-inbox.test.ts`                                 |
 
+**Notas de revisión:** `ASK_OWNER_LIMIT` («Pídele al Owner que suba el límite.») es una variante deliberada de `ASK_OWNER` (que habla de revisar el tope de IA); una etapa con deals avisa en vez de pedir confirmación.
+
 **Lo que queda manual** (no automatizable aquí): crear una cuenta nueva y reenviar el mail (el enlace del mail sigue
 cayendo en la landing: pendiente P-046, `emailRedirectTo`); panel del deal con cambios → Esc, ✕, clic afuera y el
 enlace de cuenta; borrar un documento y una etapa de prueba; Inicio como AE (primario «Ver mis cuentas»); con el

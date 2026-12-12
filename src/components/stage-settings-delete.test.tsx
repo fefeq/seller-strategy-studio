@@ -77,7 +77,7 @@ describe("CA3 borrar etapa", () => {
     fireEvent.click(btn);
     await waitFor(() => expect(h.deleted).toBe(1));
     expect(h.asked[0]?.title).toContain("Cualificado");
-    expect(h.asked[0]?.body).toContain("0 deals");
+    expect(h.asked[0]?.body).toContain("No tiene deals");
   });
   it("does not delete when the question is dismissed", async () => {
     h.dealCount = 0;
