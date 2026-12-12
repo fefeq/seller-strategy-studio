@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireflow de Nokko — auditoría de flujos 2026-12</title>
+<style>
+  /* Tokens de DESIGN.md (§4): papel, tinta, índigo; estados ok / watch / alarm. Sin fuentes externas. */
+  :root {
+    --paper: #f6f6f4; --raised: #ffffff; --sunk: #ecebe7;
+    --ink: #14161a; --ink-mid: #4a4d55; --ink-faint: #6b6e76;
+    --hairline: #dddcd6; --hairline-firm: #c9c8c1;
+    --brand: #3b45d6; --brand-soft: #e6e8fb;
+    --ok: #1f8a4c; --ok-soft: #e7f4ec;
+    --watch: #d9822b; --watch-soft: #fdf0e1;
+    --alarm: #c0392b; --alarm-soft: #fdeaea;
+    --orphan: #9a9a94;
+    --display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --body: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/20px var(--body); }
+  .page { max-width: 1280px; margin: 0 auto; padding: 40px 40px 112px; }
+  .eyebrow { font: 500 12px/16px var(--body); color: var(--ink-faint); margin: 0; }
+  h1 { font: 600 28px/34px var(--display); letter-spacing: -0.02em; margin: 4px 0 8px; max-width: 48ch; }
+  h2 { font: 600 14px/20px var(--body); margin: 0 0 4px; }
+  .lede { color: var(--ink-mid); max-width: 64ch; margin: 0; }
+  .rule { border-top: 1px solid var(--hairline); margin: 40px 0 24px; padding-top: 0; }
+  .rule-major { border-top: 3px solid var(--brand); width: 96px; margin-bottom: 16px; }
+  .meta { font-size: 12px; line-height: 16px; color: var(--ink-faint); }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  /* Leyenda */
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-mid); }
+  .sw { width: 28px; height: 0; border-top: 2px solid; display: inline-block; }
+  .sw.ok { border-color: var(--ok); } .sw.warn { border-color: var(--watch); }
+  .sw.bad { border-color: var(--alarm); border-top-style: dashed; }
+  .sw.orphan { width: 18px; height: 14px; border: 1.5px dashed var(--orphan); border-radius: 4px; }
+
+  /* User flow del happy path */
+  .userflow { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0;
+    background: var(--raised); border: 1px solid var(--hairline); border-radius: var(--radius); box-shadow: 0 1px 2px rgba(20,22,26,.05); }
+  .uf-step { padding: 16px; border-right: 1px solid var(--hairline); min-width: 0; }
+  .uf-step:last-child { border-right: 0; }
+  .uf-step .n { font: 600 24px/30px var(--display); color: var(--brand); }
+  .uf-step p { margin: 4px 0 0; color: var(--ink-mid); }
+  .uf-step .q { color: var(--ink); font-weight: 600; margin-top: 8px; }
+  .uf-step .warn { color: var(--watch); }
+
+  /* Carriles del wireflow */
+  .lane { position: relative; margin-top: 16px; }
+  .lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .track { position: relative; display: flex; gap: 56px; overflow-x: auto; padding: 16px 4px 24px; }
+  .track svg.wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  .card { position: relative; z-index: 1; flex: 0 0 236px; background: var(--raised); border: 1px solid var(--hairline);
+    border-radius: var(--radius); box-shadow: 0 1px 2px rgba(20,22,26,.05); padding: 12px; }
+  .card.st-warn { border-color: var(--watch); }
+  .card.st-bad { border-color: var(--alarm); background: var(--alarm-soft); }
+  .card.st-orphan { border: 1.5px dashed var(--orphan); background: var(--paper); color: var(--ink-faint); }
+  .card .id { font: 500 12px/16px var(--body); color: var(--ink-faint); }
+  .card .title { font: 600 14px/20px var(--body); margin: 2px 0 6px; }
+  .card .route { font-size: 12px; color: var(--ink-faint); word-break: break-all; }
+  .card .shot { margin: 8px 0; padding: 8px; border-radius: 8px; background: var(--sunk); font-size: 12px; line-height: 16px; color: var(--ink-mid); }
+  .ctas { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .cta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px;
+    padding: 4px 8px; border-radius: 8px; font-size: 12px; line-height: 16px; border: 1px solid var(--hairline-firm); background: var(--raised); }
+  .cta.P { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  .cta.S { background: var(--raised); }
+  .cta.T { border-color: transparent; background: transparent; text-decoration: underline; text-decoration-color: var(--hairline-firm); text-underline-offset: 3px; padding-left: 2px; }
+  .cta.D { border-color: transparent; color: var(--alarm); }
+  .cta.A { border-style: dashed; color: var(--ink-mid); }
+  .cta .to { flex: 0 0 auto; font-size: 11px; font-weight: 500; padding: 0 6px; border-radius: 999px; background: var(--sunk); color: var(--ink-mid); text-decoration: none; }
+  .cta.P .to { background: rgba(255,255,255,.18); color: #fff; }
+  .cta .dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 999px; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--watch); } .dot.bad { background: var(--alarm); }
+  .note { margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--ink-mid); }
+  .note b { color: var(--ink); }
+  .note.warn b { color: var(--watch); } .note.bad b { color: var(--alarm); }
+  @media (max-width: 720px) { .page { padding: 24px 16px 112px; } .userflow { grid-template-columns: 1fr; } .uf-step { border-right: 0; border-bottom: 1px solid var(--hairline); } }
+  @media (prefers-reduced-motion: no-preference) { .cta:active { transform: scale(.98); } }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="rule-major"></div>
+  <p class="eyebrow">Auditoría de flujos · 2026-12 · base fefeq/main 2735de6a</p>
+  <h1>El happy path cierra en 7 pasos; 4 aristas rompen el flujo y 8 fricciones piden arreglo primero</h1>
+  <p class="lede">Wireflow de los flujos críticos, armado leyendo el código (no la app en producción). Cada tarjeta es
+    una pantalla con los CTAs que muestra, en su jerarquía real; la flecha lleva a su destino. El detalle con
+    <code>archivo:línea</code> está en <code>docs/audits/flujos-2026-12.md</code>. Los ejemplos de las tarjetas son inventados.</p>
+  <div class="legend" aria-label="Leyenda">
+    <span><i class="sw ok"></i>Happy path</span>
+    <span><i class="sw warn"></i>Fricción</span>
+    <span><i class="sw bad"></i>Roto o callejón sin salida</span>
+    <span><i class="sw orphan"></i>Pantalla huérfana</span>
+    <span><span class="cta P" style="min-height:0;padding:0 6px">Primario</span></span>
+    <span><span class="cta S" style="min-height:0;padding:0 6px">Secundario</span></span>
+    <span><span class="cta T" style="min-height:0">Terciario</span></span>
+    <span><span class="cta D" style="min-height:0">Destructivo</span></span>
+    <span><span class="cta A" style="min-height:0;padding:0 6px">Automático</span></span>
+  </div>
+
+  <section class="rule" aria-labelledby="uf-title">
+    <p class="eyebrow" style="margin-top:24px">User flow</p>
+    <h2 id="uf-title">Happy path de un founder nuevo (Owner): de la landing a su primera decisión</h2>
+    <div class="userflow" style="margin-top:12px">
+      <div class="uf-step"><div class="n">1</div><p class="q">¿Tengo cuenta?</p><p>No → «Empezar» abre <b>Entrar</b>; toca «¿No tienes cuenta? Créala» y completa nombre, email y contraseña.</p><p class="warn">Fricción: sólo un aviso «Revisa tu email» y el mail vuelve a la landing (FLX-04).</p></div>
+      <div class="uf-step"><div class="n">2</div><p class="q">¿Ya tengo empresa?</p><p>No → «Crea una empresa». Si el nombre se parece a una suya, elige «Crear … como empresa nueva» o «No crear: ir a …».</p></div>
+      <div class="uf-step"><div class="n">3</div><p class="q">¿Le doy material a Nokko?</p><p>Lo básico → profundidad → «Que Nokko lo lea» (o «Seguir sin lectura»). Si la lectura falla, elige volver a sus fuentes o seguir.</p></div>
+      <div class="uf-step"><div class="n">4</div><p class="q">¿Lo que leyó está bien?</p><p>Confirma una línea principal y aprueba o salta cada bloque. Ve «El pipeline que necesitas» y decide un tope de IA o «Seguir sin tope».</p></div>
+      <div class="uf-step"><div class="n">5</div><p class="q">¿Qué hago hoy?</p><p>Inicio: «Ahora» le propone un único siguiente paso y «Hoy» le muestra lo que espera su decisión.</p><p class="warn">Fricción: con 0 deals hay dos primarios a la vista (FLX-20).</p></div>
+      <div class="uf-step"><div class="n">6</div><p class="q">¿Acepto la propuesta?</p><p>Sugerencias: lee «Por qué ahora» y «Antes | Propuesto»; «Aplicar», «Más tarde» o «Rechazar», con plazo para deshacer.</p></div>
+      <div class="uf-step"><div class="n">7</div><p class="q">¿Avanzo el pipeline?</p><p>Abre un deal, edita y «Guardar deal».</p><p class="warn">Riesgo: si cierra el panel sin guardar, pierde los cambios (FLX-01).</p></div>
+    </div>
+  </section>
+
+  <section class="rule" aria-labelledby="wf-title">
+    <p class="eyebrow" style="margin-top:24px">Wireflow</p>
+    <h2 id="wf-title">Pantallas y CTAs de los flujos críticos</h2>
+    <p class="meta">Una flecha une un CTA con una tarjeta del mismo carril; si el destino está en otro carril, la píldora dice su ID.</p>
+    <div id="lanes"></div>
+  </section>
+</main>
+
+<script>
+// Datos tomados de docs/audits/flujos-2026-12.md (IDs de pantalla y FL de la matriz). h = jerarquía, d = diagnóstico.
+const LANES = [
+  { title: "Auth e invitaciones", sub: "Entrar, crear cuenta, confirmar mail, sin empresa", cards: [
+    { id: "AUTH-01", t: "Landing", r: "/", shot: "«Una sola fuente de verdad para todo el equipo de ventas.»", ctas: [
+      { l: "Empezar", h: "P", to: "AUTH-02", d: "warn" }, { l: "Entrar", h: "S", to: "AUTH-02", d: "ok" } ] },
+    { id: "AUTH-02", t: "Entrar", r: "/auth", ctas: [
+      { l: "Entrar", h: "P", to: "HOME-01", d: "ok" }, { l: "Continuar con Google", h: "S", to: "HOME-01", d: "ok" },
+      { l: "¿No tienes cuenta? Créala", h: "T", to: "AUTH-03", d: "ok" }, { l: "¿Olvidaste tu contraseña?", h: "T", to: "AUTH-05", d: "ok" } ] },
+    { id: "AUTH-03", t: "Crear cuenta", r: "/auth (modo up)", ctas: [ { l: "Crear cuenta", h: "P", to: "AUTH-04", d: "warn" } ] },
+    { id: "AUTH-04", t: "Revisa tu email (sólo toast)", r: "auth.tsx:109", st: "warn", ctas: [ { l: "link del mail", h: "A", to: "AUTH-01", d: "warn" } ],
+      note: { k: "warn", b: "FLX-04", x: "sin «Reenviar» ni pantalla de estado; el mail vuelve a la landing." } },
+    { id: "AUTH-05", t: "Cambiar contraseña", r: "/reset-password", ctas: [ { l: "Guardar contraseña", h: "P", to: "HOME-01", d: "ok" } ] },
+    { id: "AUTH-07", t: "Sin empresa", r: "org-onboarding.tsx", shot: "Nombre: «Acme Logística» · web: acme.example", ctas: [
+      { l: "Crear y empezar la puesta en marcha", h: "P", to: "ONB-01", d: "ok" }, { l: "O entra en una existente", h: "T", to: "HOME-01", d: "ok" } ] },
+  ]},
+  { title: "Puesta en marcha", sub: "7 pasos + Completar tu estrategia", cards: [
+    { id: "ONB-01", t: "Lo básico", r: "/onboarding", ctas: [
+      { l: "Continuar", h: "P", to: "ONB-02", d: "ok" }, { l: "Precargar con IA", h: "S", d: "ok" }, { l: "Subir mis archivos primero", h: "S", to: "ONB-03", d: "ok" } ] },
+    { id: "ONB-02", t: "Profundidad", r: "steps.tsx", st: "warn", ctas: [ { l: "tarjeta de profundidad", h: "P", to: "ONB-03", d: "warn" } ],
+      note: { k: "warn", b: "P-039", x: "el paso no tiene pregunta." } },
+    { id: "ONB-03", t: "Tus fuentes", r: "sources.tsx", ctas: [
+      { l: "Que Nokko lo lea", h: "P", to: "ONB-04", d: "ok" }, { l: "Seguir sin lectura", h: "S", to: "ONB-05", d: "ok" } ] },
+    { id: "ONB-04", t: "Lectura", r: "reading.tsx", shot: "Leyendo acme.example · 2 de 4 fuentes", ctas: [
+      { l: "automático al terminar", h: "A", to: "ONB-05", d: "ok" }, { l: "Volver a tus fuentes (si falla)", h: "P", to: "ONB-03", d: "warn" } ],
+      note: { k: "warn", b: "FLX-05", x: "con el límite EUR alcanzado pide «Súbelo en Conexiones» también a quien no puede." } },
+    { id: "ONB-05", t: "Líneas de negocio", r: "business-lines-step.tsx", ctas: [
+      { l: "Confirmar", h: "P", d: "ok" }, { l: "Continuar con estas líneas", h: "P", to: "ONB-06", d: "ok" }, { l: "Quitar (askConfirm)", h: "S", d: "ok" } ] },
+    { id: "ONB-06", t: "Revisión por bloques", r: "review-block.tsx", ctas: [
+      { l: "Aprobar y …", h: "P", d: "ok" }, { l: "Saltar por ahora", h: "S", d: "ok" }, { l: "Ver tu pipeline", h: "P", to: "ONB-07", d: "ok" } ] },
+    { id: "ONB-07", t: "El pipeline que necesitas", r: "pipeline.tsx", shot: "Necesitas 480.000 € de pipeline este trimestre (ejemplo)", ctas: [
+      { l: "Ir a Inicio", h: "P", to: "HOME-01", d: "ok" }, { l: "Completar tu cuota", h: "P", to: "ONB-10", d: "ok" },
+      { l: "Completar lo que falta de la estrategia", h: "T", to: "ONB-10", d: "warn" }, { l: "Seguir sin tope", h: "T", d: "ok" } ],
+      note: { k: "warn", b: "FLX-09", x: "el enlace pasa por /setup (ruta vieja)." } },
+    { id: "ONB-10", t: "Completar tu estrategia", r: "/onboarding/completar", st: "warn", ctas: [
+      { l: "Proponer mi estrategia", h: "P", d: "ok" }, { l: "Guardar N elementos", h: "P", d: "ok" }, { l: "Empezar entrevista", h: "P", to: "AGT-01", d: "ok" } ],
+      note: { k: "warn", b: "M-003", x: "segundo embudo que Inicio vuelve a ofrecer." } },
+  ]},
+  { title: "Inicio", sub: "Ahora + Hoy", cards: [
+    { id: "HOME-02", t: "Ahora · Primeros pasos", r: "guide-card.tsx", ctas: [
+      { l: "Seguir la puesta en marcha", h: "P", to: "ONB-01", d: "ok" }, { l: "Ahora no", h: "T", d: "ok" } ] },
+    { id: "HOME-03", t: "Ahora · Tarjeta de estrategia", r: "home-card.tsx", st: "warn", ctas: [
+      { l: "Completar con IA", h: "P", to: "ONB-10", d: "warn" }, { l: "Hazme las preguntas", h: "S", to: "AGT-01", d: "warn" }, { l: "Seguir con la puesta en marcha", h: "T", to: "ONB-01", d: "ok" } ] },
+    { id: "HOME-01", t: "Inicio sin deals", r: "/home", st: "warn", shot: "«Todavía no hay deals abiertos»", ctas: [
+      { l: "+ Nuevo deal", h: "P", to: "PIPE-03", d: "warn" }, { l: "Importar desde tu CRM", h: "S", to: "SET-04", d: "warn" } ],
+      note: { k: "warn", b: "FLX-07 · FLX-20", x: "Conexiones no tiene CRM nativo; dos primarios a la vista." } },
+    { id: "HOME-04", t: "Nada urgente ahora", r: "guide-card.tsx", st: "warn", ctas: [
+      { l: "Buscar empresas de tu ICP", h: "P", to: "CTA-04", d: "warn" }, { l: "Preguntar al agente", h: "S", to: "AGT-01", d: "ok" } ],
+      note: { k: "warn", b: "FLX-08", x: "un AE llega a Descubiertos sin botón de búsqueda." } },
+    { id: "HOME-05", t: "Hoy", r: "today-inbox.tsx", shot: "Reunión 10:30 · Acme Logística — Tarea · vence hoy", ctas: [
+      { l: "3 esperan tu decisión", h: "T", to: "BAND-01", d: "ok" }, { l: "Proponemos: …", h: "T", to: "BAND-01", d: "ok" },
+      { l: "Ver el tope (IA en pausa, Owner)", h: "T", to: "SET-05", d: "ok" }, { l: "fila de tarea sin cuenta", h: "A", to: "DEAD-1", d: "bad" } ] },
+    { id: "DEAD-1", t: "Tarea sin enlace", r: "today-inbox.tsx:148", st: "bad", ctas: [],
+      note: { k: "bad", b: "FLX-13", x: "no se puede abrir ni marcar como hecha." } },
+    { id: "HOME-06", t: "Guía de 4 pasos", r: "guide-card.tsx:128", st: "orphan", ctas: [
+      { l: "Ver Métricas", h: "S", d: "ok" }, { l: "Ocultar guía", h: "T", d: "ok" } ],
+      note: { k: "", b: "Huérfana", x: "se exporta y nadie la dibuja (FLX-25)." } },
+  ]},
+  { title: "Sugerencias y agente", sub: "Aplicar, Rechazar, Sustituir", cards: [
+    { id: "BAND-01", t: "Sugerencias · Para mí", r: "/inbox", shot: "Subir el ACV del segmento Mid-market (ejemplo)", ctas: [
+      { l: "Aplicar ↵", h: "P", to: "BAND-03", d: "ok" }, { l: "Más tarde H", h: "S", d: "ok" }, { l: "Rechazar E", h: "T", d: "ok" },
+      { l: "Solo la acepta un líder (AE)", h: "P", d: "ok" }, { l: "Cancelar (acción del agente)", h: "S", d: "warn" } ],
+      note: { k: "warn", b: "FLX-21", x: "«Cancelar» sin objeto." } },
+    { id: "BAND-03", t: "Antes | Propuesto", r: "queue-actions.ts", ctas: [
+      { l: "Sustituir", h: "P", d: "ok" }, { l: "Dejar el actual", h: "S", d: "ok" }, { l: "Ver en Estrategia", h: "T", to: "EST-01", d: "ok" } ] },
+    { id: "BAND-02", t: "Sugerencias · Equipo", r: "suggestion-board.tsx", st: "warn", ctas: [
+      { l: "Me la quedo", h: "S", d: "ok" }, { l: "✓  ·  ×  ·  +3 d", h: "T", d: "warn" } ],
+      note: { k: "warn", b: "FLX-19", x: "iconos sin texto (P6)." } },
+    { id: "AGT-01", t: "Agente", r: "panel ⌘J", ctas: [
+      { l: "→ (enviar)", h: "P", d: "warn" }, { l: "Ver pendientes en Sugerencias →", h: "T", to: "BAND-01", d: "ok" } ] },
+    { id: "EST-07", t: "Conocimiento · documento", r: "/hub", st: "bad", ctas: [ { l: "Eliminar", h: "D", to: "DEAD-2", d: "bad" } ] },
+    { id: "DEAD-2", t: "Documento borrado", r: "hub-screen.tsx:325", st: "bad", ctas: [],
+      note: { k: "bad", b: "FLX-02", x: "sin askConfirm y sin aviso si falla." } },
+  ]},
+  { title: "Pipeline y Cuentas", sub: "Deal, etapas, reparto", cards: [
+    { id: "PIPE-01", t: "Pipeline", r: "/deals", st: "warn", shot: "Propuesta · Renovación 2027 · 12.000 € (ejemplo)", ctas: [
+      { l: "+ Nuevo deal", h: "P", to: "PIPE-03", d: "ok" }, { l: "tarjeta de deal", h: "T", to: "PIPE-02", d: "ok" }, { l: "Etapas", h: "S", to: "PIPE-04", d: "ok" } ],
+      note: { k: "warn", b: "V-002 · FLX-15", x: "4 acciones de cabecera; error = tablero en 0 €." } },
+    { id: "PIPE-03", t: "Nuevo deal", r: "new-deal.tsx", ctas: [ { l: "Crear deal", h: "P", to: "PIPE-01", d: "ok" } ] },
+    { id: "PIPE-02", t: "Panel del deal", r: "?deal=", st: "bad", ctas: [
+      { l: "Guardar deal", h: "P", to: "PIPE-01", d: "ok" }, { l: "Pedir descuento", h: "S", d: "ok" },
+      { l: "cerrar con cambios sin guardar", h: "A", to: "DEAD-3", d: "bad" }, { l: "Abrir cuenta y plan →", h: "T", to: "CTA-02", d: "warn" } ] },
+    { id: "DEAD-3", t: "Cambios perdidos", r: "deals.tsx:379", st: "bad", ctas: [],
+      note: { k: "bad", b: "FLX-01", x: "el panel sabe que está dirty y no pregunta." } },
+    { id: "PIPE-04", t: "Etapas del pipeline", r: "stage-settings.tsx", st: "bad", ctas: [ { l: "× (borrar etapa)", h: "D", d: "bad" } ],
+      note: { k: "bad", b: "FLX-03", x: "borra sin askConfirm." } },
+    { id: "CTA-01", t: "Cuentas", r: "/accounts", st: "warn", ctas: [
+      { l: "+ Nueva cuenta", h: "P", d: "ok" }, { l: "Reparto (leader)", h: "S", to: "CTA-03", d: "warn" }, { l: "Importar CSV", h: "S", d: "ok" } ],
+      note: { k: "warn", b: "P-011", x: "5 acciones de cabecera; vacío sin CTA." } },
+    { id: "CTA-03", t: "Reparto de cuentas", r: "/accounts/assignment", ctas: [
+      { l: "Aprobar (askConfirm con recuento)", h: "P", d: "ok" }, { l: "Volver a Cuentas", h: "S", to: "CTA-01", d: "ok" } ],
+      note: { k: "warn", b: "FLX-17", x: "sin rol, el texto no tiene salida." } },
+  ]},
+  { title: "Ajustes, topes y errores", sub: "Tope EUR, tope de IA en US$, sesión", cards: [
+    { id: "SET-04", t: "Gasto en integraciones (EUR)", r: "/integrations", st: "warn", shot: "Has llegado al 100 % del límite mensual…", ctas: [
+      { l: "Guardar (Owner)", h: "P", d: "ok" }, { l: "Reintentar", h: "S", d: "ok" } ],
+      note: { k: "warn", b: "FLX-06", x: "la pausa no dice qué hacer ni a quién pedirlo; Inicio no la muestra." } },
+    { id: "SET-05", t: "IA este mes (US$)", r: "/integrations#tope-ia", ctas: [ { l: "Guardar (Owner)", h: "P", d: "ok" } ],
+      note: { k: "", b: "OK", x: "a quien no es Owner: «Solo el Owner puede cambiarlo.»" } },
+    { id: "SET-01", t: "Equipo", r: "/team", ctas: [
+      { l: "Invitar", h: "P", d: "ok" }, { l: "Quitar (askConfirm)", h: "D", d: "ok" }, { l: "Cancelar invitación", h: "D", d: "warn" } ] },
+    { id: "ERR-01", t: "404", r: "__root.tsx", st: "warn", ctas: [ { l: "Ir al inicio", h: "P", to: "AUTH-01", d: "warn" } ],
+      note: { k: "warn", b: "FLX-10", x: "con sesión vuelve a la landing, no a Inicio." } },
+    { id: "ERR-03", t: "No he podido comprobar tu sesión", r: "session-unverified.tsx", ctas: [ { l: "Reintentar", h: "P", d: "ok" } ] },
+    { id: "ERR-04", t: "Sesión vencida (toast)", r: "errors.ts:38", st: "bad", ctas: [],
+      note: { k: "bad", b: "FLX-11", x: "«Tu sesión ha caducado…» sin botón «Entrar»." } },
+  ]},
+];
+
+const COLOR = { ok: "#1f8a4c", warn: "#d9822b", bad: "#c0392b" };
+const root = document.getElementById("lanes");
+
+for (const lane of LANES) {
+  const sec = document.createElement("section");
+  sec.className = "lane";
+  sec.innerHTML = `<div class="lane-head"><h2>${lane.title}</h2><span class="meta">${lane.sub}</span></div>`;
+  const track = document.createElement("div");
+  track.className = "track";
+  const ids = new Set(lane.cards.map((c) => c.id));
+  for (const c of lane.cards) {
+    const el = document.createElement("article");
+    el.className = "card" + (c.st ? " st-" + c.st : "");
+    el.id = "card-" + c.id;
+    el.setAttribute("aria-label", `${c.id} ${c.t}`);
+    let html = `<div class="id">${c.id}</div><div class="title">${c.t}</div><div class="route">${c.r}</div>`;
+    if (c.shot) html += `<div class="shot">${c.shot}</div>`;
+    if (c.ctas.length) {
+      html += `<div class="ctas">`;
+      c.ctas.forEach((a, i) => {
+        const pill = a.to ? `<span class="to">${ids.has(a.to) ? "→" : "→ " + a.to}</span>` : "";
+        html += `<div class="cta ${a.h}" data-to="${a.to || ""}" data-d="${a.d}" data-i="${i}">` +
+          `<span style="display:flex;align-items:center;gap:6px;min-width:0"><i class="dot ${a.d}" aria-hidden="true"></i><span>${a.l}</span></span>${pill}</div>`;
+      });
+      html += `</div>`;
+    }
+    if (c.note) html += `<div class="note ${c.note.k}"><b>${c.note.b}</b> · ${c.note.x}</div>`;
+    el.innerHTML = html;
+    track.appendChild(el);
+  }
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "wires");
+  svg.setAttribute("aria-hidden", "true");
+  track.appendChild(svg);
+  sec.appendChild(track);
+  root.appendChild(sec);
+}
+
+// Dibuja las flechas de cada carril: del borde derecho del CTA al borde izquierdo de la tarjeta destino.
+function draw() {
+  document.querySelectorAll(".track").forEach((track) => {
+    const svg = track.querySelector("svg.wires");
+    svg.setAttribute("width", track.scrollWidth);
+    svg.setAttribute("height", track.scrollHeight);
+    svg.innerHTML = "";
+    const defs = document.createElementNS(svg.namespaceURI, "defs");
+    for (const [k, col] of Object.entries(COLOR)) {
+      defs.innerHTML += `<marker id="m-${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="${col}"/></marker>`;
+    }
+    svg.appendChild(defs);
+    const box = track.getBoundingClientRect();
+    const sx = track.scrollLeft, sy = track.scrollTop;
+    track.querySelectorAll(".cta[data-to]").forEach((cta, n) => {
+      const to = cta.dataset.to;
+      if (!to) return;
+      const target = track.querySelector("#card-" + CSS.escape(to));
+      if (!target) return;
+      const a = cta.getBoundingClientRect(), b = target.getBoundingClientRect();
+      const forward = b.left >= a.right - 1;
+      const x1 = (forward ? a.right : a.left) - box.left + sx;
+      const y1 = a.top + a.height / 2 - box.top + sy;
+      const x2 = (forward ? b.left : b.right) - box.left + sx;
+      const y2 = b.top + 24 + (n % 4) * 6 - box.top + sy;
+      const d = cta.dataset.d;
+      let path;
+      if (forward) {
+        const mid = (x1 + x2) / 2;
+        path = `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2 - 2},${y2}`;
+      } else {
+        // Hacia atrás: pasa por debajo de las tarjetas.
+        const low = track.scrollHeight - 10 - (n % 3) * 5;
+        path = `M${x1},${y1} C${x1 - 30},${y1} ${x1 - 30},${low} ${(x1 + x2) / 2},${low} S${x2 + 30},${y2} ${x2 + 2},${y2}`;
+      }
+      const p = document.createElementNS(svg.namespaceURI, "path");
+      p.setAttribute("d", path);
+      p.setAttribute("fill", "none");
+      p.setAttribute("stroke", COLOR[d] || COLOR.ok);
+      p.setAttribute("stroke-width", "1.75");
+      if (d === "bad") p.setAttribute("stroke-dasharray", "5 4");
+      p.setAttribute("marker-end", `url(#m-${d in COLOR ? d : "ok"})`);
+      svg.appendChild(p);
+    });
+  });
+}
+window.addEventListener("load", draw);
+window.addEventListener("resize", draw);
+document.querySelectorAll(".track").forEach((t) => t.addEventListener("scroll", draw, { passive: true }));
+</script>
+</body>
+</html>
