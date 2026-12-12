@@ -4,6 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { ArrowRight, Ban, Check, Clock } from "lucide-react";
+import { IconText } from "@/components/icon-text";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
@@ -161,9 +163,9 @@ export function SuggestionBoard() {
             const t = linkTarget(s.link);
             if (!t) return null;
             return (
-              <Button size="sm" variant="ghost" asChild aria-label="Abrir">
+              <Button size="sm" variant="ghost" asChild>
                 <Link to={t.to} search={t.search}>
-                  <span aria-hidden>→</span>
+                  <IconText icon={ArrowRight}>Abrir</IconText>
                 </Link>
               </Button>
             );
@@ -188,54 +190,37 @@ export function SuggestionBoard() {
       );
     }
     return (
-      <div className="flex gap-1">
+      <div className="flex flex-wrap gap-1">
         {(() => {
           const t = linkTarget(s.link);
           if (!t) return null;
           return (
-            <Button size="icon" variant="ghost" asChild aria-label="Abrir">
+            <Button size="sm" variant="ghost" asChild>
               <Link to={t.to} search={t.search}>
-                <span aria-hidden>→</span>
+                <IconText icon={ArrowRight}>Abrir</IconText>
               </Link>
             </Button>
           );
         })()}
         {open && (
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={
-              parseStrategy(s.strategy)
+          <Button size="sm" variant="ghost" onClick={() => act(s.id, "approve")}>
+            <IconText icon={Check}>
+              {parseStrategy(s.strategy)
                 ? "Aceptar"
                 : actionTool(s.action)
                   ? "Aprobar y hacer"
-                  : "Marcar como hecha"
-            }
-            onClick={() => act(s.id, "approve")}
-          >
-            <span aria-hidden>✓</span>
+                  : "Hecha"}
+            </IconText>
           </Button>
         )}
         {open && (
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={parseStrategy(s.strategy) ? "Más tarde" : "Posponer 3 días"}
-            onClick={() => act(s.id, "snooze")}
-          >
-            <span aria-hidden className="text-xs">
-              +3 d
-            </span>
+          <Button size="sm" variant="ghost" onClick={() => act(s.id, "snooze")}>
+            <IconText icon={Clock}>{parseStrategy(s.strategy) ? "Más tarde" : "+3 días"}</IconText>
           </Button>
         )}
         {open && (
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Descartar"
-            onClick={() => act(s.id, "dismiss")}
-          >
-            <span aria-hidden>×</span>
+          <Button size="sm" variant="ghost" onClick={() => act(s.id, "dismiss")}>
+            <IconText icon={Ban}>Descartar</IconText>
           </Button>
         )}
       </div>

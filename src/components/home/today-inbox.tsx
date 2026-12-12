@@ -3,7 +3,14 @@
 // are pure in src/lib/today-inbox.ts (tested).
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { useAgent } from "@/components/agent";
+import { IconText } from "@/components/icon-text";
+import { errorText } from "@/lib/errors";
+import { AGENT_ICON } from "@/lib/nav";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { QueueSummary } from "@/components/home/queue-summary";
@@ -148,5 +155,41 @@ function Row({ item: i }: { item: InboxItem }) {
         {body}
       </Link>
     );
-  return <div className={cls}>{body}</div>;
+  // A loose task (no account, no link) is no dead end: ask the agent about it or mark it done from the row.
+  return (
+    <div className={`${cls} flex-wrap`}>
+      {body}
+      {i.kind === "tarea" && <LooseTaskActions item={i} />}
+    </div>
+  );
+}
+
+function LooseTaskActions({ item: i }: { item: InboxItem }) {
+  const qc = useQueryClient();
+  const { open: openAgent } = useAgent();
+  const taskId = i.id.replace(/^t:/, "");
+  const markDone = async () => {
+    const { error } = await supabase.from("tasks").update({ done: true }).eq("id", taskId);
+    if (error) return toast.error(errorText(error));
+    await qc.invalidateQueries({ queryKey: ["today-inbox"] });
+    toast.success("Tarea marcada como hecha.");
+  };
+  return (
+    <span className="flex shrink-0 gap-1">
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() =>
+          openAgent({
+            prompt: `Ayúdame con esta tarea: «${i.title}». Dime qué haría falta para cerrarla.`,
+          })
+        }
+      >
+        <IconText icon={AGENT_ICON}>Pedir al agente</IconText>
+      </Button>
+      <Button size="sm" variant="ghost" onClick={markDone}>
+        <IconText icon={Check}>Marcar como hecha</IconText>
+      </Button>
+    </span>
+  );
 }

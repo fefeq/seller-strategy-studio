@@ -328,7 +328,11 @@ export function PipelineStep({
       ? "Completar tus segmentos"
       : "Completar tu win rate";
   const mine: [string, string, string][] = [
-    ["Completar lo que falta de la estrategia", "/setup", `${st?.status.pct ?? 0} % hecho`],
+    [
+      "Completar lo que falta de la estrategia",
+      "/onboarding/completar",
+      `${st?.status.pct ?? 0} % hecho`,
+    ],
     ["Importar leads o cuentas", "/leads/entrada", ""],
     ["Conectar herramientas", "/integrations", ""],
     ["Conectar asistentes de IA y Telegram", "/connect", ""],

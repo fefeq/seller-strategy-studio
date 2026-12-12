@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { OnboardingViews } from "@/components/onboarding/views";
 import { Page } from "@/components/page";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
 import { useOnboarding, asJson } from "@/hooks/use-onboarding";
 import { jsonObject } from "@/lib/json";
@@ -87,7 +88,20 @@ function Onboarding() {
   });
   const basics = parseBasics(rawBasics);
 
-  if (me && !leader)
+  // P-061: until the saved session answers there is no «step»: a skeleton, never step 1 followed by a jump.
+  if (!me || pre.isLoading)
+    return (
+      <Page eyebrow="Puesta en marcha" title="Puesta en marcha">
+        <div role="status" aria-busy="true" className="space-y-3 py-4">
+          <span className="sr-only">Cargando…</span>
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      </Page>
+    );
+
+  if (!leader)
     return (
       <Page eyebrow="Puesta en marcha" title="Lo esencial para empezar">
         <GuestOnboarding

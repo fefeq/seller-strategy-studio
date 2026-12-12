@@ -76,6 +76,11 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/company", label: "Empresa", keywords: "ajustes" },
       { to: "/team", label: "Equipo", keywords: "ajustes miembros invitaciones" },
       { to: "/integrations", label: "Conexiones", keywords: "ajustes integraciones" },
+      {
+        to: "/connect",
+        label: "Conectar asistentes",
+        keywords: "mcp claude chatgpt codex telegram asistentes",
+      },
       { to: "/memory", label: "Memoria", keywords: "ajustes" },
       {
         to: "/onboarding",
@@ -88,8 +93,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export const ASSISTANTS_NAV: NavItem = { to: "/connect", label: "Conectar asistentes" };
-export const NAV: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), ASSISTANTS_NAV];
+export const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 export const isActive = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
 
 /** NK-0168: one icon per concept, always rendered with its label through IconText. */

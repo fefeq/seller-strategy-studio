@@ -121,6 +121,9 @@ publicado.
 - **Build** `specs/tanda-flujos/` (P-043..P-050, los 8 🟡 de la auditoría de flujos): rama `fix/tanda-flujos`, un
   commit por hallazgo con test en rojo primero, sin migración; 7994 tests en verde. Pendiente: revisión independiente,
   merge, publicar y la prueba manual de la sección «Build» de la spec (`emailRedirectTo` sigue como P-046).
+- **Build** `specs/tanda-flujos-menores/` (P-051, P-053..P-061; P-052 fuera por D2): rama `fix/tanda-flujos-menores`,
+  un commit por hallazgo con test en rojo primero, sin migración; 8025 tests en verde. Pendiente: revisión
+  independiente, merge, publicar y la prueba manual de la sección «Build» de la spec.
 
 ## Versión completa para Fede (2026-12-11, en curso, desatendido)
 

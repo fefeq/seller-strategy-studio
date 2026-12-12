@@ -99,8 +99,8 @@ export function useQueueActions(engine: QueueEngine) {
     }
     if (item.kind === "action")
       return {
-        primary: { label: "Confirmar", run: () => decide(item, { verdict: "yes" }) },
-        no: { label: "Cancelar", run: () => decide(item, { verdict: "no" }) },
+        primary: { label: "Confirmar acción", run: () => decide(item, { verdict: "yes" }) },
+        no: { label: "Descartar acción", run: () => decide(item, { verdict: "no" }) },
       };
     if (item.kind === "pilot") {
       const out = item.steps.filter((s) => removedOf(item.key).has(s.id)).map((s) => s.id);

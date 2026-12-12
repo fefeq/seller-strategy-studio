@@ -1,10 +1,9 @@
 // ⌘K destinations: where a record hit opens, and screens reachable from ⌘K outside the menu (src/lib/nav.ts).
-import { ASSISTANTS_NAV, type NavGroup } from "./nav";
+import type { NavGroup } from "./nav";
 
 /** ⌘K lists the complete role-filtered catalogue: advanced and sidebar-hidden (paletteOnly) links included. */
 export function paletteItems(group: NavGroup, leader: boolean) {
-  const items = group.items.filter((i) => !i.leadersOnly || leader);
-  return group.key === "more" ? [...items, ASSISTANTS_NAV] : items;
+  return group.items.filter((i) => !i.leadersOnly || leader);
 }
 export type HitKind = "Cuenta" | "Lead" | "Persona" | "Deal";
 
