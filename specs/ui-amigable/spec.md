@@ -1,6 +1,6 @@
 # UI más amigable
 
-Estado: **dirección visual en curso** (2026-12-11). Carril: GRANDE (rediseño transversal; cambia el mandato de
+Estado: **dirección elegida: B** (2026-12-13). Carril: GRANDE (rediseño transversal; cambia el mandato de
 `DESIGN.md` §1). Origen: pedido de Fede en la UAT, «necesitamos que la UI se vea más user friendly», con dos capturas
 de referencia (no se guardan en el repo: traen datos de su cuenta).
 
@@ -17,6 +17,12 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
 - **D1 — Primero la dirección** (Marcelo, 2026-12-11): Varo arma 2 direcciones en
   `docs/design/direcciones-ui-amigable.html` para que Marcelo y Fede elijan mirándolas. Nada de código hasta elegir.
 - **D2 — Después de los bugs de la UAT** (`specs/uat-fede-1/`), para no pisar la Puesta en marcha.
+- **D3 — Dirección B, «Nokko te acompaña»** (Marcelo, 2026-12-13: «camino visual B, y que sea lo más user friendly
+  posible»). Se elige B sobre la recomendación de Varo (A). Ante cada duda de diseño gana la opción más amable para
+  alguien que no es experto, aunque cueste densidad. Riesgo aceptado: más lento para AE y SDR de uso intensivo
+  (mitigación a definir por Maga: atajos o vista tabla opcional, no por defecto).
+- **D4 — Por capas, con capturas en cada una:** tokens → barra → Inicio → listas → Puesta en marcha. Antes del plan
+  técnico, Maga rehace el flujo (cambia la navegación).
 
 ## Dirección visual (Varo)
 
@@ -58,4 +64,6 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
 
 - Varo: direcciones-ui-amigable.html · 2 direcciones (A recomendada) · 2026-12-11
 
-Pendiente: elección de Marcelo y Fede, flujo (Maga) si cambia la navegación, plan técnico, escenarios, build.
+- Marcelo: elige B (D3) · 2026-12-13
+
+Pendiente: origen de las ilustraciones (SVG a mano o Nano Banana), flujo (Maga) si cambia la navegación, plan técnico, escenarios, build.
