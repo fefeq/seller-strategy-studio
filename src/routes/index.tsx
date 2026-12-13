@@ -92,7 +92,11 @@ function Landing() {
         </p>
         <div className="mt-10 flex flex-col items-start gap-3 sm:flex-row">
           <Button size="lg" asChild>
-            <Link to="/auth" onClick={() => track("cta_click", { location: "hero_empezar" })}>
+            <Link
+              to="/auth"
+              search={{ modo: "crear" }}
+              onClick={() => track("cta_click", { location: "hero_empezar" })}
+            >
               Empezar
             </Link>
           </Button>

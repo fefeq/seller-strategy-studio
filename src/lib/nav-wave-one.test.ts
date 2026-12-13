@@ -20,6 +20,7 @@ describe("Ola 1 → Ronda 2A: agrupación y avanzado", () => {
         "/company",
         "/team",
         "/integrations",
+        "/connect",
         "/memory",
         "/onboarding",
         "/setup",

@@ -203,7 +203,7 @@ export function planMarkdown(
 /** Spanish «qué pasó + qué hacer» for a failed Drive call. */
 export function driveErrorText(status: number, body = ""): string {
   if (status === 401)
-    return "La conexión con Google Drive ha caducado. Vuelve a conectarla en Integraciones.";
+    return "La conexión con Google Drive ha caducado. Vuelve a conectarla en Conexiones.";
   if (status === 403 && /insufficient|scope|permission/i.test(body))
     return "Google Drive no deja hacer esto con los permisos de la conexión. Guarda en carpetas creadas por Nokko o revisa la conexión.";
   if (status === 403 && /rate|quota|limit/i.test(body))

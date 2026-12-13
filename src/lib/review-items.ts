@@ -18,7 +18,7 @@ const norm = (s: unknown) =>
     .trim()
     .toLowerCase();
 
-/** A number as people write it in Spanish («100.000», «1.250,50», «22,5»); null when it is not a positive number. */
+/** A number as people write it in Spanish («100.000», «1.250,50», «22,5», «0»); null when it is not a number ≥ 0. */
 export function parseAmount(raw: string): number | null {
   let s = raw.replace(/\s/g, "");
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
@@ -87,8 +87,9 @@ export function reviewItems(
 /** The item ready to be saved with what the person typed, or null while it still waits (or must not be sent). */
 export function fillItem(it: ReviewItem, typed: Typed): ReviewItem | null {
   if (it.exists) return null;
-  // D9: a product is never created at 0, wherever the figure comes from (typed or edited).
-  if (it.tool === "upsert_product" && it.args.price != null && !(Number(it.args.price) > 0))
+  // F-010 (specs/uat-fede-1): 0 written by the person is a free plan; a negative or unreadable price is never sent.
+  // A 0 read by the AI is still dropped in proposalItems, so it is asked (never the column default).
+  if (it.tool === "upsert_product" && it.args.price != null && !(Number(it.args.price) >= 0))
     return null;
   if (!it.needs) return it;
   const n = parseAmount(typed.value ?? "");
@@ -96,7 +97,7 @@ export function fillItem(it: ReviewItem, typed: Typed): ReviewItem | null {
     // The price from a source stays; only what is missing is taken from the person.
     const price = (it.args.price as number | undefined) ?? n;
     const billing = (it.args.billing as Billing | undefined) ?? typed.billing;
-    return price != null && price > 0 && billing
+    return price != null && price >= 0 && billing
       ? { ...it, args: { ...it.args, price, billing } }
       : null;
   }

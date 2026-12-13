@@ -5,6 +5,9 @@ import { filesLimitText } from "@/lib/onboarding-files-limit";
 
 type ErrLike = { message?: unknown; code?: unknown; status?: unknown } | string | null | undefined;
 
+/** The one text of an expired session; the toast host adds the «Entrar» action to exactly this message. */
+export const SESSION_EXPIRED_TEXT = "Tu sesión ha caducado. Vuelve a entrar para seguir.";
+
 const GENERIC = "Algo ha fallado. Vuelve a intentarlo y, si se repite, recarga la página.";
 
 /** [test on code or message, Spanish text]. First match wins. */
@@ -35,7 +38,7 @@ const RULES: [(code: string, msg: string, status: number) => boolean, string][] 
         m,
       ) ||
       s === 401,
-    "Tu sesión ha caducado. Vuelve a entrar para seguir.",
+    SESSION_EXPIRED_TEXT,
   ],
   [
     (c, m) => c === "PGRST116" || /no rows|0 rows|not found/i.test(m),

@@ -69,4 +69,10 @@ describe("Menú (Ronda 2A)", () => {
     const icons = Object.values(NAV_ICONS);
     expect(new Set(icons).size).toBe(icons.length);
   });
+  // specs/tanda-flujos-menores CA9 (P-060): /connect is in the «Más» menu and appears once in ⌘K.
+  it("lists «Conectar asistentes» in «Más» for everyone, once in the palette", () => {
+    expect(visibleItems(g("more"), false).map((i) => i.to)).toContain("/connect");
+    const palette = NAV_GROUPS.flatMap((x) => paletteItems(x, false)).map((i) => i.to);
+    expect(palette.filter((to) => to === "/connect")).toHaveLength(1);
+  });
 });

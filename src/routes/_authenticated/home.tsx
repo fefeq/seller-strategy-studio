@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, Kpi } from "@/components/page";
 import { ROLES, type Role } from "@/lib/roles";
 import { homeHeadline } from "@/lib/headlines";
-import { homeScope } from "@/lib/today-inbox";
+import { CRM_IMPORT, homeScope } from "@/lib/today-inbox";
 import { homeQuery, settle } from "@/hooks/screen-queries";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { DEMO_EXCLUDED_DOMAINS, isDemoMode } from "@/lib/demo-mode";
@@ -95,7 +95,7 @@ function HomePage() {
             action={<NewDealButton />}
             secondaryAction={
               <Button variant="outline" asChild>
-                <Link to="/integrations">Importar desde tu CRM</Link>
+                <Link to={CRM_IMPORT.to}>{CRM_IMPORT.label}</Link>
               </Button>
             }
           >

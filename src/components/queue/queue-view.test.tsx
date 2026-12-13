@@ -274,8 +274,10 @@ describe("the book (md and up)", () => {
   it("each kind has the buttons its decider has, and only those", async () => {
     await open();
     fireEvent.click(options()[1]!);
-    expect(button(/^Confirmar/)).toBeInTheDocument();
-    expect(button(/^Cancelar/)).toBeInTheDocument();
+    // P-058: verb + object; a bare «Cancelar» reads as closing the panel.
+    expect(button(/^Confirmar acción$/)).toBeInTheDocument();
+    expect(button(/^Descartar acción$/)).toBeInTheDocument();
+    expect(within(detail()).queryByRole("button", { name: /^Cancelar$/ })).toBeNull();
     expect(within(detail()).queryByRole("button", { name: /Más tarde/ })).toBeNull();
     fireEvent.click(options()[2]!);
     expect(button(/^Aplicar/)).toBeInTheDocument();

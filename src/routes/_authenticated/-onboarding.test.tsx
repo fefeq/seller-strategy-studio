@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   save: vi.fn(async (_p: Record<string, unknown>) => true),
   start: vi.fn(),
+  confirm: vi.fn(async () => false),
   session: null as Record<string, unknown> | null,
+  loading: false,
 }));
 
 vi.mock("@/hooks/use-me", () => ({
@@ -15,9 +17,13 @@ vi.mock("@/hooks/use-me", () => ({
   }),
   useCurrency: () => ({ money: (n: number) => String(n), symbol: "EUR" }),
 }));
+vi.mock("@/components/confirm-dialog", () => ({
+  askConfirm: () => state.confirm(),
+}));
 vi.mock("@/hooks/use-onboarding", () => ({
   useOnboarding: () => ({
     data: state.session,
+    isLoading: state.loading,
     save: state.save,
     basics: state.session?.basics ?? null,
   }),
@@ -78,8 +84,33 @@ const Onboarding = Route.options.component as () => React.JSX.Element;
 beforeEach(() => {
   state.save.mockClear();
   state.start.mockClear();
+  state.confirm.mockClear();
 });
 afterEach(cleanup);
+
+// specs/tanda-flujos-menores CA10 (P-061): while the saved step is being read there is a skeleton, never step 1.
+describe("the /onboarding route while the session loads (P-061)", () => {
+  it("draws a skeleton and no stepper, then the saved step once it answers", () => {
+    state.loading = true;
+    state.session = null;
+    const { unmount } = render(<Onboarding />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^1\. / })).toBeNull();
+    unmount();
+    state.loading = false;
+    state.session = {
+      step: "sources",
+      depth: "express",
+      proposal: null,
+      read_job_id: null,
+      diagnosis: null,
+      basics,
+    };
+    render(<Onboarding />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("button", { name: "5. Líneas de negocio" })).toBeInTheDocument();
+  });
+});
 
 describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
   it("«5. Líneas de negocio» is enabled, saves the step and starts no reading", () => {
@@ -183,5 +214,49 @@ describe("a saved session is taken up where it was (specs/onboarding-v2 D16, T21
     render(<Onboarding />);
     expect(state.save).toHaveBeenCalledWith({ step: "diagnosis" });
     expect(state.start).not.toHaveBeenCalled();
+  });
+});
+
+describe("F-007 (specs/uat-fede-1): after the lines the walkthrough never jumps back", () => {
+  const read = {
+    depth: "express",
+    proposal: { summary: "s", positioning: {}, segments: [], icps: [], pillars: [] },
+    read_job_id: "job-1",
+    diagnosis: {
+      input: { model: "b2b", acv: 12000, friction: "committee", stage: "early" },
+      result: { archetype: "B" },
+    },
+    basics,
+  };
+
+  it("«Continuar con estas líneas» saves «Revisión», never «Tus fuentes»", () => {
+    state.session = { ...read, step: "diagnosis" };
+    render(<Onboarding />);
+    fireEvent.click(screen.getByRole("button", { name: "Continuar con estas líneas" }));
+    expect(state.save).toHaveBeenCalledTimes(1);
+    expect(state.save.mock.calls[0]![0]).toMatchObject({ step: "blocks" });
+  });
+
+  it("a saved step that cannot open falls back to the last one that can, not to the start", () => {
+    state.session = { ...read, proposal: null, step: "blocks" };
+    render(<Onboarding />);
+    expect(screen.getByRole("button", { name: "5. Líneas de negocio" }).className).toContain(
+      "font-semibold",
+    );
+    expect(screen.getByRole("button", { name: "Continuar con estas líneas" })).toBeTruthy();
+  });
+
+  it("«3. Tus fuentes» with a finished reading asks first and stays if the person says no", async () => {
+    state.session = { ...read, step: "diagnosis" };
+    state.confirm.mockResolvedValueOnce(false);
+    render(<Onboarding />);
+    fireEvent.click(screen.getByRole("button", { name: "3. Tus fuentes" }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(state.confirm).toHaveBeenCalledTimes(1);
+    expect(state.save).not.toHaveBeenCalled();
+    state.confirm.mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "3. Tus fuentes" }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(state.save).toHaveBeenCalledWith({ step: "sources" });
   });
 });

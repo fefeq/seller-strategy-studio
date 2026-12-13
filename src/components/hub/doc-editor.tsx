@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { IconText } from "@/components/icon-text";
+import { askConfirm } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,7 +109,17 @@ export function Editor({
           <SaveToDriveButton title={title || doc.title} markdown={`# ${title}\n\n${body}`} />
         )}
         {isOwner && !isDraft && (
-          <Button variant="ghost" className="ml-auto text-destructive" onClick={onDelete}>
+          <Button
+            variant="ghost"
+            className="ml-auto text-destructive"
+            onClick={async () => {
+              const ok = await askConfirm(`¿Eliminar «${doc.title || "este documento"}»?`, {
+                body: "Se borra para todo el equipo y no se puede deshacer.",
+                confirmLabel: "Eliminar",
+              });
+              if (ok) onDelete();
+            }}
+          >
             <IconText icon={Trash2}>Eliminar</IconText>
           </Button>
         )}

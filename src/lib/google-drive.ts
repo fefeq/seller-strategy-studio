@@ -31,7 +31,7 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const key = process.env["GOOGLE_DRIVE_API_KEY"];
   if (!lovable || !key)
     throw new DriveError(
-      "Google Drive no está conectado en este proyecto. Conéctalo en Integraciones.",
+      "Google Drive no está conectado en este proyecto. Conéctalo en Conexiones.",
       500,
     );
   const res = await timedFetch(

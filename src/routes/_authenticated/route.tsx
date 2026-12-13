@@ -495,7 +495,7 @@ function BottomBar() {
   );
 }
 
-/** Discreet setup state under the menu: «Configuración X/Y» until every milestone is done, then nothing. */
+/** Discreet setup state under the menu: «Completar tu estrategia X/Y» until every milestone is done, then nothing. */
 function SetupPill() {
   const { data } = useSetup();
   const { nextStep } = useSetupGuide();
@@ -507,11 +507,11 @@ function SetupPill() {
   return (
     <div className="px-3 pb-3">
       <Link
-        to="/setup"
+        to="/onboarding/completar"
         title={next ? `Siguiente: ${next}` : undefined}
         className="flex min-h-11 items-center justify-between gap-2 rounded-full border border-hairline px-3 text-xs text-ink-mid hover:border-hairline-firm hover:text-ink md:min-h-8"
       >
-        <span>Configuración</span>
+        <span>Completar tu estrategia</span>
         <span className="font-mono font-semibold tabular-nums text-ink">
           {done}/{items.length}
         </span>

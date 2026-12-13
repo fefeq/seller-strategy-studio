@@ -57,6 +57,18 @@ describe("upsert_product", () => {
     expect(f.inserts).toEqual([]);
   });
 
+  it("F-010 (specs/uat-fede-1): a free plan is created at 0 when the price is given; a negative one is refused", async () => {
+    const f = ctx(["owner"]);
+    await executeTool(f.c, "upsert_product", { name: "Plan Gratis", price: 0, billing: "monthly" });
+    expect(f.inserts).toEqual([
+      { name: "Plan Gratis", price: 0, billing: "monthly", org_id: "org-a" },
+    ]);
+    await expect(
+      executeTool(f.c, "upsert_product", { name: "Plan Raro", price: -1, billing: "monthly" }),
+    ).rejects.toThrow();
+    expect(f.inserts).toHaveLength(1);
+  });
+
   it("an existing name is not written over", async () => {
     const f = ctx(["owner"], ["Plan Pro"]);
     await expect(

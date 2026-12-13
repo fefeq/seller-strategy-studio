@@ -12,28 +12,31 @@ const obj = (properties: Record<string, unknown>) => ({
   properties,
 });
 
+/** The positioning fields the AI proposes, in the order they are read in the review. */
+export const POSITIONING_KEYS = [
+  "best_customers",
+  "alternatives",
+  "differentiation",
+  "value",
+  "trend",
+  "product_name",
+  "target_customer",
+  "need",
+  "category",
+  "key_benefit",
+  "competitive_alternative",
+  "differentiator",
+  "one_liner",
+  "short_pitch",
+  "elevator_pitch",
+  "tagline",
+] as const;
+
 export const SETUP_EXTRACTION_SCHEMA = obj({
   summary: { type: "string" },
   currency: str,
   quarter_quota: num,
-  positioning: obj({
-    best_customers: str,
-    alternatives: str,
-    differentiation: str,
-    value: str,
-    trend: str,
-    product_name: str,
-    target_customer: str,
-    need: str,
-    category: str,
-    key_benefit: str,
-    competitive_alternative: str,
-    differentiator: str,
-    one_liner: str,
-    short_pitch: str,
-    elevator_pitch: str,
-    tagline: str,
-  }),
+  positioning: obj(Object.fromEntries(POSITIONING_KEYS.map((k) => [k, str]))),
   segments: {
     type: "array",
     items: obj({
@@ -227,6 +230,37 @@ export const FIELD_LABELS: Record<string, string> = {
 const clean = (o: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ""));
 
+/**
+ * F-009 (specs/uat-fede-1): pairs of positioning fields that say the same thing. The first one is dropped when its
+ * pair has a value, so the review shows (and saves) one «Cliente objetivo» and one «Diferenciador».
+ */
+export const POSITIONING_DUPLICATES: Record<string, string> = {
+  best_customers: "target_customer",
+  differentiation: "differentiator",
+};
+
+/** The positioning of a proposal without empty values nor the duplicated half of a pair. */
+export function positioningFields(pos: Record<string, unknown>): Record<string, string> {
+  const fields = clean(pos) as Record<string, string>;
+  for (const [dup, keep] of Object.entries(POSITIONING_DUPLICATES))
+    if (fields[keep] != null && fields[dup] != null) delete fields[dup];
+  return fields;
+}
+
+/** One line per field, «Campo: valor», in the order of the schema (F-009: readable, never a run-on block). */
+export function positioningLines(
+  fields: Record<string, unknown>,
+): { key: string; label: string; value: string }[] {
+  const order: readonly string[] = POSITIONING_KEYS;
+  return Object.entries(positioningFields(fields))
+    .sort(([a], [b]) => {
+      const i = order.indexOf(a);
+      const j = order.indexOf(b);
+      return (i < 0 ? order.length : i) - (j < 0 ? order.length : j);
+    })
+    .map(([key, value]) => ({ key, label: FIELD_LABELS[key] ?? key, value: String(value) }));
+}
+
 /** Turns a proposal into reviewable items, each mapped to one tool call. Existing segments are updated by name. */
 export function proposalItems(
   p: SetupProposal,
@@ -254,13 +288,13 @@ export function proposalItems(
       args: { amount: p.quarter_quota },
     });
   }
-  const pos = clean(p.positioning ?? {}) as Record<string, string>;
+  const pos = positioningFields(p.positioning ?? {});
   if (Object.keys(pos).length) {
     const args = { fields: pos };
     items.push({
       key: "positioning",
       group: "Posicionamiento",
-      label: pos.one_liner ?? "Posicionamiento",
+      label: "Posicionamiento propuesto",
       detail: itemDetail("update_positioning", args) ?? "",
       tool: "update_positioning",
       args,
@@ -354,9 +388,8 @@ export function itemDetail(tool: string, a: Record<string, unknown>): string | n
   const v = (k: string) => (a[k] == null || a[k] === "" ? null : a[k]);
   switch (tool) {
     case "update_positioning":
-      return Object.entries((a.fields ?? {}) as Record<string, unknown>)
-        .filter(([, x]) => x != null && x !== "")
-        .map(([k, x]) => `${FIELD_LABELS[k] ?? k}: ${x}`)
+      return positioningLines((a.fields ?? {}) as Record<string, unknown>)
+        .map((l) => `${l.label}: ${l.value}`)
         .join("\n");
     case "upsert_segment": {
       const flat = segmentRangeWarning(

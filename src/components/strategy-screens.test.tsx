@@ -153,9 +153,21 @@ describe("board: list and team view (desktop table and phone cards)", () => {
     expect(screen.getAllByRole("button", { name: "Aceptar" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "Más tarde" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "Descartar" }).length).toBe(4); // two renderings (table, cards) of each row
-    expect(screen.getAllByRole("button", { name: "Marcar como hecha" }).length).toBeGreaterThan(0); // only the operational one
-    expect(screen.getAllByRole("button", { name: "Posponer 3 días" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "Hecha" }).length).toBeGreaterThan(0); // only the operational one
+    expect(screen.getAllByRole("button", { name: "+3 días" }).length).toBeGreaterThan(0);
     expect(document.querySelectorAll("details")).toHaveLength(2); // evidence only on the strategic row (table + cards)
+  });
+  // specs/tanda-flujos-menores CA6 (P-057): the compact actions carry words, never only symbols.
+  it("the operational row's actions show «Hecha», «+3 días», «Descartar» and «Abrir» as text", async () => {
+    hoisted.rows = [{ ...operational("o"), link: "/leads" }];
+    wrap(<SuggestionBoard />);
+    await screen.findAllByText("Operativa o");
+    for (const word of ["Hecha", "+3 días", "Descartar", "Abrir"]) {
+      expect(screen.getAllByText(word).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText("✓")).toBeNull();
+    expect(screen.queryByText("×")).toBeNull();
+    expect(screen.queryByText("→")).toBeNull();
   });
   it("Aceptar sends the decision for that suggestion", async () => {
     hoisted.rows = [strategic("a")];
@@ -319,7 +331,7 @@ describe("board: list and team view (desktop table and phone cards)", () => {
     hoisted.rows = [operational("o")];
     wrap(<SuggestionBoard />);
     await screen.findAllByText("Operativa o");
-    fireEvent.click(screen.getAllByRole("button", { name: "Marcar como hecha" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Hecha" })[0]!);
     await waitFor(() =>
       expect(hoisted.decide).toHaveBeenCalledWith({ data: { id: "o", decision: "approve" } }),
     );

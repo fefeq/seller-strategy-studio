@@ -22,7 +22,7 @@ import { useAgent } from "@/components/agent";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { RoadmapCard } from "@/components/onboarding/home-card";
 import { Empty } from "@/components/page";
-import { homeFocus } from "@/lib/today-inbox";
+import { homeFocus, nothingUrgentPrimary } from "@/lib/today-inbox";
 
 /**
  * Ronda 2B: the one protagonist card in Inicio («Ahora»), in priority order (homeFocus, tested): unfinished
@@ -101,13 +101,21 @@ export function NowCard({ strategyPending }: { strategyPending: boolean }) {
   if (focus === "strategy") return <RoadmapCard />;
   // With decisions waiting (or unread), «Hoy» says it below; this card never claims everything is decided.
   if (!queue || queue.items.length || queue.failed.length) return null;
+  // Searching new companies (Descubiertos) is for Owner/Sales Leader: the rest start from their own accounts (P-050).
+  const search = nothingUrgentPrimary(me?.roles ?? []) === "search";
   return (
     <Empty
       title="Nada urgente ahora"
       action={
-        <Button asChild>
-          <Link to="/discoveries">Buscar empresas de tu ICP</Link>
-        </Button>
+        search ? (
+          <Button asChild>
+            <Link to="/discoveries">Buscar empresas de tu ICP</Link>
+          </Button>
+        ) : (
+          <Button asChild>
+            <Link to="/accounts">Ver mis cuentas</Link>
+          </Button>
+        )
       }
       secondaryAction={
         <Button
@@ -120,7 +128,9 @@ export function NowCard({ strategyPending }: { strategyPending: boolean }) {
         </Button>
       }
     >
-      Has decidido todo lo pendiente. Buen momento para abrir cuentas nuevas.
+      {search
+        ? "Has decidido todo lo pendiente. Buen momento para abrir cuentas nuevas."
+        : "Has decidido todo lo pendiente. Buen momento para repasar tus cuentas."}
     </Empty>
   );
 }

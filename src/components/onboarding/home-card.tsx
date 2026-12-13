@@ -64,7 +64,7 @@ export function RoadmapCard() {
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button asChild>
-          <Link to="/setup">Completar con IA</Link>
+          <Link to="/onboarding/completar">Completar con IA</Link>
         </Button>
         <Button
           variant="outline"

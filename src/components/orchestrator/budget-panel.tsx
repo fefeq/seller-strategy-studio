@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { orchestratorStatus } from "@/lib/orchestrator.functions";
 import { errorText } from "@/lib/errors";
 import { useMe } from "@/hooks/use-me";
+import { ASK_OWNER_LIMIT } from "@/lib/budget-copy";
 import { parseAiLimit, saveAiLimit, usd } from "./ai-limit";
 
 export const NAMES: Record<string, string> = {
@@ -93,7 +94,18 @@ export function BudgetPanel() {
         >
           {s.limit === 0
             ? "El límite está en 0 €: lo automático está en pausa; lo que pides tú sigue funcionando."
-            : "Has llegado al 100 % del límite mensual. Lo automático con coste está en pausa; lo que pides tú sigue funcionando."}
+            : "Has llegado al 100 % del límite mensual. Lo automático con coste está en pausa; lo que pides tú sigue funcionando."}{" "}
+          {isOwner ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => document.getElementById("limite-eur")?.focus()}
+            >
+              Subir el límite
+            </Button>
+          ) : (
+            ASK_OWNER_LIMIT
+          )}
         </p>
       ) : s.warn ? (
         <p role="alert" className="mb-4 rounded-lg border bg-warning/20 p-3 text-sm">
@@ -180,6 +192,7 @@ export function BudgetPanel() {
               <div className="flex gap-2">
                 <div className="flex flex-1 items-center gap-2">
                   <Input
+                    id="limite-eur"
                     aria-label="Límite mensual en euros"
                     inputMode="decimal"
                     placeholder="Sin límite"

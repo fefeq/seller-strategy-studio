@@ -1,8 +1,11 @@
+import { useEffect } from "react";
 import { Toaster as Sonner } from "sonner";
+import { installSessionToastAction } from "@/lib/session-toast";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  useEffect(installSessionToastAction, []);
   return (
     <Sonner
       className="toaster group"

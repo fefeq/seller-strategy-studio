@@ -6,7 +6,7 @@ import { parseAmount } from "@/lib/review-items";
 import { BILLING_LABELS } from "@/lib/deal-lines";
 
 const WHY: Record<Missing, string> = {
-  price: "Sin precio no se crea. Mayor que 0.",
+  price: "Sin precio no se crea. Si es un plan gratis, escribe 0.",
   win_rate: "Sin win rate no entra en la cuenta. Más de 0 y hasta 100.",
   quota: "Sin cuota no puedo calcular tu pipeline.",
 };
@@ -26,8 +26,10 @@ export function MissingField({
   const id = useId();
   const raw = typed.value ?? "";
   const n = parseAmount(raw);
+  // F-010: 0 is a valid price (a free plan); the quota and the win rate need more than 0.
   const invalid =
-    raw.trim() !== "" && (n == null || n <= 0 || (item.needs === "win_rate" && n > 100));
+    raw.trim() !== "" &&
+    (n == null || (item.needs !== "price" && n <= 0) || (item.needs === "win_rate" && n > 100));
   const label =
     item.needs === "price"
       ? `Precio (${currency})`

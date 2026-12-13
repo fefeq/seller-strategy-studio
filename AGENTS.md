@@ -8,6 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- UAT round 1 (specs/uat-fede-1): every setup prompt carries TRUTH_RULES (no figure, superlative or capability not in the sources; what is not observed ends «(hipótesis)»); positioningFields drops best_customers/differentiation when their pair has a value and PositioningLines shows «Campo: valor» per line; a product price of 0 typed by a person is a free plan (an AI 0 is still asked); Completar con IA starts from completarPrefill (company web + the reading's Conocimiento entries); a saved onboarding step that cannot open falls back with openStep.
 - Puesta en marcha (specs/onboarding-v2): the reading screen only shows progress and moves on by itself; what was read is reviewed once, inside its block (components/onboarding/blocks.tsx and review-block.tsx), where only marked points are saved and a datum no source gave (price, win rate, quota) is asked and never defaulted.
 - Strict TS extras (exactOptionalPropertyTypes, noUncheckedIndexedAccess, etc.) are off: Supabase row/form code was too noisy.
 - Data access goes through the browser client with RLS; only AI calls run in server functions (src/lib/ai.functions.ts).

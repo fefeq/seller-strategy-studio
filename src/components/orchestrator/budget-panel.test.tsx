@@ -239,3 +239,21 @@ describe("AI this month, in USD", () => {
     expect(screen.queryByText("US$ 0,00")).toBeNull();
   });
 });
+
+describe("CA6 · the pause notice says what to do, by role (P-048)", () => {
+  const paused = { ...STATUS, paused: true, pct: 1, counted: 50 };
+  it("Owner: a button takes them to the limit field", async () => {
+    h.status.mockResolvedValue(paused);
+    show();
+    const btn = await screen.findByRole("button", { name: "Subir el límite" });
+    fireEvent.click(btn);
+    expect(document.activeElement).toBe(screen.getByLabelText("Límite mensual en euros"));
+  });
+  it("anyone else: asked to ask the Owner, no button", async () => {
+    h.roles = ["sales_leader"];
+    h.status.mockResolvedValue(paused);
+    show();
+    await screen.findByText(/Pídele al Owner que suba el límite/);
+    expect(screen.queryByRole("button", { name: "Subir el límite" })).toBeNull();
+  });
+});
