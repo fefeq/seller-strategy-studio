@@ -23,6 +23,8 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   (mitigación a definir por Maga: atajos o vista tabla opcional, no por defecto).
 - **D4 — Por capas, con capturas en cada una:** tokens → barra → Inicio → listas → Puesta en marcha. Antes del plan
   técnico, Maga rehace el flujo (cambia la navegación).
+- **D5 — Ilustraciones en SVG hechas a mano** (Marcelo, 2026-12-13): sin Nano Banana ni gasto de créditos. Formas
+  simples con los tokens de color, versionadas en el repo.
 
 ## Dirección visual (Varo)
 
@@ -66,4 +68,4 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
 
 - Marcelo: elige B (D3) · 2026-12-13
 
-Pendiente: origen de las ilustraciones (SVG a mano o Nano Banana), flujo (Maga) si cambia la navegación, plan técnico, escenarios, build.
+Pendiente: flujo (Maga) si cambia la navegación, plan técnico, escenarios, build.
