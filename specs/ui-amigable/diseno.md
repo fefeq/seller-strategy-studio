@@ -77,3 +77,95 @@ silencioso (N1, revelación progresiva · 3) · U6 tres vacíos distintos (N4, X
 **No cambiaría:** rutas, permisos y ⌘K (P7) · Sugerencias y sus atajos ↵ H E (P9, P16) · deshacer antes que
 confirmar (P5) · los pasos 2–7 de la Puesta en marcha · la puesta para no leaders (ONB-09) · barra móvil (P8).
 Fuera de alcance, sigue abierto: FL-89 (tarea sin destino en Hoy, FLX-13).
+
+## Dirección visual por capa
+
+Varo · Revisado: 2026-12-13 · Superficie: existente · Respeta: D3, D4, D5 y el flujo de arriba sin cambiar pasos.
+Todo sale de `DESIGN.md` (B, 2026-12-13); acá sólo se dice qué cambia en cada capa y qué captura la cierra.
+**Momento firma:** la pregunta «¿Qué movemos hoy?» en `display` 44/48 sobre el panel blanco, con las tarjetas
+ilustradas debajo. Palancas de carácter: escala de firma 3,1×, superficie con decisión (panel sobre papel cálido),
+imagen propia (§9) y voz de acompañante. Cada capa se mergea sola y con sus capturas a 375 y 1440 px.
+
+**Capa 1 · Tokens** — `src/styles.css`, `ui/button.tsx`, `ui/card.tsx`, `ui/input.tsx`, `ui/textarea.tsx`,
+`ui/badge.tsx`, `ui/toggle-group.tsx`, `ui/switch.tsx`, `page.tsx` (`Kpi`, `Panel`), `illustrations/` (nuevo).
+- Valores claro y oscuro de `paper`, `paper-sunk`, `paper-edge`, `hairline(-firm)`, `area-1…4(-soft)`, `guide-soft`,
+  `coral`, `--shadow-soft` (DESIGN §4 y §6); utilidades `display`, `lede`, `metric-s` (§3).
+- Fuera: regla global `.rounded-lg.border.bg-card` (l. 441-443), utilidades «Edición» sin rol (X2), pesos SG 500/700.
+- Button píldora con altos 44/40/36; Card y Kpi radio 20 + `shadow-soft`; campos radio 16; Switch encendido índigo.
+- Las 6 piezas de ilustración (abajo) con prop `format`, aunque todavía no se usen.
+- **Captura que la valida:** Inicio y Cuentas **actuales** (sin cambio de layout) a 375 y 1440, claro y oscuro:
+  papel cálido, un solo radio por rol, ninguna tinta llena como primaria. Más una página de muestra de las 6 piezas
+  en sus tres formatos, en claro y oscuro (sólo en el PR, no en el producto).
+
+**Capa 2 · Barra** — `src/lib/nav.ts` (grupos), `src/routes/_authenticated/route.tsx` (shell y cabecera),
+`ui/sidebar.tsx`.
+- P7 revisado: «Pregúntale a Nokko ⌘J» arriba; Tu día / Vender / Tu estrategia / Ajustes con círculo de área de
+  28 px; ítem activo = píldora blanca + `shadow-soft` + 600 + círculo lleno. Barra sobre `paper`, sin borde.
+- Área de trabajo en panel blanco radio 20 a 8 px del borde (md+). Sale «Agente ⌘J» de la cabecera (cierra X5).
+- Tarjeta de Puesta en marcha al pie (sólo si falta): `guide-soft`, pieza 6 en formato barra, «Paso N de 7 · Seguir».
+- **Captura:** 1440 con Inicio activo, barra abierta y en riel (tooltip visible); 1440 con «Tu estrategia» y
+  «Ajustes» plegados; 375 con el cajón abierto (mismos grupos) y la barra inferior sin cambios.
+
+**Capa 3 · Inicio** — `src/routes/_authenticated/home.tsx`, `home/ask-nokko.tsx` (nuevo), `home/today-inbox.tsx`,
+`home/queue-summary.tsx`; salen `home/guide-card.tsx` y `onboarding/home-card.tsx` de Inicio (pasan a ser tarjeta).
+- Saludo `lede` · h1 `display` · AskNokko (radio 16, `shadow-soft`, Enviar primaria, «Nada sale sin tu permiso»).
+- Tarjetas: radio 20, ilustración `banda` 88 px arriba sobre el `-soft` del grupo de destino, verbo en 600 + una
+  línea `ink-mid`. 4 columnas desde md; **en celular, lista vertical** (ilustración 88×88 a la izquierda, texto a
+  la derecha) para que las 4 se vean sin carrusel.
+- «Mientras tanto» `head` + línea P1 en `lede` + «Hoy» en filas `paper-edge` radio 16 con círculo de área de 36 px.
+- **Captura:** Owner con datos (4 tarjetas), AE (otras 4), empresa nueva (1 tarjeta), 0 tarjetas (vacío pieza 1),
+  IA en pausa (campo apagado + FL-84); cada una a 375 y 1440.
+
+**Capa 4 · Listas** — `accounts.index.tsx`; vacíos de `inbox.tsx`, `leads.index.tsx`, `deals.tsx`; `page.tsx`
+(`Page`, `Empty`).
+- Cabecera P12 + P1 revisado («Tus cuentas» + `lede`); píldoras de filtro con conteo; P19 Tarjetas | Tabla.
+- Tarjeta de cuenta: avatar 40 px `area-2-soft`/`area-2` con iniciales, nombre 600 + dominio `text-meta`, salud en
+  píldora `paper-edge` a la derecha, dos cifras `metric-s` (Pipeline, Puntuación), pie `text-meta` sobre filete.
+- Empty P3 revisado en Cuentas, Leads, Pipeline y Sugerencias; línea quieta en vacío por filtro.
+- **Captura:** Cuentas en Tarjetas a 1440 y 375; en Tabla a 1440, y otra vez Cuentas tras recargar (sigue en
+  Tabla); «Mías» con 0 resultados (línea quieta); los 4 vacíos ilustrados a 375 y 1440.
+
+**Capa 5 · Puesta en marcha** — `onboarding.tsx`, `onboarding/basics-step.tsx`, `onboarding/steps.tsx`,
+`onboarding/question-step.tsx` y `answer-summary.tsx` (nuevos).
+- P20 en el paso 1 (madurez + 3 preguntas + «¿Está bien así?»); pasos 2–7 con barra de 7 segmentos e ilustración
+  de cabecera, contenido sin cambios. Tarjeta «Leer mi web» en `area-1-soft` radio 20 debajo de la pregunta.
+- **Captura:** madurez (tarjetas de opción), pregunta 2 con la 1 respondida (línea ✓ + Cambiar), «¿Está bien así?»
+  tras Leer mi web, paso 3 con el marco nuevo; todo a 375 y 1440, y una con «reducir movimiento» activado.
+
+**Las 6 piezas SVG** (gramática en DESIGN §9; fondo = contenedor; blanco = `paper-raised`)
+1. `dia` · Inicio sin tarjetas, tarjetas hacia Tu día · fondo `area-1-soft`. Semicírculo `area-1` apoyado en la
+   base a la izquierda, círculo blanco grande detrás y arriba, la curva de la llave en `area-3` a la derecha
+   (abierta hacia la izquierda, «te rodea»), punto coral arriba a la derecha. Idea: el día está contenido.
+2. `al-dia` · Sugerencias vacía, tarjeta «Decide lo urgente» · `area-1-soft`. Tres rectángulos redondeados blancos
+   escalonados hacia atrás (un mazo), el de adelante con un círculo `area-1` en su esquina superior; punto coral a
+   la izquierda. Idea: el mazo está decidido.
+3. `cuentas` · Cuentas vacía, tarjeta «Completa N cuentas» · `area-2-soft`. Tres rectángulos redondeados apoyados
+   en la base, de alturas 40/54/30: blanco, `area-2`, `area-1`; punto coral arriba a la izquierda. Idea: empresas
+   de distinto tamaño, una en foco.
+4. `leads` · Leads vacía, tarjetas «Leads por calificar» y «Respuestas nuevas» · `area-2-soft`. Círculo blanco
+   grande con círculo `area-2` centrado adentro, semicírculo `area-1` apoyado en la base a la derecha; punto coral
+   arriba. Idea: a quién apuntar.
+5. `pipeline` · Pipeline vacío, tarjeta «Rescata deals en riesgo» · `area-2-soft`. Tres círculos apoyados en la
+   base que crecen de izquierda a derecha (r 14/22/30): blanco, blanco, `area-2`; la curva de la llave en `area-1`
+   encima del último; sin coral (el avance ya es la idea). Idea: lo que avanza.
+6. `guia` · cabecera de cada paso de Puesta en marcha, tarjeta «Termina tu estrategia», tarjeta de la barra ·
+   `guide-soft`. Triángulo blanco apoyado en la base con círculo `area-3` en la cima, la curva de la llave en
+   `area-1` a la derecha, punto coral a la izquierda. Idea: un camino con cima, paso por paso (IKEA).
+
+**Estados**
+| ID | Paso (Maga) | Estado | Qué ve el usuario | CA |
+| --- | --- | --- | --- | --- |
+| E1 | 1 | barra, ítem activo | píldora blanca + círculo lleno + 600 | pendiente |
+| E2 | 2 | Inicio con datos | pregunta, campo, 1–4 tarjetas por rol, «Mientras tanto» | pendiente |
+| E3 | 2 | Inicio 0 tarjetas | pieza 1 + «Estás al día. Pregúntale a Nokko qué preparar» | pendiente |
+| E4 | 2 | empresa nueva | una tarjeta «Empieza tu puesta en marcha» (pieza 6) | pendiente |
+| E5 | 2 | IA en pausa | campo apagado + FL-84/85; tarjetas activas | pendiente |
+| E6 | 3 | Cuentas Tarjetas / Tabla | P19; Tabla recordada al volver | pendiente |
+| E7 | 3, 5 | vacío principal / por filtro | pieza ilustrada / línea quieta | pendiente |
+| E8 | 4 | pregunta con previas | P20: líneas ✓ + Cambiar, Continuar | pendiente |
+| E9 | 4 | «¿Está bien así?» | tres filas + Cambiar, «Sí, seguir» | pendiente |
+| E10 | todos | carga / error | Skeleton con radios de §6 / `errorText()` sin ilustración | pendiente |
+
+**Accesibilidad de esta feature:** ítem activo con `aria-current` y no sólo fondo (círculo lleno, 4,6:1 o más);
+píldoras de filtro y de vista como `radiogroup`; en P20 el foco va al `h1` de la pregunta nueva; ilustraciones
+`aria-hidden`; el panel de trabajo no atrapa el foco; con «reducir movimiento», P20 cambia sin desplazamiento.

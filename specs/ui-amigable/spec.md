@@ -25,6 +25,8 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   técnico, Maga rehace el flujo (cambia la navegación).
 - **D5 — Ilustraciones en SVG hechas a mano** (Marcelo, 2026-12-13): sin Nano Banana ni gasto de créditos. Formas
   simples con los tokens de color, versionadas en el repo.
+- **D6 — Decisiones de flujo** (Marcelo, 2026-12-13, recomendadas por Maga): AE y SDR abren Cuentas en «Mías»;
+  las tarjetas de Inicio llevan a la pantalla de la acción sin usar IA; Métricas va en «Tu estrategia».
 
 ## Dirección visual (Varo)
 
@@ -69,5 +71,7 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
 - Marcelo: elige B (D3) · 2026-12-13
 
 - Maga: flujo propuesto · 8 pasos (antes 8) en 4 flujos, dudas 6→1 · 2026-12-13
+
+- Varo: diseno.md · 10 estados · 2026-12-13 (DESIGN.md reescrito para B)
 
 Pendiente: flujo (Maga) si cambia la navegación, plan técnico, escenarios, build.
