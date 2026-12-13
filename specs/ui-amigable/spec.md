@@ -27,6 +27,31 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   simples con los tokens de color, versionadas en el repo.
 - **D6 — Decisiones de flujo** (Marcelo, 2026-12-13, recomendadas por Maga): AE y SDR abren Cuentas en «Mías»;
   las tarjetas de Inicio llevan a la pantalla de la acción sin usar IA; Métricas va en «Tu estrategia».
+- **D7 — Sin cambios de datos, rutas, permisos ni auth.** La vista Tarjetas/Tabla se recuerda en el dispositivo
+  (preferencia local), sin migración. Ningún archivo protegido del CLAUDE.md se toca.
+
+## Criterios de aceptación
+
+Detalle de cada estado en `specs/ui-amigable/diseno.md` (E1–E10) y `DESIGN.md` (B, 2026-12-13).
+
+- **CA1 · Tokens (capa 1).** Los tokens de DESIGN §4 y §6 existen en claro y oscuro; botones en píldora, tarjetas
+  radio 20, campos radio 16; sale la regla global `.rounded-lg.border.bg-card`. Todo texto llega a AA (test o
+  cálculo en el PR). Las 6 piezas SVG existen con prop `format`, sin hex adentro (test que lo impide).
+- **CA2 · Barra (capa 2).** Grupos Tu día / Vender / Tu estrategia / Ajustes con las 26 entradas de `nav.ts`
+  (test: ninguna se pierde, `leadersOnly`/`advancedOnly` intactos); «Pregúntale a Nokko ⌘J» arriba abre el mismo
+  panel; sale «Agente ⌘J» de la cabecera; ítem activo con `aria-current` (E1). Barra móvil sin cambios.
+- **CA3 · Inicio (capa 3).** «¿Qué movemos hoy?»: ↵ abre el panel del agente con la pregunta enviada; hasta 4
+  tarjetas por rol (D6), sólo con conteo > 0, sin IA y sin número inventado (E2); vacío ilustrado (E3); empresa
+  nueva con una sola tarjeta (E4); con IA en pausa el campo se apaga y las tarjetas siguen (E5); `data-tour=
+  "home-today"` se conserva.
+- **CA4 · Listas (capa 4).** Cuentas en tarjetas con píldoras Todas · Mías · Necesitan atención · Sin completar;
+  AE y SDR abren en «Mías» (D6); vista Tabla recordada al recargar (E6); lote sólo en Tabla; vacíos ilustrados en
+  Cuentas, Leads, Pipeline y Sugerencias y línea quieta en vacío por filtro (E7).
+- **CA5 · Puesta en marcha (capa 5).** Paso 1 de a una pregunta (madurez avanza sola; Atrás; ✓ + Cambiar) (E8);
+  «Leer mi web» lleva a «¿Está bien así?» (E9); «Seguir después» vuelve a Inicio y se retoma en la primera pregunta
+  sin responder; pasos 2–7 sin cambio de contenido; F-007 intacto; con «reducir movimiento» no hay desplazamiento.
+- **CA6 · Cada capa.** Lint, tsc, test y build en verde; capturas a 375 y 1440 px de lo que lista el brief, en claro
+  y oscuro donde aplique; revisión visual (Varo/Maga) antes del merge; merge y publicación con el sí de Marcelo.
 
 ## Dirección visual (Varo)
 
