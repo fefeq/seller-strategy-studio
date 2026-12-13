@@ -68,4 +68,6 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
 
 - Marcelo: elige B (D3) · 2026-12-13
 
+- Maga: flujo propuesto · 8 pasos (antes 8) en 4 flujos, dudas 6→1 · 2026-12-13
+
 Pendiente: flujo (Maga) si cambia la navegación, plan técnico, escenarios, build.
