@@ -53,6 +53,21 @@ Detalle de cada estado en `specs/ui-amigable/diseno.md` (E1–E10) y `DESIGN.md`
 - **CA6 · Cada capa.** Lint, tsc, test y build en verde; capturas a 375 y 1440 px de lo que lista el brief, en claro
   y oscuro donde aplique; revisión visual (Varo/Maga) antes del merge; merge y publicación con el sí de Marcelo.
 
+## Fuera de alcance
+
+Rutas, permisos, datos, auth y el control de sesión de `route.tsx` (l. 62-80); barra inferior móvil (M-007 sigue
+abierto); contenido de los pasos 2–7 de la Puesta en marcha; puesta para no leaders (ONB-09); FL-89 (FLX-13); P-052;
+unificar los topes EUR y US$; ilustraciones generadas por IA (D5).
+
+## Riesgos y vuelta atrás
+
+- Cada capa es un PR propio: si una capa rompe algo en producción, se revierte ese merge (`git revert -m 1`) y se
+  vuelve a publicar; las capas anteriores quedan.
+- Sacar la regla global de tarjetas toca 129 usos en 74 archivos: la capa 1 suma capturas de Pipeline, Estrategia y
+  Métricas además de Inicio y Cuentas.
+- El recorrido guiado: `data-tour="agent"` pasa a «Pregúntale a Nokko» en la capa 2 (si no, el paso se saltea).
+- Tema oscuro provisorio: si un valor no llega a AA en captura, se corrige en la capa que lo muestra.
+
 ## Dirección visual (Varo)
 
 Revisado: 2026-12-11 · Página: `docs/design/direcciones-ui-amigable.html` · Respeta: D1, D2 · Recomendada: **A**.
@@ -99,4 +114,22 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
 
 - Varo: diseno.md · 10 estados · 2026-12-13 (DESIGN.md reescrito para B)
 
-Pendiente: flujo (Maga) si cambia la navegación, plan técnico, escenarios, build.
+- Sergio: LISTA CON CONDICIONES · 2026-12-13 · plan: `specs/ui-amigable/plan-tecnico.md`
+  - S1 · `src/routes/_authenticated/route.tsx` es zona de auth: el diff no toca `beforeLoad`, `errorComponent`,
+    `pendingComponent` ni `ssr` (l. 62-80); la barra se extrae a `src/components/shell/`.
+  - S2 · `data-tour="agent"` pasa a «Pregúntale a Nokko» en la barra y en el riel; `tour.ts` actualiza su lugar y
+    `tour.test.ts` lo cubre. `data-tour="home-today"` sigue en `today-inbox.tsx`.
+  - S3 · Los conteos de Inicio salen de una función pura `src/lib/home-cards.ts` (testeada) con las fuentes del plan;
+    los de la cola son sub-conteos de `useDecisionQueue` (ADR-002) y con una fuente fallida no hay tarjeta que diga cero.
+    Sin server function, migración ni `fetchAll` nuevos en Inicio; «sin actividad» usa `staleDeals()`.
+  - S4 · Los tests de fuente que cambian (`nav`, `color-palette` CA-1, `-route-header`, `icon-rule`, `tour`) se
+    reescriben al contrato nuevo con al menos las mismas aserciones; ninguno se borra, saltea ni afloja.
+  - S5 · Sin dependencias nuevas; no se adopta `ui/sidebar.tsx`; ningún archivo de NUNCA aparece en los diffs.
+  - S6 · `Empty` recibe la ilustración en la capa 1; Varo define el icono de cada entrada de la barra antes de la capa 2.
+  - S7 · La capa 1 suma capturas de Pipeline, Estrategia y Métricas (la regla global que sale afecta 74 archivos).
+  - S8 · La capa 5 no agrega llamadas de IA: la precarga sigue siendo una sola al entrar con web, más la del clic;
+    `goTo`, `backToSourcesNeedsConfirm` y `openStep` (F-007) no cambian y sus tests siguen verdes sin tocarlos.
+  - S9 · Antes de las tareas, la spec suma «Fuera de alcance» (FL-89, filtro en Pipeline, barra móvil) y «Riesgos y
+    vuelta atrás» (revertir el PR de la capa; sin datos que deshacer).
+
+Pendiente: aprobación del plan técnico (Marcelo), escenarios, build.
