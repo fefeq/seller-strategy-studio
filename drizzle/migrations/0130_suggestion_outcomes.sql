@@ -34,7 +34,8 @@ CREATE INDEX IF NOT EXISTS suggestion_outcomes_org_recorded_idx
 -- with a session, a new outcome makes that person the author with the current time. The same outcome marked again makes
 -- them the author only through record_suggestion_outcome (D6/O9), which flags its own UPDATE with the transaction-local
 -- setting nokko.outcome_record; a direct UPDATE that changes nothing keeps author and date (review 2, O1). Undo (outcome
--- NULL) keeps the previous author. Without a session (service_role, SQL editor) what is given stays.
+-- NULL) keeps the previous author. Without a session (service_role, SQL editor) what is given stays. draft_edited never
+-- goes back from true to false, whoever corrects the outcome and through any path (D12).
 -- Why the flag is safe (as 0073): the browser cannot set nokko.outcome_record. PostgREST only runs the functions of the
 -- exposed schema and has no way to run set_config or SET, and no function executable by authenticated runs dynamic SQL or
 -- set_config with a variable name (src/lib/AGENTS.md; checked in src/lib/suggestion-outcomes.pg.test.ts). It is
@@ -66,6 +67,7 @@ BEGIN
     RAISE EXCEPTION 'Un resultado no cambia de sugerencia.' USING ERRCODE = '42501';
   END IF;
   NEW.org_id := OLD.org_id;
+  NEW.draft_edited := OLD.draft_edited OR NEW.draft_edited; -- D12: never back from true to false
   NEW.updated_by := coalesce(uid, NEW.updated_by);
   NEW.updated_at := now();
   IF uid IS NOT NULL AND NEW.outcome IS NOT NULL
@@ -161,7 +163,7 @@ BEGIN
   END IF;
   PERFORM set_config('nokko.outcome_record', 'on', true); -- transaction-local; read by suggestion_outcomes_guard
   UPDATE public.suggestion_outcomes o
-     SET outcome = p_outcome, draft_edited = coalesce(p_edited, o.draft_edited)
+     SET outcome = p_outcome, draft_edited = o.draft_edited OR coalesce(p_edited, false)
    WHERE o.suggestion_id = p_suggestion
   RETURNING o.* INTO r;
   PERFORM set_config('nokko.outcome_record', 'off', true); -- only that one UPDATE is flagged
