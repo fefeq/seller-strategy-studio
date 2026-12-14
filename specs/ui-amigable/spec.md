@@ -572,3 +572,35 @@ tests sin editar.
   lateral a 375.
 - **Fuera (después de B):** V8 campo de archivos nativo, V9 aside del paso 3 («Coste»→«Costo», alineación), V10 h1 de
   pasos 2–7.
+
+## Build retoques (2026-12-14, `feat/ui-b-retoques`)
+
+Cumple D19 salvo lo que queda abajo. Sin migración, dependencias, rutas ni server functions nuevas, sin tocar archivos
+NUNCA, `route.tsx`, sesión ni lo que toca avisos-cupo (Leads, `alert.tsx`, `home-cards.ts`, `components/home/`). F-007
+y sus tests sin cambios.
+
+- **Pipeline (P12):** «Más acciones» (fantasma) + «Nuevo deal». «Umbral de enfriado», «Etapas» y «Conectar leads
+  reales» viven en el menú; en < md un renglón (primaria a la izquierda). `StaleSettings` y `StageSettings` aceptan
+  `open`/`onOpenChange`.
+- **Sugerencias (X9):** «Para mí | Equipo» son píldoras con `aria-pressed` (`ToggleGroup type="multiple"` con un solo
+  valor, `role="group"`), no pestañas.
+- **Celular:** la tira «Leads → Cuentas → Pipeline → Métricas» y su línea van debajo del contenido en < md (en `Page`;
+  vale también para Leads y Métricas).
+- **Completar cuentas:** lee todas las cuentas con `fetchAll` (antes las 300 más nuevas), primero las incompletas; si la
+  lectura se corta en 20.000 lo dice; mientras carga o si falla no muestra «0 sin completar». El tope de 25 y la
+  confirmación de gasto no cambian.
+- **Puesta en marcha:** control de archivos propio («Elegir archivos» + nombres), «Costo», en cada fila del aside el
+  estado va debajo del nombre y «Quitar» a la derecha (el aside mide 188 px a 1440). El h1 nombra el paso («¿Cuánto
+  quieres que lea Nokko?», «Dale tus fuentes a Nokko», «Tus líneas de negocio», «Revisa tu propuesta», «El pipeline que
+  necesitas») y la conclusión de la revisión y del pipeline pasa al `lede` (P1). La Lectura ya se nombraba sola.
+- **Marca (X10):** la llave del lockup y del isotipo en el mismo índigo (`accent-brand`).
+- **`guide-soft` oscuro:** `#301f14` → `#2a221d`; AA: `ink-faint` 4,93 · `ink-mid` 7,16 · `ink` 13,68.
+- **Tests (rojo primero):** `-deals-header`, `-inbox-pills`, `page-flow`, `parallel-enrich`, `sources-control`, `brand`.
+  Al contrato nuevo, sin aflojar: h1 en `-onboarding-frame` y `pipeline.test`, color en `color-palette`, y los nombres
+  de archivo de `sources*.test` se buscan dentro de la lista. Suite: 603 archivos, 8632 tests; lint 0 errores; tsc y
+  build verdes.
+- **Capturas** (`docs/design/capturas/ui-b-retoques/`, 28; modo demo local, datos inventados, pedidos fuera de
+  localhost bloqueados, arnés temporal no commiteado).
+- **Queda:** la cabecera de Leads (P12) y los h2 de Entrada de leads, en otra pasada (avisos-cupo); el Button
+  deshabilitado en oscuro que D19 pedía revisar (no estaba en este brief); prueba a mano en la preview y sí de
+  Marcelo para mergear y publicar.
