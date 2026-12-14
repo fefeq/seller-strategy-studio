@@ -127,7 +127,7 @@ function Accounts() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const qc = useQueryClient();
-  const { data: me, error: meError, refetch: refetchMe } = useMe();
+  const { data: me, error: meError, errorUpdateCount: meFailures, refetch: refetchMe } = useMe();
   const { data: team = [] } = useTeam();
   const ownerName = (id: string | null) =>
     id ? (team.find((m) => m.user_id === id)?.name ?? "Ex-miembro") : null;
@@ -351,14 +351,12 @@ function Accounts() {
       {!accountsQ.data || !me ? (
         // Also waits for the person: the default pill depends on the role, so the list never jumps (D17 R2).
         <>
-          {!accountsQ.error && !meError && <LoadingPills />}
+          {/* First load only: a failed read keeps its error on screen while «Reintentando…» (no pills over it). */}
+          {!accountsQ.errorUpdateCount && !meFailures && <LoadingPills />}
           <ScreenState
             isPending={accountsQ.isPending || (!me && !meError)}
             error={accountsQ.error ?? (me ? null : meError)}
-            refetch={() => {
-              void accountsQ.refetch();
-              if (!me) void refetchMe();
-            }}
+            refetch={() => Promise.all([accountsQ.refetch(), me ? null : refetchMe()])}
           >
             {null}
           </ScreenState>

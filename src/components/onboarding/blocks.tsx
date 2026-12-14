@@ -319,7 +319,7 @@ export function BlocksStep({
   if (failed && !snapshot)
     return frame(
       STEP_TITLES.blocks,
-      <ScreenState isPending={false} error={failed} refetch={() => void qc.invalidateQueries()}>
+      <ScreenState isPending={false} error={failed} refetch={() => qc.invalidateQueries()}>
         {null}
       </ScreenState>,
     );

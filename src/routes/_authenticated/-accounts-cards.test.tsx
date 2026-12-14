@@ -185,6 +185,15 @@ describe("cabecera (P12, P1)", () => {
 });
 
 describe("píldoras (E-4.2)", () => {
+  it("retrying a failed read keeps the error on screen, without the loading pills over it", async () => {
+    results.accounts = { data: null, error: { message: "Fallo de prueba" } };
+    show();
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    results.accounts = new Promise(() => {}) as never;
+    fireEvent.click(retry);
+    expect(await screen.findByRole("button", { name: "Reintentando…" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Filtros (cargando)" })).toBeNull();
+  });
   it("while the accounts load the pills show their names, without any count (N5)", async () => {
     results.accounts = new Promise(() => {}) as never;
     show();

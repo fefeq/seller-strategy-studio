@@ -10,6 +10,7 @@ import { LIST_FADE, useListFade } from "@/hooks/use-list-fade";
 import { IconText } from "@/components/icon-text";
 import { Illustration } from "@/components/illustrations";
 import { Brace, Lockup } from "@/components/brand";
+import { useRetry } from "@/hooks/use-retry";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -42,7 +43,8 @@ export type SidebarProps = {
   mode: "full" | "rail" | "drawer";
   path: string;
   state: SidebarState;
-  onRetry: () => void;
+  /** Returning a promise keeps «Reintentando…» until it settles. */
+  onRetry: () => unknown;
   leader: boolean;
   advanced: boolean;
   openGroups: Partial<Record<NavGroupKey, boolean>>;
@@ -71,10 +73,14 @@ const rest = "border-transparent text-ink-mid hover:bg-paper-sunk hover:text-ink
 const count = (n: number) => (n > 99 ? "99+" : String(n));
 
 export function Sidebar(props: SidebarProps) {
-  return props.mode === "rail" ? <Rail {...props} /> : <Full {...props} />;
+  const { retrying, retry } = useRetry(props.onRetry);
+  // While retrying, the person goes back to loading: the menu keeps its error and the busy button.
+  const state = retrying && props.state === "loading" ? "error" : props.state;
+  const shown = { ...props, state, onRetry: retry, retrying };
+  return props.mode === "rail" ? <Rail {...shown} /> : <Full {...shown} />;
 }
 
-function Full(p: SidebarProps) {
+function Full(p: SidebarProps & { retrying: boolean }) {
   const groups = shownGroups(p);
   const scroll = useListFade<HTMLDivElement>();
   return (
@@ -103,7 +109,7 @@ function Full(p: SidebarProps) {
       <div {...scroll} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${LIST_FADE}`}>
         <nav className="px-3 py-2" aria-label="Secciones">
           {p.state === "loading" && <FullSkeleton />}
-          {p.state === "error" && <MenuError onRetry={p.onRetry} />}
+          {p.state === "error" && <MenuError onRetry={p.onRetry} retrying={p.retrying} />}
           {groups.map(({ g, items, open }) => (
             <div key={g.key} className="mt-4 first:mt-1">
               {g.collapsible ? (
@@ -181,7 +187,7 @@ function NavLink({
   );
 }
 
-function Rail(p: SidebarProps) {
+function Rail(p: SidebarProps & { retrying: boolean }) {
   // D12 · R1: the rail has no titles to unfold, so it lists every visible entry whatever the folding.
   const groups = shownGroups(p);
   const scroll = useListFade<HTMLElement>();
@@ -223,8 +229,14 @@ function Rail(p: SidebarProps) {
           </div>
         )}
         {p.state === "error" && (
-          <Button variant="outline" size="sm" onClick={p.onRetry} className="px-2 text-xs">
-            Reintentar
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={p.retrying}
+            onClick={p.onRetry}
+            className="px-2 text-xs"
+          >
+            {p.retrying ? "Reintentando…" : "Reintentar"}
           </Button>
         )}
         {groups.map(({ g, items }, gi) => (
@@ -368,12 +380,12 @@ function FullSkeleton() {
   );
 }
 
-function MenuError({ onRetry }: { onRetry: () => void }) {
+function MenuError({ onRetry, retrying }: { onRetry: () => unknown; retrying: boolean }) {
   return (
     <div role="alert" className="space-y-2 px-3 py-2">
       <p className="text-sm text-ink-mid">No pudimos cargar el menú.</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        Reintentar
+      <Button variant="outline" size="sm" disabled={retrying} onClick={onRetry}>
+        {retrying ? "Reintentando…" : "Reintentar"}
       </Button>
     </div>
   );

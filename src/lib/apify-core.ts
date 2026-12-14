@@ -12,6 +12,7 @@ import {
   g2Options,
   g2ReviewsUrl,
   G2ChoiceNeeded,
+  G2NotFound,
   jobItems,
   linkedinCompanyUrl,
   linkedinNews,
@@ -403,7 +404,7 @@ export async function competitorReviewsCore(
     const options = g2Options(found);
     if (!product && options.length) throw new G2ChoiceNeeded(competitor.trim(), options);
   }
-  if (!product) throw new Error("No encontramos ese producto en G2; pega la URL.");
+  if (!product) throw new G2NotFound();
   const raw = await g2Run(
     spend,
     ACTORS.g2,

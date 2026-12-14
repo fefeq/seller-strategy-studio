@@ -303,7 +303,7 @@ export function PipelineStep({
     return frame(
       STEP_TITLES.roadmap,
       q.error ? (
-        <ScreenState isPending={false} error={q.error} refetch={() => void q.refetch()}>
+        <ScreenState isPending={false} error={q.error} refetch={() => q.refetch()}>
           {null}
         </ScreenState>
       ) : (
