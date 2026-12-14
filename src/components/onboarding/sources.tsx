@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DriveRefButton } from "@/components/drive";
+import { Globe, type LucideIcon } from "lucide-react";
+import { IconText } from "@/components/icon-text";
+import { StateDot } from "@/components/state-dot";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
 import { startBackgroundJob } from "@/lib/background.functions";
@@ -243,30 +246,30 @@ export function SourcesStep({
             });
           }}
         />
-        <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="mt-2 flex flex-col gap-2 md:flex-row">
           <Button
             type="button"
             variant="outline"
+            className="max-md:w-full"
             aria-describedby="ob-files-help"
             onClick={() => filePicker.current?.click()}
           >
             Elegir archivos
           </Button>
-          <p
-            data-testid="ob-files-names"
-            aria-live="polite"
-            className="min-w-0 flex-1 text-sm text-ink-mid [overflow-wrap:anywhere]"
-          >
-            {fileNames || "Ningún archivo elegido"}
-          </p>
-        </div>
-        <div className="mt-2">
           <DriveRefButton
+            className="max-md:w-full"
             onPick={(f) =>
               notify(add([{ kind: "drive", ref: f.id, name: `${f.name} (Drive)`, state: "ready" }]))
             }
           />
         </div>
+        <p
+          data-testid="ob-files-names"
+          aria-live="polite"
+          className="mt-2 text-xs text-ink-mid [overflow-wrap:anywhere]"
+        >
+          {fileNames || "Ningún archivo elegido"}
+        </p>
       </div>
       <div>
         <label htmlFor="ob-text" className="text-xs font-medium text-ink-mid">
@@ -302,7 +305,15 @@ export function SourcesStep({
       {/* Every row has the same three columns: name, state and action, so «pendiente» and «Quitar» line up. */}
       <ul aria-label="Fuentes añadidas" className="mt-2 space-y-1 text-sm">
         {url.trim() && (
-          <SourceRow name={`Web · ${url}`} state="pendiente" action={quit(() => setUrl(""))} />
+          <SourceRow
+            icon={Globe}
+            name={url
+              .trim()
+              .replace(/^https?:\/\//i, "")
+              .replace(/\/$/, "")}
+            state="pendiente"
+            action={quit(() => setUrl(""))}
+          />
         )}
         {items.map((it) => (
           <SourceRow
@@ -315,7 +326,6 @@ export function SourcesStep({
                   ? "error al subir"
                   : "lista"
             }
-            failed={it.state === "error"}
             action={quit(() => {
               void remove(it);
             }, !!it.removing)}
@@ -345,7 +355,7 @@ export function SourcesStep({
         </p>
       )}
       <p className="mt-4 text-sm">
-        <span className="text-xs font-medium text-ink-mid">Costo aproximado</span>{" "}
+        <span className="font-medium text-ink-mid">Costo aproximado</span>:{" "}
         {cost > 0 ? `${providerCost(cost)} en fuentes de pago` : "sin costo en fuentes de pago"}
         {depth === "deep" ? ", más el debate de los C-Levels" : ""}.
       </p>
@@ -370,25 +380,49 @@ export function SourcesStep({
   );
 }
 
-/** One row of «Tus fuentes»: the name over its state, and the action at the right edge of every row (D19, V9). */
+const STATE_DOT: Record<string, string> = {
+  pendiente: "bg-ink-faint",
+  "subiendo…": "bg-accent-brand",
+  lista: "bg-state-ok",
+  "error al subir": "bg-state-alarm",
+};
+
+/**
+ * One row of «Tus fuentes»: the name across the whole aside, and under it its state with the action at the right edge of
+ * every row (D19, V9). The aside is 188 px wide at 1440: beside the action the name had no room.
+ */
 function SourceRow({
+  icon,
   name,
   state,
-  failed = false,
   action,
   children,
 }: {
+  icon?: LucideIcon;
   name: string;
   state: string;
-  failed?: boolean;
   action?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-1">
-      <div className="min-w-0">
-        <p className="[overflow-wrap:anywhere]">{name}</p>
-        <p className={`text-xs ${failed ? "text-destructive" : "text-ink-faint"}`}>{state}</p>
+      <div className="contents">
+        {/* One line each: a long name is cut, the whole one stays in the title. */}
+        <p className="col-span-2 min-w-0 truncate" title={name}>
+          {icon ? (
+            <IconText icon={icon} className="max-w-full [&>span]:truncate">
+              {name}
+            </IconText>
+          ) : (
+            name
+          )}
+        </p>
+        <p
+          className={`flex items-center gap-1.5 text-xs ${state === "error al subir" ? "text-destructive" : "text-ink-faint"}`}
+        >
+          <StateDot className={STATE_DOT[state] ?? "bg-ink-faint"} />
+          {state}
+        </p>
       </div>
       <div className="flex justify-end">{action}</div>
       {children}

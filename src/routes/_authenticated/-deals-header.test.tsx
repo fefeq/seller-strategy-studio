@@ -120,6 +120,7 @@ describe("P12: header of Pipeline", () => {
     await screen.findByText("Norte · Piloto");
     const more = screen.getByRole("button", { name: "Más acciones" });
     expect(more.className).not.toContain("border-input");
+    expect(more.querySelector("svg.lucide-chevron-down")).toBeTruthy();
     expect(header().className).toContain("max-md:w-full");
     expect(screen.getByRole("button", { name: "Nuevo deal" }).parentElement!.className).toContain(
       "order-first",

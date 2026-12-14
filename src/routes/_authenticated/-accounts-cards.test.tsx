@@ -398,6 +398,7 @@ describe("revisión de capa 4 (D17)", () => {
     expect(screen.queryByRole("button", { name: "Buscar empresas de tu ICP" })).toBeNull();
     const primary = screen.getByRole("button", { name: "Nueva cuenta" });
     const more = screen.getByRole("button", { name: "Más acciones" });
+    expect(more.querySelector("svg.lucide-chevron-down")).toBeTruthy();
     expect(primary.parentElement).toBe(more.parentElement);
     expect(primary.parentElement!.className).toContain("justify-between");
     expect(primary.className).toContain("order-first");

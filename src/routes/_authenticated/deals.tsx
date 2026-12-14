@@ -10,6 +10,8 @@ import { Page, HealthDot, Kpi, Empty } from "@/components/page";
 import { Field, Pick } from "@/components/fields";
 import { DealSourceField } from "@/components/deal-source-field";
 import { Button } from "@/components/ui/button";
+import { IconText } from "@/components/icon-text";
+import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -257,7 +259,9 @@ function Deals() {
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="ml-auto max-md:pr-0 md:ml-0">
-                Más acciones
+                <IconText icon={ChevronDown} className="flex-row-reverse">
+                  Más acciones
+                </IconText>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

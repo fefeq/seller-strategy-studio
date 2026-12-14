@@ -90,3 +90,30 @@ describe("ReadingStep", () => {
     },
   );
 });
+
+describe("ReadingStep: the column and the bar (D19, V1, V2)", () => {
+  it("keeps the 640 px column of the title, the step bar and the foot, also when it fails", async () => {
+    show("running");
+    const list = await screen.findByRole("list", { name: "Tus fuentes" });
+    expect(list.parentElement!.className).toContain("max-w-[640px]");
+    expect(list.parentElement!.className).toContain("mx-auto");
+    cleanup();
+    show("failed", "Fallo de prueba");
+    const alert = await screen.findByRole("alert");
+    expect(alert.className).toContain("max-w-[640px]");
+    expect(alert.className).toContain("mx-auto");
+  });
+
+  it("draws indigo for what is done over a pending track, and a dot with the word for each source", async () => {
+    show("running");
+    const bar = await screen.findByRole("progressbar");
+    expect(bar.className).toContain("bg-paper-sunk");
+    expect(bar.className).toContain("dark:bg-hairline-firm");
+    expect(bar.firstElementChild!.className).toContain("bg-accent-brand");
+    for (const item of screen.getAllByRole("listitem")) {
+      const dot = item.querySelector("[data-state-dot]")!;
+      expect(dot.getAttribute("aria-hidden")).toBe("true");
+      expect(dot.className).toContain("bg-accent-brand");
+    }
+  });
+});

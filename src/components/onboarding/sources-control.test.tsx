@@ -32,8 +32,15 @@ vi.mock("@tanstack/react-router", () => ({
 // The Drive picker hands back { id, name }; a button per fictitious document stands in for it.
 vi.mock("@/components/drive", () => ({
   DriveSetupButton: () => null,
-  DriveRefButton: ({ onPick }: { onPick: (f: { id: string; name: string }) => void }) => (
+  DriveRefButton: ({
+    onPick,
+    className,
+  }: {
+    onPick: (f: { id: string; name: string }) => void;
+    className?: string;
+  }) => (
     <>
+      <span data-testid="drive-class">{className}</span>
       <button onClick={() => onPick({ id: "drv-1", name: "brief" })}>drive-1</button>
       <button onClick={() => onPick({ id: "drv-2", name: "brief" })}>drive-2</button>
     </>
@@ -108,6 +115,60 @@ describe("SourcesStep: own file control in Spanish", () => {
       expect(row.className).toContain("items-center");
       expect(row.children).toHaveLength(2);
       expect(row.firstElementChild!.children).toHaveLength(2);
+      // The name takes the whole width; «Quitar» shares the line of the state.
+      expect(row.firstElementChild!.firstElementChild!.className).toContain("col-span-2");
     }
+  });
+});
+
+describe("SourcesStep: the narrow aside and the two file buttons (D19, V3, V4, V5)", () => {
+  const row = (text: string) => within(aside()).getByText(text).closest("li")!;
+
+  it("shows the web as its domain with a globe, without «Web ·» nor the protocol", () => {
+    render(<SourcesStep depth="express" onStarted={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Web, blog o LinkedIn de la empresa"), {
+      target: { value: "https://demo-gtm.example/" },
+    });
+    const web = row("demo-gtm.example");
+    expect(web.querySelector("svg.lucide-globe")).toBeTruthy();
+    expect(web.textContent).not.toMatch(/Web ·|https/);
+  });
+
+  it("a file name stays in one line, cut with its whole name in the title", async () => {
+    render(<SourcesStep depth="express" onStarted={() => {}} />);
+    const long = "plan-de-negocio-con-un-nombre-muy-largo.pdf";
+    add(pdf(long));
+    await waitFor(() => expect(within(aside()).getByText("lista")).toBeTruthy());
+    const name = within(aside()).getByText(long);
+    expect(name.closest("[title]")!.getAttribute("title")).toBe(long);
+    expect(name.closest("[title]")!.className).toContain("truncate");
+  });
+
+  it("the cost is one sentence in one size", () => {
+    render(<SourcesStep depth="express" onStarted={() => {}} />);
+    const label = screen.getByText("Costo aproximado");
+    expect(label.className).not.toContain("text-xs");
+  });
+
+  it("«pendiente» and «lista» differ by the colour of their dot, next to the word", async () => {
+    render(<SourcesStep depth="express" notes="Vendo software" onStarted={() => {}} />);
+    add(pdf("plan.pdf"));
+    await waitFor(() => expect(within(aside()).getByText("lista")).toBeTruthy());
+    const dot = (word: string) =>
+      within(aside()).getByText(word).closest("p")!.querySelector("[data-state-dot]")!;
+    expect(dot("lista").className).toContain("bg-state-ok");
+    expect(dot("pendiente").className).toContain("bg-ink-faint");
+  });
+
+  it("both buttons are outline of the same size, one row from md and full width on a phone", () => {
+    render(<SourcesStep depth="express" onStarted={() => {}} />);
+    const choose = screen.getByRole("button", { name: "Elegir archivos" });
+    expect(choose.className).toContain("max-md:w-full");
+    expect(screen.getByTestId("drive-class").textContent).toContain("max-md:w-full");
+    expect(choose.parentElement!.className).toContain("md:flex-row");
+    // The names go under the row, in small text.
+    const names = screen.getByTestId("ob-files-names");
+    expect(names.className).toContain("text-xs");
+    expect(choose.parentElement!.contains(names)).toBe(false);
   });
 });

@@ -6,7 +6,8 @@ import { useAccountOptions } from "@/components/entity-combobox";
 import { markKnown } from "@/lib/match";
 import { CompanyLogo } from "@/components/company-logo";
 // (and by Inngest when it is answering, so they also finish with nobody watching).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { LIST_FADE, useListFade } from "@/hooks/use-list-fade";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -464,6 +465,15 @@ type Acc = {
 /** How many accounts «Completar cuentas» draws at most. */
 const LIST_MAX = 200;
 
+function FadedList({ children }: { children: ReactNode }) {
+  const fade = useListFade<HTMLUListElement>();
+  return (
+    <ul {...fade} className={`max-h-72 divide-y overflow-y-auto border-t ${LIST_FADE}`}>
+      {children}
+    </ul>
+  );
+}
+
 /** With `open` and `onOpenChange` the caller opens it (from «Más acciones») and no button of its own is drawn. */
 export function EnrichTableButton({
   open: controlled,
@@ -558,7 +568,7 @@ export function EnrichTableButton({
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader className="text-left">
+          <DialogHeader className="pr-12 text-left">
             <DialogTitle>Completar cuentas con Parallel</DialogTitle>
             <DialogDescription>
               Sector, tamaño, país, financiación y herramientas de hasta 25 cuentas a la vez, con su
@@ -583,17 +593,22 @@ export function EnrichTableButton({
                 {chosen.length > 25 && <span className="text-destructive">(máximo 25)</span>} ·{" "}
                 {missing.length} con datos sin completar
               </p>
-              <ul className="max-h-72 divide-y overflow-y-auto border-t">
-                {listed.map((a) => (
+              <FadedList>
+                {listed.map((a, i) => (
                   <li key={a.id} className="flex items-center gap-2 py-1.5 text-sm">
                     <Checkbox
+                      // The dialog opens on the first choice, not on its close button (also when the list arrives late).
+                      autoFocus={i === 0}
                       checked={!!sel[a.id]}
                       onCheckedChange={(c) => setSel({ ...sel, [a.id]: !!c })}
                     />
-                    <span className="min-w-0 flex-1 break-words">
-                      {a.name}
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words">{a.name}</span>
                       {a.domain && (
-                        <span className="ml-1 font-mono text-xs text-muted-foreground">
+                        <span
+                          title={a.domain}
+                          className="block truncate font-mono text-xs text-muted-foreground"
+                        >
                           {a.domain}
                         </span>
                       )}
@@ -605,7 +620,7 @@ export function EnrichTableButton({
                     </span>
                   </li>
                 ))}
-              </ul>
+              </FadedList>
               {missing.length > listed.length && (
                 <p className="text-sm text-muted-foreground">
                   y {missing.length - listed.length} más

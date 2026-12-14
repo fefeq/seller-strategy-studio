@@ -6,7 +6,8 @@
 
 **Retoques después de B (2026-12-14, `specs/ui-amigable` «Build retoques»):** cabecera de Pipeline, píldoras en
 Sugerencias, tira de venta debajo en celular, «Completar cuentas» con todas las incompletas, paso 3 de Puesta en marcha,
-h1 por paso, marca en un solo índigo y `guide-soft` oscuro, en `feat/ui-b-retoques` con PR abierto y sin migración.
+h1 por paso, marca en un solo índigo y `guide-soft` oscuro, en `feat/ui-b-retoques` (#261) con PR abierto y sin
+migración; ya incorpora la revisión independiente y la de Varo (V1–V10).
 Falta: prueba en la preview, sí de Marcelo para mergear y publicar, y la cabecera de Leads (P12).
 
 **Rediseño B completo y publicado (2026-12-14):** capas 1–5 en nokko.ai (#252 tokens, #253 barra, #255 Inicio, #256

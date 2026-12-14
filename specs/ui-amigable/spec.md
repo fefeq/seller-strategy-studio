@@ -590,7 +590,7 @@ y sus tests sin cambios.
   lectura se corta en 20.000 lo dice; mientras carga o si falla no muestra «0 sin completar». El tope de 25 y la
   confirmación de gasto no cambian.
 - **Puesta en marcha:** control de archivos propio («Elegir archivos» + nombres), «Costo», en cada fila del aside el
-  estado va debajo del nombre y «Quitar» a la derecha (el aside mide 188 px a 1440). El h1 nombra el paso («¿Cuánto
+  nombre ocupa todo el ancho y debajo van el estado y «Quitar» (el aside mide 188 px a 1440). El h1 nombra el paso («¿Cuánto
   quieres que lea Nokko?», «Dale tus fuentes a Nokko», «Tus líneas de negocio», «Revisa tu propuesta», «El pipeline que
   necesitas») y la conclusión de la revisión y del pipeline pasa al `lede` (P1). La Lectura ya se nombraba sola.
 - **Marca (X10):** la llave del lockup y del isotipo en el mismo índigo (`accent-brand`).
@@ -599,8 +599,19 @@ y sus tests sin cambios.
   Al contrato nuevo, sin aflojar: h1 en `-onboarding-frame` y `pipeline.test`, color en `color-palette`, y los nombres
   de archivo de `sources*.test` se buscan dentro de la lista. Suite: 603 archivos, 8632 tests; lint 0 errores; tsc y
   build verdes.
-- **Capturas** (`docs/design/capturas/ui-b-retoques/`, 28; modo demo local, datos inventados, pedidos fuera de
+- **Capturas** (`docs/design/capturas/ui-b-retoques/`, 40; modo demo local, datos inventados, pedidos fuera de
   localhost bloqueados, arnés temporal no commiteado).
+- **Revisión independiente (2026-12-14):** «Completar cuentas» dibuja sólo las incompletas, hasta 200 + «y N más» (el
+  conteo sigue siendo el total); la selección se olvida al cerrar; `lede` del paso de profundidad en una frase; el marco
+  real en `-onboarding-frame` cubre diagnosis, blocks y roadmap. Los hallazgos 5 y 6 eran preferencias y no se hacen.
+- **Revisión de Varo (V1–V10, 2026-12-14):** la Lectura usa la columna de 640 px, barra índigo sobre pista y punto +
+  palabra por fuente (V1, V2); en «Tus fuentes» la web se ve como dominio con globo, nombres en un renglón con `title`,
+  costo en un tamaño y «pendiente»/«lista» con punto de color (V3, V4); «Elegir archivos» y Drive iguales, en un renglón
+  desde md (V5); el titular de Pipeline dice «ninguno vencido ni enfriado», porque las tarjetas pueden mostrar Atención
+  (V6); el diálogo de Completar abre en la primera casilla, deja aire a la X, corta dominios y desvanece la lista
+  (`hooks/use-list-fade`, compartido con la barra) (V7); «Más acciones» de Pipeline y Cuentas con `ChevronDown` (V9);
+  «2 meses» no se parte (V10). Capturas rehechas (40), con la píldora «Sin completar» y los estados de carga (V8). Sin
+  hacer: logo del riel (decide Marcelo). Suite: 604 archivos, 8654 tests; lint 0 errores; tsc y build verdes.
 - **Queda:** la cabecera de Leads (P12) y los h2 de Entrada de leads, en otra pasada (avisos-cupo); el Button
   deshabilitado en oscuro que D19 pedía revisar (no estaba en este brief); prueba a mano en la preview y sí de
   Marcelo para mergear y publicar.

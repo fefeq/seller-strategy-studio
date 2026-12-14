@@ -5,10 +5,13 @@ import { useMe } from "@/hooks/use-me";
 import { isLimitError, limitAdvice } from "@/lib/budget-copy";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { StateDot } from "@/components/state-dot";
 import type { Finding } from "@/lib/onboarding";
 import type { SourceStatus } from "@/lib/onboarding-source-refs";
 import { SOURCE_STATE_LABEL, sourceStates } from "@/lib/onboarding-source-states";
 import { progressText, readingPlan, readingProgress } from "@/lib/reading-progress";
+
+const STATE_DOT = { reading: "bg-accent-brand", read: "bg-state-ok", failed: "bg-state-alarm" };
 
 /**
  * The reading (specs/onboarding-v2 CA1): only its progress and the state of each source, with nothing to confirm. When
@@ -76,7 +79,10 @@ export function ReadingStep({
     );
     return frame(
       "No pude terminar la lectura",
-      <div role="alert" className="max-w-2xl space-y-4 border-t border-hairline py-6">
+      <div
+        role="alert"
+        className="mx-auto w-full max-w-[640px] space-y-4 border-t border-hairline py-6"
+      >
         <p>
           {limit
             ? "Has llegado al límite mensual de gasto en fuentes."
@@ -105,7 +111,7 @@ export function ReadingStep({
   const states = sourceStates(sources, findings, statuses, done);
   return frame(
     done ? "Lectura terminada" : "Estoy leyendo tus fuentes",
-    <div className="max-w-2xl">
+    <div className="mx-auto w-full max-w-[640px]">
       <p
         data-testid={progress ? "reading-progress" : undefined}
         className="head"
@@ -120,10 +126,10 @@ export function ReadingStep({
           aria-valuemin={0}
           aria-valuemax={progress.total}
           aria-valuenow={progress.current}
-          className="mt-3 h-1.5 w-full overflow-hidden rounded-sm bg-paper-sunk"
+          className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-paper-sunk dark:bg-hairline-firm"
         >
           <div
-            className="h-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
+            className="h-full rounded-full bg-accent-brand transition-[width] duration-500 motion-reduce:transition-none"
             style={{ width: `${(Math.max(progress.current - 0.5, 0) / progress.total) * 100}%` }}
           />
         </div>
@@ -132,7 +138,10 @@ export function ReadingStep({
         {states.map((s) => (
           <li key={s.name} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
             <span className="min-w-0 [overflow-wrap:anywhere]">{s.name}</span>
-            <span className={s.state === "failed" ? "text-state-alarm" : "text-ink-mid"}>
+            <span
+              className={`inline-flex items-center gap-1.5 ${s.state === "failed" ? "text-state-alarm" : "text-ink-mid"}`}
+            >
+              <StateDot className={STATE_DOT[s.state]} />
               {SOURCE_STATE_LABEL[s.state]}
             </span>
           </li>

@@ -21,6 +21,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMobileState } from "@/hooks/use-mobile";
 import { useScreenView, type ScreenView } from "@/hooks/use-screen-view";
 import { Button } from "@/components/ui/button";
+import { IconText } from "@/components/icon-text";
+import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errorText } from "@/lib/errors";
@@ -218,7 +220,9 @@ function Accounts() {
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="ml-auto max-md:pr-0 md:ml-0">
-                Más acciones
+                <IconText icon={ChevronDown} className="flex-row-reverse">
+                  Más acciones
+                </IconText>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

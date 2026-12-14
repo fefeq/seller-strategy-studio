@@ -1,6 +1,6 @@
 // specs/ui-amigable D19: «Completar cuentas» lists every account that «Sin completar N» counts (it used to read only
 // the 300 newest), says so when the read was cut, and never shows «0 sin completar» over a failed read. Fictional data.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -66,7 +66,7 @@ import { EnrichTableButton } from "@/components/parallel";
 const account = (n: number, complete: boolean) => ({
   id: `a${n}`,
   name: `Cuenta ${n}`,
-  domain: null,
+  domain: `empresa-${n}.example`,
   industry: complete ? "Software" : null,
   size: complete ? "11–50 empleados" : null,
   country: complete ? "UY" : null,
@@ -114,6 +114,26 @@ describe("Completar cuentas lists what the pill «Sin completar» counts", () =>
     expect(items).toHaveLength(1);
     expect(items[0]!.textContent).toContain("Cuenta 2");
     expect(screen.queryByText(/^y \d+ más$/)).toBeNull();
+  });
+
+  it("opens with the focus on the first box, not on the close button", async () => {
+    h.rows = [account(1, false), account(2, false)];
+    show();
+    const boxes = await screen.findAllByRole("checkbox");
+    await waitFor(() => expect(document.activeElement).toBe(boxes[0]));
+  });
+
+  it("leaves room for the X beside the title, cuts each domain to one line and fades the list below", async () => {
+    h.rows = [account(1, false)];
+    show();
+    const [item] = await screen.findAllByRole("listitem");
+    expect(screen.getByRole("heading").parentElement!.className).toContain("pr-12");
+    const domain = item!.querySelector("[title]")!;
+    expect(domain.getAttribute("title")).toBe(domain.textContent);
+    expect(domain.className).toContain("truncate");
+    const list = item!.parentElement!;
+    expect(list.getAttribute("data-scroll-fade")).toBe("false");
+    expect(list.className).toContain("data-[scroll-fade=true]:[mask-image:");
   });
 
   it("forgets the selection on close: reopening preselects again", async () => {

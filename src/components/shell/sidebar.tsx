@@ -5,7 +5,8 @@
 // the data, so it is tested without a router or a database.
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { LIST_FADE, useListFade } from "@/hooks/use-list-fade";
 import { IconText } from "@/components/icon-text";
 import { Illustration } from "@/components/illustrations";
 import { Isotipo, Lockup } from "@/components/brand";
@@ -66,31 +67,8 @@ const railItem =
 // V1: the hairline border keeps the active pill visible in the dark theme, where the shadow does not show.
 const active = "border-hairline bg-paper-raised font-semibold text-ink shadow-soft";
 const rest = "border-transparent text-ink-mid hover:bg-paper-sunk hover:text-ink";
-/** V2 (DESIGN §5): a list that scrolls inside a fixed frame fades its last 24 px into paper while there is more below. */
-const fade =
-  "data-[scroll-fade=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]";
 /** V4: the count is capped at 99+ everywhere. */
 const count = (n: number) => (n > 99 ? "99+" : String(n));
-
-/** Watches a scrolling element and says whether there is content below the visible part. */
-function useScrollFade<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [more, setMore] = useState(false);
-  const check = useCallback(() => {
-    const el = ref.current;
-    if (el) setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
-  }, []);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    check();
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
-    ro?.observe(el);
-    if (el.firstElementChild) ro?.observe(el.firstElementChild);
-    return () => ro?.disconnect();
-  }, [check]);
-  return { ref, onScroll: check, "data-scroll-fade": more ? "true" : "false" } as const;
-}
 
 export function Sidebar(props: SidebarProps) {
   return props.mode === "rail" ? <Rail {...props} /> : <Full {...props} />;
@@ -98,7 +76,7 @@ export function Sidebar(props: SidebarProps) {
 
 function Full(p: SidebarProps) {
   const groups = shownGroups(p);
-  const scroll = useScrollFade<HTMLDivElement>();
+  const scroll = useListFade<HTMLDivElement>();
   return (
     <>
       {p.mode === "full" && (
@@ -122,7 +100,7 @@ function Full(p: SidebarProps) {
         </div>
       )}
       {/* One scroll for the groups and the setup card, so the card never covers the list (the person menu stays fixed). */}
-      <div {...scroll} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${fade}`}>
+      <div {...scroll} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${LIST_FADE}`}>
         <nav className="px-3 py-2" aria-label="Secciones">
           {p.state === "loading" && <FullSkeleton />}
           {p.state === "error" && <MenuError onRetry={p.onRetry} />}
@@ -206,7 +184,7 @@ function NavLink({
 function Rail(p: SidebarProps) {
   // D12 · R1: the rail has no titles to unfold, so it lists every visible entry whatever the folding.
   const groups = shownGroups(p);
-  const scroll = useScrollFade<HTMLElement>();
+  const scroll = useListFade<HTMLElement>();
   return (
     <TooltipProvider delayDuration={150}>
       <Link to="/home" aria-label="Inicio" className="mb-3 mt-6">
@@ -229,7 +207,7 @@ function Rail(p: SidebarProps) {
       )}
       <nav
         {...scroll}
-        className={`mt-2 flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain py-2 ${fade}`}
+        className={`mt-2 flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain py-2 ${LIST_FADE}`}
         aria-label="Secciones"
       >
         {p.state === "loading" && (
