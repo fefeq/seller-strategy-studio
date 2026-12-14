@@ -51,8 +51,10 @@ export function Activity({ playId }: { playId: string }) {
     <ul className="mt-2 divide-y border-t text-sm">
       {runs.map((r) => (
         <li key={r.id} className="py-2">
-          <span className="smallcaps">{r.outcome === "pass" ? "Pasa" : "Descartado"}</span> ·{" "}
-          {r.subject_table} {r.subject_id.slice(0, 8)} · {date(r.created_at)}
+          <span className="text-xs font-medium">
+            {r.outcome === "pass" ? "Pasa" : "Descartado"}
+          </span>{" "}
+          · {r.subject_table} {r.subject_id.slice(0, 8)} · {date(r.created_at)}
           {r.outcome === "drop" && (
             <span className="block text-muted-foreground">
               {r.drop_reason}
@@ -100,7 +102,7 @@ export function PlayCard({
         {STATUS_WORD[p.status]} · {p.motion.map((m) => MOTION_LABEL[m]).join(", ")} ·{" "}
         {p.channels.map((c) => CHANNEL_LABEL[c]).join(", ")}
       </p>
-      <p className="mt-2 smallcaps">{p.label}</p>
+      <p className="mt-2 text-xs font-medium">{p.label}</p>
       <p className="mt-1 text-sm text-muted-foreground">
         {p.phaseLabel} · {p.approvalLabel}
       </p>

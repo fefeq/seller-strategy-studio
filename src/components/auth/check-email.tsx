@@ -27,12 +27,14 @@ export function CheckEmail({
   }
   return (
     <div className="w-full max-w-sm space-y-4" role="status">
-      <h1 className="lede-m">Revisa tu email</h1>
+      <h1 className="page-title">Revisa tu email</h1>
       <p className="text-sm text-ink-mid">
         Te hemos escrito a <strong className="break-all text-ink">{email}</strong>. Abre el enlace
         del mail para confirmar la cuenta; si no lo ves, mira en spam.
       </p>
-      {sent && <p className="note">Te lo hemos reenviado. Puede tardar un minuto.</p>}
+      {sent && (
+        <p className="text-xs text-ink-mid">Te lo hemos reenviado. Puede tardar un minuto.</p>
+      )}
       <Button className="w-full" disabled={busy} onClick={resend}>
         Reenviar el mail
       </Button>

@@ -1,0 +1,215 @@
+# UI más amigable
+
+Estado: **dirección elegida: B** (2026-12-13). Carril: GRANDE (rediseño transversal; cambia el mandato de
+`DESIGN.md` §1). Origen: pedido de Fede en la UAT, «necesitamos que la UI se vea más user friendly», con dos capturas
+de referencia (no se guardan en el repo: traen datos de su cuenta).
+
+## Referencias (descritas, no se copian marcas)
+
+- **Clay (home):** saludo y una pregunta central con un campo grande («¿Qué construimos?»); fila de 4 tarjetas de
+  sugerencia con icono de color, título y una línea; barra lateral clara agrupada por secciones con títulos chicos;
+  ilustraciones suaves de formas en color; mucho aire; botón de acción azul arriba a la derecha.
+- **Vercel (panel):** tarjeta de uso con barra de progreso y montos; tarjetas de proyecto en grilla con icono, nombre,
+  estado y último cambio; lista de recientes; barra lateral densa con iconos de línea.
+
+## Decisiones
+
+- **D1 — Primero la dirección** (Marcelo, 2026-12-11): Varo arma 2 direcciones en
+  `docs/design/direcciones-ui-amigable.html` para que Marcelo y Fede elijan mirándolas. Nada de código hasta elegir.
+- **D2 — Después de los bugs de la UAT** (`specs/uat-fede-1/`), para no pisar la Puesta en marcha.
+- **D3 — Dirección B, «Nokko te acompaña»** (Marcelo, 2026-12-13: «camino visual B, y que sea lo más user friendly
+  posible»). Se elige B sobre la recomendación de Varo (A). Ante cada duda de diseño gana la opción más amable para
+  alguien que no es experto, aunque cueste densidad. Riesgo aceptado: más lento para AE y SDR de uso intensivo
+  (mitigación a definir por Maga: atajos o vista tabla opcional, no por defecto).
+- **D4 — Por capas, con capturas en cada una:** tokens → barra → Inicio → listas → Puesta en marcha. Antes del plan
+  técnico, Maga rehace el flujo (cambia la navegación).
+- **D5 — Ilustraciones en SVG hechas a mano** (Marcelo, 2026-12-13): sin Nano Banana ni gasto de créditos. Formas
+  simples con los tokens de color, versionadas en el repo.
+- **D6 — Decisiones de flujo** (Marcelo, 2026-12-13, recomendadas por Maga): AE y SDR abren Cuentas en «Mías»;
+  las tarjetas de Inicio llevan a la pantalla de la acción sin usar IA; Métricas va en «Tu estrategia».
+- **D7 — Sin cambios de datos, rutas, permisos ni auth.** La vista Tarjetas/Tabla se recuerda en el dispositivo
+  (preferencia local), sin migración. Ningún archivo protegido del CLAUDE.md se toca.
+
+- **D8 — Plan técnico aprobado** (Marcelo, 2026-12-14: «a, a, aprobado»). En celular, Cuentas siempre en tarjetas y
+  la selección en lote queda sólo en Tabla (escritorio). «Te faltan N» cuenta los 7 pasos de la Puesta en marcha.
+  Se aceptan las recomendadas de Varo: color de tarjeta según grupo de destino, lista vertical en celular, tema oscuro
+  provisorio. Empieza después de `specs/tanda-feedback-fede/`.
+- **D9 — Suma del feedback de Fede (2026-12-14, Varo/Maga):** capa 1 agrega estado «lento» en `ScreenState` (a los
+  8 s: «Está tardando más de lo normal» + Reintentar; Productos pasa a `ScreenState`), `native-select.tsx` (radio 16)
+  y `ui/progress.tsx` con tokens B; capa 2, barra con esqueleto mientras carga y error con Reintentar. Patrones nuevos
+  a escribir en §8: «Tarea larga» y «Cupo y pausa». Cierra F-020.
+- **D10 — Arreglos de capa 1 tras la revisión visual de Varo y la independiente** (orquestador, 2026-12-14): V7 en
+  oscuro la forma base de las ilustraciones usa `--illustration-base` = `hairline-firm` (en claro sigue el blanco);
+  V9 se suma el formato `cuadro` 88×88 a las piezas (DESIGN §9 y piezas-muestra). También: escala de radios
+  remapeada en `styles.css` (sm 4, md y lg 16, 3xl 20), superficies flotantes 20/16 con `shadow-soft` como única
+  sombra, Kpi `inline`/`compact` en `metric-s`, Checkbox marcado índigo, Label sin mayúsculas, «al-dia» con tres
+  cartas iguales en diagonal y el aviso «lento» con `aria-live` fuera de la región `aria-busy`.
+
+## Criterios de aceptación
+
+Detalle de cada estado en `specs/ui-amigable/diseno.md` (E1–E10) y `DESIGN.md` (B, 2026-12-13).
+
+- **CA1 · Tokens (capa 1).** Los tokens de DESIGN §4 y §6 existen en claro y oscuro; botones en píldora, tarjetas
+  radio 20, campos radio 16; sale la regla global `.rounded-lg.border.bg-card`. Todo texto llega a AA (test o
+  cálculo en el PR). Las 6 piezas SVG existen con prop `format`, sin hex adentro (test que lo impide).
+- **CA2 · Barra (capa 2).** Grupos Tu día / Vender / Tu estrategia / Ajustes con las 26 entradas de `nav.ts`
+  (test: ninguna se pierde, `leadersOnly`/`advancedOnly` intactos); «Pregúntale a Nokko ⌘J» arriba abre el mismo
+  panel; sale «Agente ⌘J» de la cabecera; ítem activo con `aria-current` (E1). Barra móvil sin cambios.
+- **CA3 · Inicio (capa 3).** «¿Qué movemos hoy?»: ↵ abre el panel del agente con la pregunta enviada; hasta 4
+  tarjetas por rol (D6), sólo con conteo > 0, sin IA y sin número inventado (E2); vacío ilustrado (E3); empresa
+  nueva con una sola tarjeta (E4); con IA en pausa el campo se apaga y las tarjetas siguen (E5); `data-tour=
+  "home-today"` se conserva.
+- **CA4 · Listas (capa 4).** Cuentas en tarjetas con píldoras Todas · Mías · Necesitan atención · Sin completar;
+  AE y SDR abren en «Mías» (D6); vista Tabla recordada al recargar (E6); lote sólo en Tabla; vacíos ilustrados en
+  Cuentas, Leads, Pipeline y Sugerencias y línea quieta en vacío por filtro (E7).
+- **CA5 · Puesta en marcha (capa 5).** Paso 1 de a una pregunta (madurez avanza sola; Atrás; ✓ + Cambiar) (E8);
+  «Leer mi web» lleva a «¿Está bien así?» (E9); «Seguir después» vuelve a Inicio y se retoma en la primera pregunta
+  sin responder; pasos 2–7 sin cambio de contenido; F-007 intacto; con «reducir movimiento» no hay desplazamiento.
+- **CA6 · Cada capa.** Lint, tsc, test y build en verde; capturas a 375 y 1440 px de lo que lista el brief, en claro
+  y oscuro donde aplique; revisión visual (Varo/Maga) antes del merge; merge y publicación con el sí de Marcelo.
+
+## Fuera de alcance
+
+Rutas, permisos, datos, auth y el control de sesión de `route.tsx` (l. 62-80); barra inferior móvil (M-007 sigue
+abierto); contenido de los pasos 2–7 de la Puesta en marcha; puesta para no leaders (ONB-09); FL-89 (FLX-13); P-052;
+unificar los topes EUR y US$; ilustraciones generadas por IA (D5).
+
+## Riesgos y vuelta atrás
+
+- Cada capa es un PR propio: si una capa rompe algo en producción, se revierte ese merge (`git revert -m 1`) y se
+  vuelve a publicar; las capas anteriores quedan.
+- Sacar la regla global de tarjetas toca 129 usos en 74 archivos: la capa 1 suma capturas de Pipeline, Estrategia y
+  Métricas además de Inicio y Cuentas.
+- El recorrido guiado: `data-tour="agent"` pasa a «Pregúntale a Nokko» en la capa 2 (si no, el paso se saltea).
+- Tema oscuro provisorio: si un valor no llega a AA en captura, se corrige en la capa que lo muestra.
+
+## Dirección visual (Varo)
+
+Revisado: 2026-12-11 · Página: `docs/design/direcciones-ui-amigable.html` · Respeta: D1, D2 · Recomendada: **A**.
+De Clay y Vercel se toma el mecanismo (pregunta al agente en Inicio, tarjetas de siguiente paso con icono de color,
+barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustraciones, colores ni composición.
+
+- **A · La misma herramienta, con la mano tendida (evolución).** §1 de DESIGN.md no cambia. Barra con títulos
+  («Hoy», «Estrategia», «Más») e icono en cada entrada, mismos grupos que `nav.ts`; Inicio suma «Pregúntale a Nokko»
+  y 4 tarjetas «Tu siguiente paso»; las cifras van en 4 tarjetas de estado (una con barra de uso de IA); Cuentas
+  con 1 primaria + «Más acciones» y pestañas de filtro; Puesta en marcha con los pasos en columna. Referentes: Attio,
+  The Economist y la señalética de Schiphol (Mijksenaar). Cierra X5, X7, X9 y X13. Se pierde: Inicio ~200 px más alto.
+- **B · Nokko te acompaña (cambio de mandato).** §1 pasa a «le preguntas y te guía, un paso por vez», contra «el
+  software comercial que intimida». Inicio abre con «¿Qué movemos hoy?» a 44 px y tarjetas ilustradas; la barra se
+  reagrupa (Tu día, Vender, Tu estrategia, Ajustes); Cuentas en tarjetas; Puesta en marcha de a una pregunta.
+  Referentes: instrucciones de IKEA, Mercury y el patrón de Clay. Se pierde: densidad tipo Attio, P1 como h1 y
+  «borde fino + shadow-xs».
+
+| Eje          | A                                                                 | B                                                                   |
+| ------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Color        | +`area-1…4` (índigo, teal, ciruela, pizarra) y su `-soft`, sólo detrás de iconos; nunca estado | papel cálido `#faf8f4`, 4 pasteles de ilustración + `coral`; `area-*` en la barra |
+| Radios       | uno por rol: tarjeta 12, botón y campo 10, baldosa 8 (cierra X7)  | tarjeta 20, campo 16, botones y nav en píldora                      |
+| Profundidad  | igual: borde fino + `shadow-xs`                                   | sombra suave de dos capas; área de trabajo = panel blanco sobre papel |
+| Ilustración  | ninguna: baldosa de icono de 32 px                                | formas suaves hechas con la llave, en sugerencias, Puesta y vacíos (§9 nueva) |
+| Densidad     | Cuentas igual (filas de 52 px); Inicio +1 bloque                  | Cuentas 9 tarjetas por pantalla, tabla opcional; display 44/48 nuevo |
+| Tipografía   | mismas familias; `h2` vuelve a DM Sans (X1)                       | mismas familias; escala display más alta                            |
+
+**Riesgos**
+
+- A: el color de área puede leerse como estado → tonos fuera de rojo/ámbar/verde y siempre con texto (P6, P10).
+- A: «Pregúntale a Nokko» repite «Agente ⌘J» → los dos abren el mismo panel; el de arriba queda con borde (X5).
+- B: más lento para AE y SDR que entran muchas veces al día; reescribe §1, §2, §6 y §9 y revisa P1, P3, P9 y P12.
+- B: cambia la navegación → Maga rehace el flujo antes del plan técnico; la ilustración necesita piezas propias
+  (SVG o Nano Banana) y mantenimiento, y es lo que más se acerca a Clay.
+- Las dos: tocan el shell y las pantallas principales a la vez; conviene construir por capas (tokens → barra →
+  Inicio → listas → Puesta en marcha), con capturas en cada una.
+
+## Validación
+
+- Varo: direcciones-ui-amigable.html · 2 direcciones (A recomendada) · 2026-12-11
+
+- Marcelo: elige B (D3) · 2026-12-13
+
+- Maga: flujo propuesto · 8 pasos (antes 8) en 4 flujos, dudas 6→1 · 2026-12-13
+
+- Varo: diseno.md · 10 estados · 2026-12-13 (DESIGN.md reescrito para B)
+
+- Sergio: LISTA CON CONDICIONES · 2026-12-13 · plan: `specs/ui-amigable/plan-tecnico.md`
+  - S1 · `src/routes/_authenticated/route.tsx` es zona de auth: el diff no toca `beforeLoad`, `errorComponent`,
+    `pendingComponent` ni `ssr` (l. 62-80); la barra se extrae a `src/components/shell/`.
+  - S2 · `data-tour="agent"` pasa a «Pregúntale a Nokko» en la barra y en el riel; `tour.ts` actualiza su lugar y
+    `tour.test.ts` lo cubre. `data-tour="home-today"` sigue en `today-inbox.tsx`.
+  - S3 · Los conteos de Inicio salen de una función pura `src/lib/home-cards.ts` (testeada) con las fuentes del plan;
+    los de la cola son sub-conteos de `useDecisionQueue` (ADR-002) y con una fuente fallida no hay tarjeta que diga cero.
+    Sin server function, migración ni `fetchAll` nuevos en Inicio; «sin actividad» usa `staleDeals()`.
+  - S4 · Los tests de fuente que cambian (`nav`, `color-palette` CA-1, `-route-header`, `icon-rule`, `tour`) se
+    reescriben al contrato nuevo con al menos las mismas aserciones; ninguno se borra, saltea ni afloja.
+  - S5 · Sin dependencias nuevas; no se adopta `ui/sidebar.tsx`; ningún archivo de NUNCA aparece en los diffs.
+  - S6 · `Empty` recibe la ilustración en la capa 1; Varo define el icono de cada entrada de la barra antes de la capa 2.
+  - S7 · La capa 1 suma capturas de Pipeline, Estrategia y Métricas (la regla global que sale afecta 74 archivos).
+  - S8 · La capa 5 no agrega llamadas de IA: la precarga sigue siendo una sola al entrar con web, más la del clic;
+    `goTo`, `backToSourcesNeedsConfirm` y `openStep` (F-007) no cambian y sus tests siguen verdes sin tocarlos.
+  - S9 · Antes de las tareas, la spec suma «Fuera de alcance» (FL-89, filtro en Pipeline, barra móvil) y «Riesgos y
+    vuelta atrás» (revertir el PR de la capa; sin datos que deshacer).
+
+## Build capa 1 (2026-12-14, `feat/ui-b-capa1`)
+
+Cumple CA1 y D9 (capa 1); CA6 queda pendiente de la revisión visual y del sí de Marcelo. Sin migración, sin
+dependencias nuevas, sin rutas nuevas, y sin tocar archivos NUNCA (`__root.tsx`, `route.tsx`, autogenerados, `vite.config.ts`).
+
+- **Tokens (DESIGN §4, §6):** `paper` `#faf8f4`, `paper-sunk`, `paper-edge`, `hairline(-firm)`, `area-1…4(-soft)`,
+  `guide-soft`, `coral` y `--shadow-soft` en claro y oscuro, expuestos a Tailwind (`bg-area-2-soft`, `shadow-soft`…).
+  Utilidades nuevas `display`, `lede`, `metric-s`. Salen la regla global `.rounded-lg.border.bg-card`, las utilidades
+  sin rol (`lede-xl/l/m`, `figure`, `figure-s`, `smallcaps`, `kicker`, `note`, `evidence`, `measure-note`) y Space
+  Grotesk 500/700. Los usos de esas utilidades pasan a `eyebrow`, `text-xs font-medium`, `text-xs text-ink-mid`,
+  `display` (sólo landing y lede de /auth) o `page-title`.
+- **Regla global de tarjetas:** 135 cadenas de clase en 78 archivos (el plan contaba 129/74 con `rounded-lg`; se suman
+  las `rounded-xl … bg-card`) pasan a `rounded-2xl border bg-card shadow-soft` sin cambiar el layout.
+- **Componentes:** Button píldora con altos 44/40 (`sm` 36 desde md), primaria índigo y `secondary` suave (nunca tinta
+  llena); Card y Kpi/Panel radio 20 + `shadow-soft`; Input, Textarea, Select y NativeSelect radio 16; Badge índigo
+  suave; ToggleGroup en píldoras (activa = índigo suave + borde índigo); Switch encendido índigo; Progress con pista
+  `paper-sunk` y relleno índigo; Skeleton con los radios de §6.
+- **ScreenState lento (D9, F-020):** a los 8 s de carga suma «Está tardando más de lo normal» + «Reintentar» outline
+  sin sacar el esqueleto; el reloj se reinicia en cada carga y el error gana. Productos pasa a `ScreenState` (carga,
+  error con Reintentar, lento).
+- **Ilustraciones (D5, §9):** `src/components/illustrations/` con las 6 piezas (`dia`, `al-dia`, `cuentas`, `leads`,
+  `pipeline`, `guia`), un componente `Illustration` con `format: "vacio" | "banda"` (la banda pone la composición en
+  x 230–410 y recorta con `xMidYMid slice`), `IllustrationBox` con el pastel del destino, y `Empty` con prop opcional
+  `illustration` (todavía sin usos: llegan en las capas 3 y 4). La curva de la llave sale de `ISOTIPO_CURVE` de
+  `brand.tsx`. Ninguna pieza tiene hex, texto, degradé ni opacidad.
+- **Tests (primero en rojo, 71 fallos en 7 archivos):** `illustrations.test.tsx` (sin hex, `aria-hidden`,
+  `focusable`, vocabulario y una sola chispa coral), `screen-state.test.tsx` (lento con fake timers), `-products-edit`
+  (carga y error), `color-palette.test.ts` reescrito (CA-1 con los valores B, CA-2 sobre los 9 fondos, CA-8 colores de
+  área y coral, CA-9 hoja de estilos B), `ui-b-tokens.test.tsx`, `touch-targets` (altos nuevos) y `ui-pieces`
+  (Kpi/Panel/Empty). Suite: 578 archivos, 8234 tests en verde; lint sin errores; tsc y build en verde.
+- **Contraste AA** (fórmula WCAG, calculado del `styles.css` y cubierto por `color-palette.test.ts`): `ink-faint` peor
+  caso 4,52 (claro, `area-3-soft`) y 4,65 (oscuro, `area-3-soft`); `ink-mid` ≥ 6,73; `ink` ≥ 12,91; área sobre su
+  pastel ≥ 4,60; estados sobre `paper-edge` ≥ 4,87; coral 2,57 → sólo decorativo (test que impide `text/border/bg-coral`).
+- **Capturas** (datos inventados, Supabase falso en localhost, todo pedido externo bloqueado; nada de producción ni
+  login real): `docs/design/capturas/ui-b-capa1/` — Inicio, Cuentas, Pipeline, Estrategia y Métricas a 375 y 1440, claro
+  y oscuro (20) + `piezas-muestra.png` y `.html` (las 6 piezas en vacío y en banda a 88/120/64 px, claro y oscuro).
+- **Queda abierto:** el color de la barra del navegador (`theme-color`) sigue en `#f6f6f4` en `__root.tsx`, el
+  manifiesto y `theme-toggle.tsx` porque `__root.tsx` es NUNCA; cambiarlo a `#faf8f4` pide autorización. El 404 de
+  `__root.tsx` usa `font-bold` (SG 700 ya no se carga: se ve con el 600). Chips y barras de progreso hechos a mano con
+  `bg-primary`/`bg-ink` en pantallas (≈ 15) siguen en tinta: son de las capas 2 y 4 (X5).
+
+**Arreglos tras la revisión (D10, 2026-12-14, mismo PR #252):**
+- V2 escala de radios remapeada en `styles.css` (sm 4, md y lg 16, xl 16, 2xl y 3xl 20): las clases viejas caen en
+  un radio del sistema sin editar archivo por archivo. Tabs en píldora (lista y pestaña, activa blanca con
+  `shadow-soft`). Pipeline: columna radio 20 y tarjeta de deal con la receta completa; la tarjeta de segmento de
+  Métricas queda en 16 por el remapeo (sus tests la buscan por `.rounded-md`).
+- V3 superficies flotantes: popover, hover-card, dialog y alert-dialog radio 20 (también en celular); dropdown,
+  select, menubar y context-menu radio 16; skeleton 16; en `ui/` la única sombra es `shadow-soft` (la de arrastre de
+  Pipeline también).
+- V4 Kpi `compact` e `inline` en `metric-s`. V5 Checkbox marcado índigo. V6 Label en DM Sans 500 `ink-mid`, sin
+  mayúsculas ni tracking.
+- V7 `--illustration-base` (blanco en claro, `hairline-firm` en oscuro) como forma base; V8 «al-dia» con tres cartas
+  iguales corridas 12 px a la derecha y 14 px arriba; V9 formato `cuadro` 88×88 (DESIGN §9 y piezas-muestra).
+- ScreenState: el aviso «Está tardando…» va en una región `aria-live="polite"` fuera de la región `aria-busy`.
+- Tests (primero en rojo, 33 fallos): `ui-b-tokens` suma la guarda de `ui/` (sin `rounded-md/lg` con borde, sin
+  `shadow`, `-sm/-md/-lg/-xl`), la escala de radios, Checkbox, Label y Tabs; `illustrations` suma `cuadro`, la base y
+  la geometría de «al-dia»; `screen-state` el `aria-live`; `ui-pieces` Kpi en `metric-s`. Suite: 578 archivos, 8278
+  tests en verde; lint 0 errores; tsc y build verdes.
+- V1 capturas rehechas con el recorrido descartado y del alto de la ventana (no página entera), mismas rutas en
+  `docs/design/capturas/ui-b-capa1/`; `piezas-muestra` suma el `cuadro`. La barra superior corrida y la inferior
+  flotando a 375 eran defecto de la captura de página entera: medido en el navegador, la barra superior queda en 0,0
+  (375×57) y la inferior en 752–812 del viewport de 812. Densidad a 375: ninguna de las 10 pantallas scrollea de
+  costado; Button `sm` sigue en 44 px en celular.
+
+Pendiente: revisión visual (Varo/Maga) de la capa 1, revisión independiente, merge y publicación con el sí de Marcelo;
+escenarios y capas 2–5.

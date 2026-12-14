@@ -86,7 +86,7 @@ export function StripeConnect() {
 
   if (isPending || error)
     return (
-      <div className="rounded-lg border bg-card p-4">
+      <div className="rounded-2xl border bg-card p-4 shadow-soft">
         <span className="font-medium">Stripe</span>
         <ScreenState isPending={isPending} error={error} refetch={refetch} skeleton="line">
           {null}
@@ -94,7 +94,7 @@ export function StripeConnect() {
       </div>
     );
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-2xl border bg-card p-4 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <span className="font-medium">Stripe</span>
         <span
@@ -268,7 +268,7 @@ export function StripeMetricsPanel() {
     x == null ? "sin dato" : `${x.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
   const sameCurrency = s.currency === currency;
   const tile = (label: string, v: string, hint?: string) => (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-2xl border bg-card p-4 shadow-soft">
       <p className="eyebrow">{label}</p>
       <p className="mt-2 font-display text-3xl">{v}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}

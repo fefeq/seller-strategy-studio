@@ -81,7 +81,7 @@ function HomePage() {
   return (
     <div className="mx-auto max-w-5xl px-4 pb-28 pt-6 sm:px-5 md:px-10 md:py-10">
       <header className="mb-6 md:mb-8">
-        <p className="kicker">{[hello, ROLES[role]?.label].filter(Boolean).join(" · ")}</p>
+        <p className="eyebrow">{[hello, ROLES[role]?.label].filter(Boolean).join(" · ")}</p>
         <h1 className="page-title mt-1 max-w-[48ch] text-balance break-words [overflow-wrap:anywhere]">
           {data ? headline : hello}
         </h1>
@@ -106,7 +106,7 @@ function HomePage() {
           <div
             aria-label={leader ? "Cifras de la empresa" : "Tus cifras"}
             role="group"
-            className="grid grid-cols-3 divide-x divide-hairline rounded-lg border bg-card [&>*]:px-4 [&>*]:py-3"
+            className="grid grid-cols-3 divide-x divide-hairline rounded-2xl border bg-card [&>*]:px-4 [&>*]:py-3 shadow-soft"
           >
             <Kpi
               size="inline"

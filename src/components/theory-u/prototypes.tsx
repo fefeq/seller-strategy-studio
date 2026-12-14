@@ -182,7 +182,7 @@ export function Prototypes() {
       </ScreenState>
       <div ref={editorRef} className="scroll-mt-20">
         {sel ? (
-          <div className="space-y-4 rounded-lg border bg-card p-5">
+          <div className="space-y-4 rounded-2xl border bg-card p-5 shadow-soft">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               <div className="col-span-2">
                 <Field label="Título">

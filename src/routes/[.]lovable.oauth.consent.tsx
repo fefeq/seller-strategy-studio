@@ -85,7 +85,7 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-6">
-      <div className="w-full max-w-md rounded-lg border bg-card p-8">{children}</div>
+      <div className="w-full max-w-md rounded-2xl border bg-card p-8 shadow-soft">{children}</div>
     </main>
   );
 }

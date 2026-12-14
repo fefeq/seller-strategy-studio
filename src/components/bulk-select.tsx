@@ -65,7 +65,7 @@ export function SelectionBar({
     <div
       role="region"
       aria-label="Selección"
-      className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 shadow-md md:bottom-4"
+      className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card p-3 shadow-md md:bottom-4 shadow-soft"
     >
       <span className="text-sm font-medium">{count} seleccionados</span>
       <span className="flex flex-wrap gap-2">

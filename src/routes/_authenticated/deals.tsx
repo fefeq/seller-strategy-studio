@@ -299,7 +299,7 @@ function Deals() {
               <DropColumn
                 key={st.key}
                 id={st.key}
-                className="w-[80vw] max-w-72 shrink-0 snap-start rounded-lg bg-muted/60 p-2 md:w-64 md:max-w-none"
+                className="w-[80vw] max-w-72 shrink-0 snap-start rounded-2xl bg-muted/60 p-2 md:w-64 md:max-w-none"
               >
                 <div className="flex justify-between gap-3 px-2 py-2">
                   <span className="eyebrow">{st.label}</span>
@@ -315,7 +315,7 @@ function Deals() {
                           <button
                             {...drag}
                             onClick={() => navigate({ search: { deal: d.id } })}
-                            className={`block w-full rounded-md border bg-card p-3 pb-10 text-left text-sm hover:border-signal ${dragging ? "opacity-40" : ""} ${cold.get(d.id)?.stale ? "border-signal/60" : ""}`}
+                            className={`block w-full rounded-2xl border bg-card p-3 pb-10 text-left shadow-soft text-sm hover:border-signal ${dragging ? "opacity-40" : ""} ${cold.get(d.id)?.stale ? "border-signal/60" : ""}`}
                           >
                             <span className="break-words font-medium">
                               <CompanyLogo

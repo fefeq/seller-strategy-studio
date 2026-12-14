@@ -204,7 +204,7 @@ function DebatesPage() {
         </aside>
         <section ref={mainRef} className="order-1 min-w-0 scroll-mt-20 lg:order-2">
           {creating && (
-            <div className="space-y-5 rounded-lg border bg-card p-5">
+            <div className="space-y-5 rounded-2xl border bg-card p-5 shadow-soft">
               <div>
                 <p className="eyebrow mb-2">1. Nivel</p>
                 <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -329,7 +329,7 @@ function DebatesPage() {
                 <p className="eyebrow">{DEBATE_LEVELS[current.level as DebateLevel]?.label}</p>
                 <h2 className="mt-1 break-words text-3xl">{current.topic}</h2>
               </div>
-              <div className="rounded-lg border bg-card p-5">
+              <div className="rounded-2xl border bg-card p-5 shadow-soft">
                 <h3 className="text-xl">Síntesis del moderador</h3>
                 <p className="mt-2 text-sm">{current.synthesis.summary}</p>
                 <div className="mt-4 grid gap-4 md:grid-cols-3 text-sm">
@@ -375,7 +375,7 @@ function DebatesPage() {
                       {turns.map((t, i) => {
                         const p = getPersona(t.persona);
                         return (
-                          <div key={i} className="rounded-lg border bg-card p-4">
+                          <div key={i} className="rounded-2xl border bg-card p-4 shadow-soft">
                             <p className="text-sm font-medium">
                               {p?.name}{" "}
                               <span className="font-normal text-muted-foreground">

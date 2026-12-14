@@ -114,7 +114,7 @@ function Team() {
         .
       </p>
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-2xl border bg-card shadow-soft">
           <table className="w-full text-sm">
             <thead className="hidden border-b bg-muted/50 text-left md:table-header-group">
               <tr>
@@ -178,7 +178,7 @@ function Team() {
         </div>
         <div className="space-y-4">
           {isOwner && (
-            <div className="space-y-3 rounded-lg border bg-card p-5">
+            <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-soft">
               <h3 className="text-2xl">Invitar a esta empresa</h3>
               <Input
                 type="email"
@@ -212,7 +212,7 @@ function Team() {
             </div>
           )}
           {(data?.invites.length ?? 0) > 0 && (
-            <div className="rounded-lg border bg-card p-5">
+            <div className="rounded-2xl border bg-card p-5 shadow-soft">
               <p className="eyebrow mb-2">Invitaciones pendientes</p>
               {data?.invites.map((i) => (
                 <div

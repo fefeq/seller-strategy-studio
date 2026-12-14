@@ -400,7 +400,7 @@ function Assignment() {
             No hay nadie con rol de AE, SDR, CS, Sales Leader u Owner. Invítalos en Equipo.
           </Empty>
         ) : (
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-2xl border bg-card shadow-soft">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/50 text-left">
                 <tr>
@@ -488,7 +488,7 @@ function Assignment() {
         ) : (
           <div className="space-y-3">
             {draft.map((r, i) => (
-              <div key={r.key} className="rounded-lg border bg-card p-4">
+              <div key={r.key} className="rounded-2xl border bg-card p-4 shadow-soft">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <p className="eyebrow">
                     {i + 1}. {ruleLabel(r, segNames)}
@@ -592,7 +592,7 @@ function Assignment() {
         ) : (
           <>
             {rows.length > 0 && (
-              <div className="overflow-x-auto rounded-lg border bg-card">
+              <div className="overflow-x-auto rounded-2xl border bg-card shadow-soft">
                 <table className="w-full text-sm">
                   <thead className="border-b bg-muted/50 text-left">
                     <tr>
@@ -669,7 +669,7 @@ function Assignment() {
               </div>
             )}
             {unassigned.length > 0 && (
-              <div className="mt-4 rounded-lg border bg-card p-4">
+              <div className="mt-4 rounded-2xl border bg-card p-4 shadow-soft">
                 <p className="eyebrow mb-2">Se quedan sin responsable ({unassigned.length})</p>
                 <ul className="space-y-1 text-sm">
                   {unassigned.map((u) => (

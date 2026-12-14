@@ -372,7 +372,7 @@ export function BudgetQuarters() {
               </button>
             ))}
           </div>
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-2xl border bg-card shadow-soft">
             <table className="w-full text-sm md:min-w-[860px]">
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">

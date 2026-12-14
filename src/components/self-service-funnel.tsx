@@ -130,7 +130,7 @@ export function SelfServiceFunnel({ quarter }: { quarter: string }) {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-              <div className="rounded-lg border bg-card p-5">
+              <div className="rounded-2xl border bg-card p-5 shadow-soft">
                 <h3 className="mb-4 text-2xl">Embudo</h3>
                 {t.signups === 0 ? (
                   <p className="text-sm text-muted-foreground">
@@ -151,7 +151,7 @@ export function SelfServiceFunnel({ quarter }: { quarter: string }) {
                 )}
               </div>
 
-              <div className="overflow-x-auto rounded-lg border bg-card p-5">
+              <div className="overflow-x-auto rounded-2xl border bg-card p-5 shadow-soft">
                 <h3 className="mb-3 text-2xl">Comparativa por segmento</h3>
                 {rows.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Sin datos para comparar.</p>

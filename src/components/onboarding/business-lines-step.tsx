@@ -54,7 +54,7 @@ function Choice<T extends string>({
 }) {
   return (
     <fieldset>
-      <legend className="smallcaps text-ink-mid">{title}</legend>
+      <legend className="text-xs font-medium text-ink-mid">{title}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map(([k, l]) => (
           <Button
@@ -188,7 +188,9 @@ export function BusinessLinesStep({
 
       {pending.length > 0 && !editing && (
         <section aria-label="Líneas propuestas" className="space-y-3">
-          <p className="smallcaps text-signal">Propuestas por Nokko a partir de tus fuentes</p>
+          <p className="text-xs font-medium text-signal">
+            Propuestas por Nokko a partir de tus fuentes
+          </p>
           <ul className="grid gap-4 md:grid-cols-2">
             {pending.map((p) => (
               <li key={p.name} className="border-t-2 border-dashed border-hairline-firm pt-3">
@@ -256,7 +258,9 @@ export function BusinessLinesStep({
                   <span className="font-display text-xl">
                     {l.name || ld?.name || "Línea sin nombre"}
                   </span>
-                  {l.is_primary && <span className="smallcaps text-signal">Principal</span>}
+                  {l.is_primary && (
+                    <span className="text-xs font-medium text-signal">Principal</span>
+                  )}
                 </div>
                 <p className="mt-1 text-sm text-ink-mid">
                   {label(MODELS, l.model)} · <span className="tabular-nums">{money(l.acv)}</span>
@@ -328,7 +332,7 @@ export function BusinessLinesStep({
         >
           <div className="space-y-6">
             <div>
-              <label htmlFor="bl-name" className="smallcaps text-ink-mid">
+              <label htmlFor="bl-name" className="text-xs font-medium text-ink-mid">
                 Nombre (opcional)
               </label>
               <Input
@@ -349,7 +353,7 @@ export function BusinessLinesStep({
               onChange={(model) => setEditing({ ...editing, draft: { ...editing.draft, model } })}
             />
             <div>
-              <label htmlFor="bl-acv" className="smallcaps text-ink-mid">
+              <label htmlFor="bl-acv" className="text-xs font-medium text-ink-mid">
                 Ticket anual por cliente ({symbol})
               </label>
               <Input
@@ -384,16 +388,16 @@ export function BusinessLinesStep({
             />
           </div>
           <div className="border-t-2 border-hairline-firm pt-4">
-            <p className="smallcaps text-signal">
+            <p className="text-xs font-medium text-signal">
               Diagnóstico de esta línea · arquetipo {d.archetype}
             </p>
             <h2 className="mt-1 font-display text-3xl">{d.name}</h2>
             <p className="mt-3 text-sm">
-              <span className="smallcaps text-ink-mid">Se activa</span>{" "}
+              <span className="text-xs font-medium text-ink-mid">Se activa</span>{" "}
               {[...d.forced, ...d.active].join(" · ")}
             </p>
             <p className="mt-2 text-sm">
-              <span className="smallcaps text-ink-mid">Siguiente paso</span> {d.nextStep}
+              <span className="text-xs font-medium text-ink-mid">Siguiente paso</span> {d.nextStep}
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               <Button type="submit" disabled={busy || editing.draft.acv <= 0}>

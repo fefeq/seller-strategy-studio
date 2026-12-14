@@ -34,7 +34,7 @@ type Loose = any;
 export function Interview() {
   const { open } = useAgent();
   return (
-    <div className="rounded-lg border bg-card p-6">
+    <div className="rounded-2xl border bg-card p-6 shadow-soft">
       <h3 className="text-2xl">Entrevista con el agente</h3>
       <p className="mt-2 max-w-xl text-muted-foreground">
         El agente mira qué te falta y te hace una pregunta cada vez, con una propuesta que puedes
@@ -86,7 +86,7 @@ export function Wizard({ proposal }: { proposal: SetupProposal | null }) {
   const done = isDone(cur.id);
 
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div className="rounded-2xl border bg-card p-5 shadow-soft">
       <div
         ref={stepsRef}
         className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"

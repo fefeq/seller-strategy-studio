@@ -12,7 +12,7 @@ export function PaybackCard() {
   const headline = paybackHeadline(summary, rows.length);
 
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div className="rounded-2xl border bg-card p-5 shadow-soft">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="min-w-0 text-2xl">Payback real por trimestre</h3>
         <Link

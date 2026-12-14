@@ -44,7 +44,7 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-xs">
+    <section className="rounded-2xl border bg-card p-5 shadow-soft">
       <h3 className="text-xl">{title}</h3>
       {sub && <p className="mt-1 text-sm text-ink-mid">{sub}</p>}
       <div className="mt-4">{children}</div>

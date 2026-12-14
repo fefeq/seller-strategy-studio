@@ -52,6 +52,9 @@ export function Lockup({ className }: { className?: string }) {
   );
 }
 
+/** La curva de la llave del isotipo (42 de alto, de y 11 a y 53): también el único trazo de las ilustraciones (§9). */
+export const ISOTIPO_CURVE = "M35 11 C 45 11, 41.5 28, 53 32 C 41.5 36, 45 53, 35 53";
+
 /**
  * El isotipo sólido (nokko-icono.svg): placa en tinta, barras en papel, llave roja. Para menos de 32px:
  * icono de app, favicon, avatar. En el tema tinta la placa pasa a papel y la llave a `red` (nokko-icono-tinta.svg).
@@ -70,12 +73,7 @@ export function Isotipo({ className, title = "Nokko" }: { className?: string; ti
         <rect x="11" y="29" width="19" height="6" />
         <rect x="11" y="43.5" width="19" height="6" />
       </g>
-      <path
-        d="M35 11 C 45 11, 41.5 28, 53 32 C 41.5 36, 45 53, 35 53"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="6"
-      />
+      <path d={ISOTIPO_CURVE} fill="none" stroke="currentColor" strokeWidth="6" />
     </svg>
   );
 }

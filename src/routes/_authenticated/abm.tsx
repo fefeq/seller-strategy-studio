@@ -178,7 +178,7 @@ function Targets() {
               </div>
             ))}
           </div>
-          <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+          <div className="hidden overflow-x-auto rounded-2xl border bg-card md:block shadow-soft">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/50 text-left">
                 <tr>
@@ -233,7 +233,7 @@ function Targets() {
         </>
       )}
       {touchFor && (
-        <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-4 [&>div]:w-full sm:[&>div]:w-auto">
+        <div className="flex flex-wrap items-end gap-2 rounded-2xl border bg-card p-4 [&>div]:w-full sm:[&>div]:w-auto shadow-soft">
           <Field label={`Toque en ${accounts.find((a) => a.id === touchFor)?.name}`}>
             <Pick
               value={channel}
@@ -329,7 +329,7 @@ function Partners() {
             .filter((d) => d.stage !== "won" && d.stage !== "lost")
             .reduce((s, d) => s + Number(d.amount ?? 0), 0);
           return (
-            <div key={p.id} className="space-y-3 rounded-lg border bg-card p-4">
+            <div key={p.id} className="space-y-3 rounded-2xl border bg-card p-4 shadow-soft">
               <Input
                 className="font-display md:text-[22px]"
                 defaultValue={p.name}
@@ -421,7 +421,7 @@ function Registrations() {
   }
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.6fr]">
-      <div className="space-y-3 rounded-lg border bg-card p-5">
+      <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-soft">
         <h3 className="text-2xl">Registrar oportunidad de partner</h3>
         <Field label="Partner">
           <Pick
@@ -467,7 +467,7 @@ function Registrations() {
           return (
             <div
               key={r.id}
-              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card p-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border bg-card p-3 text-sm shadow-soft"
             >
               <div className="min-w-0 break-words">
                 <p className="font-medium">{r.account_name}</p>

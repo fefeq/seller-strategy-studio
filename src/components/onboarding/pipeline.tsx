@@ -376,7 +376,7 @@ export function PipelineStep({
       )}
       <div className="grid gap-8 border-t border-hairline pt-4 md:grid-cols-2">
         <div>
-          <p className="smallcaps">Nokko hará solo</p>
+          <p className="text-xs font-medium">Nokko hará solo</p>
           <ul className="mt-3 space-y-2 text-sm">
             {NOKKO.map((n) => (
               <li key={n}>{n}</li>
@@ -384,7 +384,7 @@ export function PipelineStep({
           </ul>
         </div>
         <div>
-          <p className="smallcaps">Te toca a ti</p>
+          <p className="text-xs font-medium">Te toca a ti</p>
           <ul className="mt-3 space-y-2 text-sm">
             {mine.map(([l, to, note]) => (
               <li key={to} className="flex justify-between gap-3">

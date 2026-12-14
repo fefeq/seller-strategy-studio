@@ -212,7 +212,10 @@ export function GuideCard() {
   };
 
   return (
-    <section className="mb-8 rounded-xl border bg-card p-5 shadow-xs" aria-labelledby="guide-title">
+    <section
+      className="mb-8 rounded-2xl border bg-card p-5 shadow-soft"
+      aria-labelledby="guide-title"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <p className="eyebrow">

@@ -123,7 +123,7 @@ export function QueueView({ initialKey }: { initialKey?: string } = {}) {
         <section
           key={r.id}
           aria-label="Resultado"
-          className="mb-4 rounded-lg border bg-card p-4 shadow-xs"
+          className="mb-4 rounded-2xl border bg-card p-4 shadow-soft"
         >
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-sm font-semibold">Resultado · {r.title}</h2>

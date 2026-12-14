@@ -62,7 +62,7 @@ export function TelegramLink() {
   }
 
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div className="rounded-2xl border bg-card p-5 shadow-soft">
       <h3 className="flex items-center gap-2 text-2xl">Telegram</h3>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         Habla con el agente desde Telegram, recibe cada mañana tus 3 prioridades y aprueba las

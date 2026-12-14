@@ -65,7 +65,7 @@ export function PlayTeamsPanel({ roles }: { roles: string[] }) {
                 onToggle={(enable) => flip(p.id, enable)}
                 open={open === key}
                 onToggleOpen={() => setOpen(open === key ? null : key)}
-                lead={step ? <p className="smallcaps">{stepWord(step)}</p> : undefined}
+                lead={step ? <p className="text-xs font-medium">{stepWord(step)}</p> : undefined}
                 note={
                   <>
                     {reason && (

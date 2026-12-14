@@ -69,7 +69,7 @@ export function SetupCompletion() {
             </TabsContent>
           </Tabs>
         </div>
-        <aside className="h-fit rounded-lg border bg-card p-5">
+        <aside className="h-fit rounded-2xl border bg-card p-5 shadow-soft">
           <p className="eyebrow">Progreso</p>
           <p className="mt-1 font-display text-5xl">{st?.pct ?? 0}%</p>
           <div className="mt-2 h-2 rounded bg-muted">

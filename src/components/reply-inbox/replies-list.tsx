@@ -75,13 +75,13 @@ export function RepliesList({ rows }: { rows: Row[] }) {
         ))}
       </div>
       {list.length === 0 ? (
-        <p className="rounded-xl border bg-card p-5 text-sm text-ink-mid">
+        <p className="rounded-2xl border bg-card p-5 text-sm text-ink-mid shadow-soft">
           {rows.length === 0
             ? "Aún no hay respuestas detectadas. Cada hora NOKKO revisa tu Gmail conectado buscando respuestas de leads en Contactado."
             : "No hay respuestas con este filtro."}
         </p>
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y rounded-2xl border bg-card shadow-soft">
           {list.map((r) => {
             const name = r.lead?.contact_name || r.lead?.email || "Lead eliminado";
             return (

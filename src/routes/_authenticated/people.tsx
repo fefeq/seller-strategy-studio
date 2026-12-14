@@ -263,7 +263,7 @@ function People() {
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+          <div className="hidden overflow-x-auto rounded-2xl border bg-card md:block shadow-soft">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/50 text-left">
                 <tr>

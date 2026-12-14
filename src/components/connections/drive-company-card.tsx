@@ -98,7 +98,7 @@ export function DriveCompanyCard() {
   const s = q.data?.state;
   const canManage = !!q.data?.canManage;
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-2xl border bg-card p-4 shadow-soft">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-medium">Drive de tu empresa</h3>
         <span className="text-xs text-muted-foreground">

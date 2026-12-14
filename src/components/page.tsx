@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { FlowStrip } from "@/components/flow-strip";
+import { IllustrationBox, type IllustrationName } from "@/components/illustrations";
 import { IconText } from "@/components/icon-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,7 +25,7 @@ export function Page({
       <FlowStrip />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4 md:mb-8">
         <div className="min-w-0">
-          {eyebrow && <p className="kicker">{eyebrow}</p>}
+          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
           <h1 className="page-title mt-1 max-w-[48ch] text-balance break-words [overflow-wrap:anywhere]">
             {titleAside ? (
               <span className="inline-flex items-center gap-3">
@@ -47,20 +48,40 @@ export function Page({
  * Empty state. With only `children` it stays the quiet one-line note every screen already uses.
  * Optional: `title` (the clear message), `icon` (discreet, always paired with text through IconText),
  * and `action` / `secondaryAction` (the primary and secondary buttons the caller renders).
+ * `illustration` (specs/ui-amigable, P3 revisado): only for the main empty state of the six screens of DESIGN §9:
+ * the piece in its `vacio` format, centred over a `head` title, one line of what to do and the action. Never for an
+ * empty filter, a secondary block, an error or «sin permiso».
  */
 export function Empty({
   children,
   title,
   icon,
+  illustration,
   action,
   secondaryAction,
 }: {
   children?: ReactNode;
   title?: ReactNode;
   icon?: LucideIcon;
+  illustration?: IllustrationName;
   action?: ReactNode;
   secondaryAction?: ReactNode;
 }) {
+  if (illustration) {
+    return (
+      <div className="flex flex-col items-center px-5 py-10 text-center text-sm">
+        <IllustrationBox name={illustration} format="vacio" className="h-40 w-60 max-w-full" />
+        {title != null && <p className="head mt-6 text-foreground">{title}</p>}
+        {children != null && <div className="measure-body mt-1 text-ink-mid">{children}</div>}
+        {(action || secondaryAction) && (
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {action}
+            {secondaryAction}
+          </div>
+        )}
+      </div>
+    );
+  }
   if (!title && !icon && !action && !secondaryAction) {
     return <div className="border-t border-hairline py-8 text-sm text-ink-mid">{children}</div>;
   }
@@ -68,7 +89,7 @@ export function Empty({
   const heading = title ?? (icon ? children : undefined);
   const body = title != null ? children : icon ? undefined : children;
   return (
-    <div className="rounded-lg border border-dashed border-hairline-firm px-5 py-8 text-sm">
+    <div className="rounded-2xl border border-dashed border-hairline-firm px-5 py-8 text-sm">
       {heading != null && (
         <p className="font-medium text-foreground">
           {icon ? (
@@ -94,11 +115,21 @@ export function Empty({
 }
 
 const SKELETON_ROWS = { list: 4, cards: 3, table: 5, line: 1 } as const;
+/** Skeleton rows keep the radii of DESIGN §6: a card is 20, a row is 16, a line is a pill. */
+const SKELETON_ROW = {
+  list: "h-10 w-full rounded-xl",
+  cards: "h-24 w-full rounded-2xl",
+  table: "h-10 w-full rounded-xl",
+  line: "h-4 w-56 rounded-full",
+} as const;
+/** specs/ui-amigable D9 (F-020): after this long without an answer the block says so and offers «Reintentar». */
+export const SLOW_AFTER_MS = 8000;
 
 /**
  * Loading and error of a screen block (SDD-20261106-ux-core-screens-pattern, U-1). Takes what useQuery gives:
  * while the first answer has not arrived it shows a skeleton (never the content, so no empty text and no number);
- * an error shows errorText() and «Reintentar»; children are drawn only with data.
+ * an error shows errorText() and «Reintentar»; children are drawn only with data. A load still running after 8 s
+ * keeps the skeleton and adds «Está tardando más de lo normal» with an outline «Reintentar» (D9).
  */
 export function ScreenState({
   isPending,
@@ -116,6 +147,7 @@ export function ScreenState({
   skeleton?: keyof typeof SKELETON_ROWS;
   children: ReactNode;
 }) {
+  const slow = useSlow(isPending && !error && !forbidden);
   if (forbidden) {
     return (
       <div role="note" className="space-y-1 border-t border-hairline py-8 text-sm text-ink-mid">
@@ -137,24 +169,40 @@ export function ScreenState({
   if (isPending) {
     const rows = SKELETON_ROWS[skeleton];
     return (
-      <div role="status" aria-busy="true" data-skeleton={skeleton} className="space-y-3 py-4">
-        <span className="sr-only">Cargando…</span>
-        {Array.from({ length: rows }, (_, i) => (
-          <Skeleton
-            key={i}
-            className={
-              skeleton === "cards"
-                ? "h-24 w-full"
-                : skeleton === "line"
-                  ? "h-4 w-56"
-                  : "h-10 w-full"
-            }
-          />
-        ))}
-      </div>
+      <>
+        {/* Outside the busy region and polite, so assistive tech announces it (D10). */}
+        <div aria-live="polite">
+          {slow && (
+            <div className="flex flex-wrap items-center gap-3 pt-4 text-sm text-ink-mid">
+              <p>Está tardando más de lo normal</p>
+              <Button size="sm" variant="outline" onClick={() => refetch()}>
+                Reintentar
+              </Button>
+            </div>
+          )}
+        </div>
+        <div role="status" aria-busy="true" data-skeleton={skeleton} className="space-y-3 py-4">
+          <span className="sr-only">Cargando…</span>
+          {Array.from({ length: rows }, (_, i) => (
+            <Skeleton key={i} data-skeleton-row className={SKELETON_ROW[skeleton]} />
+          ))}
+        </div>
+      </>
     );
   }
   return <>{children}</>;
+}
+
+/** True once `active` has stayed true for SLOW_AFTER_MS; restarts every time it turns true again. */
+function useSlow(active: boolean) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!active) return;
+    const t = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [active]);
+  return active && slow;
 }
 
 // Salud: un punto del color de estado y la palabra. Rojo, ámbar y verde solo significan estado.
@@ -175,16 +223,16 @@ export function HealthDot({ value }: { value?: string | null }) {
 }
 
 const KPI_SIZE = {
-  hero: { box: "rounded-lg border bg-card p-5", value: "metric mt-1" },
+  hero: { box: "rounded-2xl border bg-card p-5 shadow-soft", value: "metric mt-1" },
   normal: {
-    box: "min-w-0 rounded-lg border bg-card p-4",
+    box: "min-w-0 rounded-2xl border bg-card p-4 shadow-soft",
     value: "metric mt-1 break-words",
   },
   compact: {
-    box: "min-w-0 rounded-lg border bg-card px-4 py-3",
-    value: "mt-1 break-words font-display text-xl tabular-nums",
+    box: "min-w-0 rounded-2xl border bg-card px-4 py-3 shadow-soft",
+    value: "metric-s mt-1 break-words",
   },
-  inline: { box: "", value: "mt-1 font-mono text-lg" },
+  inline: { box: "", value: "metric-s mt-1" },
 } as const;
 
 /**
@@ -236,7 +284,7 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div className="rounded-2xl border bg-card p-5 shadow-soft">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="section-title min-w-0">{title}</h3>
         {action}

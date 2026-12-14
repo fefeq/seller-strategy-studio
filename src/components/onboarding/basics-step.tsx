@@ -140,7 +140,7 @@ export function BasicsStep({
       <div className="space-y-8">
         <div className="flex flex-wrap items-end gap-3">
           <label className="block min-w-0 flex-1 text-sm">
-            <span className="smallcaps text-ink-mid">Web de tu empresa (opcional)</span>
+            <span className="text-xs font-medium text-ink-mid">Web de tu empresa (opcional)</span>
             <Input
               className="mt-2 max-w-md"
               placeholder="tuempresa.com"

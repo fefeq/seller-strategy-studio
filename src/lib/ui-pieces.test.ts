@@ -47,12 +47,15 @@ describe("CA-10 densidades de la tarjeta de cifra", () => {
   it("compact: Leads y presupuesto", () => {
     const h = render({ size: "compact" });
     expect(h).toContain("px-4 py-3");
-    expect(h).toContain("text-xl");
+    // D10 (V4): the small figure is metric-s (Space Grotesk 600, tabular), not a loose text-xl.
+    expect(h).toContain("metric-s");
+    expect(h).not.toContain("text-xl");
   });
   it("inline: sin tarjeta", () => {
     const h = render({ size: "inline" });
     expect(h).not.toContain("border");
-    expect(h).toContain("font-mono");
+    expect(h).toContain("metric-s");
+    expect(h).not.toContain("font-mono");
   });
   it("pista opcional: solo se pinta si existe", () => {
     expect(render({ hint: "de 10" })).toContain("de 10");
@@ -64,6 +67,25 @@ describe("CA-10 densidades de la tarjeta de cifra", () => {
     expect(render({ tone: "alarm" })).not.toContain("text-signal");
     expect(render({ hint: "x", hintTone: "alarm" })).toContain("text-state-alarm");
     expect(render({ hint: "x", hintTone: "signal" })).toContain("text-signal");
+  });
+});
+
+describe("CA1 ui-amigable: Kpi and Panel follow the card recipe of DESIGN §6", () => {
+  for (const size of ["hero", "normal", "compact"] as const) {
+    it(`Kpi ${size}: radius 20, border, card and soft shadow`, () => {
+      const h = renderToStaticMarkup(
+        createElement(Kpi, { label: "Etiqueta", value: "1", size } as never),
+      );
+      for (const k of ["rounded-2xl", "border", "bg-card", "shadow-soft"]) expect(h).toContain(k);
+      expect(h).not.toContain("rounded-lg");
+    });
+  }
+  it("Panel: radius 20, border, card and soft shadow", () => {
+    const h = renderToStaticMarkup(createElement(Panel, { title: "T", children: "x" }));
+    for (const k of ["rounded-2xl", "border", "bg-card", "shadow-soft"]) expect(h).toContain(k);
+  });
+  it("metric-s exists for the small figures of B", () => {
+    expect(readFileSync(join(ROOT, "src/styles.css"), "utf8")).toContain("@utility metric-s {");
   });
 });
 
@@ -100,6 +122,25 @@ describe("HealthDot: el riesgo es rojo de estado, nunca índigo", () => {
 });
 
 describe("Empty", () => {
+  it("con ilustración (P3 revisado): la pieza decorativa en su pastel, título head y la acción", () => {
+    const h = renderToStaticMarkup(
+      createElement(
+        Empty,
+        {
+          title: "Estás al día",
+          illustration: "al-dia",
+          action: createElement("button", null, "Preguntar"),
+        },
+        "Pregúntale a Nokko qué preparar.",
+      ),
+    );
+    expect(h).toContain('aria-hidden="true"');
+    expect(h).toContain("bg-area-1-soft");
+    expect(h).toContain("rounded-2xl");
+    expect(h).toMatch(/class="head[^"]*">Estás al día</);
+    expect(h).toContain("Pregúntale a Nokko qué preparar.");
+    expect(h).toContain("Preguntar");
+  });
   it("solo con texto conserva la nota de siempre", () => {
     const h = renderToStaticMarkup(createElement(Empty, null, "Nada todavía."));
     expect(h).toBe(

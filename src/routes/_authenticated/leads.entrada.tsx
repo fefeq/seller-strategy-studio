@@ -172,7 +172,7 @@ function Sources({
   }
   const modeOpts = isLeader ? MODE : { review: MODE.review };
   return (
-    <section className="rounded-lg border bg-card p-6">
+    <section className="rounded-2xl border bg-card p-6 shadow-soft">
       <div className="mb-1 flex items-center justify-between gap-3">
         <h2 className="text-3xl">Conexiones de entrada</h2>
         {canManage && <NewSource isLeader={isLeader} />}
@@ -634,7 +634,10 @@ function CsvImport() {
   const noCloseDate = rows ? dealsWithoutCloseDate(rows, mapping, stage) : false;
   const ignored = cols.filter((c) => mapping[c] == null);
   return (
-    <section id={UPLOAD_LEADS_ANCHOR} className="scroll-mt-20 rounded-lg border bg-card p-6">
+    <section
+      id={UPLOAD_LEADS_ANCHOR}
+      className="scroll-mt-20 rounded-2xl border bg-card p-6 shadow-soft"
+    >
       <h2 className="text-3xl">Subir CSV</h2>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">
         Exporta tus leads a CSV (en Excel: Guardar como → CSV) con columnas como empresa, email,
@@ -734,7 +737,7 @@ function Events() {
       {events.length === 0 ? (
         <Empty>Aún no ha entrado ningún lead. Aparecerán aquí al momento.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-2xl border bg-card shadow-soft">
           <table className="w-full text-sm">
             <thead className="border-b bg-muted/50 text-left">
               <tr>

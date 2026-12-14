@@ -177,7 +177,7 @@ function JourneyEditor({ journey, counts }: { journey: Tables<"u_journeys">; cou
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 rounded-lg border bg-card p-5 md:grid-cols-[1fr_2fr]">
+      <div className="grid gap-3 rounded-2xl border bg-card p-5 md:grid-cols-[1fr_2fr] shadow-soft">
         <Field label="Recorrido">
           <Input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => save()} />
         </Field>
@@ -191,7 +191,7 @@ function JourneyEditor({ journey, counts }: { journey: Tables<"u_journeys">; cou
         </Field>
       </div>
 
-      <div className="relative rounded-lg border bg-card px-4 pb-6 pt-5">
+      <div className="relative rounded-2xl border bg-card px-4 pb-6 pt-5 shadow-soft">
         <svg
           className="pointer-events-none absolute inset-x-[10%] top-10 hidden h-40 sm:block w-[80%] text-border"
           viewBox="0 0 100 40"
@@ -235,7 +235,10 @@ function JourneyEditor({ journey, counts }: { journey: Tables<"u_journeys">; cou
         </div>
       </div>
 
-      <div ref={phaseRef} className="scroll-mt-20 space-y-4 rounded-lg border bg-card p-5">
+      <div
+        ref={phaseRef}
+        className="scroll-mt-20 space-y-4 rounded-2xl border bg-card p-5 shadow-soft"
+      >
         <div>
           <h3 className="text-2xl">{phase.label}</h3>
           <p className="max-w-3xl text-sm text-muted-foreground">{phase.description}</p>
@@ -295,7 +298,7 @@ function JourneyEditor({ journey, counts }: { journey: Tables<"u_journeys">; cou
       </div>
 
       {journey.ai_synthesis && (
-        <div className="rounded-lg border bg-card p-5">
+        <div className="rounded-2xl border bg-card p-5 shadow-soft">
           <p className="eyebrow mb-2">Síntesis del recorrido</p>
           <pre className="whitespace-pre-wrap font-sans text-sm">{journey.ai_synthesis}</pre>
         </div>

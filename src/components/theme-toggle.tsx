@@ -75,7 +75,7 @@ export function ThemeToggle({
           className,
         )}
       >
-        <span className="smallcaps">{dark ? "Claro" : "Oscuro"}</span>
+        <span className="text-xs font-medium">{dark ? "Claro" : "Oscuro"}</span>
       </button>
     );
   }

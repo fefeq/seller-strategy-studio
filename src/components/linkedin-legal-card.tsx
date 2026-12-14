@@ -49,7 +49,7 @@ export function LinkedinLegalCard() {
   }
 
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-2xl border bg-card p-4 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <span className="min-w-0 break-words font-medium">Extracción de LinkedIn</span>
         <span

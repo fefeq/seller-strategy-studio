@@ -199,7 +199,7 @@ export function QueueBook({
   });
 
   return (
-    <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card shadow-xs">
+    <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card shadow-soft">
       <div className="@container flex min-w-0 flex-col border-r">
         <div aria-hidden className={`${COLS} border-b py-2`}>
           <span className="eyebrow">Urgencia</span>

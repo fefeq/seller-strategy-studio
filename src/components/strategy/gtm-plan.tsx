@@ -187,7 +187,7 @@ export function GtmPlanView({
         </h3>
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {plan.objectives.map((o) => (
-            <li key={o.id} className="min-w-0 rounded-lg border bg-card p-4">
+            <li key={o.id} className="min-w-0 rounded-2xl border bg-card p-4 shadow-soft">
               <span
                 className={`inline-flex items-center gap-1.5 text-xs font-medium ${o.status === "at_risk" ? "text-state-alarm" : "text-ink-mid"}`}
               >

@@ -181,7 +181,7 @@ export function AiFill({
       <ProposalReview proposal={proposal} onReset={() => setProposal(null)} onWizard={onWizard} />
     );
   return (
-    <div className="space-y-4 rounded-lg border bg-card p-5">
+    <div className="space-y-4 rounded-2xl border bg-card p-5 shadow-soft">
       <div>
         <label className="text-sm font-medium">Web de la empresa</label>
         <Input
@@ -383,7 +383,7 @@ export function ProposalReview({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border bg-card p-5">
+      <div className="rounded-2xl border bg-card p-5 shadow-soft">
         <p className="eyebrow">Resumen</p>
         <p className="mt-1">{proposal.summary}</p>
         {proposal.questions.length > 0 && (
@@ -405,7 +405,7 @@ export function ProposalReview({
         )}
       </div>
       {saved && (
-        <div className="rounded-lg border bg-card p-5 text-sm">
+        <div className="rounded-2xl border bg-card p-5 text-sm shadow-soft">
           <p className="eyebrow">Qué se ha guardado</p>
           <ul className="mt-2 space-y-1">
             {saved.map((x, i) => (
@@ -460,7 +460,7 @@ export function ProposalReview({
               .map((i) => (
                 <div
                   key={i.key}
-                  className={`rounded-lg border bg-card p-4 ${off.has(i.key) ? "opacity-50" : ""}`}
+                  className={`rounded-2xl border bg-card p-4 ${off.has(i.key) ? "opacity-50" : ""} shadow-soft`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">

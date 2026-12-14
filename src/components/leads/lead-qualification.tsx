@@ -87,7 +87,7 @@ export function QualificationPanel({ lead, data }: { lead: Lead; data: LeadsData
 
   if (!view) {
     return (
-      <div className="rounded-lg border bg-card p-4">
+      <div className="rounded-2xl border bg-card p-4 shadow-soft">
         <p className="eyebrow">Calificación con IA</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Sin calificar. La IA juzga el encaje con tu ICP, la intención de compra y el cargo, y
@@ -101,7 +101,7 @@ export function QualificationPanel({ lead, data }: { lead: Lead; data: LeadsData
   }
   const proposedSeg = !lead.segment_id && view.segmentId ? segName(view.segmentId) : null;
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-2xl border bg-card p-4 shadow-soft">
       <div className="flex items-baseline justify-between gap-3">
         <p className="eyebrow">Calificación con IA</p>
         <p className="font-display text-3xl">

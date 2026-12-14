@@ -287,7 +287,7 @@ export function IcpEditor() {
       {sel && current && q && people ? (
         <div
           ref={detailRef}
-          className="min-w-0 scroll-mt-20 space-y-6 rounded-lg border bg-card p-5"
+          className="min-w-0 scroll-mt-20 space-y-6 rounded-2xl border bg-card p-5 shadow-soft"
         >
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Nombre">

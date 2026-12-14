@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency, useMe } from "@/hooks/use-me";
-import { Page } from "@/components/page";
+import { Page, ScreenState } from "@/components/page";
 import { Field, Pick, SavedPick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,7 +53,8 @@ function Products() {
   const canEdit = (me?.roles ?? []).some(
     (r) => r === "owner" || r === "sales_leader" || r === "deal_desk",
   );
-  const { data: products = [], isLoading } = useProducts();
+  const productsQuery = useProducts();
+  const products = productsQuery.data ?? [];
   const [f, setF] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   // onboarding-v3 D7: each product's business line, read apart so the catalogue (and deals) keep working on a database
@@ -182,7 +183,7 @@ function Products() {
       <p className="mb-6 max-w-2xl text-sm text-muted-foreground">{PRODUCT_LINE_HELP}</p>
 
       {canEdit && (
-        <div className="mb-8 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] sm:items-end">
+        <div className="mb-8 grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] sm:items-end shadow-soft">
           <Field label="Producto">
             <Input
               value={f.name}
@@ -218,109 +219,114 @@ function Products() {
         </div>
       )}
 
-      {isLoading && <p className="text-sm text-muted-foreground">Cargando el catálogo…</p>}
-      {!isLoading && products.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {canEdit
-            ? "Aún no hay productos. Añade el primero arriba: nombre, precio y, si lo sabes, el coste para ver el margen."
-            : "Aún no hay productos. El Owner, el Sales Leader o Deal Desk pueden crearlos."}
-        </p>
-      )}
+      <ScreenState
+        isPending={productsQuery.isPending}
+        error={productsQuery.error}
+        refetch={productsQuery.refetch}
+      >
+        {products.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            {canEdit
+              ? "Aún no hay productos. Añade el primero arriba: nombre, precio y, si lo sabes, el coste para ver el margen."
+              : "Aún no hay productos. El Owner, el Sales Leader o Deal Desk pueden crearlos."}
+          </p>
+        )}
 
-      <ul className="divide-y divide-hairline border-y border-hairline">
-        {products.map((p) => {
-          const m = productMarginPct(p);
-          return (
-            <li
-              key={p.id}
-              className={`grid gap-3 py-3 text-sm sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_7rem] sm:items-center ${p.active ? "" : "opacity-60"}`}
-            >
-              {canEdit ? (
-                <SavedInput
-                  aria-label={`Nombre de ${p.name}`}
-                  value={p.name}
-                  maxLength={120}
-                  commit={(raw) => commitName(p, raw)}
-                />
-              ) : (
-                <span className="font-medium">{p.name}</span>
-              )}
-              {canEdit ? (
-                <SavedInput
-                  aria-label={`Precio de ${p.name}`}
-                  inputMode="decimal"
-                  value={String(p.price)}
-                  commit={(raw) => commitNumber(p, "price", raw)}
-                />
-              ) : (
-                <span className="font-mono">
-                  {money(Number(p.price))}
-                  {BILLING_SUFFIX[p.billing as Billing]}
-                </span>
-              )}
-              {canEdit ? (
-                <SavedInput
-                  aria-label={`Coste de ${p.name}`}
-                  inputMode="decimal"
-                  placeholder="sin coste"
-                  value={p.cost == null ? "" : String(p.cost)}
-                  commit={(raw) => commitNumber(p, "cost", raw)}
-                />
-              ) : (
-                <span className="font-mono">
-                  {p.cost == null ? "sin coste" : money(Number(p.cost))}
-                </span>
-              )}
-              {canEdit ? (
-                <SavedPick
-                  aria-label={`Cobro de ${p.name}`}
-                  value={String(p.billing)}
-                  options={BILLING_LABELS}
-                  onSave={(v) => update(p, { billing: v })}
-                />
-              ) : (
-                <span>{BILLING_LABELS[p.billing as Billing]}</span>
-              )}
-              {lineLinks && lineLinks.lines.length > 0 && (
-                <span className="sm:col-span-full">
-                  {canEdit ? (
-                    <SavedPick
-                      aria-label={`Línea de negocio de ${p.name}`}
-                      value={lineLinks.byProduct.get(p.id) ?? ""}
-                      options={lineOptions(lineLinks.lines)}
-                      onSave={(v) => update(p, { business_line_id: v === "" ? null : v })}
-                    />
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      {lineOptions(lineLinks.lines)[lineLinks.byProduct.get(p.id) ?? ""] ??
-                        "Sin línea"}
-                    </span>
+        <ul className="divide-y divide-hairline border-y border-hairline">
+          {products.map((p) => {
+            const m = productMarginPct(p);
+            return (
+              <li
+                key={p.id}
+                className={`grid gap-3 py-3 text-sm sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_7rem] sm:items-center ${p.active ? "" : "opacity-60"}`}
+              >
+                {canEdit ? (
+                  <SavedInput
+                    aria-label={`Nombre de ${p.name}`}
+                    value={p.name}
+                    maxLength={120}
+                    commit={(raw) => commitName(p, raw)}
+                  />
+                ) : (
+                  <span className="font-medium">{p.name}</span>
+                )}
+                {canEdit ? (
+                  <SavedInput
+                    aria-label={`Precio de ${p.name}`}
+                    inputMode="decimal"
+                    value={String(p.price)}
+                    commit={(raw) => commitNumber(p, "price", raw)}
+                  />
+                ) : (
+                  <span className="font-mono">
+                    {money(Number(p.price))}
+                    {BILLING_SUFFIX[p.billing as Billing]}
+                  </span>
+                )}
+                {canEdit ? (
+                  <SavedInput
+                    aria-label={`Coste de ${p.name}`}
+                    inputMode="decimal"
+                    placeholder="sin coste"
+                    value={p.cost == null ? "" : String(p.cost)}
+                    commit={(raw) => commitNumber(p, "cost", raw)}
+                  />
+                ) : (
+                  <span className="font-mono">
+                    {p.cost == null ? "sin coste" : money(Number(p.cost))}
+                  </span>
+                )}
+                {canEdit ? (
+                  <SavedPick
+                    aria-label={`Cobro de ${p.name}`}
+                    value={String(p.billing)}
+                    options={BILLING_LABELS}
+                    onSave={(v) => update(p, { billing: v })}
+                  />
+                ) : (
+                  <span>{BILLING_LABELS[p.billing as Billing]}</span>
+                )}
+                {lineLinks && lineLinks.lines.length > 0 && (
+                  <span className="sm:col-span-full">
+                    {canEdit ? (
+                      <SavedPick
+                        aria-label={`Línea de negocio de ${p.name}`}
+                        value={lineLinks.byProduct.get(p.id) ?? ""}
+                        options={lineOptions(lineLinks.lines)}
+                        onSave={(v) => update(p, { business_line_id: v === "" ? null : v })}
+                      />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {lineOptions(lineLinks.lines)[lineLinks.byProduct.get(p.id) ?? ""] ??
+                          "Sin línea"}
+                      </span>
+                    )}
+                  </span>
+                )}
+                <span className="flex items-center justify-between gap-2 sm:justify-end">
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {m != null
+                      ? `margen ${Math.round(m)} %`
+                      : p.cost == null
+                        ? "margen: carga el costo"
+                        : "margen: falta el precio"}
+                  </span>
+                  {canEdit && (
+                    <label className="flex items-center gap-1 text-xs">
+                      <Checkbox
+                        checked={p.active}
+                        onCheckedChange={(v) => update(p, { active: !!v })}
+                        aria-label={`${p.name} a la venta`}
+                      />{" "}
+                      A la venta
+                    </label>
                   )}
                 </span>
-              )}
-              <span className="flex items-center justify-between gap-2 sm:justify-end">
-                <span className="font-mono text-xs text-muted-foreground">
-                  {m != null
-                    ? `margen ${Math.round(m)} %`
-                    : p.cost == null
-                      ? "margen: carga el costo"
-                      : "margen: falta el precio"}
-                </span>
-                {canEdit && (
-                  <label className="flex items-center gap-1 text-xs">
-                    <Checkbox
-                      checked={p.active}
-                      onCheckedChange={(v) => update(p, { active: !!v })}
-                      aria-label={`${p.name} a la venta`}
-                    />{" "}
-                    A la venta
-                  </label>
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </ScreenState>
       <p className="mt-3 text-xs text-muted-foreground">
         Un producto que ya no vendes se desmarca de «A la venta»: deja de salir al añadir líneas y
         los deals que lo llevan no cambian.

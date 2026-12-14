@@ -82,8 +82,8 @@ function Landing() {
       </header>
       <section className="mx-auto max-w-6xl px-6 pb-24 pt-20 md:pt-28">
         <div className="rule-major mb-6 w-24" />
-        <p className="kicker">Sistema operativo comercial</p>
-        <h1 className="lede-m mt-5 max-w-[14ch] md:lede-xl">
+        <p className="eyebrow">Sistema operativo comercial</p>
+        <h1 className="display mt-5 max-w-[14ch]">
           Una sola fuente de verdad para <span className="text-red">todo</span> el equipo de ventas.
         </h1>
         <p className="mt-8 measure-body text-lg text-ink-mid">
@@ -100,7 +100,7 @@ function Landing() {
               Empezar
             </Link>
           </Button>
-          <p className="note sm:self-center">
+          <p className="text-xs text-ink-mid sm:self-center">
             Cuentas, personas, llamadas y planes en un mismo documento.
           </p>
         </div>
@@ -112,7 +112,7 @@ function Landing() {
               key={n}
               className="border-t border-hairline py-8 first:border-t-0 md:[&:nth-child(-n+3)]:border-t-0"
             >
-              <span className="note text-red">{n}</span>
+              <span className="text-xs text-red">{n}</span>
               <h3 className="head mt-3">{t}</h3>
               <p className="mt-3 text-sm text-ink-mid">{d}</p>
             </div>
@@ -120,8 +120,8 @@ function Landing() {
         </div>
       </section>
       <section className="mx-auto max-w-6xl px-6 py-20">
-        <p className="kicker">Cada rol, su vista</p>
-        <h2 className="lede-m mt-4 measure-lede">Todo el ciclo de venta, conectado.</h2>
+        <p className="eyebrow">Cada rol, su vista</p>
+        <h2 className="page-title mt-4 measure-lede">Todo el ciclo de venta, conectado.</h2>
         <div className="mt-10 grid gap-x-12 md:grid-cols-3">
           {Object.entries(ROLES).map(([k, r]) => (
             <div key={k} className="border-t border-hairline py-5">
@@ -131,7 +131,7 @@ function Landing() {
           ))}
         </div>
       </section>
-      <footer className="border-t-2 border-hairline-firm bg-paper-edge py-8 text-center note">
+      <footer className="border-t-2 border-hairline-firm bg-paper-edge py-8 text-center text-xs text-ink-mid">
         Primero el sistema, luego el equipo, luego los agentes.
       </footer>
     </div>

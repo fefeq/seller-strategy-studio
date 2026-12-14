@@ -114,7 +114,7 @@ function MemoryPage() {
         algo está mal, corrígelo; si sobra, olvídalo.
       </p>
       <section
-        className="mb-8 max-w-2xl rounded-lg border bg-card p-4"
+        className="mb-8 max-w-2xl rounded-2xl border bg-card p-4 shadow-soft"
         aria-labelledby="nivel-nokko"
       >
         <h2 id="nivel-nokko" className="mb-2 text-xl">

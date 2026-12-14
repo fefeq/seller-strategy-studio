@@ -329,7 +329,7 @@ export function BlocksStep({
         <span className="sr-only">Cargando tu propuesta…</span>
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-12 w-full" />
-        <div className="space-y-3 rounded-lg border bg-card p-5">
+        <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-soft">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />

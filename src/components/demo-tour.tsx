@@ -82,7 +82,7 @@ export function DemoTour({ open, onClose }: { open: boolean; onClose: () => void
   return (
     <aside
       aria-label="Guía de la demo"
-      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 w-[calc(100vw-2rem)] max-w-[360px] rounded-xl border border-hairline-firm bg-card p-4 text-ink shadow-lg md:bottom-6 md:right-6"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 w-[calc(100vw-2rem)] max-w-[360px] rounded-2xl border border-hairline-firm bg-card p-4 text-ink shadow-lg md:bottom-6 md:right-6 shadow-soft"
     >
       <p className="text-xs font-medium text-ink-mid">
         Paso {step + 1} de {TOUR_STEPS.length}

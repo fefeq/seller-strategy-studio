@@ -58,7 +58,7 @@ function ResetPassword() {
         <Link to="/" aria-label="Nokko" className="mb-8 inline-block">
           <Lockup />
         </Link>
-        <h1 className="lede-m">Cambiar contraseña</h1>
+        <h1 className="page-title">Cambiar contraseña</h1>
         {!ready ? (
           <p className="text-sm text-muted-foreground">
             Abre esta página desde el enlace del email de recuperación. Si ha caducado, pide otro en{" "}

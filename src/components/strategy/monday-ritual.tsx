@@ -36,7 +36,7 @@ export function MondayRitual({
   return (
     <section
       aria-labelledby="ritual-title"
-      className="rounded-xl border border-hairline-firm bg-card p-5 md:p-6"
+      className="rounded-2xl border border-hairline-firm bg-card p-5 md:p-6 shadow-soft"
     >
       <p className="eyebrow">Ritual del lunes · {company}</p>
       <h2 id="ritual-title" className="mt-1 font-display text-xl font-semibold text-balance">

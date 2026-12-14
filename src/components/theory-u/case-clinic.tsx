@@ -120,7 +120,7 @@ export function CaseClinics() {
         </div>
         <div ref={editorRef} className="min-w-0 scroll-mt-20">
           {sel ? (
-            <div className="space-y-4 rounded-lg border bg-card p-5">
+            <div className="space-y-4 rounded-2xl border bg-card p-5 shadow-soft">
               <div className="grid gap-3 md:grid-cols-4">
                 <Field label="Título">
                   <Input

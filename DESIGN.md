@@ -1,225 +1,269 @@
 # DESIGN.md — Nokko
 
-Revisado: 2026-12-10 · Dueño: Varo · Cambios: los aprueba Marcelo.
-Documenta el sistema **tal como está** en el código y en producción, para medir la revisión visual. No es un
-rediseño. Gana el código (`src/styles.css`, `src/components/ui/`, `src/components/page.tsx`): este archivo cita
-tokens, no repite valores (salvo marca). `[INCONSISTENTE]` = lo que el código o las capturas contradicen; cada
-uno lleva ID (X1…) para que la revisión lo mida y lo cierre.
+Revisado: 2026-12-13 · Dueño: Varo · Cambios: los aprueba Marcelo.
+Desde el 2026-12-13 este archivo describe el sistema **objetivo** de la dirección B «Nokko te acompaña» (D3 de
+`specs/ui-amigable`), que se construye por capas (D4). Gana el código (`src/styles.css`, `src/components/ui/`,
+`src/components/page.tsx`) para lo que ya existe; lo que B cambia lleva **[B·capa N]** hasta que esa capa se mergea.
+`[INCONSISTENTE]` = lo que el código o las capturas contradicen, con ID (X1…) para que la revisión lo mida.
 
-## 1. Mandato (aprobado por Marcelo, 2026-12-10, D5)
+## 1. Mandato (Marcelo, 2026-12-13, D3; reemplaza el del 2026-12-10)
 
-- **Para quién y cuándo:** un founder o responsable comercial B2B, entre dos llamadas, que necesita saber qué
-  mover hoy en su pipeline sin abrir una planilla.
-- **Qué tiene que sentir:** que Nokko **ya hizo la cuenta y le deja la decisión**: cada pantalla abre con una
-  conclusión, y nada sale sin su permiso («Nada sale sin tu permiso», Inicio).
-- **Contra qué está:** contra el CRM de carga de datos y el panel de administración: ninguna pantalla abre con
-  una tabla vacía, un número inventado o diez botones iguales.
+- **Para quién y cuándo:** un founder o responsable comercial B2B que **no es experto en GTM**, entre dos llamadas;
+  también el AE o SDR que entra diez veces al día. El primero manda: el segundo tiene la vista Tabla (P19).
+- **Qué tiene que sentir:** que **le pregunta a Nokko y Nokko lo guía, un paso por vez**: siempre sabe qué hacer
+  después, sin jerga y sin cargar datos. Nada sale sin su permiso (P13).
+- **Contra qué está:** contra el software comercial que intimida: el formulario largo, la jerga, la tabla vacía para
+  cargar y la pantalla con diez botones iguales. Que nunca parezca un CRM de planilla ni un panel de administración.
+- **Desempate:** ante cada duda gana lo más amable para un no experto, aunque cueste densidad (D3).
 
-## 2. Referentes (verificados el 2026-12-10)
+## 2. Referentes (verificados el 2026-12-13)
 
-- **Attio** (https://attio.com) — CRM; tablas densas con salud «Healthy / Watch / At risk». Tomamos: la densidad
-  de herramienta y los tres estados de salud con color propio (`state-ok/watch/alarm`).
-- **Gráficos de The Economist** (fuera del software; lecciones verificadas en
-  https://www.thedataschool.de/johann-shin/visual-storytelling-done-right-5-lessons-from-the-economist/) —
-  el título dice la conclusión; neutros apagados y un solo color vivo para el dato clave. Tomamos: el titular-
-  conclusión (P1) y la regla «el índigo sólo marca lo accionable». De ahí salen papel, tinta y filetes.
-- **Calibración de densidad** (biblioteca de gusto de Marcelo): más datos que Toggl, menos adorno que Deel.
-- Linear **no** es referente (Marcelo, 2026-12-10, D5); se quita también del comentario de `styles.css`. Los atajos
-  visibles (⌘K, ⌘J, ↵ H E en Sugerencias) se quedan por mérito propio: son de herramienta, como Attio.
+- **Instrucciones de armado de IKEA** (fuera del software; https://www.ikea.com/us/en/customer-service/knowledge/
+  articles/f050cged-d77f-477b-8d60-ge5d56b88d2e.html: «visuals … to better illustrate how to assemble»). Tomamos:
+  un paso por pantalla, el dibujo antes que el texto y formas que se entienden sin idioma (P20, §9).
+- **Mercury** (https://mercury.com): ilustraciones abstractas de formas geométricas suaves, una idea por pieza
+  (círculos que se juntan = vista unificada). Tomamos: la abstracción. Nuestras piezas son formas, nunca objetos.
+- **El patrón de Clay que trajo Fede** (https://www.clay.com, «What do you want to build?» + sugerencias debajo).
+  Tomamos sólo el mecanismo: la pregunta en el centro de Inicio con tarjetas debajo. No tomamos su ilustración
+  (figurativa, de juguete): la nuestra sale de la llave de Nokko.
+- Salen de referente: Attio (la densidad ya no manda; queda en la vista Tabla) y The Economist (sobrevive en P1
+  como origen de la línea-conclusión). Linear sigue fuera (2026-12-10).
 
 ## 3. Tipografía
 
-| Rol                       | Familia                 | Uso                                      | Utilidad                                                   |
-| ------------------------- | ----------------------- | ---------------------------------------- | ---------------------------------------------------------- |
-| Título de página y cifras | Space Grotesk 600       | sólo `h1` y números                      | `page-title` 24/30 → 28/34 desde md, `metric` 28/34        |
-| Todo lo demás             | DM Sans 400 / 500 / 600 | cuerpo, rótulos, `h2`/`h3`               | `text-body` 14/20, `section-title` 14/20 600, `head` 18/24 |
-| Rótulo / antetítulo       | DM Sans 500             | eyebrow sobre el título, etiqueta de KPI | `eyebrow` 12/16 `ink-faint`                                |
-| Dato secundario           | DM Sans                 | fechas, origen, «ahora»                  | `text-meta` 12/16                                          |
+| Rol                       | Familia                 | Uso                                       | Utilidad                                                   |
+| ------------------------- | ----------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| Pregunta de firma         | Space Grotesk 600       | `h1` de Inicio y de cada pregunta de P20  | `display` 32/38 → **44/48** desde md, −0,025em [B·capa 1]  |
+| Título de página y cifras | Space Grotesk 600       | `h1` del resto y números                  | `page-title` 24/30 → 28/34, `metric` 28/34, `metric-s` 20/26 [B·capa 1] |
+| Línea-conclusión, saludo  | DM Sans 400             | P1 debajo del `h1`, «Hola, Laura»         | `lede` 16/24 `ink-mid` [B·capa 1]                          |
+| Todo lo demás             | DM Sans 400 / 500 / 600 | cuerpo, rótulos, `h2`/`h3`                | `text-body` 14/20, `section-title` 14/20 600, `head` 18/24 |
+| Rótulo / dato secundario  | DM Sans 500 / 400       | título de grupo de la barra, fechas       | `eyebrow` 12/16 `ink-faint` · `text-meta` 12/16            |
 
-- Cifras siempre tabulares (`tabular-nums`, regla base en `table td/th` y `.font-mono`); nunca monoespaciada.
-- Tracking −0,02em en Space Grotesk, −0,01em en `h2/h3`. Texto largo: `measure-body` (64ch).
-- Escala título/cuerpo: 2× (28/14). Más baja que la vara de 3–4×; es una herramienta densa, se acepta.
-- [INCONSISTENTE] X1 · `h2` debería ser DM Sans (regla base), pero 27 `h2` en 22 archivos usan `font-display` o
-  `text-2xl+` («Cambios de las últimas 24 horas» en Estrategia, «Pipeline de leads» y «Conversión de los leads»
-  en Leads móvil): compiten con el `h1`.
-- [INCONSISTENTE] X2 · Se cargan 6 pesos (Space Grotesk 500/600/700 + DM Sans 400/500/600); el sistema usa 4.
-  Quedan utilidades de «Nokko Edición» sin rol actual: `lede-xl` 84, `lede-l`, `lede-m`, `figure` 62,
-  `figure-s`, `smallcaps`, `kicker` (= `eyebrow`), `note`, `evidence`; `font-mono` y `font-tipo` = DM Sans.
-- [INCONSISTENTE] X3 · 12 tamaños sueltos `text-[Npx]` en 8 archivos (agent, ai-text, advisor, abm…).
+- Escala de firma 44/14 = 3,1× (antes 2×): la pregunta domina Inicio y la Puesta en marcha. `display` sólo ahí.
+- Cifras siempre tabulares (`tabular-nums`); nunca monoespaciada. Texto largo: `measure-body` (64ch).
+- `lede` reemplaza a `lede-xl/l/m`, `figure`, `figure-s`, `smallcaps`, `kicker`, `note` y `evidence`, que se borran.
+- [INCONSISTENTE] X1 · 27 `h2` en 22 archivos usan `font-display` o `text-2xl+`: compiten con el `h1`. `h2` = `head`.
+- [INCONSISTENTE] X2 · Se cargan 6 pesos; el sistema usa 4 (SG 600 + DM 400/500/600). Fuera SG 500 y 700.
+- [INCONSISTENTE] X3 · 12 tamaños sueltos `text-[Npx]` en 8 archivos.
 
 ## 4. Color
 
-**Marca:** índigo `#3b45d6` (claro) / `#8e97ff` (oscuro); tinta `#14161a`; papel `#f6f6f4`.
+**Marca:** índigo `#3b45d6` / `#8e97ff` (oscuro) = la acción · tinta `#14161a` · papel cálido `#faf8f4` · coral
+`#d9895f` = la chispa de la ilustración, nunca texto. Proporción: papel 60 / panel blanco y tinta 30 / índigo 10;
+los pasteles son fondo de ilustración e icono, no cuentan como acento.
 
-| Token                                             | Significa                              | Cuándo                                                         |
-| ------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
-| `background` = `paper`                            | fondo de la app (gris cálido)          | siempre                                                        |
-| `card` = `paper-raised`                           | superficie de bloque                   | tarjetas, paneles, popovers                                    |
-| `muted`/`secondary` = `paper-sunk`                | hundido                                | pistas de Tabs, cajas «Por qué ahora», chips                   |
-| `foreground` = `ink` · `ink-mid` · `ink-faint`    | texto principal · secundario · rótulos | `ink-faint` ≥ 5:1 sobre papel (AA)                             |
-| `border` = `hairline` · `input` = `hairline-firm` | filete · borde de campo y vacío        |                                                                |
-| `accent-brand` (índigo)                           | acción principal y selección           | botón primario, ítem activo de nav, barra de progreso          |
-| `accent-brand-soft`                               | selección suave                        | fondo del ítem activo en sidebar, `::selection`, Badge default |
-| `accent-text` / `signal`                          | enlace y cifra accionable              | links «Del agente», `Kpi tone="signal"`                        |
-| `state-ok` · `state-watch` · `state-alarm`        | sano · atención · riesgo               | sólo estado, salud, urgencia; siempre con palabra              |
-| `paper-alarm`                                     | fondo de alarma                        | Badge destructive                                              |
-| `series-1…5`, `series-rest`                       | gráficos                               | tinta, índigo, teal, naranja, gris                             |
-| `focus`                                           | anillo de foco                         | `:focus-visible` 2 px + 2 px de separación                     |
+| Token (claro · oscuro)                                    | Significa                        | Cuándo                                                        |
+| --------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------- |
+| `paper` `#faf8f4` · `#101216` [B·1]                       | fondo cálido                     | detrás de la barra y del panel de trabajo                     |
+| `paper-raised` `#ffffff` · `#171a20`                      | panel y tarjeta                  | área de trabajo (md+), tarjetas, popovers, campos             |
+| `paper-sunk` `#f1eee8` · `#0b0c0f` [B·1]                  | hundido                          | pista de barra de progreso, chips, `area-4-soft`              |
+| `paper-edge` `#f5f3ee` · `#1d2027` [B·1]                  | fila suave                       | ítems de «Hoy», cabecera de Tabla, píldora de salud           |
+| `hairline` `#e7e3db` · `#272b33` / `hairline-firm` `#d3cec3` · `#3b404b` [B·1] | filete / borde de campo | borde de tarjeta y de campo                         |
+| `ink` · `ink-mid` · `ink-faint` (sin cambio)              | texto                            | `ink-faint` sólo `eyebrow` y `text-meta`                      |
+| `accent-brand` · `-soft` · `accent-text` (sin cambio)     | la acción                        | primaria, enlace, filtro activo, foco, barra de progreso      |
+| `area-1` `#3b45d6`·`#8e97ff` / `-soft` `#eceaff`·`#1f2449` | **Tu día** y el agente          | círculo de icono, fondo de ilustración, avatar                |
+| `area-2` `#0e7490`·`#22d3ee` / `-soft` `#e2f0f7`·`#0e2a33` | **Vender**                      | ídem (Cuentas, Leads, Pipeline, Personas, Respuestas…)        |
+| `area-3` `#8a3a8f`·`#e3a6e6` / `-soft` `#f3e6f3`·`#36203a` | **Tu estrategia**               | ídem                                                          |
+| `area-4` `#475569`·`#a3b1c6` / `-soft` = `paper-sunk`·`paper-edge` | **Ajustes**             | ídem; los ajustes no se ilustran                              |
+| `guide-soft` `#fbe9dc` · `#301f14` [B·1]                  | la guía                          | fondo de ilustración de Puesta en marcha y su tarjeta         |
+| `coral` `#d9895f` (ambos) [B·1]                           | chispa                           | **una** forma chica por ilustración; nada más                 |
+| `state-ok/watch/alarm`, `paper-alarm`, `series-*`, `focus` (sin cambio) | estado, gráfico, foco | como antes (P10)                                    |
 
-- 60-30-10 en producción: papel / tarjetas blancas y tinta / índigo. Un acento.
-- Tema oscuro con `.dark` (ThemeToggle, `nokko-theme`): mismos tokens; en oscuro `destructive-foreground` es tinta
-  porque blanco sobre `#f87171` da 2,77:1.
-- [INCONSISTENTE] X4 · Alias heredados: `lime`, `blue`, `red`, `signal` valen el mismo índigo. El código usa los
-  alias 171 veces (77 archivos) y los semánticos `accent-brand/accent-text` 2 veces. «red» es índigo y el rojo de
-  verdad es `state-alarm`: el nombre engaña. Comentarios de `button.tsx` todavía dicen «lima».
-- [INCONSISTENTE] X5 · Dos rellenos fuertes compiten: índigo (`Button default`) y tinta negra (`secondary`: botón
-  «Agente ⌘J», chip «30 min», Switch encendido). La tinta llena se lee como primaria.
+**Contraste AA verificado** (fórmula WCAG, 2026-12-13; claro · oscuro):
+- `ink-faint` 5,13 papel · 5,45 blanco · 4,70 `paper-sunk` · 4,61/4,68/4,52/4,61 sobre `area-1/2/3-soft` y
+  `guide-soft`; oscuro 4,71/4,74/4,65/4,98. `ink-mid` ≥ 6,7 en todos. `ink` ≥ 15.
+- Índigo: 6,58 sobre papel, 5,87 sobre `-soft`, blanco sobre índigo 6,98; oscuro 7,16 y 5,70.
+- `area-N` sobre su `-soft`: 5,91 · 4,60 · 5,65 · 6,54 (claro); 5,70 · 8,31 · 7,63 · 7,50 (oscuro). Icono blanco
+  sobre `area-2` lleno 5,36 (ítem activo de la barra).
+- Estado sobre papel: ok 5,09 · watch 5,87 · alarm 5,44; alarm sobre `paper-alarm` 5,05; ok sobre `paper-edge` 4,87.
+- **Coral 2,57 sobre papel: no pasa ni para gráfico con significado.** Por eso es decorativo y sin significado.
+- `area-*` nunca es estado: ninguno es rojo, ámbar ni verde, y siempre va con el nombre al lado (P6, P10).
+- Tema oscuro: mismos tokens con los valores de la derecha; ver DECISIONES del 2026-12-13 en §12.
+- [INCONSISTENTE] X4 · Alias `lime`, `blue`, `red`, `signal` = índigo (171 usos en 77 archivos). «red» engaña.
+- [INCONSISTENTE] X5 · Tinta llena como segunda primaria («Agente ⌘J», chip «30 min», Switch) → lo cierra B: el
+  agente pasa a la barra, el Switch encendido es índigo, los chips son píldoras [B·capa 2].
 
 ## 5. Espacio y grilla
 
-- Unidad 4 px (escala Tailwind). Contenedor `Page`: `max-w-7xl`, márgenes `px-4` / `sm:px-5` / `md:px-10`,
-  `pt-6` / `md:py-10`, `pb-28` para librar la barra inferior; cabecera `mb-6` / `md:mb-8`.
-- Grillas de una columna con `minmax(0,1fr)` e hijos `min-width:0` (regla base): la página nunca scrollea de costado.
-- Escritorio: sidebar fija (colapsable a riel, ⌘/Ctrl+B) + barra superior con buscador ⌘K, Avisos y Agente.
-- Celular (< md): barra superior (marca, Buscar, Avisos, Menú) + cajón izquierdo + barra inferior de 5.
-- [INCONSISTENTE] X6 · No hay token de ritmo entre secciones: Inicio separa ~48 px, Estrategia ~64 px con filete.
+- Unidad 4 px. Ritmo entre secciones: **48 px desde md, 32 px en celular** (cierra X6) [B·1].
+- Escritorio (md+): barra de 256 px sobre `paper`, **sin borde**; el área de trabajo es un panel `paper-raised`
+  radio 20 con `shadow-soft`, a 8 px del borde de la ventana. Adentro: `px-10 pt-8 pb-16` [B·capa 2].
+- Anchos de lectura: Inicio 900 px (`pt-14`), pregunta de P20 640 px, listas `max-w-7xl`.
+- Celular (< md): sin panel (el papel es el fondo); barra superior, cajón y barra inferior de 5 como hoy (P8).
+- Grillas `minmax(0,1fr)` con hijos `min-width:0`: la página nunca scrollea de costado.
+- [INCONSISTENTE] X6 · Inicio separa ~48 px, Estrategia ~64 px con filete → se unifica con el ritmo de arriba.
 
 ## 6. Forma, profundidad e iconos
 
-- Radios: `--radius` 10; botones `rounded-lg`, Tabs `rounded-lg`/`md`, Badge `rounded-full`, KPI y Panel `rounded-lg`.
-- Profundidad: **borde fino + `shadow-xs`**, uno solo. Tarjeta = `rounded + border + bg-card + shadow-xs`.
-- Filetes arriba del bloque (`rule-section`), no cajas; `rule-major` 3 px índigo.
-- [INCONSISTENTE] X7 · Radios mezclados: `Card` declara `rounded-xl` (16) pero una regla global lo fuerza a 12;
-  la tarjeta de Inicio (guide-card, home-card) va con `rounded-2xl/3xl` (~20–24) y los KPI a 8. Tres radios de
-  tarjeta en la misma pantalla.
-- Iconos (NK-0168): lucide sólo vía `IconText`, 16 px en botones y 20 en nav, trazo 1,75, siempre con texto.
-  Un icono por concepto (Trash2 borrar, Eraser descartar cambios, Ban descartar/descalificar, X cancelar/cerrar,
-  Check hacer, Spline Theory U, Cable conectar). Única excepción: «›» del riel.
-- [INCONSISTENTE] X8 · «+ Nuevo deal / cuenta / lead» usan un «+» de texto (7 casos), no `IconText` con `Plus`.
+- **Tres radios, uno por rol** [B·1]: **20** (`rounded-2xl`) tarjeta, panel, diálogo, popover, contenedor de
+  ilustración · **16** (`rounded-xl`) campo, textarea, menú desplegable, ítem de «Hoy» · **píldora**
+  (`rounded-full`) botón, ítem de la barra, filtro, chip, Badge, barra de progreso. Única excepción: casilla y `kbd` 4.
+- **Profundidad: una sola receta, la sombra suave de dos capas** [B·1]:
+  `--shadow-soft: 0 1px 2px rgb(20 22 26 / .05), 0 8px 24px rgb(20 22 26 / .06)` (oscuro: `0 1px 2px rgb(0 0 0 / .5),
+  0 8px 24px rgb(0 0 0 / .4)`). Tarjeta = `rounded-2xl border border-hairline bg-card shadow-soft`, siempre las
+  cuatro juntas. El borde se queda porque en oscuro la sombra no se ve. Sin `shadow-xs` ni `shadow-md` sueltas.
+- Lo que se levanta es lo que se toca: tarjeta, campo, ítem activo de la barra y panel. Ítems de «Hoy» y filas de
+  Tabla no llevan sombra (`paper-edge` plano).
+- Desaparece la regla global `.rounded-lg.border.bg-card { radius-lg }` de `styles.css` (origen de X7).
+- [INCONSISTENTE] X7 · Tres radios de tarjeta en una pantalla (12 forzado, 20–24 en Inicio, 8 en KPI) → lo cierra B.
+- Iconos (NK-0168): lucide vía `IconText`, trazo 1,75, 16 en botones, 20 en nav, siempre con texto. En la barra y
+  en «Hoy» el icono va dentro de un **círculo de área** (28 px barra, 36 px «Hoy»; `area-N-soft` + icono `area-N`).
+- [INCONSISTENTE] X8 · «+ Nuevo …» con «+» de texto en 7 casos, no `IconText` con `Plus`.
 
 ## 7. Componentes
 
-| Componente                                                                                                    | Ruta                              | Cuándo sí                                                                                              | Cuándo no / variantes                                                                  |
-| ------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| Button                                                                                                        | `ui/button.tsx`                   | `default` índigo = la acción principal (una por vista) · `outline` = resto · `ghost` en filas · `link` | `destructive` sólo con confirmación. Alto 40/36 (md), `sm` 44/28, táctil ≥ 44 en móvil |
-| Badge                                                                                                         | `ui/badge.tsx`                    | conteos, etiquetas                                                                                     | default índigo suave · secondary · destructive · outline                               |
-| Card / Panel                                                                                                  | `ui/card.tsx`, `page.tsx` `Panel` | un bloque con título (`section-title`)                                                                 | nunca tarjeta dentro de tarjeta                                                        |
-| Page                                                                                                          | `page.tsx`                        | toda pantalla: FlowStrip + eyebrow + `h1` + acciones a la derecha                                      |                                                                                        |
-| Kpi                                                                                                           | `page.tsx`                        | la única tarjeta de cifra: `hero` (Inicio, Pipeline), `normal`, `compact` (Leads), `inline`            | `tone` alarm/signal sólo con significado                                               |
-| HealthDot                                                                                                     | `page.tsx`                        | salud: punto + «Sano / Atención / En riesgo»                                                           | nunca color sin palabra                                                                |
-| Empty                                                                                                         | `page.tsx`                        | vacío: con `title` + `action` = caja punteada; sólo texto = línea quieta                               |                                                                                        |
-| ScreenState                                                                                                   | `page.tsx`                        | carga (Skeleton), error (`errorText` + Reintentar), sin permiso                                        | nunca contenido a medio cargar                                                         |
-| Tabs                                                                                                          | `ui/tabs.tsx`                     | secciones de una pantalla; scrollea y difumina el borde con más pestañas                               |                                                                                        |
-| FlowStrip                                                                                                     | `flow-strip.tsx`                  | «Leads → Cuentas → Pipeline → Métricas» + «Después: …»                                                 | sólo en esas cuatro                                                                    |
-| SwipeDeck                                                                                                     | `swipe-deck.tsx`                  | mazos de decisión (Sugerencias, Inicio); decide tras la ventana de deshacer                            |                                                                                        |
-| IconText                                                                                                      | `icon-text.tsx`                   | todo icono                                                                                             |                                                                                        |
-| EntityCombobox                                                                                                | `entity-combobox.tsx`             | campo que nombra empresa, persona, partner o producto                                                  | nunca input libre                                                                      |
-| askConfirm / askText                                                                                          | `confirm-dialog.tsx`              | confirmar o pedir una línea                                                                            | nunca `window.confirm/prompt`                                                          |
-| SessionUnverified                                                                                             | `session-unverified.tsx`          | «No he podido comprobar tu sesión» + Reintentar                                                        |                                                                                        |
-| CommandPalette                                                                                                | `command-palette.tsx`             | ⌘K: catálogo completo filtrado por rol                                                                 |                                                                                        |
-| Brace / Lockup / Isotipo                                                                                      | `brand.tsx`                       | llave ≥ 32 px, lockup ≥ 140 px, isotipo < 32 px                                                        | no redibujar; «Nokko», nunca en mayúsculas                                             |
-| Estados: foco `:focus-visible` índigo; deshabilitado `paper-sunk` + `ink-faint` sin sombra; carga = Skeleton; |
-| error = `errorText()`. Presión: `active:scale-[0.98]`.                                                        |
+| Componente | Ruta | Cuándo sí | Cuándo no / variantes |
+| --- | --- | --- | --- |
+| Button | `ui/button.tsx` | píldora [B·1]; `default` índigo = la acción principal (una por vista) · `outline` blanco con `shadow-soft` · `ghost` · `link` | `destructive` sólo con confirmación. Alto 44 en celular, 40 desde md, `sm` 36 |
+| Badge | `ui/badge.tsx` | conteos, etiquetas | default índigo suave · secondary · destructive · outline |
+| Card / Panel | `ui/card.tsx`, `page.tsx` `Panel` | receta de §6; padding 20 | nunca tarjeta dentro de tarjeta |
+| Page | `page.tsx` | `h1` + `lede` (P1) + acciones a la derecha (P12); eyebrow sólo si no repite el `h1` | |
+| Kpi | `page.tsx` | cifra: `hero`, `normal`, `compact`, `inline`; radio 20 [B·1] | `tone` alarm/signal sólo con significado |
+| HealthDot | `page.tsx` | punto + «Sano / Atención / En riesgo»; en tarjeta, dentro de píldora `paper-edge` | nunca color sin palabra |
+| Empty | `page.tsx` | vacío principal: ilustración (§9) + título + qué hacer + una primaria [B·capa 4] | línea quieta en secundarios y por filtro |
+| ScreenState | `page.tsx` | carga (Skeleton con los radios de §6), error, sin permiso | sin ilustración |
+| Tabs | `ui/tabs.tsx` | secciones de una pantalla | nunca para filtrar ni para cambiar vista (X9) |
+| Píldoras de filtro / vista | `ui/toggle-group.tsx` | filtro exclusivo con conteo y Tarjetas/Tabla (P19); activo = `accent-brand-soft` + borde índigo [B·capa 4] | |
+| Illustration | `illustrations/` (nuevo) [B·1] | las 6 piezas de §9, con `format` | nunca junto a datos |
+| AskNokko | `home/ask-nokko.tsx` (nuevo) [B·capa 3] | campo de Inicio: radio 16, `shadow-soft`, Enviar primaria | sólo en Inicio |
+| QuestionStep / AnswerSummary | `onboarding/` (nuevos) [B·capa 5] | P20 | |
+| FlowStrip, SwipeDeck, IconText, EntityCombobox, askConfirm/askText, SessionUnverified, CommandPalette | como hoy | | |
+| Brace / Lockup / Isotipo | `brand.tsx` | llave ≥ 32 px, lockup ≥ 140 px, isotipo < 32 px | no redibujar; «Nokko», nunca en mayúsculas |
 
-- [INCONSISTENTE] X9 · Tres controles segmentados para lo mismo: Tabs (pista gris, píldora blanca: «Para mí /
-  Equipo»), dos Button índigo/outline («Tablero / Listado») y píldoras tinta («15 min / 30 min / 1 h»).
-- [INCONSISTENTE] X10 · Marca: la llave de `Brace`/`Lockup` es teal (`series-3`) aunque el comentario dice «rojo», y
-  el `Isotipo` es índigo (`text-lime`). La marca tiene dos colores de llave y ninguno es el acento.
+Estados: foco `:focus-visible` índigo 2 px + 2 px; deshabilitado `paper-sunk` + `ink-faint` sin sombra; carga =
+Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
+- [INCONSISTENTE] X9 · Tres controles segmentados para lo mismo → B deja dos: Tabs (secciones) y píldoras (filtro y vista).
+- [INCONSISTENTE] X10 · La llave es teal (`series-3`) y el `Isotipo` índigo: dos colores de marca. Fuera de B.
 
 ## 8. Patrones
 
-`P1 · Titular-conclusión: el h1 de Inicio, Métricas, Pipeline, Leads, Cuentas y Sugerencias es una conclusión de
-  `src/lib/headlines.ts` («8 sugerencias esperan tu decisión, 1 urgente»); el eyebrow es el nombre de la sección;
-  sin dato, el fallback es el nombre, nunca un número inventado · AGENTS.md · todas las pantallas principales`
+`P1 · Titular-conclusión [revisado B]: la conclusión de `src/lib/headlines.ts` va en `lede` justo debajo del h1; el h1
+  nombra el lugar en lenguaje llano («Tus cuentas», «Tu pipeline»). En Inicio el h1 es la pregunta «¿Qué movemos hoy?»
+  y la conclusión abre «Mientras tanto». Sin dato no hay `lede`; nunca un número inventado. Sin eyebrow que repita el
+  h1 (cierra X11) · The Economist + D3 · todas las pantallas principales`
 `P2 · Estado de bloque: ScreenState (skeleton → error con Reintentar → sin permiso) · SDD-20261106 U-1 · todo bloque con datos`
-`P3 · Vacío: Empty con título + qué hacer + una primaria («Todavía no hay deals abiertos» + «Nuevo deal» / «Importar
-  desde tu CRM») en la pantalla principal; línea quieta en bloques secundarios · page.tsx · todo vacío`
+`P3 · Vacío [revisado B]: en las 6 pantallas de §9, Empty = ilustración (formato vacío) + título `head` («Estás al
+  día») + una línea de qué hacer + una primaria (o el campo de Nokko en Inicio); en bloques secundarios, por filtro
+  o por búsqueda, línea quieta `text-meta` sin ilustración. Nunca vacío en error ni sin permiso · Maga 2026-12-13 ·
+  cierra X12`
 `P4 · Error: errorText() = qué pasó + qué hacer, en español; nunca error.message crudo · src/lib/errors.ts · toda la UI`
-`P5 · Reversible antes que confirmar: deshacer con plazo («Puedes deshacerlo hasta el 11 dic, 17:34»; mazo con
-  ventana de deshacer); askConfirm sólo para borrar · AGENTS.md · decisiones y cambios de estrategia`
+`P5 · Reversible antes que confirmar: deshacer con plazo; askConfirm sólo para borrar · AGENTS.md · decisiones`
 `P6 · Icono = icono + texto (NK-0168) · icon-rule.test.ts · todo icono`
-`P7 · Navegación: lista diaria (Inicio, Sugerencias, Cuentas, Leads, Pipeline, Métricas) + grupos plegables (Estrategia,
-  Más); lo avanzado es preferencia local y ⌘K encuentra todo · src/lib/nav.ts · app shell`
-`P8 · Móvil: barra inferior de 5 (Inicio, Sugerencias, Leads, Pipeline, Agente) + cajón; barras pegajosas sobre la
-  barra inferior con safe-area; campos a 16 px; destinos táctiles ≥ 44 px · AGENTS.md + styles.css · < md`
-`P9 · Sugerencias (mazo de decisión): lista a la izquierda (punto de urgencia + título + origen + «ahora») y detalle a la
-  derecha con «Por qué ahora» y acciones con atajo visible (↵ hecha, H más tarde, E descartar) · /inbox`
-`P10 · Estado = punto de color + palabra; rojo/ámbar/verde sólo significan estado · page.tsx HealthDot · listas y cuentas`
-`P11 · Dinero en la moneda de la empresa (useCurrency), cifras tabulares; cambiar moneda reetiqueta, no convierte · AGENTS.md`
-`P12 · Cabecera: como máximo 1 primaria (al final) + 1 outline; el resto en «Más acciones» (DropdownMenu outline) · Page · todas (D8, Marcelo 2026-12-10)`
-`P13 · Origen visible de la IA: «Del agente» en lo que propuso el agente; «Nada sale sin tu permiso» · Inicio · todo lo del agente`
-`P14 · Formulario sobre un registro: mergeServerEdits conserva lo no guardado; nombres de entidad con EntityCombobox · AGENTS.md`
-`P15 · Recorrido guiado (coachmark): Popover anclado con flecha (máx. 320 px; a 375 px ancho 100 % − 32 px, nunca modal
-  centrado), velo suave + aro de 2 px sobre la acción; título + 1-2 líneas; «X de Y» gris abajo a la izquierda;
-  Siguiente única primaria (Terminar en el último), Atrás fantasma (no en el paso 1), Saltar en texto; «No mostrar
-  más» discreto; clic afuera no cierra; aviso final como toast «Puedes volver a verlo desde tu menú» · Mobbin
-  2026-12-11 (Deel, Ditto, Calendly, Superhuman, Binance iOS, Pinterest iOS) · specs/recorrido-guiado`
-`P16 · Propuesta de cambio con antes y después: en el detalle de P9, dentro de «Por qué ahora» y en este orden, «Qué pasó»
-  (≤3 viñetas + «Basado en N datos»; «Temprano» delante si N < 10) · «Antes | Propuesto» por campo, con etiqueta humana
-  (`fieldLabel`; «No existe» si se crea, «Sin valor» si está vacío; ≤3 campos a la vista + «y N campos más») · «Si aceptas:
-  …» en una línea (sin cifra inventada; si no viene, no se muestra). Origen «Del agente · por la revisión con IA» (P13).
-  Aplicar ↵ única primaria · Más tarde H outline · Rechazar E ghost; al rechazar, chips opcionales «No aplica» · «No es
-  prioridad» · «Dato equivocado» en el aviso (0 clics si se ignoran). Aplicado = un solo aviso P5 con fecha límite y «Ver
-  en Estrategia». En el bloque de Estrategia, línea quieta `text-meta` «Cambiado el <fecha> por la revisión con IA · ver
-  antes/después», que abre el mismo componente rotulado «Antes | Después», con quién, cuándo y Deshacer sólo dentro del
-  plazo («Ya no se puede deshacer: edítalo en este bloque»). Sustituir (valor escrito por una persona) = +1 clic sin
-  atajos: Sustituir primaria + Dejar el actual outline, que rechaza. Composición según la dirección que elija Marcelo en
-  `docs/design/direcciones-bucle-visible.html` [PROVISORIO: recomendada A = cifras en `metric`, texto en `text-body`,
-  filete `rule-major` índigo sólo sobre «Propuesto» y tinta 2 px sobre «Después»; antes/después desplegado en el bloque].
-  Nunca: diff de texto crudo ni clave técnica, dos primarias, tarjeta dentro de tarjeta (X14), tachado en «Antes», modal
-  «no se puede deshacer» · Mobbin 2026-12-11 (Evernote IA, Snowflake CoCo, Spellbook, Canva) · specs/bucle-visible`
+`P7 · Navegación [revisado B]: arriba «Pregúntale a Nokko ⌘J» (píldora blanca, abre el panel del agente); cuatro
+  grupos con título `eyebrow` 600: Tu día (fijo) · Vender (fijo) · Tu estrategia (plegable, abierto) · Ajustes
+  (plegable, cerrado); sin «Más». Ítem = píldora de 40 px con círculo de área; activo = píldora blanca + `shadow-soft`
+  + 600 + círculo lleno (`area-N` con icono blanco), nunca sólo el fondo. Riel colapsado = círculos con tooltip.
+  `leadersOnly`/`advancedOnly` y ⌘K intactos · Maga 2026-12-13 · src/lib/nav.ts`
+`P8 · Móvil: barra inferior de 5 + cajón; barras pegajosas con safe-area; campos a 16 px; táctil ≥ 44 px · < md`
+`P9 · Sugerencias [revisado B]: lista a la izquierda y detalle en panel radio 20 a la derecha; el ítem elegido es
+  píldora blanca con `shadow-soft` (como P7); punto de urgencia + título + origen + «ahora»; «Por qué ahora» en
+  `paper-edge` radio 16; atajos visibles ↵ H E intactos. Sin ilustración salvo el vacío «al día» · /inbox`
+`P10 · Estado = punto de color + palabra; rojo/ámbar/verde sólo estado; color de área nunca estado · HealthDot`
+`P11 · Dinero en la moneda de la empresa (useCurrency), cifras tabulares; cambiar moneda reetiqueta, no convierte`
+`P12 · Cabecera [revisado B]: como máximo 1 primaria píldora (al final) + 1 outline; el resto en «Más acciones»
+  (ghost píldora, DropdownMenu radio 16). El agente sale de la cabecera (vive en la barra, P7) · D8 + Maga 2026-12-13`
+`P13 · Origen visible de la IA: «Del agente»; «Nada sale sin tu permiso» debajo del campo de Nokko · todo lo del agente`
+`P14 · Formulario sobre un registro: mergeServerEdits conserva lo no guardado; nombres con EntityCombobox · AGENTS.md`
+`P15 · Recorrido guiado (coachmark): Popover anclado con flecha (máx. 320 px; a 375 px ancho 100 % − 32 px), velo
+  `--scrim` + aro 2 px; título + 1-2 líneas; «X de Y»; Siguiente única primaria, Atrás fantasma, Saltar en texto;
+  clic afuera no cierra; cierre con toast «Puedes volver a verlo desde tu menú» · Mobbin 2026-12-11 · specs/recorrido-guiado`
+`P16 · Propuesta de cambio con antes y después (sin cambios; ver specs/bucle-visible): «Qué pasó» ≤3 viñetas + «Basado
+  en N datos» · «Antes | Propuesto» por campo con `fieldLabel` · «Si aceptas: …» · Aplicar ↵ primaria · Más tarde H ·
+  Rechazar E con chips opcionales; aplicado = aviso P5 y línea quieta en Estrategia con Deshacer dentro del plazo.
+  Nunca diff crudo, dos primarias ni tarjeta dentro de tarjeta · Mobbin 2026-12-11 · dirección A (D16)`
+`P19 · Tarjetas o Tabla, recordado: control de dos píldoras «Tarjetas | Tabla» a la derecha de los filtros
+  (radiogroup); por defecto Tarjetas; la elección se guarda en el dispositivo por pantalla (`nokko-view-<pantalla>`,
+  como Modo avanzado) y vuelve igual en cada visita; filtros y orden se conservan al cambiar. En < md siempre
+  tarjetas y el control no aparece. Selección y acciones en lote sólo en Tabla. Tabla = filas de 52 px en un panel
+  radio 20, cabecera `paper-edge`. Tarjetas: grilla 3 / 2 / 1 (≥1280 / md / celular) · Maga 2026-12-13 (D3) · Cuentas`
+`P20 · De a una pregunta: barra de N segmentos píldora de 6 px (índigo hecho y actual, `paper-sunk` el resto) +
+  «Lo básico · pregunta 2 de 3» `text-meta`; ilustración de cabecera (§9); la pregunta en `display`; `lede` «Con una
+  frase basta»; un campo radio 16. Opción cerrada = tarjetas radio 20 que avanzan solas tras un ✓ de 150 ms. Lo ya
+  respondido queda debajo como línea ✓ + respuesta + «Cambiar» (vuelve a esa pregunta). Continuar primaria a la
+  derecha, Atrás ghost a la izquierda (no en la primera); «Se guarda solo. Puedes seguir después» fija + «Seguir
+  después» en texto. **Resumen «¿Está bien así?»**: una pantalla con todas las respuestas en filas (rótulo
+  `section-title` + respuesta `text-body` + «Cambiar» por fila), «Sí, seguir» única primaria; nunca edición en el
+  resumen · IKEA + Maga 2026-12-13 · Puesta en marcha paso 1; todo cuestionario de ≤ 5 preguntas para no expertos`
 
-- [INCONSISTENTE] X11 · P1 roto en el fallback: el eyebrow repite el título («Cuentas / Cuentas», «Pipeline /
-  Pipeline», «Leads / Leads»; Inicio «Hola, Fede · GTM Owner / RevOps» sobre «Hola, Fede»), y con FlowStrip
-  suman cuatro líneas de cabecera antes del contenido.
-- [INCONSISTENTE] X12 · P3: Cuentas muestra la línea quieta como vacío principal; Pipeline no muestra vacío (cinco
-  columnas en «0 €»); Inicio usa la caja punteada. Tres vacíos distintos en pantallas principales.
-- [INCONSISTENTE] X13 · P12: Cuentas tiene 5 acciones de cabecera (Reparto, Buscar empresas por ICP, Completar
-  cuentas, Importar CSV, Nueva cuenta) y Pipeline 4; en Inicio una tarjeta lleva dos primarias índigo
-  («Empezar», «Completar con IA») en dos tamaños de botón distintos.
-- [INCONSISTENTE] X14 · Tarjeta dentro de tarjeta: «Conversión de los leads» (Leads) mete seis KPI en un Panel.
+- [INCONSISTENTE] X11 · El eyebrow repite el título («Cuentas / Cuentas») → lo cierra P1 revisado [B·capa 4].
+- [INCONSISTENTE] X12 · Tres vacíos distintos en pantallas principales → lo cierra P3 revisado [B·capa 4].
+- [INCONSISTENTE] X13 · Cuentas con 5 acciones de cabecera, Inicio con dos primarias → lo cierran P12 e Inicio [B·3-4].
+- [INCONSISTENTE] X14 · Tarjeta dentro de tarjeta: «Conversión de los leads» mete seis KPI en un Panel.
 - [INCONSISTENTE] X15 · Avisos dice «17» en escritorio y «9+» en celular para el mismo conteo.
 
-## 9. Imagen y motion
+## 9. Ilustración y motion
 
-- Imagen: el producto no usa imagen ni ilustración; la marca es la llave. Es una herramienta: se mantiene así
-  (ver OPORTUNIDADES de la revisión si se quiere sumar en onboarding).
-- Motion con significado: SwipeDeck (la carta que se va = decisión tomada, con deshacer), `active:scale` al
-  presionar, transiciones de Radix (diálogo, sheet, acordeón). Sin motion decorativo.
-- `prefers-reduced-motion`: lo respeta SwipeDeck (`useReducedMotion`) y no está auditado en el resto.
+**Presupuesto:** 6 piezas SVG hechas a mano (D5, sin Nano Banana), en `src/components/illustrations/`, versionadas.
+La lista y la forma de cada una están en `specs/ui-amigable/diseno.md`. Una pieza nueva pasa por esta gramática y
+la aprueba Marcelo.
+
+**Gramática de las formas** (cómo se construye una pieza):
+- **Vocabulario cerrado:** círculo · rectángulo redondeado (rx = un tercio del lado menor) · semicírculo apoyado en
+  la base · triángulo apoyado en la base · la **curva de la llave** (el `path` del `Isotipo` de `brand.tsx`, único
+  trazo permitido, `stroke-width` = 1/16 de su alto, puntas redondas). Nada más.
+- **Composición:** 3 o 4 formas + como máximo 1 forma `coral` chica (≤ 12 % del alto). Una forma blanca grande
+  hace de base; el color fuerte va en la forma más chica que la blanca. Al menos una forma apoyada en el borde
+  inferior (tiene suelo). Sin superposición de más de dos formas.
+- **Paleta:** fondo = el contenedor (`area-N-soft` del destino o `guide-soft`), nunca dentro del SVG. Rellenos
+  sólo con `var(--illustration-base)` (blanco en claro, `hairline-firm` en oscuro, D10), `var(--area-1|2|3)`, `var(--coral)`: **sin hex**, así el tema oscuro funciona
+  solo. Sin degradés, sombras, opacidades, texto, números ni letras.
+- **Nunca:** personas, manos, caras, objetos reconocibles (lupa, cohete, gráfico de barras, sobre), marcas o dibujos
+  ajenos, ni el estilo figurativo de Clay. Una idea por pieza, dicha con formas.
+- **Formatos** (un componente, prop `format`): `vacio` 240×160 (contenedor radio 20, centrado sobre el texto) ·
+  `banda` 640×120 con lo esencial dentro del tercio central (x 220–420), que se recorta con `xMidYMid slice` a
+  tarjeta de Inicio 88 px de alto, cabecera de P20 120 px (96 en celular) y tarjeta de la barra 64 px.
+  `cuadro` 88×88 (D10): la tarjeta de Inicio en celular, pieza a la izquierda del texto [B·1].
+- **Dónde sí:** tarjetas de Inicio, cabecera de cada paso de la Puesta en marcha, tarjeta de Puesta en marcha de la
+  barra y los vacíos principales de P3. **Dónde no:** junto a datos, tablas, listas con ítems, error, sin permiso,
+  vacío por filtro, diálogos, toasts, correos, barra inferior.
+- **Accesibilidad:** `aria-hidden="true"` y `focusable="false"`; el significado lo dice el texto de al lado.
+
+**Motion** (150–250 ms, con `prefers-reduced-motion` → sin desplazamiento, sólo cambio instantáneo):
+- P20: la pregunta siguiente entra desde la derecha 200 ms; Atrás, desde la izquierda. La opción elegida muestra ✓
+  150 ms antes de avanzar.
+- SwipeDeck como hoy; `active:scale` al presionar; transiciones de Radix. Las ilustraciones no se animan.
 
 ## 10. Voz en la interfaz
 
-- Español neutro con «tú»; roles y siglas en inglés (AE, SDR, ICP, MQL, win rate, payback, forecast).
-- Botón = verbo + objeto: «Marcar como hecha», «Importar desde tu CRM», «Reintentar», «Deshacer».
-- Vacío = qué falta + qué hacer: «Crea tu primer deal o tráelo de tu CRM para ver aquí tu pipeline y lo que está
-  en riesgo.» Error = qué pasó + qué hacer. Titular = conclusión, no nombre de pantalla.
+- Español neutro con «tú»; roles y siglas en inglés (AE, SDR, ICP, MQL, win rate, forecast).
+- Nokko habla en primera persona del plural cuando acompaña («¿Qué movemos hoy?») y el botón es verbo + objeto
+  («Nueva cuenta», «Sí, seguir», «Leer mi web»). Títulos de lugar en llano: «Tu día», «Vender», «Tus cuentas».
+- Vacío = qué pasa + qué hacer: «Estás al día. Pregúntale a Nokko qué preparar». Error = qué pasó + qué hacer.
 - Sin dato se dice «sin dato»; nunca se estima una cifra.
-- [INCONSISTENTE] X16 · Voces mezcladas en una misma tarjeta: «Completar con IA» (acción) junto a «Hazme las
-  preguntas» (habla el usuario). «coste aprox.» y «gasta ia» (en minúscula) en Inicio: neutro es «costo» e «IA».
-- [INCONSISTENTE] X17 · «Bandeja» en nav y barra inferior, «Sugerencias» como eyebrow de la misma pantalla y en
-  AGENTS.md; además «bandeja» ya nombra la bandeja de respuestas de Gmail. Decidido (D4): se llama «Sugerencias».
+- [INCONSISTENTE] X16 · «Completar con IA» junto a «Hazme las preguntas»; «coste aprox.», «gasta ia». Neutro: «costo», «IA».
+- [INCONSISTENTE] X17 · «Bandeja» vs «Sugerencias» → decidido (D4 del 2026-12-10): «Sugerencias».
 
 ## 11. Nunca
 
-- Colores fuera de tokens (hoy: 3 hex, sólo en ThemeToggle y `__root`, justificados por el arranque de tema).
-- Rojo, ámbar o verde para algo que no sea estado; color sin palabra.
-- Más de una acción índigo por vista. Tarjeta dentro de tarjeta.
-- Icono sin texto (salvo «›» del riel). Emojis en la UI.
+- Colores fuera de tokens (hoy: 3 hex, sólo en ThemeToggle y `__root`); hex dentro de una ilustración.
+- Rojo, ámbar o verde para algo que no sea estado; color de área o coral como estado; color sin palabra.
+- Coral en texto, icono, borde o chip. Pastel como fondo de un bloque con datos.
+- Más de una acción índigo por vista. Tarjeta dentro de tarjeta. Un radio o una sombra fuera de §6.
+- Ilustración junto a datos o fuera de la gramática de §9. Icono sin texto. Emojis en la UI.
 - Un número inventado en un titular o en un KPI. `error.message` crudo.
-- Que la página scrollee de costado en celular.
+- Que la página scrollee de costado en celular, o que una tarjeta de Inicio quede escondida en un carrusel.
 
 ## 12. Registro de decisiones
 
 - 2026-10-24 · «Ink + Lima»: papel cálido, tinta, Space Grotesk + DM Sans · primera identidad (Fede).
 - 2026-11-26 · Ronda 1: el lima pasa a índigo; color sólo con significado; densidad tipo Attio · herramienta comercial.
 - 2026-12-10 · Mandato «Nokko ya hizo la cuenta y te deja la decisión»; referentes Attio y The Economist; Linear
-  fuera · Marcelo (D5).
+  fuera · Marcelo (D5). **Reemplazado el 2026-12-13.**
 - 2026-12-10 · `/inbox` se llama «Sugerencias» en nav, barra inferior y eyebrow; «bandeja» queda para Gmail · Marcelo (D4).
 - 2026-10-31 · Kpi único con tamaños por pantalla · SDD ux-legibility-contrast.
 - 2026-11-06 · ScreenState para carga, error y sin permiso · SDD ux-core-screens-pattern U-1.
 - NK-0168 · Icono siempre con texto, un icono por concepto · legibilidad; test icon-rule.
 - 2026-12-10 · DESIGN.md documenta lo existente como vara de la revisión visual; X1–X17 abiertos · Marcelo.
-- 2026-12-11 · P15 se construye con el material de Popover + token `--scrim` (velo suave, tinta 32 % / negro 55 %) y aro `ring-2 ring-focus`; el aro viaja entre anclas · Varo, specs/recorrido-guiado.
-- 2026-12-11 · P16 propuesta de cambio con antes y después; dirección A elegida por Marcelo (D16) · Varo, specs/bucle-visible.
-- 2026-12-11 · [PROPUESTO] P17 Puesta en marcha de una conexión: la tarjeta muestra los pasos hasta el primer dato útil (filetes de P16: índigo 3 px el actual, tinta 2 px lo hecho) y después queda una línea quieta · P18 Escritura fuera de Nokko: se muestra lo que se escribe tal como queda, con destino, pie de origen y «Desde Nokko no se puede borrar»; una por vez, confirmada · Varo, specs/conector-hubspot; pasan a §8 si Marcelo elige la dirección A.
+- 2026-12-11 · P15 con material de Popover + `--scrim` y aro `ring-2 ring-focus` · Varo, specs/recorrido-guiado.
+- 2026-12-11 · P16 propuesta de cambio con antes y después; dirección A (D16) · Varo, specs/bucle-visible.
+- 2026-12-11 · [PROPUESTO] P17 Puesta en marcha de una conexión · P18 Escritura fuera de Nokko · Varo,
+  specs/conector-hubspot; pasan a §8 si Marcelo elige la dirección A de esa spec.
+- **2026-12-13 · Dirección B «Nokko te acompaña»** · Marcelo (D3 de specs/ui-amigable): mandato nuevo (§1, contra el
+  software comercial que intimida; desempate = lo más amable); referentes IKEA, Mercury y el patrón de Clay (§2);
+  `display` 44/48 y `lede` (§3); papel cálido, `area-1…4` por grupo de la barra, `guide-soft` y `coral` decorativo,
+  contraste verificado en claro y oscuro (§4); radios 20 / 16 / píldora y `shadow-soft` como única profundidad
+  (§6); gramática de ilustración SVG a mano (§9, D5). Revisados P1, P3, P7, P9, P12; nuevos P19 y P20. Se construye
+  por capas (D4); cierra X5, X6, X7, X9, X11, X12 y X13 al mergear cada capa.
+- 2026-12-13 · El color de área es del **grupo** de la barra (no de cada pantalla ni rotativo): el mismo tono marca
+  el mismo lugar en la barra, en las tarjetas de Inicio, en «Hoy» y en los avatares · Varo, por P10 y §2.
+- 2026-12-13 · El tema oscuro se mantiene con los valores de §4 [PROVISORIO hasta que Marcelo confirme] · Varo.

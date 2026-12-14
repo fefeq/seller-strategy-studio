@@ -45,7 +45,7 @@ export function Editor({
   const readOnly = !edit.allowed;
   const canMark = canWriteBinding(roles);
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-5">
+    <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-soft">
       {isDraft && <p className="eyebrow">Documento nuevo · sin guardar</p>}
       {readOnly && roles && <p className="text-sm text-muted-foreground">{edit.reason}</p>}
       <Input

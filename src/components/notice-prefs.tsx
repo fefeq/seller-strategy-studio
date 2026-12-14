@@ -61,7 +61,7 @@ export function NoticePrefsCard() {
     qc.invalidateQueries({ queryKey: ["notice-prefs", userId] });
   }
   return (
-    <div id="avisos" className="scroll-mt-20 rounded-lg border bg-card p-5">
+    <div id="avisos" className="scroll-mt-20 rounded-2xl border bg-card p-5 shadow-soft">
       <h3 className="text-2xl">Avisos</h3>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         Todo lo que Nokko hace en segundo plano aparece en «Avisos». Aquí eliges tu resumen diario

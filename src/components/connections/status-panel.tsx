@@ -50,7 +50,7 @@ export function ConnectionsStatusPanel() {
   }
   return (
     <ScreenState isPending={q.isPending} error={q.error} refetch={q.refetch}>
-      <ul className="divide-y rounded-lg border bg-card">
+      <ul className="divide-y rounded-2xl border bg-card shadow-soft">
         {SERVICES.map((s) => {
           const row = q.data?.find((r) => r.id === s.id);
           const test = tests[s.id] ?? null;

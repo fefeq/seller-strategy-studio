@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nokko · UI más amigable — dos direcciones</title>
+<!-- Las dos familias del sistema (DESIGN.md §3): ninguna dirección suma tipografías. Sin conexión cae a la del sistema. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Tokens de src/styles.css (tema claro) + los PROPUESTOS de cada dirección, marcados. */
+:root{
+  --paper:#f6f6f4;--raised:#ffffff;--sunk:#ebebe7;--sunk60:#f3f3f0;
+  --ink:#14161a;--ink-mid:#4b5058;--ink-faint:#646a74;
+  --hair:#dddcd6;--hair-firm:#c9cac3;
+  --brand:#3b45d6;--brand-soft:#e8eaff;
+  --ok:#0f7a46;--watch:#8f5200;--alarm:#c4261b;--alarm-soft:#fdecec;
+  --sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --disp:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --shadow-xs:0 1px 2px rgba(20,22,26,.06);
+  /* PROPUESTO (A y B): color de área. Nunca estado; siempre detrás de un icono con su texto. */
+  --a1:#3b45d6;--a1s:#e8eaff;   /* Sugerencias y agente */
+  --a2:#0e7490;--a2s:#e0f1f5;   /* Cuentas y leads */
+  --a3:#8a3a8f;--a3s:#f5e8f5;   /* Pipeline */
+  --a4:#475569;--a4s:#eceff3;   /* Estrategia y Puesta en marcha */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);font-size:14px;line-height:20px;color:var(--ink);background:var(--sunk);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0}
+ol,ul{list-style:none}
+table{border-collapse:collapse}
+a{color:inherit;text-decoration:none}
+
+/* ------- Página de presentación (no es producto) ------- */
+.doc{max-width:1480px;margin:0 auto;padding:40px 24px 96px}
+.doc>h1{font:600 32px/38px var(--disp);letter-spacing:-.02em;max-width:34ch}
+.doc .intro{margin-top:12px;max-width:90ch;color:var(--ink-mid)}
+.reco{margin-top:24px;background:var(--raised);border:1px solid var(--hair);border-left:3px solid var(--brand);border-radius:12px;padding:20px 24px;max-width:1000px}
+.reco h2{font:600 18px/24px var(--sans)}
+.reco ol{margin-top:8px;list-style:decimal;padding-left:20px;display:grid;gap:4px}
+.reco .alt{margin-top:12px;color:var(--ink-mid)}
+.jump{margin-top:16px;display:flex;flex-wrap:wrap;gap:16px;font-weight:500}
+.jump a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.dir{margin-top:72px;border-top:3px solid var(--ink);padding-top:24px}
+.dir-head{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1000px){.dir-head{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.dir-head .tag{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.dir-head h2{font:600 28px/34px var(--disp);letter-spacing:-.02em;margin-top:4px}
+.dir-head .mand{margin-top:8px;font-size:16px;line-height:24px}
+.delta{margin-top:16px;display:grid;gap:6px;background:var(--raised);border:1px solid var(--hair);border-radius:12px;padding:14px 16px}
+.delta p{padding-left:92px;text-indent:-92px}
+.delta b{display:inline-block;width:92px;text-indent:0;font-weight:600}
+.dir-head dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px;align-content:start}
+.dir-head dt{font-weight:600}
+.dir-head dd{color:var(--ink-mid)}
+.dir-head dd b{color:var(--ink)}
+.screen-name{margin-top:48px;font:600 18px/24px var(--sans)}
+.screen-name span{font-weight:400;color:var(--ink-mid)}
+.pair{margin-top:12px;display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.pair figcaption{font:500 12px/16px var(--sans);color:var(--ink-faint);margin-bottom:8px}
+.phone-wrap{flex:none;width:377px}
+.phone{width:377px;height:812px;overflow:auto;border:1px solid var(--hair-firm);border-radius:24px;background:var(--paper);box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.desk-wrap{flex:1;min-width:480px}
+.desk{width:100%;overflow:hidden;border:1px solid var(--hair-firm);border-radius:12px;background:var(--paper);cursor:zoom-in;box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.desk-in{width:1440px;height:900px;overflow:auto;transform-origin:0 0}
+.desk.real{overflow:auto;cursor:zoom-out}
+.desk.real .desk-in{transform:none!important}
+.sbox{width:262px;height:820px;overflow:hidden;border:1px solid var(--hair-firm);border-radius:12px;box-shadow:0 8px 24px rgba(20,22,26,.08)}
+.note{color:var(--ink-mid);max-width:60ch;align-self:center}
+.note li{margin-top:6px;padding-left:14px;position:relative}
+.note li::before{content:"";position:absolute;left:2px;top:8px;width:4px;height:4px;border-radius:50%;background:var(--ink-mid)}
+
+/* ================= Producto: piezas comunes ================= */
+.cq{container-type:inline-size;position:relative;background:var(--paper);min-height:100%;display:flex;color:var(--ink)}
+.app{flex:1;display:flex;min-width:0}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;min-height:100%}
+.i{flex:none;display:block}
+.brand{font:600 18px/24px var(--disp);letter-spacing:-.02em}
+.brand i{font-style:normal;color:#0e7490;margin-right:2px}
+.side{display:none}
+.top-d{display:none}
+.top-m{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px 0 16px;background:var(--raised);border-bottom:1px solid var(--hair)}
+.top-m .tm{display:flex}
+.top-m .tm span{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 8px;font:500 12px/16px var(--sans);color:var(--ink-mid)}
+.bottom{position:sticky;bottom:0;z-index:4;margin-top:auto;display:grid;grid-template-columns:repeat(5,1fr);height:60px;background:var(--raised);border-top:1px solid var(--hair)}
+.bottom a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:500 12px/16px var(--sans);color:var(--ink-mid)}
+.bottom a.on{color:var(--brand);font-weight:600}
+.pg{flex:1;padding:24px 16px 32px;min-width:0;width:100%}
+.eyebrow{font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.ptitle{margin-top:4px;font:600 24px/30px var(--disp);letter-spacing:-.02em;max-width:40ch;text-wrap:balance}
+.trust{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--ink-mid)}
+.trust i{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.meta{font-size:12px;line-height:16px;color:var(--ink-faint)}
+.mid{color:var(--ink-mid)}
+.lnk{color:var(--brand);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.alarm-t{color:var(--alarm)}
+.tab{font-variant-numeric:tabular-nums}
+.r{text-align:right}
+kbd{font:500 12px/16px var(--sans);padding:0 4px;border:1px solid currentColor;border-radius:4px;opacity:.7}
+.cnt{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand-soft);color:var(--brand);font:600 12px/16px var(--sans)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border-radius:10px;font:600 14px/20px var(--sans);white-space:nowrap;color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--brand);color:#fff;box-shadow:var(--shadow-xs)}
+.btn.out{background:var(--raised);border:1px solid var(--hair-firm);box-shadow:var(--shadow-xs)}
+.btn.ghost{color:var(--ink-mid)}
+.tile{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;flex:none;font:600 12px/16px var(--sans)}
+.tile.sm{width:24px;height:24px;border-radius:6px}
+.a1{background:var(--a1s);color:var(--a1)}.a2{background:var(--a2s);color:var(--a2)}.a3{background:var(--a3s);color:var(--a3)}.a4{background:var(--a4s);color:var(--a4)}.a5{background:var(--sunk);color:var(--ink-mid)}
+.av{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;background:var(--ink);color:#fff;font:600 12px/16px var(--sans);flex:none}
+.av.s{width:24px;height:24px;background:var(--a4s);color:var(--a4)}
+.meter{height:6px;border-radius:999px;background:var(--sunk);overflow:hidden;margin-top:8px}
+.meter b{display:block;height:100%;background:var(--brand);border-radius:999px}
+.hd{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.hd i{width:8px;height:8px;border-radius:50%}
+.hd.ok i{background:var(--ok)}.hd.watch i{background:var(--watch)}.hd.alarm i{background:var(--alarm)}.hd.alarm{color:var(--alarm);font-weight:500}
+.hd.sin i{background:var(--hair-firm)}.hd.sin{color:var(--ink-faint)}
+.solo{height:100%}
+.solo .side,.solo .sideH{display:flex;height:100%}
+
+@container (min-width:768px){
+  .side{display:flex}
+  .top-d{display:flex}
+  .top-m,.bottom{display:none}
+  .pg{padding:32px 40px 64px;max-width:1160px;margin:0 auto}
+  .ptitle{font-size:28px;line-height:34px}
+  .btn{height:36px}
+}
+
+/* ----- La barra de hoy (src/lib/nav.ts), para comparar ----- */
+.sideH{flex-direction:column;gap:2px;width:100%;background:#fff;border-right:1px solid #dddcd6;padding:16px 12px;color:#14161a;font-family:var(--sans)}
+.sideH .brand{padding:4px 8px 12px}
+.sideH .org{padding:6px 8px;color:#4b5058;font-weight:500;margin-bottom:8px}
+.sideH a{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;font-weight:500;color:#4b5058}
+.sideH a.on{background:#e8eaff;color:#14161a}
+.sideH .grp{margin-top:12px;padding:6px 8px;font-weight:600;display:flex;justify-content:space-between}
+.sideH .foot{margin-top:auto;padding:8px;display:grid;gap:4px}
+
+/* ================= Dirección A · La misma herramienta, con la mano tendida ================= */
+.A .side{flex-direction:column;gap:2px;width:248px;flex:none;background:var(--raised);border-right:1px solid var(--hair);padding:16px 12px 12px;min-height:100%}
+.A .side .brand{padding:4px 8px 12px}
+.A .org{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 8px;border:1px solid var(--hair);border-radius:10px;font-weight:600;margin-bottom:4px}
+.A .org .n{flex:1;text-align:left}
+.A .sec{margin:16px 8px 4px;font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.A .side a{display:flex;align-items:center;gap:10px;height:36px;padding:0 8px;border-radius:8px;font-weight:500;color:var(--ink-mid)}
+.A .side a .i{color:var(--ink-faint)}
+.A .side a.on{background:var(--brand-soft);color:var(--ink);font-weight:600}
+.A .side a.on .i{color:var(--brand)}
+.A .side a .cnt,.A .side a .end{margin-left:auto}
+.A .side .grow{flex:1;min-height:16px}
+.A .setupA{padding:12px;border:1px solid var(--hair);border-radius:12px;background:var(--paper)}
+.A .setupA .h{display:flex;align-items:center;gap:10px;font-weight:600}
+.A .setupA .meta{margin-top:6px}
+.A .me{display:flex;gap:10px;align-items:center;padding:12px 8px 0}
+.A .me b{display:block;font-weight:600}
+.A .top-d{align-items:center;gap:8px;height:56px;padding:0 40px;border-bottom:1px solid var(--hair)}
+.search{display:flex;align-items:center;gap:8px;width:380px;height:36px;padding:0 12px;border:1px solid var(--hair);border-radius:10px;background:var(--raised);color:var(--ink-faint)}
+.search kbd{margin-left:auto}
+.sp{flex:1}
+
+/* Inicio A */
+.A .ask{margin-top:20px;display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;background:var(--raised);border:1px solid var(--hair-firm);border-radius:12px;box-shadow:var(--shadow-xs);color:var(--ink-faint);font-size:16px;line-height:24px}
+.A .ask .i{color:var(--brand)}
+.A .ask kbd{margin-left:auto;display:none}
+.A .blk{margin-top:32px}
+.A .bh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.stitle{font:600 14px/20px var(--sans)}
+.A .nc{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--hair)}
+.A .nc.first{border-top:3px solid var(--brand)}
+.A .nc .k{display:block;font:500 12px/16px var(--sans);color:var(--ink-faint)}
+.A .nc .k.go{color:var(--brand)}
+.A .nc .t{display:block;font-weight:600}
+.A .nc .d{display:block;color:var(--ink-mid)}
+.A .stat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.A .sc{background:var(--raised);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--shadow-xs);padding:12px 14px;min-width:0}
+.metric{display:block;margin-top:4px;font:600 24px/30px var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.A .today{background:var(--raised);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--shadow-xs)}
+.A .today li{display:flex;align-items:center;gap:12px;padding:12px;border-top:1px solid var(--hair)}
+.A .today li:first-child{border-top:0}
+.A .today .tx{flex:1;min-width:0}
+.A .today .w{display:block;font-weight:500}
+.A .today .btn{height:44px;padding:0 10px}
+.seg{display:inline-flex;gap:2px;padding:3px;background:var(--sunk);border-radius:10px}
+.seg span{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border-radius:8px;font:500 12px/16px var(--sans);color:var(--ink-mid)}
+.seg span.on{background:var(--raised);color:var(--ink);box-shadow:var(--shadow-xs)}
+@container (min-width:768px){
+  .A .pg.home{max-width:1060px}
+  .A .ask kbd{display:inline}
+  .A .next{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .A .nc{flex-direction:column;padding:16px;border:1px solid var(--hair);border-radius:12px;background:var(--raised);box-shadow:var(--shadow-xs)}
+  .A .nc.first{border-top:3px solid var(--brand);padding-top:14px}
+  .A .stat{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .A .sc{padding:16px}
+  .metric{font-size:28px;line-height:34px}
+  .A .today .btn{height:32px}
+  .seg span{min-height:26px;padding:0 10px}
+}
+
+/* Cuentas A */
+.phead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px}
+.acts{display:flex;gap:8px}
+.toolbar{margin-top:24px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.A .tabs{display:inline-flex;gap:2px;padding:3px;background:var(--sunk);border-radius:10px}
+.A .tabs span{padding:6px 12px;border-radius:8px;font-weight:500;color:var(--ink-mid)}
+.A .tabs span.on{background:var(--raised);color:var(--ink);box-shadow:var(--shadow-xs)}
+.A .tabs em{font-style:normal;color:var(--ink-faint);margin-left:6px;font-variant-numeric:tabular-nums}
+.fsearch{width:280px}
+.A .tbl{margin-top:16px;background:var(--raised);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--shadow-xs);overflow:hidden}
+.A .tbl table{width:100%;font-variant-numeric:tabular-nums}
+.A .tbl th{font:500 12px/16px var(--sans);color:var(--ink-faint);text-align:left;padding:10px 16px;background:var(--sunk60);border-bottom:1px solid var(--hair);white-space:nowrap}
+.A .tbl th.r{text-align:right}
+.A .tbl td{height:52px;padding:8px 16px;border-bottom:1px solid var(--hair);vertical-align:middle;white-space:nowrap}
+.acc{display:flex;align-items:center;gap:12px}
+.acc b{display:block;font-weight:600}
+.score{display:flex;align-items:center;gap:8px}
+.score i{display:block;width:48px;height:4px;background:var(--sunk);border-radius:999px;overflow:hidden}
+.score i b{display:block;height:100%;background:#7a7f89}
+.badge{display:inline-flex;padding:2px 8px;border:1px solid var(--hair-firm);border-radius:999px;font:500 12px/16px var(--sans)}
+.person{display:inline-flex;align-items:center;gap:8px}
+.chk{display:inline-block;width:16px;height:16px;border:1.5px solid var(--hair-firm);border-radius:4px;vertical-align:middle}
+.A .tfoot{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}
+
+/* Puesta en marcha A */
+.A .panel{background:var(--raised);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--shadow-xs)}
+.pmA{margin-top:24px;display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
+.stepper{padding:16px}
+.stepper ol{margin-top:16px;display:grid;gap:2px}
+.stepper li{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 8px;border-radius:8px;color:var(--ink-mid)}
+.stepper li .n{width:24px;height:24px;border-radius:999px;border:1.5px solid var(--hair-firm);display:inline-flex;align-items:center;justify-content:center;font:600 12px/16px var(--sans);flex:none}
+.stepper li.on{background:var(--brand-soft);color:var(--ink);font-weight:600}
+.stepper li.on .n{border-color:var(--brand);background:var(--brand);color:#fff}
+.pmbody{padding:24px 28px 28px}
+.head{font:600 18px/24px var(--sans)}
+.choices{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.choice{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--hair);border-radius:12px;text-align:left}
+.choice.on{border:2px solid var(--brand);padding:15px}
+.choice b{font-weight:600}
+.choice .d{color:var(--ink-mid)}
+.lab{display:block;font-weight:600;margin-bottom:8px}
+.inp{display:flex;align-items:center;height:40px;padding:0 12px;border:1px solid var(--hair-firm);border-radius:10px;background:var(--raised);flex:1;max-width:420px}
+.ta{min-height:64px;padding:10px 12px;border:1px solid var(--hair-firm);border-radius:10px;background:var(--raised)}
+.ph-t{color:var(--ink-faint)}
+.webrow{margin-top:24px;display:flex;gap:12px;align-items:flex-end}
+.qs{margin-top:24px;padding-top:24px;border-top:1px solid var(--hair);display:grid;gap:20px}
+.pfoot{margin-top:24px;padding-top:20px;border-top:1px solid var(--hair);display:flex;align-items:center;gap:12px}
+
+/* ================= Dirección B · Nokko te acompaña ================= */
+.B{--paper:#faf8f4;--sunk:#f1eee8;--sunk60:#f5f3ee;--hair:#e7e3db;--hair-firm:#d3cec3;
+   --soft:0 1px 2px rgba(20,22,26,.05),0 8px 24px rgba(20,22,26,.06);
+   --lav:#eceaff;--peach:#fbe9dc;--sky:#e2f0f7;--lilac:#f3e6f3;--coral:#d9895f}
+.B .btn{border-radius:999px}
+.B .side{flex-direction:column;gap:2px;width:256px;flex:none;padding:20px 14px 16px;background:var(--paper);min-height:100%}
+.B .side .brand{font-size:20px;line-height:28px;padding:4px 12px 16px}
+.B .askbtn{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-radius:999px;background:var(--raised);border:1px solid var(--hair);box-shadow:var(--soft);font-weight:600;margin-bottom:4px}
+.B .askbtn .i{color:var(--brand)}
+.B .askbtn kbd{margin-left:auto}
+.B .sec{margin:18px 12px 6px;font:600 12px/16px var(--sans);color:var(--ink-faint)}
+.B .side a{display:flex;align-items:center;gap:12px;height:40px;padding:0 8px;border-radius:999px;font-weight:500;color:var(--ink)}
+.B .side a.on{background:var(--raised);box-shadow:var(--soft);font-weight:600}
+.B .ico{display:inline-flex;width:28px;height:28px;border-radius:999px;align-items:center;justify-content:center;flex:none}
+.B .side a .cnt{margin-left:auto}
+.B .setupB{margin-top:auto;border-radius:20px;background:var(--lilac);overflow:hidden}
+.B .setupB svg{display:block;width:100%;height:64px}
+.B .setupB .tx{padding:2px 14px 14px}
+.B .setupB b{display:block;font-weight:600}
+.B .top-m{background:var(--paper)}
+@container (min-width:768px){
+  .B .col{background:var(--raised);margin:8px 8px 8px 0;border-radius:20px;box-shadow:var(--soft);border:1px solid var(--hair)}
+  .B .top-d{align-items:center;gap:12px;height:64px;padding:0 40px}
+  .B .search{border-radius:999px;width:340px;background:var(--paper)}
+}
+/* Inicio B */
+.B .greet{font:500 16px/24px var(--sans);color:var(--ink-mid)}
+.B .big{margin-top:2px;font:600 32px/38px var(--disp);letter-spacing:-.025em;text-wrap:balance}
+.B .askB{margin-top:20px;background:var(--raised);border:1px solid var(--hair-firm);border-radius:16px;box-shadow:var(--soft);padding:14px 14px 10px}
+.B .askB .ph{display:block;min-height:48px;font-size:16px;line-height:24px;color:var(--ink-faint)}
+.B .askrow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.B .askrow .send{margin-left:auto}
+.B .sug{margin:20px -16px 0;padding:0 16px 4px;display:flex;gap:12px;overflow-x:auto}
+.B .scard{flex:none;width:228px;background:var(--raised);border:1px solid var(--hair);border-radius:20px;overflow:hidden;box-shadow:var(--soft)}
+.B .il{height:88px}
+.B .il svg{display:block;width:100%;height:100%}
+.il.lav{background:var(--lav)}.il.peach{background:var(--peach)}.il.sky{background:var(--sky)}.il.lilac{background:var(--lilac)}
+.B .scard .tx{padding:12px 16px 16px}
+.B .scard b{display:block;font-weight:600}
+.B .scard span{display:block;color:var(--ink-mid);margin-top:2px}
+.B .sum{margin-top:32px}
+.B .sum h2{font:600 18px/24px var(--sans)}
+.B .sum .line{margin-top:6px;font-size:16px;line-height:24px;color:var(--ink-mid)}
+.B .sum .line b{color:var(--ink);font-weight:600}
+.B .today{margin-top:16px;display:grid;gap:8px}
+.B .today li{display:flex;align-items:center;gap:14px;padding:12px 14px;background:var(--sunk60);border-radius:16px}
+.B .today .tx{flex:1;min-width:0}
+.B .today .w{display:block;font-weight:500}
+@container (min-width:768px){
+  .B .pg.home{max-width:900px;padding-top:56px}
+  .B .big{font-size:44px;line-height:48px}
+  .B .sug{margin:24px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
+  .B .scard{width:auto}
+  .B .sum{margin-top:48px}
+}
+/* Cuentas B */
+.B .lede{margin-top:6px;font-size:16px;line-height:24px;color:var(--ink-mid)}
+.B .filters{margin-top:24px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--hair);background:var(--raised);font-weight:500;color:var(--ink-mid)}
+.pill.on{background:var(--brand-soft);border-color:var(--brand);color:var(--ink)}
+.pills{display:flex;gap:8px}
+.B .grid{margin-top:20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.B .ac{background:var(--raised);border:1px solid var(--hair);border-radius:20px;box-shadow:var(--soft);padding:18px}
+.B .ac .top{display:flex;gap:12px;align-items:center}
+.B .logo{width:40px;height:40px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font:600 14px/20px var(--disp);flex:none}
+.B .logo.lav{background:var(--lav);color:var(--a1)}.B .logo.sky{background:var(--sky);color:var(--a2)}.B .logo.lilac{background:var(--lilac);color:var(--a3)}.B .logo.peach{background:var(--peach);color:#8a4a24}
+.B .ac .nm{flex:1;min-width:0}
+.B .ac .nm b{display:block;font-weight:600}
+.B .hp{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font:500 12px/16px var(--sans);background:var(--sunk60);white-space:nowrap}
+.B .hp.alarm{background:var(--alarm-soft)}
+.B .figs{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.B .figs .v{display:block;font:600 20px/26px var(--disp);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.B .ac .ft{margin-top:14px;padding-top:12px;border-top:1px solid var(--hair)}
+/* Puesta en marcha B */
+.B .pmB{max-width:640px;margin:0 auto;padding-top:8px}
+.B .prog{display:flex;align-items:center;gap:16px}
+.B .bars{display:flex;gap:4px;flex:1}
+.B .bars i{flex:1;height:6px;border-radius:999px;background:var(--sunk)}
+.B .bars i.on{background:var(--brand)}
+.B .illB{margin-top:28px;height:120px;border-radius:24px;background:var(--sky);overflow:hidden}
+.B .illB svg{display:block;width:100%;height:100%}
+.B .pmB .big{margin-top:28px}
+.B .taB{margin-top:20px;min-height:120px;padding:16px;border:1px solid var(--hair-firm);border-radius:16px;background:var(--raised);font-size:16px;line-height:24px;box-shadow:var(--soft)}
+.caret{display:inline-block;width:2px;height:20px;background:var(--ink);vertical-align:-4px;margin-left:1px}
+.B .prev{margin-top:16px;display:flex;align-items:center;gap:8px;color:var(--ink-mid)}
+.B .prev .i{color:var(--ok)}
+.B .pfootB{margin-top:28px;display:flex;justify-content:space-between}
+.B .hint{margin-top:40px;display:flex;align-items:center;gap:12px;padding:16px;border-radius:20px;background:var(--lav)}
+.B .hint .tx{flex:1}
+.B .hint b{display:block;font-weight:600}
+</style>
+</head>
+<body>
+<div class="doc">
+  <p class="eyebrow">ui-amigable · Varo · 2026-12-11 · datos inventados (empresa ficticia «Andes Logística»), ningún cliente real</p>
+  <h1>Nokko más amable: dos direcciones para elegir mirando</h1>
+  <p class="intro">Fede pidió en la UAT «que la UI se vea más user friendly» y trajo Clay y Vercel como referencias. De ellas se toman <b>mecanismos</b>: una pregunta al agente en Inicio, tarjetas de siguiente paso con icono de color, barra lateral por secciones y tarjetas de estado con barra de uso. No se toma la apariencia: ni marcas, ni ilustraciones, ni colores, ni composición. Las dos direcciones muestran lo mismo con los mismos datos: <b>Inicio</b>, la <b>barra lateral</b> (a tamaño real, al lado de la de hoy), <b>Cuentas</b> y la <b>Puesta en marcha</b>, a 1440 px (escalado: clic para verlo a tamaño real), más Inicio a 375 px. Usan las mismas dos familias tipográficas (Space Grotesk y DM Sans), así que no suman dependencias.</p>
+  <div class="reco">
+    <h2>Recomiendo A · «La misma herramienta, con la mano tendida»</h2>
+    <ol>
+      <li>Ataca lo que más pesa en la primera impresión: que cueste saber dónde estás y por dónde empezar. Lo resuelve con una barra lateral con títulos de sección e icono en cada entrada, cuatro tarjetas «Tu siguiente paso» con icono de color y un solo radio de tarjeta. De paso cierra X5, X7, X9 y X13 de DESIGN.md.</li>
+      <li>Respeta tu vara de densidad, Marcelo: más datos que Toggl y menos adorno que Deel. Las cifras siguen a la vista, la tabla de Cuentas queda entera y el titular sigue diciendo la conclusión (P1).</li>
+      <li>No cambia el mandato: P1 a P18 siguen valiendo y se construye con los componentes que ya existen, más 4 tokens de color de área. B obliga a reescribir §1, §2, §6 y §9 de DESIGN.md, a rehacer la navegación con Maga y a producir y mantener ilustraciones.</li>
+    </ol>
+    <p class="alt">B conviene si el cliente que importa es el founder sin equipo comercial que entra por primera vez, y se acepta que el AE que entra veinte veces por día lo use más lento.</p>
+  </div>
+  <p class="jump"><a href="#a">A · La misma herramienta, con la mano tendida (recomendada)</a><a href="#b">B · Nokko te acompaña</a></p>
+
+  <!-- ====================== A ====================== -->
+  <section class="dir" id="a">
+    <div class="dir-head">
+      <div>
+        <p class="tag">Dirección A · recomendada · evolución del sistema actual</p>
+        <h2>La misma herramienta, con la mano tendida</h2>
+        <p class="mand">El mandato no cambia: Nokko ya hizo la cuenta y te deja la decisión. Lo nuevo es que cada pantalla dice por dónde empezar y que la barra lateral se lee de un vistazo.</p>
+        <div class="delta">
+          <p><b>Cambia</b>La barra tiene títulos de sección e icono en cada entrada; Inicio suma «Pregúntale a Nokko» y cuatro tarjetas «Tu siguiente paso»; las cifras van en tarjetas de estado; hay un solo radio (12) y un solo control segmentado.</p>
+          <p><b>Se pierde</b>Inicio deja de leerse como una página de diario (titular, franja y lista) y crece unos 200 px. La tinta deja de ser un segundo relleno fuerte: «Agente» pasa a botón con borde.</p>
+          <p><b>Se queda</b>El titular-conclusión, la densidad de Cuentas, las tipografías, el índigo como único color de acción y los patrones P1 a P18.</p>
+        </div>
+      </div>
+      <dl>
+        <dt>Referentes</dt>
+        <dd><b>Attio</b> (DESIGN.md §2): la densidad de herramienta y los tres estados de salud. · <b>Señalética de Schiphol, de Mijksenaar</b> (mijksenaar.com/project/schiphol-airport, verificada hoy): «la información correcta, de la forma correcta, en el momento correcto», con un mismo código en todo el recorrido. De ahí sale el color de área: el mismo tono marca la misma zona en Inicio, en «Hoy» y en la Puesta en marcha. · <b>Gráficos de The Economist</b> (DESIGN.md §2): el titular dice la conclusión.</dd>
+        <dt>Qué la distingue</dt>
+        <dd>Una baldosa de 32 px detrás de cada icono, con 4 colores de área (índigo para Sugerencias, teal para Cuentas y Leads, ciruela para Pipeline y pizarra para Estrategia), ninguno rojo, ámbar ni verde. El índigo lleno sigue reservado para lo accionable: el filete de 3 px sobre «Ahora» y el único botón primario.</dd>
+        <dt>Riesgo</dt>
+        <dd>Que el color de área se lea como estado. Se acota con tonos fuera de la paleta de estado y con texto siempre al lado (P6 y P10). Además, «Pregúntale a Nokko» repite «Agente ⌘J»: los dos abren el mismo panel.</dd>
+      </dl>
+    </div>
+    <h3 class="screen-name">1 · Inicio <span>· Owner de una empresa con datos, un martes cualquiera</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="a-home"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-home"></div></div></figure>
+    </div>
+    <h3 class="screen-name">2 · Barra lateral <span>· a tamaño real, al lado de la de hoy</span></h3>
+    <div class="pair">
+      <figure><figcaption>Hoy</figcaption><div class="sbox" data-tpl="hoy-side"></div></figure>
+      <figure><figcaption>Dirección A</figcaption><div class="sbox" data-tpl="a-side"></div></figure>
+      <ul class="note">
+        <li>Mismos grupos y mismas entradas que <code>nav.ts</code>: no cambia la navegación, sólo cómo se lee.</li>
+        <li>Títulos de sección chicos («Hoy», «Estrategia», «Más») e icono de línea en todas las entradas, no sólo en las seis diarias.</li>
+        <li>El selector de empresa pasa a ser un botón con borde; el conteo de Sugerencias se ve en la barra.</li>
+        <li>El medidor «Estrategia completada» se convierte en la tarjeta «Puesta en marcha», con los pasos que faltan y un enlace para seguir.</li>
+      </ul>
+    </div>
+    <h3 class="screen-name">3 · Cuentas <span>· la lista: 48 cuentas, 2 en riesgo</span></h3>
+    <div class="pair"><figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-acc"></div></div></figure></div>
+    <h3 class="screen-name">4 · Puesta en marcha <span>· otra empresa, recién llegada: paso 1, «Lo básico»</span></h3>
+    <div class="pair"><figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="a-setup"></div></div></figure></div>
+  </section>
+
+  <!-- ====================== B ====================== -->
+  <section class="dir" id="b">
+    <div class="dir-head">
+      <div>
+        <p class="tag">Dirección B · cambio de mandato</p>
+        <h2>Nokko te acompaña</h2>
+        <p class="mand">Mandato nuevo: le preguntas a Nokko y te guía, un paso por vez. Está en contra del software comercial que intimida: formularios, jerga y tablas para cargar datos.</p>
+        <div class="delta">
+          <p><b>Cambia</b>Inicio abre con una pregunta grande («¿Qué movemos hoy?») y tarjetas ilustradas; la barra se reagrupa en lenguaje llano (Tu día, Vender, Tu estrategia, Ajustes); Cuentas pasa a tarjetas y la Puesta en marcha pregunta de a una cosa.</p>
+          <p><b>Se pierde</b>La densidad tipo Attio: Cuentas muestra 9 tarjetas, sin columnas para comparar. El titular-conclusión deja de ser el h1 (P1 baja a la segunda línea) y se abandona «borde fino + shadow-xs».</p>
+          <p><b>Cuesta</b>Reescribir §1, §2, §6 y §9 de DESIGN.md, revisar P1, P3, P9 y P12, definir una dirección de imagen con sus piezas y que Maga rehaga la navegación.</p>
+        </div>
+      </div>
+      <dl>
+        <dt>Referentes</dt>
+        <dd><b>Instrucciones de armado de IKEA</b> (ikea.com, verificada hoy: los diagramas «as easy as possible to understand»): un paso por pantalla y el dibujo antes que el texto. · <b>Mercury</b> (mercury.com, verificada hoy): ilustraciones abstractas de formas geométricas, una por función. · <b>El patrón de Clay que describió Fede</b> (en la spec): la pregunta en el centro. No se copia ninguna marca ni ningún dibujo: las formas salen de la llave de Nokko.</dd>
+        <dt>Qué la distingue</dt>
+        <dd>El elemento dominante es la pregunta, a 44 px. El área de trabajo es un panel blanco con radio de 20 apoyado sobre papel cálido. Cada sugerencia lleva una ilustración de formas suaves sobre fondo pastel, y los botones y la navegación son píldoras.</dd>
+        <dt>Riesgo</dt>
+        <dd>Gana amabilidad y pierde velocidad para quien la usa todos los días. La ilustración envejece si nadie la mantiene, y es justo lo que más se parece a Clay.</dd>
+      </dl>
+    </div>
+    <h3 class="screen-name">1 · Inicio <span>· Owner de una empresa con datos, un martes cualquiera</span></h3>
+    <div class="pair">
+      <figure class="phone-wrap"><figcaption>375 px</figcaption><div class="phone" data-tpl="b-home"></div></figure>
+      <figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-home"></div></div></figure>
+    </div>
+    <h3 class="screen-name">2 · Barra lateral <span>· a tamaño real, al lado de la de hoy</span></h3>
+    <div class="pair">
+      <figure><figcaption>Hoy</figcaption><div class="sbox" data-tpl="hoy-side"></div></figure>
+      <figure><figcaption>Dirección B</figcaption><div class="sbox" data-tpl="b-side"></div></figure>
+      <ul class="note">
+        <li>Cambia la navegación: cuatro grupos en lenguaje llano y Métricas pasa a «Tu estrategia». Antes de construir, lo valida Maga.</li>
+        <li>«Pregúntale a Nokko» encabeza la barra: el agente es la puerta de entrada, no un botón más.</li>
+        <li>Cada entrada lleva su icono en un círculo del color de su área; la entrada activa es una píldora blanca con sombra suave.</li>
+        <li>Sin borde a la derecha: la barra y el área de trabajo se separan por el panel blanco.</li>
+      </ul>
+    </div>
+    <h3 class="screen-name">3 · Cuentas <span>· la lista: 48 cuentas, 2 en riesgo</span></h3>
+    <div class="pair"><figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-acc"></div></div></figure></div>
+    <h3 class="screen-name">4 · Puesta en marcha <span>· otra empresa, recién llegada: paso 1, «Lo básico», segunda pregunta</span></h3>
+    <div class="pair"><figure class="desk-wrap"><figcaption>1440 px · clic para tamaño real</figcaption><div class="desk"><div class="desk-in" data-tpl="b-setup"></div></div></figure></div>
+  </section>
+</div>
+
+<script>
+/* ---------- Iconos de línea (trazo 1,75, como lucide). Siempre con texto al lado (P6). ---------- */
+const P={
+  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  building:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/>',
+  userplus:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  kanban:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 7v7M12 7v4M16 7v9"/>',
+  chart:'<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  play:'<polygon points="6 3 20 12 6 21 6 3"/>',
+  package:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/>',
+  plug:'<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  dots:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  sparkles:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  arrow:'<path d="M5 12h14M12 5l7 7-7 7"/>',
+  arrowup:'<path d="m5 12 7-7 7 7M12 19V5"/>',
+  flag:'<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>',
+  compass:'<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  reply:'<path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  chev:'<path d="m6 9 6 6 6-6"/>',
+  chevr:'<path d="m9 18 6-6-6-6"/>',
+  clip:'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
+};
+const ic=(n,s=16)=>`<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const BRAND=`<span class="brand"><i>{</i>Nokko</span>`;
+
+/* ---------- Ilustraciones de B: formas suaves hechas con la llave de Nokko (no se copian dibujos de nadie) ---------- */
+const ILL={
+  lav:`<circle cx="78" cy="46" r="22" fill="#3b45d6"/><rect x="104" y="24" width="60" height="44" rx="14" fill="#fff"/><text x="120" y="60" font-family="Space Grotesk,sans-serif" font-weight="600" font-size="36" fill="#0e7490">{ }</text><circle cx="176" cy="22" r="6" fill="#8a3a8f"/>`,
+  peach:`<rect x="70" y="34" width="30" height="40" rx="10" fill="#fff"/><rect x="106" y="20" width="30" height="54" rx="10" fill="#d9895f"/><rect x="142" y="44" width="30" height="30" rx="10" fill="#3b45d6"/><circle cx="52" cy="24" r="6" fill="#8a3a8f"/>`,
+  sky:`<circle cx="92" cy="44" r="26" fill="#fff"/><circle cx="92" cy="44" r="12" fill="#0e7490"/><path d="M128 72a28 28 0 0 1 56 0z" fill="#3b45d6"/><circle cx="160" cy="24" r="6" fill="#d9895f"/>`,
+  lilac:`<path d="M60 74 110 24l50 50z" fill="#fff"/><circle cx="110" cy="24" r="9" fill="#8a3a8f"/><text x="150" y="68" font-family="Space Grotesk,sans-serif" font-weight="600" font-size="40" fill="#3b45d6">}</text>`
+};
+const ill=k=>`<svg viewBox="0 0 228 88" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ILL[k]}</svg>`;
+
+/* ---------- Barra de hoy (nav.ts) ---------- */
+function sideHoy(){
+  const d=[["home","Inicio"],["inbox","Sugerencias"],["building","Cuentas"],["userplus","Leads"],["kanban","Pipeline"],["chart","Métricas"]];
+  return `<div class="solo"><aside class="sideH">${BRAND}<p class="org">Andes Logística ⌄</p>
+    ${d.map(([i,l],k)=>`<a class="${k===0?"on":""}">${ic(i,20)}${l}</a>`).join("")}
+    <p class="grp">Estrategia <span>›</span></p><p class="grp">Más <span>›</span></p>
+    <div class="foot"><p class="meta">Estrategia completada · 57 %</p><div class="meter"><b style="width:57%"></b></div><p class="meta" style="margin-top:12px">GTM Owner · Cerrar sesión</p></div></aside></div>`;
+}
+
+/* ---------- Barra A ---------- */
+function sideA(nav,step){
+  const g=(t,items)=>`<p class="sec">${t}</p>${items.map(([i,l,b])=>`<a class="${l===nav?"on":""}">${ic(i,20)}<span>${l}</span>${b?`<em class="cnt">${b}</em>`:""}</a>`).join("")}`;
+  return `<aside class="side" aria-label="Navegación">${BRAND}
+    <button class="org"><span class="tile sm a4">AL</span><span class="n">Andes Logística</span>${ic("chev")}</button>
+    ${g("Hoy",[["home","Inicio"],["inbox","Sugerencias","5"],["building","Cuentas"],["userplus","Leads"],["kanban","Pipeline"],["chart","Métricas"]])}
+    ${g("Estrategia",[["target","Estrategia GTM"],["play","Plays"],["package","Productos"],["book","Conocimiento"]])}
+    <p class="sec">Más</p><a>${ic("dots",20)}<span>Respuestas, Equipo, Conexiones…</span><span class="end">${ic("chevr")}</span></a>
+    <div class="grow"></div>
+    <div class="setupA"><p class="h"><span class="tile sm a4">${ic("flag",14)}</span>Puesta en marcha</p><p class="meta">Paso ${step} de 7 · <span class="lnk">Seguir</span></p><div class="meter"><b style="width:${Math.round(step/7*100)}%"></b></div></div>
+    <div class="me"><span class="av">LM</span><span><b>Laura M.</b><span class="meta">GTM Owner</span></span></div>
+  </aside>`;
+}
+
+/* ---------- Barra B ---------- */
+function sideB(nav,step){
+  const g=(t,items)=>`<p class="sec">${t}</p>${items.map(([i,l,a,b])=>`<a class="${l===nav?"on":""}"><span class="ico ${a}">${ic(i,16)}</span><span>${l}</span>${b?`<em class="cnt">${b}</em>`:""}</a>`).join("")}`;
+  return `<aside class="side" aria-label="Navegación">${BRAND}
+    <button class="askbtn">${ic("sparkles",18)}Pregúntale a Nokko<kbd>⌘J</kbd></button>
+    ${g("Tu día",[["home","Inicio","a1"],["inbox","Sugerencias","a1","5"]])}
+    ${g("Vender",[["building","Cuentas","a2"],["userplus","Leads","a2"],["kanban","Pipeline","a3"]])}
+    ${g("Tu estrategia",[["target","Estrategia GTM","a4"],["play","Plays","a4"],["chart","Métricas","a4"]])}
+    ${g("Ajustes",[["plug","Conexiones","a5"],["users","Equipo","a5"],["dots","Más","a5"]])}
+    <div class="setupB" style="margin-top:16px">${`<svg viewBox="0 0 228 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M70 60 110 20l40 40z" fill="#fff"/><circle cx="110" cy="20" r="8" fill="#8a3a8f"/><text x="150" y="56" font-family="Space Grotesk,sans-serif" font-weight="600" font-size="34" fill="#3b45d6">}</text></svg>`}
+      <div class="tx"><b>Puesta en marcha</b><span class="meta">Paso ${step} de 7 · </span><span class="lnk">Seguir</span></div></div>
+  </aside>`;
+}
+
+/* ---------- Shell ---------- */
+const BOT=[["home","Inicio"],["inbox","Sugerencias"],["userplus","Leads"],["kanban","Pipeline"],["sparkles","Agente"]];
+function shell(o){
+  const A=o.dir==="A";
+  const side=A?sideA(o.nav,o.step):sideB(o.nav,o.step);
+  const topD=A
+    ?`<div class="top-d"><span class="search">${ic("search")}Buscar o ir a…<kbd>⌘K</kbd></span><span class="sp"></span><span class="btn out">${ic("bell")}Avisos<em class="cnt">3</em></span><span class="btn out">${ic("sparkles")}Agente<kbd>⌘J</kbd></span></div>`
+    :`<div class="top-d"><span class="search">${ic("search")}Buscar…<kbd>⌘K</kbd></span><span class="sp"></span><span class="btn ghost">${ic("bell")}Avisos<em class="cnt">3</em></span><span class="av" aria-label="Laura M., tu cuenta">LM</span></div>`;
+  const topM=A
+    ?`<div class="top-m">${BRAND}<span class="tm"><span>${ic("search")}Buscar</span><span>${ic("bell")}Avisos</span><span>${ic("menu")}Menú</span></span></div>`
+    :`<div class="top-m">${BRAND}<span class="tm"><span>${ic("bell")}Avisos</span><span>${ic("menu")}Menú</span></span></div>`;
+  const bot=BOT.map(([i,l])=>`<a class="${l===o.nav?"on":""}">${ic(i,20)}${l}</a>`).join("");
+  return `<div class="cq ${o.dir}"><div class="app">${side}<div class="col">${topM}${topD}
+    <main class="pg ${o.pg||""}">${o.body}</main><nav class="bottom">${bot}</nav></div></div></div>`;
+}
+
+/* ---------- Datos de ejemplo (empresa ficticia) ---------- */
+const HOY=[
+  ["a1","inbox","Sugerencia · urgente","Distribuidora Norte: 12 días sin respuesta","Decidir"],
+  ["a2","calendar","Reunión · 10:00","Demo con Grupo Litoral","Preparar"],
+  ["a3","file","Tarea · vence hoy","Enviar la propuesta a Comercial Andina","Abrir"],
+  ["a2","reply","Respuesta","Ferretera del Sur respondió a tu secuencia","Leer"]];
+const ACC=[
+  ["Grupo Litoral","grupolitoral.example","GL",86,"Ana R.","A","ok","Sano",5,"48.000 €","hace 2 d"],
+  ["Comercial Andina","comercialandina.example","CA",78,"Laura M.","A","ok","Sano",4,"36.500 €","hoy"],
+  ["Distribuidora Norte","distnorte.example","DN",71,"Pablo G.","B","alarm","En riesgo",3,"15.000 €","hace 12 d"],
+  ["Ferretera del Sur","ferreteradelsur.example","FS",69,"Ana R.","B","watch","Atención",2,"12.800 €","hace 6 d"],
+  ["Agro Pampa","agropampa.example","AP",64,"Laura M.","B","ok","Sano",3,"22.000 €","ayer"],
+  ["Textil Río","textilrio.example","TR",58,"Pablo G.","C","alarm","En riesgo",1,"8.500 €","hace 18 d"],
+  ["Mayorista Central","mayoristacentral.example","MC",55,"Ana R.","B","ok","Sano",2,"18.200 €","hace 3 d"],
+  ["Bodegas Cuyo","bodegascuyo.example","BC",52,"Laura M.","C","watch","Atención",2,"9.400 €","hace 8 d"],
+  ["Logística Patagonia","logpatagonia.example","LP",47,"Pablo G.","C","ok","Sano",1,"7.000 €","hace 4 d"],
+  ["Frigorífico Delta","frigodelta.example","FD",41,"","C","sin","Sin dato",0,"sin dato","sin dato"]];
+const ini=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2);
+const STEPS=["Lo básico","Profundidad","Tus fuentes","Lectura","Líneas de negocio","Revisión","El pipeline que necesitas"];
+
+/* ================= A ================= */
+function homeA(){
+  const next=[
+    ["a1","inbox","Ahora","Decide 5 sugerencias","1 urgente: Distribuidora Norte lleva 12 días sin responder.",true],
+    ["a3","kanban","Pipeline","Rescata 2 deals en riesgo","Sin actividad hace más de 14 días · 23.500 €."],
+    ["a2","building","Cuentas","Completa 8 cuentas","Les falta la industria: Nokko la busca por ti."],
+    ["a4","flag","Puesta en marcha","Termina tu estrategia","Te faltan 3 de 7 pasos: Lectura, Revisión y Pipeline."]];
+  const stat=[["Pipeline abierto","182.400 €","14 deals"],["Ponderado","61.300 €","por probabilidad"],["Deals en riesgo","2","23.500 €",true],["Uso de IA este mes","12,40 €","de 50 € · se renueva el 1 ene",false,25]];
+  return shell({dir:"A",nav:"Inicio",step:4,pg:"home",body:`
+    <p class="eyebrow">Hola, Laura · GTM Owner</p>
+    <h1 class="ptitle">5 sugerencias esperan tu decisión, 1 urgente</h1>
+    <p class="trust"><i></i>Nada sale sin tu permiso</p>
+    <label class="ask">${ic("sparkles",20)}<span>Pregúntale a Nokko: «¿qué deals se están enfriando?»</span><kbd>⌘J</kbd></label>
+    <section class="blk"><div class="bh"><h2 class="stitle">Tu siguiente paso</h2></div>
+      <div class="next">${next.map(([a,i,k,t,d,f])=>`<a class="nc${f?" first":""}"><span class="tile ${a}">${ic(i,18)}</span><span><span class="k${f?" go":""}">${k}</span><span class="t">${t}</span><span class="d">${d}</span></span></a>`).join("")}</div></section>
+    <section class="blk"><div class="bh"><h2 class="stitle">Cómo va la empresa</h2><a class="lnk">Ver métricas</a></div>
+      <div class="stat">${stat.map(([l,v,h,al,bar])=>`<div class="sc"><p class="eyebrow">${l}</p><span class="metric${al?" alarm-t":""}">${v}</span>${bar?`<div class="meter"><b style="width:${bar}%"></b></div>`:""}<p class="meta${al?" alarm-t":""}" style="margin-top:4px">${h}</p></div>`).join("")}</div></section>
+    <section class="blk"><div class="bh"><h2 class="stitle">Hoy</h2><span class="seg" role="radiogroup" aria-label="Tiempo disponible hoy"><span>15 min</span><span class="on">30 min</span><span>1 h</span></span></div>
+      <ul class="today">${HOY.map(([a,i,m,w,b])=>`<li><span class="tile ${a}">${ic(i,18)}</span><span class="tx"><span class="meta">${m}</span><span class="w">${w}</span></span><span class="btn ghost">${b}</span></li>`).join("")}</ul></section>`});
+}
+function accA(){
+  const rows=ACC.map(([n,d,,s,o,t,h,hw,st,p,u],k)=>`<tr><td style="width:44px"><span class="chk"></span></td>
+    <td><span class="acc"><span class="tile a2">${ini(n)}</span><span><b>${n}</b><span class="meta">${d}</span></span></span></td>
+    <td><span class="score"><span class="tab">${s}</span><i><b style="width:${s}%"></b></i></span></td>
+    <td>${o?`<span class="person"><span class="av s">${ini(o)}</span>${o}</span>`:`<span class="meta">Sin responsable</span>`}</td>
+    <td><span class="badge">Tier ${t}</span></td>
+    <td><span class="hd ${h}"><i></i>${hw}</span></td>
+    <td class="r tab">${st}</td><td class="r tab">${p}</td><td class="mid">${u}</td></tr>`).join("");
+  return shell({dir:"A",nav:"Cuentas",step:4,body:`
+    <div class="phead"><div><p class="eyebrow">Cuentas</p><h1 class="ptitle">2 cuentas en riesgo concentran 23.500 € de pipeline</h1></div>
+      <div class="acts"><span class="btn out">${ic("dots")}Más acciones</span><span class="btn pri">${ic("plus")}Nueva cuenta</span></div></div>
+    <div class="toolbar"><span class="tabs"><span class="on">Todas<em>48</em></span><span>Mías<em>12</em></span><span>En riesgo<em>2</em></span><span>Sin completar<em>8</em></span></span>
+      <span class="search fsearch">${ic("search")}Buscar cuenta</span></div>
+    <div class="tbl"><table><thead><tr><th><span class="chk"></span></th><th>Cuenta</th><th>Puntuación</th><th>Responsable</th><th>Tier</th><th>Salud</th><th class="r">Stakeholders</th><th class="r">Pipeline</th><th>Último contacto</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <div class="tfoot"><span class="meta">Mostrando 10 de 48</span><span class="lnk">Ver 38 más</span></div></div>`});
+}
+function setupA(){
+  const st=STEPS.map((s,k)=>`<li class="${k===0?"on":""}"><span class="n">${k+1}</span>${s}</li>`).join("");
+  const ch=[["flag","Empiezo","No sé bien qué es un ICP ni por dónde empezar."],["compass","Intuyo","Sé a quién le vendo, pero no lo tengo escrito.",true],["file","Documentado","Tengo deck, ICP o precios escritos."]];
+  const q=[["1. ¿Qué vendes?","Transporte refrigerado para mayoristas de alimentos en el Cono Sur."],["2. ¿A quién se lo vendes?","Mayoristas y cadenas regionales con flota propia insuficiente."],["3. ¿Cómo lo vendes hoy?","El fundador y un comercial, por referidos y ferias."]];
+  return shell({dir:"A",nav:"",step:1,body:`
+    <p class="eyebrow">Puesta en marcha</p><h1 class="ptitle">Tu estrategia GTM, a tu ritmo</h1>
+    <div class="pmA">
+      <nav class="panel stepper" aria-label="Pasos"><p class="stitle">Paso 1 de 7</p><div class="meter"><b style="width:14%"></b></div><ol>${st}</ol></nav>
+      <section class="panel pmbody">
+        <h2 class="head">¿Dónde estás hoy con tu estrategia comercial?</h2>
+        <div class="choices" role="radiogroup">${ch.map(([i,l,d,on])=>`<button class="choice${on?" on":""}" aria-pressed="${!!on}"><span class="tile a4">${ic(i,18)}</span><b>${l}</b><span class="d">${d}</span></button>`).join("")}</div>
+        <div class="webrow"><label style="flex:1;max-width:420px"><span class="lab">Web de tu empresa (opcional)</span><span class="inp">andeslogistica.example</span></label><span class="btn out">${ic("sparkles")}Precargar con IA</span></div>
+        <div class="qs">${q.map(([l,a])=>`<label><span class="lab">${l}</span><div class="ta">${a}</div></label>`).join("")}</div>
+        <div class="pfoot"><span class="btn pri">Continuar${ic("arrow")}</span><span class="meta">Puedes cambiar estas respuestas cuando quieras.</span></div>
+      </section>
+    </div>`});
+}
+
+/* ================= B ================= */
+function homeB(){
+  const sug=[["lav","Decide lo urgente","Distribuidora Norte lleva 12 días sin responder."],["peach","Rescata 2 deals","Sin actividad hace más de 14 días."],["sky","Completa 8 cuentas","Nokko busca la industria por ti."],["lilac","Termina tu estrategia","Te faltan 3 de 7 pasos."]];
+  return shell({dir:"B",nav:"Inicio",step:4,pg:"home",body:`
+    <p class="greet">Hola, Laura</p>
+    <h1 class="big">¿Qué movemos hoy?</h1>
+    <div class="askB"><span class="ph">Pregúntale o pídele algo a Nokko: «prepárame la demo con Grupo Litoral»</span>
+      <div class="askrow"><span class="btn ghost">${ic("clip")}Adjuntar</span><span class="btn pri send">${ic("arrowup")}Enviar</span></div></div>
+    <div class="sug">${sug.map(([k,t,d])=>`<a class="scard"><div class="il ${k}">${ill(k)}</div><div class="tx"><b>${t}</b><span>${d}</span></div></a>`).join("")}</div>
+    <section class="sum"><h2>Mientras tanto</h2>
+      <p class="line">5 sugerencias esperan tu decisión, <b class="alarm-t">1 urgente</b>. Tu pipeline: <b>182.400 €</b> en 14 deals, 2 en riesgo. <a class="lnk">Ver métricas</a></p>
+      <ul class="today">${HOY.map(([a,i,m,w])=>`<li><span class="ico ${a}" style="display:inline-flex;width:36px;height:36px;border-radius:999px;align-items:center;justify-content:center">${ic(i,18)}</span><span class="tx"><span class="meta">${m}</span><span class="w">${w}</span></span>${ic("chevr")}</li>`).join("")}</ul></section>`});
+}
+function accB(){
+  const pal=["lav","sky","lilac","peach"];
+  const cards=ACC.slice(0,9).map(([n,d,,s,o,t,h,hw,st,p,u],k)=>`<article class="ac"><div class="top"><span class="logo ${pal[k%4]}">${ini(n)}</span><span class="nm"><b>${n}</b><span class="meta">${d}</span></span><span class="hp ${h==="alarm"?"alarm":""}"><span class="hd ${h}"><i></i>${hw}</span></span></div>
+    <div class="figs"><span><span class="meta">Pipeline</span><span class="v">${p}</span></span><span><span class="meta">Puntuación</span><span class="v">${s}</span></span></div>
+    <p class="meta ft">Último contacto ${u} · ${o}</p></article>`).join("");
+  return shell({dir:"B",nav:"Cuentas",step:4,body:`
+    <div class="phead"><div><p class="greet">Cuentas</p><h1 class="big" style="font-size:36px;line-height:42px">Tus cuentas</h1><p class="lede">48 cuentas · <span class="alarm-t">2 necesitan tu atención</span></p></div>
+      <div class="acts"><span class="btn ghost">${ic("dots")}Más acciones</span><span class="btn pri">${ic("plus")}Nueva cuenta</span></div></div>
+    <div class="filters"><span class="pills"><span class="pill on">Todas · 48</span><span class="pill">Mías · 12</span><span class="pill">Necesitan atención · 2</span><span class="pill">Sin completar · 8</span></span>
+      <span class="pills"><span class="pill on">${ic("grid")}Tarjetas</span><span class="pill">${ic("list")}Tabla</span></span></div>
+    <div class="grid">${cards}</div>`});
+}
+function setupB(){
+  const bars=STEPS.map((s,k)=>`<i class="${k===0?"on":""}" title="${s}"></i>`).join("");
+  return shell({dir:"B",nav:"",step:1,body:`
+    <div class="pmB">
+      <div class="prog"><span class="meta">Lo básico · pregunta 2 de 3</span><span class="bars" aria-label="Paso 1 de 7">${bars}</span></div>
+      <div class="illB"><svg viewBox="0 0 640 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="250" cy="62" r="34" fill="#fff"/><circle cx="250" cy="62" r="16" fill="#0e7490"/><path d="M300 110a44 44 0 0 1 88 0z" fill="#3b45d6"/><text x="400" y="92" font-family="Space Grotesk,sans-serif" font-weight="600" font-size="64" fill="#8a3a8f">}</text><circle cx="210" cy="24" r="8" fill="#d9895f"/></svg></div>
+      <h1 class="big">¿A quién se lo vendes?</h1>
+      <p class="lede">Con una frase basta. Nokko la usa para proponerte tu ICP, y después la puedes cambiar.</p>
+      <div class="taB">Mayoristas de alimentos y cadenas regionales que no tienen flota propia suficiente<span class="caret"></span></div>
+      <p class="prev">${ic("check")}<span>¿Qué vendes? Transporte refrigerado para mayoristas de alimentos en el Cono Sur.</span><span class="lnk">Cambiar</span></p>
+      <div class="pfootB"><span class="btn ghost">Atrás</span><span class="btn pri">Continuar${ic("arrow")}</span></div>
+      <div class="hint">${`<span class="ico a1" style="display:inline-flex;width:40px;height:40px;border-radius:999px;align-items:center;justify-content:center;background:#fff;color:var(--a1)">${ic("sparkles",18)}</span>`}<span class="tx"><b>¿Prefieres que Nokko lo lea de tu web?</b><span class="mid">Precarga las tres respuestas y tú las confirmas.</span></span><span class="btn out">Leer mi web</span></div>
+    </div>`});
+}
+
+const T={
+  "hoy-side":sideHoy(),
+  "a-side":`<div class="A solo">${sideA("Inicio",4)}</div>`,
+  "b-side":`<div class="B solo" style="background:#faf8f4">${sideB("Inicio",4)}</div>`,
+  "a-home":homeA(),"a-acc":accA(),"a-setup":setupA(),
+  "b-home":homeB(),"b-acc":accB(),"b-setup":setupB()
+};
+document.querySelectorAll("[data-tpl]").forEach(el=>{el.innerHTML=T[el.dataset.tpl]});
+function fit(){document.querySelectorAll(".desk").forEach(d=>{
+  const inner=d.querySelector(".desk-in");
+  if(d.classList.contains("real")){d.style.height="900px";return}
+  const s=d.clientWidth/1440;inner.style.transform=`scale(${s})`;d.style.height=(900*s)+"px";})}
+document.querySelectorAll(".desk").forEach(d=>d.addEventListener("click",()=>{d.classList.toggle("real");fit()}));
+addEventListener("resize",fit);fit();
+</script>
+</body>
+</html>

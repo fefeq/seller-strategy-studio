@@ -39,7 +39,7 @@ export function CallsTab({
   }
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-      <div className="space-y-3 rounded-lg border bg-card p-5">
+      <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-soft">
         <h3 className="text-2xl">Registrar llamada</h3>
         <Input placeholder="Título" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Textarea
@@ -63,7 +63,7 @@ export function CallsTab({
           <Empty>Sin llamadas registradas. Registra la primera con el formulario.</Empty>
         )}
         {list.map((c) => (
-          <div key={c.id} className="rounded-lg border bg-card p-4 text-sm">
+          <div key={c.id} className="rounded-2xl border bg-card p-4 text-sm shadow-soft">
             <div className="flex justify-between gap-3">
               <span className="min-w-0 break-words font-medium">{c.title}</span>
               <span className="shrink-0 font-mono text-xs text-muted-foreground">
@@ -122,7 +122,7 @@ export function DealsTab({
           key={d.id}
           to="/deals"
           search={{ deal: d.id }}
-          className="flex flex-col items-start gap-2 rounded-lg border bg-card p-4 text-sm hover:border-signal sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-sm hover:border-signal sm:flex-row sm:items-center sm:justify-between shadow-soft"
         >
           <span className="min-w-0 break-words font-medium">{d.name}</span>
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:shrink-0">
