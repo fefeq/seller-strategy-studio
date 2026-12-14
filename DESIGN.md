@@ -205,13 +205,14 @@ la aprueba Marcelo.
   hace de base; el color fuerte va en la forma más chica que la blanca. Al menos una forma apoyada en el borde
   inferior (tiene suelo). Sin superposición de más de dos formas.
 - **Paleta:** fondo = el contenedor (`area-N-soft` del destino o `guide-soft`), nunca dentro del SVG. Rellenos
-  sólo con `var(--paper-raised)`, `var(--area-1|2|3)`, `var(--coral)`: **sin hex**, así el tema oscuro funciona
+  sólo con `var(--illustration-base)` (blanco en claro, `hairline-firm` en oscuro, D10), `var(--area-1|2|3)`, `var(--coral)`: **sin hex**, así el tema oscuro funciona
   solo. Sin degradés, sombras, opacidades, texto, números ni letras.
 - **Nunca:** personas, manos, caras, objetos reconocibles (lupa, cohete, gráfico de barras, sobre), marcas o dibujos
   ajenos, ni el estilo figurativo de Clay. Una idea por pieza, dicha con formas.
 - **Formatos** (un componente, prop `format`): `vacio` 240×160 (contenedor radio 20, centrado sobre el texto) ·
   `banda` 640×120 con lo esencial dentro del tercio central (x 220–420), que se recorta con `xMidYMid slice` a
   tarjeta de Inicio 88 px de alto, cabecera de P20 120 px (96 en celular) y tarjeta de la barra 64 px.
+  `cuadro` 88×88 (D10): la tarjeta de Inicio en celular, pieza a la izquierda del texto [B·1].
 - **Dónde sí:** tarjetas de Inicio, cabecera de cada paso de la Puesta en marcha, tarjeta de Puesta en marcha de la
   barra y los vacíos principales de P3. **Dónde no:** junto a datos, tablas, listas con ítems, error, sin permiso,
   vacío por filtro, diálogos, toasts, correos, barra inferior.

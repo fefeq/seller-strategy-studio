@@ -101,7 +101,7 @@ function ActiveCard() {
   const label = useContext(OverlayLabel);
   if (!active) return null;
   return (
-    <div className="rounded-md border bg-card p-3 text-sm font-medium shadow-md">
+    <div className="rounded-2xl border bg-card p-3 text-sm font-medium shadow-soft">
       {label(String(active.id))}
     </div>
   );

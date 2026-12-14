@@ -16,9 +16,10 @@ const sources = readdirSync(DIR)
 const FORMATS: Record<IllustrationFormat, string> = {
   vacio: "0 0 240 160",
   banda: "0 0 640 120",
+  cuadro: "0 0 88 88",
 };
 const ALLOWED_FILLS = new Set([
-  "var(--paper-raised)",
+  "var(--illustration-base)",
   "var(--area-1)",
   "var(--area-2)",
   "var(--area-3)",
@@ -87,4 +88,29 @@ describe("illustrations: the six pieces of diseno.md", () => {
       });
     }
   }
+});
+
+describe("D10 (V7, V8, V9)", () => {
+  it("the base shape uses --illustration-base (white in light, hairline-firm in dark)", () => {
+    expect(render("dia", "vacio")).toContain('fill="var(--illustration-base)"');
+    const css = readFileSync(join(process.cwd(), "src/styles.css"), "utf8");
+    const light = css.slice(css.indexOf("/* Tema claro */"), css.indexOf("/* Tema oscuro */"));
+    const dark = css.slice(css.indexOf("/* Tema oscuro */"), css.indexOf("@layer base"));
+    expect(light).toContain("--illustration-base: var(--paper-raised);");
+    expect(dark).toContain("--illustration-base: var(--hairline-firm);");
+  });
+  it("al-dia: three cards of the same width moved diagonally (~12 right, ~14 up)", () => {
+    const rects = [
+      ...render("al-dia", "vacio").matchAll(
+        /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g,
+      ),
+    ].map((m) => m.slice(1).map(Number));
+    expect(rects).toHaveLength(3);
+    expect(new Set(rects.map((r) => r[2])).size).toBe(1);
+    expect(new Set(rects.map((r) => r[3])).size).toBe(1);
+    for (let i = 1; i < 3; i++) {
+      expect(rects[i - 1][0] - rects[i][0]).toBeCloseTo(12, 0);
+      expect(rects[i][1] - rects[i - 1][1]).toBeCloseTo(14, 0);
+    }
+  });
 });

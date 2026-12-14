@@ -38,6 +38,12 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   8 s: «Está tardando más de lo normal» + Reintentar; Productos pasa a `ScreenState`), `native-select.tsx` (radio 16)
   y `ui/progress.tsx` con tokens B; capa 2, barra con esqueleto mientras carga y error con Reintentar. Patrones nuevos
   a escribir en §8: «Tarea larga» y «Cupo y pausa». Cierra F-020.
+- **D10 — Arreglos de capa 1 tras la revisión visual de Varo y la independiente** (orquestador, 2026-12-14): V7 en
+  oscuro la forma base de las ilustraciones usa `--illustration-base` = `hairline-firm` (en claro sigue el blanco);
+  V9 se suma el formato `cuadro` 88×88 a las piezas (DESIGN §9 y piezas-muestra). También: escala de radios
+  remapeada en `styles.css` (sm 4, md y lg 16, 3xl 20), superficies flotantes 20/16 con `shadow-soft` como única
+  sombra, Kpi `inline`/`compact` en `metric-s`, Checkbox marcado índigo, Label sin mayúsculas, «al-dia» con tres
+  cartas iguales en diagonal y el aviso «lento» con `aria-live` fuera de la región `aria-busy`.
 
 ## Criterios de aceptación
 
@@ -181,6 +187,29 @@ dependencias nuevas, sin rutas nuevas, y sin tocar archivos NUNCA (`__root.tsx`,
   manifiesto y `theme-toggle.tsx` porque `__root.tsx` es NUNCA; cambiarlo a `#faf8f4` pide autorización. El 404 de
   `__root.tsx` usa `font-bold` (SG 700 ya no se carga: se ve con el 600). Chips y barras de progreso hechos a mano con
   `bg-primary`/`bg-ink` en pantallas (≈ 15) siguen en tinta: son de las capas 2 y 4 (X5).
+
+**Arreglos tras la revisión (D10, 2026-12-14, mismo PR #252):**
+- V2 escala de radios remapeada en `styles.css` (sm 4, md y lg 16, xl 16, 2xl y 3xl 20): las clases viejas caen en
+  un radio del sistema sin editar archivo por archivo. Tabs en píldora (lista y pestaña, activa blanca con
+  `shadow-soft`). Pipeline: columna radio 20 y tarjeta de deal con la receta completa; la tarjeta de segmento de
+  Métricas queda en 16 por el remapeo (sus tests la buscan por `.rounded-md`).
+- V3 superficies flotantes: popover, hover-card, dialog y alert-dialog radio 20 (también en celular); dropdown,
+  select, menubar y context-menu radio 16; skeleton 16; en `ui/` la única sombra es `shadow-soft` (la de arrastre de
+  Pipeline también).
+- V4 Kpi `compact` e `inline` en `metric-s`. V5 Checkbox marcado índigo. V6 Label en DM Sans 500 `ink-mid`, sin
+  mayúsculas ni tracking.
+- V7 `--illustration-base` (blanco en claro, `hairline-firm` en oscuro) como forma base; V8 «al-dia» con tres cartas
+  iguales corridas 12 px a la derecha y 14 px arriba; V9 formato `cuadro` 88×88 (DESIGN §9 y piezas-muestra).
+- ScreenState: el aviso «Está tardando…» va en una región `aria-live="polite"` fuera de la región `aria-busy`.
+- Tests (primero en rojo, 33 fallos): `ui-b-tokens` suma la guarda de `ui/` (sin `rounded-md/lg` con borde, sin
+  `shadow`, `-sm/-md/-lg/-xl`), la escala de radios, Checkbox, Label y Tabs; `illustrations` suma `cuadro`, la base y
+  la geometría de «al-dia»; `screen-state` el `aria-live`; `ui-pieces` Kpi en `metric-s`. Suite: 578 archivos, 8278
+  tests en verde; lint 0 errores; tsc y build verdes.
+- V1 capturas rehechas con el recorrido descartado y del alto de la ventana (no página entera), mismas rutas en
+  `docs/design/capturas/ui-b-capa1/`; `piezas-muestra` suma el `cuadro`. La barra superior corrida y la inferior
+  flotando a 375 eran defecto de la captura de página entera: medido en el navegador, la barra superior queda en 0,0
+  (375×57) y la inferior en 752–812 del viewport de 812. Densidad a 375: ninguna de las 10 pantallas scrollea de
+  costado; Button `sm` sigue en 44 px en celular.
 
 Pendiente: revisión visual (Varo/Maga) de la capa 1, revisión independiente, merge y publicación con el sí de Marcelo;
 escenarios y capas 2–5.

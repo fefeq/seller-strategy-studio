@@ -21,6 +21,10 @@ const BAND = { w: 640, h: 120 };
 /** The 240 × 160 composition scaled to the band height and centred: x 230–410, inside the middle third. */
 const BAND_SCALE = BAND.h / H;
 const BAND_X = (BAND.w - W * BAND_SCALE) / 2;
+/** 88 × 88: the composition at 0.4 (96 × 64), centred and resting on the floor; only 4 px of air are cut each side. */
+const SQUARE = 88;
+const SQUARE_SCALE = 0.4;
+const SQUARE_X = (SQUARE - W * SQUARE_SCALE) / 2;
 
 export function Illustration({
   name,
@@ -42,6 +46,20 @@ export function Illustration({
         className={cn("block h-full w-full", className)}
       >
         <g transform={`translate(${BAND_X} 0) scale(${BAND_SCALE})`}>
+          <Piece />
+        </g>
+      </svg>
+    );
+  }
+  if (format === "cuadro") {
+    return (
+      <svg
+        viewBox={`0 0 ${SQUARE} ${SQUARE}`}
+        aria-hidden="true"
+        focusable="false"
+        className={cn("block h-full w-full", className)}
+      >
+        <g transform={`translate(${SQUARE_X} ${SQUARE - H * SQUARE_SCALE}) scale(${SQUARE_SCALE})`}>
           <Piece />
         </g>
       </svg>
@@ -74,7 +92,7 @@ export function IllustrationBox({
       <Illustration
         name={name}
         format={format}
-        className={format === "vacio" ? "h-full w-full" : undefined}
+        className={format === "banda" ? undefined : "h-full w-full"}
       />
     </div>
   );

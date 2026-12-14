@@ -6,7 +6,8 @@
 import { ISOTIPO_CURVE } from "@/components/brand";
 import { H } from "./catalog";
 
-const WHITE = "var(--paper-raised)";
+/** The base shape: white in light, the firm hairline in dark (D10, V7). */
+const WHITE = "var(--illustration-base)";
 const AREA_1 = "var(--area-1)";
 const AREA_2 = "var(--area-2)";
 const AREA_3 = "var(--area-3)";
@@ -59,15 +60,15 @@ export function Dia() {
   );
 }
 
-/** 2 · `al-dia` — the deck is decided: three white cards stacked backwards, a dot on the front one. */
+/** 2 · `al-dia` — the deck is decided: three equal white cards moved diagonally, a dot on the front one. */
 export function AlDia() {
   return (
     <>
-      <Block x={72} y={42} w={96} h={28} fill={WHITE} />
-      <Block x={56} y={58} w={128} h={32} fill={WHITE} />
-      <Block x={40} y={76} w={160} h={84} fill={WHITE} />
-      <circle cx={176} cy={104} r={12} fill={AREA_1} />
-      <Spark cx={20} cy={56} />
+      <Block x={74} y={48} w={140} h={84} fill={WHITE} />
+      <Block x={62} y={62} w={140} h={84} fill={WHITE} />
+      <Block x={50} y={76} w={140} h={84} fill={WHITE} />
+      <circle cx={168} cy={102} r={12} fill={AREA_1} />
+      <Spark cx={24} cy={60} />
     </>
   );
 }

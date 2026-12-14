@@ -80,7 +80,10 @@ describe("ScreenState: slow load", () => {
     expect(screen.queryByText(SLOW)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
     act(() => void vi.advanceTimersByTime(1));
-    expect(screen.getByText(SLOW)).toBeInTheDocument();
+    const notice = screen.getByText(SLOW);
+    // D10: announced politely and outside the busy region, so assistive tech reads it.
+    expect(notice.closest("[aria-live=polite]")).not.toBeNull();
+    expect(notice.closest("[aria-busy=true]")).toBeNull();
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-busy", "true");
     expect(status.querySelector("[data-skeleton-row]")).not.toBeNull();

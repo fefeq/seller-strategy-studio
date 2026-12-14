@@ -39,13 +39,15 @@
   --font-mono: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-tipo: "DM Sans", ui-sans-serif, system-ui, sans-serif;
 
+  /* Tres radios por rol (DESIGN §6, dirección B): 20 tarjeta/panel/diálogo, 16 campo/menú/fila, píldora; 4 casilla.
+     md y lg se remapean a 16 y 3xl a 20 para que las clases viejas caigan en un radio del sistema. */
   --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 4px;
+  --radius-md: 16px;
+  --radius-lg: 16px;
   --radius-xl: 16px;
   --radius-2xl: 20px;
-  --radius-3xl: 24px;
+  --radius-3xl: 20px;
   --radius-mark: 2px;
 
   --color-lime: var(--lime);
@@ -183,6 +185,8 @@
   --coral: #d9895f;
   /* La única profundidad (DESIGN §6): tarjeta, campo, panel e ítem activo. */
   --shadow-soft: 0 1px 2px rgb(20 22 26 / 0.05), 0 8px 24px rgb(20 22 26 / 0.06);
+  /* Forma base de las ilustraciones (DESIGN §9, D10): blanco en claro. */
+  --illustration-base: var(--paper-raised);
 
   /* Semánticos. lime / blue / red quedan como alias de compatibilidad del mismo índigo. */
   --accent-brand: var(--lime);
@@ -274,6 +278,8 @@
   --coral: #d9895f;
   /* En oscuro la sombra casi no se ve: por eso la tarjeta conserva el borde. */
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.4);
+  /* En oscuro el panel casi no se distingue de los pasteles: la base usa el filete firme (V7). */
+  --illustration-base: var(--hairline-firm);
   --sidebar: #12151a;
   --primary: var(--ink);
   --primary-foreground: var(--ink-reverse);

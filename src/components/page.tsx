@@ -169,20 +169,25 @@ export function ScreenState({
   if (isPending) {
     const rows = SKELETON_ROWS[skeleton];
     return (
-      <div role="status" aria-busy="true" data-skeleton={skeleton} className="space-y-3 py-4">
-        <span className="sr-only">Cargando…</span>
-        {slow && (
-          <div className="flex flex-wrap items-center gap-3 text-sm text-ink-mid">
-            <p>Está tardando más de lo normal</p>
-            <Button size="sm" variant="outline" onClick={() => refetch()}>
-              Reintentar
-            </Button>
-          </div>
-        )}
-        {Array.from({ length: rows }, (_, i) => (
-          <Skeleton key={i} data-skeleton-row className={SKELETON_ROW[skeleton]} />
-        ))}
-      </div>
+      <>
+        {/* Outside the busy region and polite, so assistive tech announces it (D10). */}
+        <div aria-live="polite">
+          {slow && (
+            <div className="flex flex-wrap items-center gap-3 pt-4 text-sm text-ink-mid">
+              <p>Está tardando más de lo normal</p>
+              <Button size="sm" variant="outline" onClick={() => refetch()}>
+                Reintentar
+              </Button>
+            </div>
+          )}
+        </div>
+        <div role="status" aria-busy="true" data-skeleton={skeleton} className="space-y-3 py-4">
+          <span className="sr-only">Cargando…</span>
+          {Array.from({ length: rows }, (_, i) => (
+            <Skeleton key={i} data-skeleton-row className={SKELETON_ROW[skeleton]} />
+          ))}
+        </div>
+      </>
     );
   }
   return <>{children}</>;
@@ -225,9 +230,9 @@ const KPI_SIZE = {
   },
   compact: {
     box: "min-w-0 rounded-2xl border bg-card px-4 py-3 shadow-soft",
-    value: "mt-1 break-words font-display text-xl tabular-nums",
+    value: "metric-s mt-1 break-words",
   },
-  inline: { box: "", value: "mt-1 font-mono text-lg" },
+  inline: { box: "", value: "metric-s mt-1" },
 } as const;
 
 /**
