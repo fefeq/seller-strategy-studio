@@ -40,3 +40,41 @@ a la IA: se ejecutan sin confirmación, sin límite por usuario y saltean el top
 ## Fuera de alcance
 Límite de body en `/mcp` (D7) · `bun audit` y actualización del SDK (dependencia: PREGUNTÁ PRIMERO) · cambiar D7 del
 tope en la app.
+
+## Build (2026-12-14, rama `fix/mcp-gasto`, PR abierto; sin merge ni publicar)
+
+**CA1 (límite, O-028).** `src/lib/mcp/ai-limit.ts:9-12` (constantes y herramientas), `:61` (`mcpAiGate`). El control
+corre dentro de `ask()` (`src/lib/ai-gateway.ts:53`), así que sólo cuenta y frena cuando de verdad se va a pagar un
+modelo. La fila de cada llamada lleva `tool` y `user_id` (`src/lib/ai-usage.ts:49-52`) y se escribe con el cliente
+del servidor: con el del usuario, RLS la rechazaba si la empresa activa cambiaba a mitad de la llamada y el límite
+no contaba (hallazgo de la revisión de seguridad del commit). Sin `user_id`/`tool` previos no hizo falta migración.
+
+**CA2 (tope).** `src/lib/mcp/ai-limit.ts:25` (`capText`: Owner ve el enlace al tope, el resto «Pídele al Owner que lo
+revise.»; gasto ilegible también frena). App y Telegram no pasan `gate`: sin cambios.
+
+**CA3.** `src/lib/mcp/tools/agent-tools.ts:169`; manifest regenerado con el extractor.
+
+**CA4 (F-025).** `src/lib/mcp/context.ts:15` (`mcpAppContext`, nunca lanza), `src/lib/mcp/index.ts:24`,
+`agent-tools.ts:226-228`, y las dos métricas de finanzas en `src/lib/mcp/tools/metrics.ts:23`.
+
+**CA5 (O-029).** `agent-tools.ts:191` y `src/lib/mcp/tools/companies.ts:59`.
+
+**CA6.** lint (0 errores), tsc, 8383 tests y build en verde. Sin dependencias, sin migración, sin archivos NUNCA.
+
+**Interpretaciones y límites conocidos**
+- `drive_read_file` sobre un Doc, hoja o texto no llama a la IA: no se limita ni se frena por tope (sólo los PDF).
+- El límite es por persona en todas sus empresas y con ventanas móviles (última hora, últimas 24 h).
+- Las llamadas simultáneas se cuentan en memoria, por instancia del servidor: con varias instancias, una ráfaga puede
+  pasar el límite por las que estén en vuelo.
+- Una llamada que el proveedor rechaza (no se cobra) no cuenta.
+- Una herramienta ya oculta para el rol, llamada desde un listado en caché, responde «no encontrada» (del SDK); el
+  chequeo al ejecutar queda como segunda barrera.
+- `errorText` traduce un 401/402 del proveedor de IA como sesión caducada o saldo agotado (igual que en la app).
+- Las filas O-028 y O-029 de `hallazgos.md` viven en la rama `docs/ui-b-capa3`: se cierran (con F-025) cuando esa
+  rama esté en `main`; acá no se duplican.
+
+**Queda manual (después de publicar; gasta IA)**
+1. Conectar un asistente a `https://nokko.ai/mcp` con un AE: en la lista no aparecen `set_currency`,
+   `set_play_enabled` ni las métricas de finanzas; con el Owner sí.
+2. Pedir un `draft_followup`: responde el borrador y queda una fila en `integration_usage` con `tool` y `user_id`.
+3. Con el tope de IA en US$ 0, repetirlo: mensaje del tope y sin fila nueva. Restaurar el tope.

@@ -4,6 +4,10 @@
 
 ## En qué estamos
 
+**MCP: gasto de IA, herramientas por rol y errores (2026-12-14, `specs/mcp-gasto/`):** O-028, F-025 y O-029
+construidos en `fix/mcp-gasto`, con PR abierto y sin migración. Falta: revisión independiente, sí de Marcelo para
+mergear y publicar, y la prueba manual de la spec (gasta IA).
+
 **UI amigable, dirección B, capa 1 (2026-12-14, `specs/ui-amigable/`):** tokens, radios 20/16/píldora,
 `shadow-soft`, estado «lento» de `ScreenState` y las 6 piezas SVG construidos en `feat/ui-b-capa1`, con PR abierto
 (incluye los commits de docs de `docs/ui-amigable`). Falta: revisión visual de Varo/Maga con las capturas de
