@@ -5,7 +5,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: unknown) => ({ options, useSearch: () => ({}) }),
+  createFileRoute: () => (options: unknown) => ({
+    options,
+    useSearch: () => ({}),
+    useNavigate: () => vi.fn(),
+  }),
   useRouterState: ({ select }: { select: (r: unknown) => unknown }) =>
     select({ location: { pathname: "/inbox" } }),
 }));

@@ -1,7 +1,7 @@
 // One decision engine for both widths (specs/cola-unica CA7, S19): the item leaves at once, the server is only called
 // when the 5 s window closes, and leaving the screen inside the window decides nothing. Every kind goes to its usual
 // server decider; the browser never writes (ADR-002).
-import { createElement, useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -58,6 +58,10 @@ type Outcome = {
   /** D9, P5: an applied strategy change, undoable until then. */
   applied?: { changeId: string; undoUntil: string | null; link: string | null };
 };
+
+/** What decideSuggestionCore answers, without an error, when someone else got there first. */
+const HANDLED = "Ya estaba gestionada";
+const groupKey = (detector: string) => `group:${detector}`;
 
 /** Sends one decision of one item to its server decider. Throws when it could not be sent. */
 function useRunDecision() {
@@ -175,6 +179,58 @@ function useRunDecision() {
   };
 }
 
+const many = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
+
+/** One notice for the whole group: what was done, what someone else had handled, and what failed. */
+function groupNotice(
+  verdict: "yes" | "no",
+  total: number,
+  handled: number,
+  errors: unknown[],
+  notes: string,
+) {
+  const done = total - handled - errors.length;
+  const already = handled
+    ? `${many(handled, "ya estaba gestionada", "ya estaban gestionadas")}.`
+    : "";
+  const failedText = errors.length
+    ? `${many(errors.length, "no se pudo", "no se pudieron")}: ${errorText(errors[0])}`
+    : "";
+  // Below md the buttons live at the bottom: like the countdown, the result goes up.
+  const options = {
+    ...(window.innerWidth < 768 ? { position: "top-center" as const } : {}),
+    ...(notes ? { description: notes } : {}),
+  };
+  const say = (show: (text: string, o?: typeof options) => void, text: string) =>
+    Object.keys(options).length ? show(text, options) : show(text);
+  if (done === total)
+    say(
+      toast.success,
+      `${verdict === "yes" ? "Aprobaste" : "Descartaste"} ${many(total, "sugerencia", "sugerencias")}.`,
+    );
+  else if (done)
+    say(
+      toast,
+      [
+        `${verdict === "yes" ? "Aprobaste" : "Descartaste"} ${done} de ${total}.`,
+        already,
+        failedText,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  else if (!errors.length) say(toast, `Las ${total} ya estaban gestionadas.`);
+  else {
+    const verb = verdict === "yes" ? "aprobar" : "descartar";
+    say(
+      toast.error,
+      handled
+        ? `No pude ${verb} ninguna. ${already} ${failedText}`
+        : `No pude ${verb} las ${total} sugerencias: ${errorText(errors[0])}`,
+    );
+  }
+}
+
 /** The word of the undo notice: what is about to happen, in the words of the button. */
 function pendingWord(item: QueueItem, c: Choice): string {
   if (c.verdict === "later") return "Más tarde";
@@ -193,6 +249,7 @@ function pendingWord(item: QueueItem, c: Choice): string {
 export function useQueueDecisions(onReturn: (key: string) => void) {
   const qc = useQueryClient();
   const run = useRunDecision();
+  const suggestion = useServerFn(decideSuggestion);
   const navigate = useNavigate();
   const undoChange = useServerFn(undoStrategyChange);
   /** Chips chosen while a rejection waits in its window (D7). */
@@ -207,6 +264,8 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
   const mine = useRef(new Set<string>());
   /** Decided and answered, but no good read since: they stay out. */
   const unread = useRef(new Set<string>());
+  /** A group window holds several items under one key. */
+  const groups = useRef(new Map<string, string[]>());
 
   const toggle = (set: typeof setHidden, key: string, on: boolean) =>
     set((prev) => {
@@ -259,9 +318,14 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     if (!target || !timers.current.has(target)) return;
     stop(target);
     chips.current.delete(target);
-    mine.current.delete(target);
-    toggle(setHidden, target, false);
-    onReturn(target);
+    const keys = groups.current.get(target) ?? [target];
+    groups.current.delete(target);
+    for (const k of keys) {
+      mine.current.delete(k);
+      toggle(setHidden, k, false);
+    }
+    // The first one is the one that was open.
+    onReturn(keys[0]!);
   }
 
   const giveBack = (key: string) => {
@@ -307,16 +371,54 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     }
     // The queue lives under «suggestions». A confirmed action, approval or change (also one applied from a
     // proposal) may have written anything.
-    await qc.invalidateQueries(
-      item.kind === "suggestion" && !proposal ? { queryKey: ["suggestions"] } : undefined,
-    );
-    const stale = qc
-      .getQueryCache()
-      .findAll({ queryKey: QUEUE_KEY, type: "active" })
-      .some((q) => q.state.status === "error");
+    const stale = await reread(item.kind === "suggestion" && !proposal);
     // Given back items are already visible; hiding them again would lose them.
     if (!mine.current.has(key) || !stale) toggle(setHidden, key, false);
     else unread.current.add(key);
+  }
+
+  /** Reads again what a decision touched; true when the queue could not be read. */
+  async function reread(onlySuggestions: boolean) {
+    await qc.invalidateQueries(onlySuggestions ? { queryKey: ["suggestions"] } : undefined);
+    return qc
+      .getQueryCache()
+      .findAll({ queryKey: QUEUE_KEY, type: "active" })
+      .some((q) => q.state.status === "error");
+  }
+
+  /** CA3: one server decision per item, in turn; one that fails never stops the rest. */
+  async function commitGroup(key: string, items: QueueItem[], verdict: "yes" | "no") {
+    stop(key);
+    groups.current.delete(key);
+    const failed = new Set<string>();
+    let handled = 0;
+    const errors: unknown[] = [];
+    const notes = new Set<string>();
+    for (const item of items) {
+      try {
+        const r = await suggestion({
+          data: { id: item.id, decision: verdict === "yes" ? "approve" : "dismiss" },
+        });
+        if (r.message === HANDLED) {
+          failed.add(item.key);
+          handled++;
+        }
+        // «Hecho. …» may say what else happened (sent to Aprobaciones).
+        else if (r.message.startsWith("Hecho. ")) notes.add(r.message.slice(7));
+      } catch (e) {
+        failed.add(item.key);
+        errors.push(e);
+      }
+    }
+    groupNotice(verdict, items.length, handled, errors, [...notes].join(" · "));
+    const done = items.length - failed.size;
+    if (verdict === "yes" && done) invalidateSetup(qc);
+    const stale = await reread(true);
+    for (const item of items) {
+      if (failed.has(item.key)) mine.current.delete(item.key);
+      if (stale && !failed.has(item.key)) unread.current.add(item.key);
+      else toggle(setHidden, item.key, false);
+    }
   }
 
   /** Called after a good read: what was waiting for it shows whatever the read says. */
@@ -327,56 +429,23 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     setHidden((prev) => new Set([...prev].filter((k) => !keys.includes(k))));
   }, []);
 
-  function decide(item: QueueItem, choice: Choice) {
-    const key = item.key;
-    if (timers.current.has(key)) return;
-    toggle(setAsking, key, false);
-    toggle(setHidden, key, true);
-    mine.current.add(key);
+  /** The 5 s window: one notice under `key` with «Deshacer»; `apply` runs only when it closes. */
+  function countdown(
+    key: string,
+    text: string,
+    apply: () => void,
+    description: (left: number, redraw: () => void) => ReactNode = (left) =>
+      `Se aplica en ${left} s`,
+  ) {
     const slot: { timer?: ReturnType<typeof setTimeout> } = {};
     timers.current.set(key, slot);
     setWaiting(timers.current.size);
-    const text = `${pendingWord(item, choice)} · ${item.title}`;
-    const withChips = isProposal(item) && choice.verdict === "no";
     let shownLeft = UNDO_SECONDS;
-    const toggleChip = (chip: string) => {
-      const set = chips.current.get(key) ?? new Set<string>();
-      if (!set.delete(chip)) set.add(chip);
-      chips.current.set(key, set);
-      count(shownLeft, false);
-    };
-    // D7: «Se aplica en N s · Si quieres, dinos por qué:» and the chips, each one pressed or not.
-    const description = (left: number) =>
-      withChips
-        ? createElement(
-            "span",
-            { className: "block" },
-            `Se aplica en ${left} s · Si quieres, dinos por qué:`,
-            createElement(
-              "span",
-              { className: "mt-2 flex flex-wrap gap-2" },
-              ...REJECT_CHIPS.map((chip) =>
-                createElement(
-                  "button",
-                  {
-                    key: chip,
-                    type: "button",
-                    "aria-pressed": chips.current.get(key)?.has(chip) ?? false,
-                    onClick: () => toggleChip(chip),
-                    className:
-                      "min-h-11 rounded-full border px-3 text-xs aria-pressed:border-primary aria-pressed:bg-primary/10 md:min-h-8",
-                  },
-                  chip,
-                ),
-              ),
-            ),
-          )
-        : `Se aplica en ${left} s`;
     const count = (left: number, schedule = true) => {
       shownLeft = left;
       toast(text, {
         id: noticeId(key),
-        description: description(left),
+        description: description(left, () => count(shownLeft, false)),
         duration: Infinity,
         // Below md the buttons live at the bottom: the notice goes up so it never covers them (CA8).
         position: window.innerWidth < 768 ? "top-center" : undefined,
@@ -386,10 +455,75 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
       if (!schedule) return;
       slot.timer = setTimeout(() => {
         if (left > 1) count(left - 1);
-        else void commit(item, choice);
+        else apply();
       }, 1000);
     };
     count(UNDO_SECONDS);
+  }
+
+  function decide(item: QueueItem, choice: Choice) {
+    const key = item.key;
+    if (timers.current.has(key)) return;
+    toggle(setAsking, key, false);
+    toggle(setHidden, key, true);
+    mine.current.add(key);
+    const withChips = isProposal(item) && choice.verdict === "no";
+    const toggleChip = (chip: string, redraw: () => void) => {
+      const set = chips.current.get(key) ?? new Set<string>();
+      if (!set.delete(chip)) set.add(chip);
+      chips.current.set(key, set);
+      redraw();
+    };
+    // D7: «Se aplica en N s · Si quieres, dinos por qué:» and the chips, each one pressed or not.
+    const withReasons = (left: number, redraw: () => void) =>
+      createElement(
+        "span",
+        { className: "block" },
+        `Se aplica en ${left} s · Si quieres, dinos por qué:`,
+        createElement(
+          "span",
+          { className: "mt-2 flex flex-wrap gap-2" },
+          ...REJECT_CHIPS.map((chip) =>
+            createElement(
+              "button",
+              {
+                key: chip,
+                type: "button",
+                "aria-pressed": chips.current.get(key)?.has(chip) ?? false,
+                onClick: () => toggleChip(chip, redraw),
+                className:
+                  "min-h-11 rounded-full border px-3 text-xs aria-pressed:border-primary aria-pressed:bg-primary/10 md:min-h-8",
+              },
+              chip,
+            ),
+          ),
+        ),
+      );
+    countdown(
+      key,
+      `${pendingWord(item, choice)} · ${item.title}`,
+      () => void commit(item, choice),
+      withChips ? withReasons : undefined,
+    );
+  }
+
+  /** CA3: the group of one signal leaves at once, with one notice and one undo (P5). */
+  function decideGroup(detector: string, items: QueueItem[], verdict: "yes" | "no") {
+    const key = groupKey(detector);
+    if (timers.current.has(key) || !items.length) return;
+    groups.current.set(
+      key,
+      items.map((i) => i.key),
+    );
+    for (const i of items) {
+      toggle(setHidden, i.key, true);
+      mine.current.add(i.key);
+    }
+    countdown(
+      key,
+      `${verdict === "yes" ? "Aprobadas" : "Descartadas"} ${items.length}`,
+      () => void commitGroup(key, items, verdict),
+    );
   }
 
   // Leaving the screen inside the window decides nothing (T15).
@@ -415,6 +549,9 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     /** The person is closing it by another road (a form, the agent): its leaving is theirs too. */
     claim: (key: string) => void mine.current.add(key),
     decide,
+    decideGroup,
+    /** A group of this signal is still inside its window. */
+    pendingGroup: (detector: string) => timers.current.has(groupKey(detector)),
     undo,
     settle,
   };

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import type { QueueActionsApi, QueueButton } from "@/components/queue/queue-actions";
 import { QueueWhy } from "@/components/queue/queue-why";
+import { SignalGroupBlock } from "@/components/queue/signal-group";
 import type { QueueEngine } from "@/components/queue/use-queue-decisions";
 import {
   CausalBadges,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { causalChain } from "@/lib/daily-queue";
 import { PRIORITY_LABEL, type QueueItem } from "@/lib/decision-queue";
 import { actionTool } from "@/lib/json";
+import { originLabel } from "@/lib/suggestion-signal";
 
 // Columns follow the width of the list, not of the window: Urgencia · Qué · De dónde · Gasta · Hace.
 const COLS =
@@ -41,7 +43,7 @@ function QueueRow({ item, on, onSelect }: { item: QueueItem; on: boolean; onSele
       aria-label={[
         PRIORITY_LABEL[item.priority],
         item.title,
-        item.origin,
+        originLabel(item),
         proposer(item),
         spokenSpend(item),
         since(item.createdAt),
@@ -63,10 +65,10 @@ function QueueRow({ item, on, onSelect }: { item: QueueItem; on: boolean; onSele
       </span>
       <span className="min-w-0">
         <span className="block truncate font-medium">{item.title}</span>
-        <span className="block truncate text-meta @[40rem]:hidden">{item.origin}</span>
+        <span className="block truncate text-meta @[40rem]:hidden">{originLabel(item)}</span>
         {proposer(item) && <span className="block truncate text-meta">{proposer(item)}</span>}
       </span>
-      <span className={`${WIDE} truncate text-ink-mid`}>{item.origin}</span>
+      <span className={`${WIDE} truncate text-ink-mid`}>{originLabel(item)}</span>
       <span
         className={`truncate text-right tabular-nums ${item.spend.spends ? "" : "text-ink-mid"}`}
       >
@@ -92,11 +94,15 @@ function Kbd({ children }: { children: string }) {
 
 function Detail({
   item,
+  items,
+  whereOf,
   api,
   engine,
   where,
 }: {
   item: QueueItem;
+  items: QueueItem[];
+  whereOf: (item: QueueItem) => string | null;
   api: QueueActionsApi;
   engine: QueueEngine;
   where: string | null;
@@ -123,7 +129,8 @@ function Detail({
   return (
     <section
       aria-label="Detalle de la decisión"
-      className="max-h-[calc(100vh-15rem)] min-w-0 overflow-y-auto p-6"
+      // With «Ver cuáles» open the panel grows with its list, so what stays out is never cut off.
+      className="max-h-[calc(100vh-15rem)] min-w-0 overflow-y-auto p-6 has-[[data-group-open]]:max-h-none"
     >
       <p className={`eyebrow ${item.priority === 1 ? "text-state-alarm" : ""}`}>
         {[PRIORITY_LABEL[item.priority], item.origin, where].filter(Boolean).join(" · ")}
@@ -142,6 +149,7 @@ function Detail({
         {button(a.no, "ghost", "E")}
         {button(a.extra, "outline")}
       </div>
+      <SignalGroupBlock current={item} items={items} engine={engine} whereOf={whereOf} />
     </section>
   );
 }
@@ -226,7 +234,15 @@ export function QueueBook({
         </div>
         <p className="border-t px-3 py-2 text-meta">↑↓ para moverte · ↵ la principal · E no</p>
       </div>
-      <Detail key={current.key} item={current} api={api} engine={engine} where={whereOf(current)} />
+      <Detail
+        key={current.key}
+        item={current}
+        items={items}
+        whereOf={whereOf}
+        api={api}
+        engine={engine}
+        where={whereOf(current)}
+      />
     </div>
   );
 }

@@ -4,6 +4,11 @@
 
 ## En qué estamos
 
+**Sugerencias con contexto (F-023, 2026-12-14, `specs/sugerencias-contexto/`):** Señal, «Por decidir | Decididas» y
+decisión en grupo por señal construidas en `feat/f023-sugerencias-contexto`, con PR abierto y sin migración. Falta:
+revisión visual de Varo/Maga con `docs/design/capturas/sugerencias-contexto/`, revisión independiente, la prueba antes
+del merge de `escenarios.md` y el sí de Marcelo (incluye aprobar P23). Notas de construcción al pie de la spec.
+
 **F-012 · Win rate con benchmark citado (2026-12-14, `specs/benchmark-win-rate/`):** construido en
 `feat/f012-win-rate-benchmark`, con PR abierto y sin migración (incluye los commits de `docs/pendientes-uat`). Falta:
 revisión visual de las capturas de `docs/design/capturas/benchmark-win-rate/`, prueba manual (escenarios.md, «Prueba
@@ -278,5 +283,5 @@ la revisión independiente y de Varo ya aplicados; falta el sí de Marcelo para 
 ## Cierre de tanda UAT — 2026-12-14 (en curso)
 - PR listos esperando el sí de Marcelo (merge y publicar): #259 avisos de cupo (F-021/F-022), #260 detalles de Fede, #261 retoques D19 (falta su decisión del logo chico del riel: baldosa blanca en oscuro). #262 migración 0130 de F-024 (Oli dio LISTO, O1–O13; Marcelo autorizó mergear; aplicarla en producción por el agente de Lovable con foto de permisos antes/después y regenerar types.ts = OK aparte; el código de UI sólo después).
 - Pendientes anotados: V12 toast en oscuro (toca __root.tsx, NUNCA), V15 «Tablero» índigo en Leads, N8 separador de miles en useCurrency, cabecera de Leads P12 (segunda pasada tras #259), re-entrada tras «Salir» en leads/entrada.
-- Specs con diseño listo, falta build: F-023 (sugerencias-contexto: Maga, Varo, Elisa hechos), F-024 UI (Maga hecho, Varo en curso, falta Elisa; bloque «¿Cómo salió?», columna Resultado en Equipo, panel en Métricas).
+- Specs con diseño listo, falta build: F-024 UI (Maga hecho, Varo en curso, falta Elisa; bloque «¿Cómo salió?», columna Resultado en Equipo, panel en Métricas).
 - Cada build se muestra a Marcelo antes de lanzar; cada merge con su sí.

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Empty, ScreenState } from "@/components/page";
+import { DecidedView } from "@/components/queue/decided-view";
 import { useQueueActions } from "@/components/queue/queue-actions";
 import { QueueBook } from "@/components/queue/queue-book";
 import { QueueDeck } from "@/components/queue/queue-deck";
@@ -11,9 +12,10 @@ import { useRecheckSuggestions, useRecordNames } from "@/components/suggestions"
 import { ExecuteDialog } from "@/components/strategy-execute";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { SOURCE_NOUN, type QueueItem, type QueueSource } from "@/lib/decision-queue";
+import { queueCount, SOURCE_NOUN, type QueueItem, type QueueSource } from "@/lib/decision-queue";
 
 const GONE_MS = 8_000;
 
@@ -47,8 +49,24 @@ export function PartialErrorStrip() {
   );
 }
 
-/** `initialKey`: the item a deep link opens (specs/bucle-visible D15); an unknown or decided one shows the queue. */
-export function QueueView({ initialKey }: { initialKey?: string } = {}) {
+export type QueueViewName = "pending" | "decided";
+
+/**
+ * `initialKey`: the item a deep link opens (specs/bucle-visible D15); an unknown or decided one shows the queue.
+ * `view` and `onView`: the route keeps «Por decidir | Decididas» in the URL; without them it lives here.
+ */
+export function QueueView({
+  initialKey,
+  view: routeView,
+  onView,
+}: {
+  initialKey?: string;
+  view?: QueueViewName;
+  onView?: (view: QueueViewName) => void;
+} = {}) {
+  const [ownView, setOwnView] = useState<QueueViewName>("pending");
+  const view = routeView ?? ownView;
+  const setView = onView ?? setOwnView;
   const { data, dataUpdatedAt, isPending, isError, error, refetch } = useDecisionQueue({
     live: true,
   });
@@ -120,8 +138,36 @@ export function QueueView({ initialKey }: { initialKey?: string } = {}) {
 
   const complete = !!data && !data.failed.length && !isError;
 
+  // P19: two pills for the view, never tabs (X9). Only what waits carries a count.
+  const pills = (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      value={view}
+      onValueChange={(v) => v && setView(v as QueueViewName)}
+      aria-label="Vista"
+      className="mb-4 w-full flex-nowrap md:w-auto md:justify-start"
+    >
+      <ToggleGroupItem value="pending" className="flex-1 md:flex-none">
+        Por decidir
+        {data ? <span className="tabular-nums">{queueCount(visible)}</span> : null}
+      </ToggleGroupItem>
+      <ToggleGroupItem value="decided" className="flex-1 md:flex-none">
+        Decididas
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+  if (view === "decided")
+    return (
+      <>
+        {pills}
+        <DecidedView />
+      </>
+    );
+
   return (
     <ScreenState isPending={isPending} error={data ? null : error} refetch={refetch}>
+      {pills}
       {engine.results.map((r) => (
         <section
           key={r.id}

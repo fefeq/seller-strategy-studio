@@ -2,12 +2,14 @@
 // what the columns of the book say.
 import type { QueueActions, QueueActionsApi, QueueButton } from "@/components/queue/queue-actions";
 import { QueueWhy } from "@/components/queue/queue-why";
+import { SignalGroupBlock } from "@/components/queue/signal-group";
 import type { QueueEngine } from "@/components/queue/use-queue-decisions";
 import { CausalBadges, ageLabel } from "@/components/suggestions";
 import { SwipeDeck } from "@/components/swipe-deck";
 import { Button } from "@/components/ui/button";
 import { causalChain } from "@/lib/daily-queue";
 import { PRIORITY_LABEL, type QueueItem } from "@/lib/decision-queue";
+import { originLabel } from "@/lib/suggestion-signal";
 
 function gestures(item: QueueItem, a: QueueActions) {
   if (item.kind === "pilot" || a.noShortcuts) return "Esta carta se decide con botones";
@@ -17,11 +19,15 @@ function gestures(item: QueueItem, a: QueueActions) {
 
 function Face({
   item,
+  items,
+  whereOf,
   api,
   engine,
   where,
 }: {
   item: QueueItem;
+  items: QueueItem[];
+  whereOf: (item: QueueItem) => string | null;
   api: QueueActionsApi;
   engine: QueueEngine;
   where: string | null;
@@ -39,7 +45,7 @@ function Face({
       </h3>
       <dl className="mt-3 divide-y divide-hairline border-y border-hairline text-sm">
         {[
-          ["De dónde", item.origin],
+          ["De dónde", originLabel(item)],
           ["Gasta", item.spend.text],
           ["Hace", ageLabel(item.createdAt)],
         ].map(([term, value]) => (
@@ -60,6 +66,7 @@ function Face({
           {extra.label}
         </button>
       )}
+      <SignalGroupBlock current={item} items={items} engine={engine} whereOf={whereOf} card />
     </div>
   );
 }
@@ -108,7 +115,16 @@ export function QueueDeck({
           };
         }}
         swipeable={({ item }) => item.kind !== "pilot" && !api.actionsFor(item).noShortcuts}
-        render={({ item }) => <Face item={item} api={api} engine={engine} where={whereOf(item)} />}
+        render={({ item }) => (
+          <Face
+            item={item}
+            items={items}
+            whereOf={whereOf}
+            api={api}
+            engine={engine}
+            where={whereOf(item)}
+          />
+        )}
         onSwipe={({ item }, dir) => {
           const b = api.actionsFor(item);
           const chosen = { right: b.primary, left: b.no, up: b.later }[dir];
