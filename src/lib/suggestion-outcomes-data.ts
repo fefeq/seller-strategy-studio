@@ -6,7 +6,6 @@ import type { Database, TablesInsert } from "@/integrations/supabase/types";
 import type { Outcome } from "@/lib/daily-queue";
 import { errorText } from "@/lib/errors";
 import {
-  ACCEPTED_STATUSES,
   OUTCOME_WINDOW_DAYS,
   isAccepted,
   toOutcome,
@@ -69,16 +68,24 @@ export async function outcomeErrorText(db: Db, suggestionId: string, e: unknown)
   return errorText(e);
 }
 
-/** The outcome stored now (null = none or undone), to check that an old «Deshacer» still applies (T15). */
-export async function currentOutcome(db: Db, suggestionId: string): Promise<Outcome | null> {
+/** The row stored now (null = none), to check that an old «Deshacer» still applies (T15, review C4). */
+export async function currentOutcomeRow(db: Db, suggestionId: string): Promise<OutcomeRow | null> {
   const { data, error } = await db
     .from("suggestion_outcomes")
-    .select("outcome")
+    .select(OUTCOME_COLUMNS)
     .eq("suggestion_id", suggestionId)
     .maybeSingle();
   if (error) throw error;
-  return toOutcome(data?.outcome);
+  return data ?? null;
 }
+
+/** An old «Deshacer» applies only to the very mark it made: same outcome, same author, same time (review C4). */
+export const sameMark = (a: OutcomeRow | null, b: OutcomeRow | null) =>
+  !!a &&
+  !!b &&
+  toOutcome(a.outcome) === toOutcome(b.outcome) &&
+  a.recorded_by === b.recorded_by &&
+  Date.parse(a.recorded_at) === Date.parse(b.recorded_at);
 
 /** Outcomes of the given suggestions (the RLS decides which ones this person reads). */
 export async function loadOutcomes(db: Db, ids: string[]): Promise<OutcomeRow[]> {
@@ -133,33 +140,36 @@ export async function loadCheckList(db: Db, orgId: string, userId: string, now =
 
 /**
  * The one-time upload of the browser log (D3, D11, O11). Only suggestions this person sees and that are accepted go;
- * the rest is «outside». One row per request, so one error never stops the others. A row the team already has is
+ * undecided ones (pending, snoozed) wait for the next run (review C1) and the rest is «outside». One row per request, so one error never stops the others. A row the team already has is
  * left as it is (ON CONFLICT DO NOTHING) and counts neither as uploaded nor as outside. The local log is never touched.
  */
 export async function migrateLocalOutcomes(
   db: Db,
   entries: LocalEntry[],
-): Promise<MigrationResult> {
-  const result: MigrationResult = { uploaded: 0, outside: 0, failed: 0 };
+): Promise<Required<MigrationResult> & { waitingIds: string[] }> {
+  const result = { uploaded: 0, outside: 0, failed: 0, waiting: 0, waitingIds: [] as string[] };
   if (!entries.length) return result;
-  const accepted = new Set<string>();
+  const status = new Map<string, string>();
   const ids = entries.map((e) => e.id).filter((id) => UUID.test(id));
   try {
     for (const part of chunks(ids)) {
-      const { data, error } = await db
-        .from("suggestions")
-        .select("id")
-        .in("id", part)
-        .in("status", [...ACCEPTED_STATUSES]);
+      const { data, error } = await db.from("suggestions").select("id,status").in("id", part);
       if (error) throw error;
-      for (const r of data ?? []) accepted.add(r.id);
+      for (const r of data ?? []) status.set(r.id, r.status);
     }
   } catch {
     // Without knowing which are accepted nothing is tried: everything is retried next time.
-    return { uploaded: 0, outside: 0, failed: entries.length };
+    return { ...result, failed: entries.length };
   }
   for (const e of entries) {
-    if (!accepted.has(e.id)) {
+    const st = status.get(e.id);
+    // Review C1: still undecided (pending, snoozed) waits for the next run; it is not «fuera».
+    if (st === "pending" || st === "snoozed") {
+      result.waiting++;
+      result.waitingIds.push(e.id);
+      continue;
+    }
+    if (!st || !isAccepted(st)) {
       result.outside++;
       continue;
     }

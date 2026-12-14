@@ -97,16 +97,28 @@ export function checkList(
     );
 }
 
-/** «hoy», «hace 1 d», «hace 3 d». A date in the future counts as today. */
+/** Non-breaking space: «hace 6 d» never splits across lines (Varo V8). */
+const NB = "\u00a0";
+
+/** «hoy», «hace 1 d», «hace 3 d» (with non-breaking spaces). A date in the future counts as today. */
 export function daysAgo(iso: string, now = new Date()) {
   const d = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / DAY));
-  return d === 0 ? "hoy" : `hace ${d} d`;
+  return d === 0 ? "hoy" : `hace${NB}${d}${NB}d`;
 }
+
+const fold = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
 
 /** «Acme · Hecha hace 3 d · Con borrador editado · Marcó Ana · hace 2 d»; who marked it only when it was someone else. */
 export function outcomeMeta(
   i: Pick<CheckItem, "approvedAt" | "outcome" | "draftEdited" | "recordedBy" | "recordedAt"> & {
     where: string | null;
+    /** The row's title: a record name already in it is not repeated (Varo V7). */
+    title?: string;
   },
   {
     userId,
@@ -114,12 +126,13 @@ export function outcomeMeta(
     now = new Date(),
   }: { userId: string; nameOf: (id: string) => string; now?: Date },
 ) {
+  const where = i.where && !(i.title && fold(i.title).includes(fold(i.where))) ? i.where : null;
   return [
-    i.where,
-    `Hecha ${daysAgo(i.approvedAt, now)}`,
+    where,
+    `Hecha${NB}${daysAgo(i.approvedAt, now)}`,
     i.draftEdited ? "Con borrador editado" : null,
     i.outcome && i.recordedBy && i.recordedBy !== userId && i.recordedAt
-      ? `Marcó ${nameOf(i.recordedBy)} · ${daysAgo(i.recordedAt, now)}`
+      ? `Marcó${NB}${nameOf(i.recordedBy)} · ${daysAgo(i.recordedAt, now)}`
       : null,
   ]
     .filter(Boolean)
@@ -128,25 +141,59 @@ export function outcomeMeta(
 
 // ─── Local migration (D3, D11, O4, O7, O10, O11) ─────────────────────────────────────────────────
 
-/** One mark per company and person: the ISO date of the last complete run (a date, not a boolean: O7). */
+/**
+ * One mark per company and person (O7): the ISO date of the last complete run and the suggestions that were still
+ * undecided then (pending or snoozed), which are tried again on every run until they are decided (review C1: an
+ * entry is never lost because it was marked before its suggestion was approved).
+ */
 export const migrationMarkKey = (orgId: string, userId: string) =>
   `nokko-outcomes-migrated:${orgId}:${userId}`;
 
-export function parseMark(raw: string | null): string | null {
-  return raw && !Number.isNaN(Date.parse(raw)) && /^\d{4}-\d{2}-\d{2}T/.test(raw) ? raw : null;
+export type MigrationMark = { at: string | null; pending: string[] };
+
+const isIso = (v: unknown): v is string =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v) && !Number.isNaN(Date.parse(v));
+
+/** Reads the mark; the first version stored only the date. Anything else is no mark. */
+export function parseMark(raw: string | null): MigrationMark {
+  if (isIso(raw)) return { at: raw, pending: [] };
+  try {
+    const v: unknown = JSON.parse(raw ?? "");
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      const o = v as Record<string, unknown>;
+      return {
+        at: isIso(o.at) ? o.at : null,
+        pending: Array.isArray(o.pending)
+          ? o.pending.filter((x): x is string => typeof x === "string")
+          : [],
+      };
+    }
+  } catch {
+    /* not JSON: no mark */
+  }
+  return { at: null, pending: [] };
 }
+
+export const serializeMark = (m: MigrationMark) => JSON.stringify(m);
 
 export type LocalEntry = { id: string; outcome: Outcome; at: string; edited: boolean };
 
-/** The entries to upload: all of them without a mark, else only the ones dated after it. */
-export function planLocalMigration(log: OutcomeLog, mark: string | null): LocalEntry[] {
-  const after = mark ? Date.parse(mark) : -Infinity;
+/** The entries to upload: those dated after the mark (all without one) and those still undecided at the last run. */
+export function planLocalMigration(log: OutcomeLog, mark: MigrationMark): LocalEntry[] {
+  const after = mark.at ? Date.parse(mark.at) : -Infinity;
+  const pending = new Set(mark.pending);
   return Object.entries(log)
-    .filter(([, r]) => Date.parse(r.at) > after)
+    .filter(([id, r]) => Date.parse(r.at) > after || pending.has(id))
     .map(([id, r]) => ({ id, outcome: r.outcome, at: r.at, edited: r.edited }));
 }
 
-export type MigrationResult = { uploaded: number; outside: number; failed: number };
+/** `waiting`: undecided suggestions (pending or snoozed); they are neither uploaded nor «fuera» and go next time. */
+export type MigrationResult = {
+  uploaded: number;
+  outside: number;
+  failed: number;
+  waiting?: number;
+};
 
 const RETRY = (n: number) =>
   `No pudimos subir ${n}; lo intentamos de nuevo la próxima vez que abras Sugerencias.`;

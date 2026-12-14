@@ -88,3 +88,27 @@ después) y recién después publicar el código. Vuelta atrás: revertir el PR;
   harness: chips 2×2 de 44 px a 375, una fila de 44 px a 1440, sin desborde horizontal ni errores de consola.
   Pendiente: revisión visual de Varo/Maga sobre esas capturas.
 - Chequeos: lint (0 errores), `tsc`, `vitest` (618 archivos) y `build` en verde.
+
+## Revisión del PR #266 (independiente + Varo) — 2026-12-14
+- **C1** La marca de la migración local guarda `{ at, pending }`: las sugerencias todavía sin decidir (pending,
+  snoozed) no cuentan como «fuera» ni se mencionan en el aviso; se reintentan en cada apertura hasta que se decidan
+  (al aprobarse suben, y ON CONFLICT evita duplicar). La marca vieja (sólo fecha) se sigue leyendo.
+- **C2** El error tiene su propio aviso (`outcome-error:<id>`) y se cierra el «Guardado» anterior: nunca hereda su
+  «Deshacer».
+- **C3 (límite aceptado, sin cambio de SQL):** al deshacer (outcome NULL) la fila queda con `updated_by`/`updated_at`
+  de quien deshace; `recorded_by`/`recorded_at` conservan los de la última marca (el trigger no los toca con NULL).
+  Si la persona vuelve a marcar, pasa a ser la autora.
+- **C4** «Deshacer» sólo aplica si la fila guardada es la misma marca que hizo: mismo resultado, `recorded_by` y
+  `recorded_at` (`sameMark`).
+- **C5** Si el borrador vuelve al original, se borra su variante local (`clearVariant`): no viaja «editado» de más.
+- **V1** tarjetas de Equipo en celular con `px-5`. **V2** el chip queda encendido hasta que una lectura traiga otro
+  valor guardado (el optimista recuerda sobre qué valor se eligió); el contador «sin marcar» se mueve al instante.
+  **V3** chips a `px-3` y `gap-1.5` bajo md; una etiqueta larga puede ir en dos líneas en lugar de desbordar.
+  **V4** desde md el Check reserva su lugar apagado: los chips quedan alineados entre filas (medido: mismas x).
+  **V6** los nombres llegan: `profiles read` permite leer a quien comparte empresa (`shares_org`, 0002).
+  **V7** la cuenta no se repite si ya está en el título. **V8** «Hecha hace 6 d» con espacios sin corte.
+  **V9** el panel usa el mismo valor que el selector de trimestre (`2026-Q4`). **V10** «Ir a Sugerencias» en
+  `text-accent-text` y esqueleto de chips mientras carga la columna de Equipo. **V5** capturas con el `Toaster` del
+  producto (`ui/sonner`).
+- Recapturas en `docs/design/capturas/sugerencia-resultado/` (375×812 y 1440, claro y oscuro; 1.er intento del
+  harness): sin desborde de chips, sin scroll horizontal, chip encendido tras guardar, sin errores de consola.

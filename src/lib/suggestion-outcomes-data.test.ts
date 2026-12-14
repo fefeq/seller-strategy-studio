@@ -7,6 +7,7 @@ import {
   migrateLocalOutcomes,
   outcomeErrorText,
   recordOutcome,
+  sameMark,
 } from "@/lib/suggestion-outcomes-data";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -96,21 +97,34 @@ describe("migrateLocalOutcomes (CA2, T8–T10, O11)", () => {
     edited: n === 1,
   }));
 
-  it("uploads accepted ones one row at a time, skips what the team has, counts the rest as outside", async () => {
+  it("uploads accepted ones one row at a time, skips what the team has, keeps undecided ones waiting (C1)", async () => {
     const { db, calls } = fakeDb((q) => {
       if (q[0]!.table === "suggestions")
-        return { data: [id(1), id(2), id(3)].map((x) => ({ id: x })), error: null };
+        return {
+          data: [
+            { id: id(1), status: "approved" },
+            { id: id(2), status: "resolved" },
+            { id: id(3), status: "approved" },
+            // Still undecided: not «fuera», tried again next time.
+            { id: id(4), status: "snoozed" },
+            // id(5) cannot be seen or does not exist: outside.
+          ],
+          error: null,
+        };
       const row = op(q, "upsert")!.args[0] as { suggestion_id: string };
       // id(2) is already recorded by the team: ON CONFLICT DO NOTHING returns no row.
       return { data: row.suggestion_id === id(2) ? [] : [{ id: "r" }], error: null };
     });
-    expect(await migrateLocalOutcomes(db, entries)).toEqual({ uploaded: 2, outside: 2, failed: 0 });
+    expect(await migrateLocalOutcomes(db, entries)).toEqual({
+      uploaded: 2,
+      outside: 1,
+      failed: 0,
+      waiting: 1,
+      waitingIds: [id(4)],
+    });
     const read = calls[0]!;
+    expect(op(read, "select")!.args).toEqual(["id,status"]);
     expect(op(read, "in")!.args).toEqual(["id", entries.map((e) => e.id)]);
-    expect(read.filter((c) => c.op === "in")[1]!.args).toEqual([
-      "status",
-      ["approved", "resolved"],
-    ]);
     const writes = calls.slice(1);
     expect(writes).toHaveLength(3);
     for (const w of writes) {
@@ -138,29 +152,66 @@ describe("migrateLocalOutcomes (CA2, T8–T10, O11)", () => {
   it("one failing row never stops the others (T10)", async () => {
     const { db } = fakeDb((q) => {
       if (q[0]!.table === "suggestions")
-        return { data: entries.map((e) => ({ id: e.id })), error: null };
+        return { data: entries.map((e) => ({ id: e.id, status: "approved" })), error: null };
       const row = op(q, "upsert")!.args[0] as { suggestion_id: string };
       if (row.suggestion_id === id(2)) return new Error("Failed to fetch");
       if (row.suggestion_id === id(4)) return { data: null, error: { message: "timeout" } };
       return { data: [{ id: "r" }], error: null };
     });
-    expect(await migrateLocalOutcomes(db, entries)).toEqual({ uploaded: 3, outside: 0, failed: 2 });
+    expect(await migrateLocalOutcomes(db, entries)).toEqual({
+      uploaded: 3,
+      outside: 0,
+      failed: 2,
+      waiting: 0,
+      waitingIds: [],
+    });
   });
 
   it("when the accepted ones cannot be read, nothing is tried and everything counts as failed", async () => {
     const { db, calls } = fakeDb(() => ({ data: null, error: { message: "boom" } }));
-    expect(await migrateLocalOutcomes(db, entries)).toEqual({ uploaded: 0, outside: 0, failed: 5 });
+    expect(await migrateLocalOutcomes(db, entries)).toEqual({
+      uploaded: 0,
+      outside: 0,
+      failed: 5,
+      waiting: 0,
+      waitingIds: [],
+    });
     expect(calls).toHaveLength(1);
   });
 
   it("nothing to upload makes no request; an id that is not a uuid is outside", async () => {
     const { db, calls } = fakeDb(() => ({ data: [], error: null }));
-    expect(await migrateLocalOutcomes(db, [])).toEqual({ uploaded: 0, outside: 0, failed: 0 });
+    expect(await migrateLocalOutcomes(db, [])).toEqual({
+      uploaded: 0,
+      outside: 0,
+      failed: 0,
+      waiting: 0,
+      waitingIds: [],
+    });
     expect(calls).toHaveLength(0);
     expect(
       await migrateLocalOutcomes(db, [
         { id: "demo-1", outcome: "meeting", at: "x", edited: false },
       ]),
-    ).toEqual({ uploaded: 0, outside: 1, failed: 0 });
+    ).toEqual({ uploaded: 0, outside: 1, failed: 0, waiting: 0, waitingIds: [] });
+  });
+});
+
+describe("sameMark (review C4)", () => {
+  const row = (o: string | null, by = "me", at = "2026-12-10T10:00:00Z") => ({
+    suggestion_id: id(1),
+    outcome: o,
+    draft_edited: false,
+    recorded_by: by,
+    recorded_at: at,
+  });
+  it("same outcome, author and time; the same instant written differently still matches", () => {
+    expect(sameMark(row("replied"), row("replied", "me", "2026-12-10T10:00:00.000+00:00"))).toBe(
+      true,
+    );
+    expect(sameMark(row("replied"), row("replied", "ana"))).toBe(false);
+    expect(sameMark(row("replied"), row("replied", "me", "2026-12-10T10:00:01Z"))).toBe(false);
+    expect(sameMark(row("replied"), row("objection"))).toBe(false);
+    expect(sameMark(row("replied"), null)).toBe(false);
   });
 });

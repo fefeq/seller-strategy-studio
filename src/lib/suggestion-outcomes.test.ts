@@ -13,6 +13,7 @@ import {
   outcomeMeta,
   parseMark,
   planLocalMigration,
+  serializeMark,
   toOutcome,
 } from "@/lib/suggestion-outcomes";
 import type { OutcomeLog } from "@/lib/daily-queue";
@@ -112,8 +113,8 @@ describe("«¿Cómo salió?» list (D8, D9, D13)", () => {
 describe("meta line", () => {
   it("days ago", () => {
     expect(daysAgo(day(0), NOW)).toBe("hoy");
-    expect(daysAgo(day(1), NOW)).toBe("hace 1 d");
-    expect(daysAgo(day(3), NOW)).toBe("hace 3 d");
+    expect(daysAgo(day(1), NOW)).toBe("hace\u00a01\u00a0d");
+    expect(daysAgo(day(3), NOW)).toBe("hace\u00a03\u00a0d");
     expect(daysAgo(new Date(NOW.getTime() + 60_000).toISOString(), NOW)).toBe("hoy");
   });
 
@@ -131,7 +132,9 @@ describe("meta line", () => {
         },
         { userId: "me", nameOf, now: NOW },
       ),
-    ).toBe("Acme · Hecha hace 3 d · Con borrador editado · Marcó Ana · hace 2 d");
+    ).toBe(
+      "Acme · Hecha\u00a0hace\u00a03\u00a0d · Con borrador editado · Marcó\u00a0Ana · hace\u00a02\u00a0d",
+    );
     expect(
       outcomeMeta(
         {
@@ -144,7 +147,7 @@ describe("meta line", () => {
         },
         { userId: "me", nameOf, now: NOW },
       ),
-    ).toBe("Hecha hoy");
+    ).toBe("Hecha\u00a0hoy");
     // An undone outcome says nothing about who marked it.
     expect(
       outcomeMeta(
@@ -158,7 +161,29 @@ describe("meta line", () => {
         },
         { userId: "me", nameOf, now: NOW },
       ),
-    ).toBe("Hecha hace 1 d");
+    ).toBe("Hecha\u00a0hace\u00a01\u00a0d");
+  });
+});
+
+describe("meta never repeats the title as the account (V7)", () => {
+  it("a record name already inside the title is left out", () => {
+    const base = {
+      approvedAt: day(2),
+      outcome: null,
+      draftEdited: false,
+      recordedBy: null,
+      recordedAt: null,
+    };
+    const ctx = { userId: "me", nameOf: () => "", now: NOW };
+    expect(
+      outcomeMeta(
+        { ...base, title: "Llamar a Laura en Logística Andina", where: "Logística Andina" },
+        ctx,
+      ),
+    ).toBe("Hecha\u00a0hace\u00a02\u00a0d");
+    expect(outcomeMeta({ ...base, title: "Llamar a Laura", where: "Logística Andina" }, ctx)).toBe(
+      "Logística Andina · Hecha\u00a0hace\u00a02\u00a0d",
+    );
   });
 });
 
@@ -169,21 +194,34 @@ describe("local migration (D3, D11, CA2)", () => {
     c: { outcome: "no_reply", at: day(1), edited: false },
   };
 
+  const mark = (at: string | null, pending: string[] = []) => ({ at, pending });
+
   it("mark key is per company and person", () => {
     expect(migrationMarkKey("o1", "u1")).toBe("nokko-outcomes-migrated:o1:u1");
   });
 
   it("parses the mark as a date; anything else is no mark", () => {
-    expect(parseMark(day(2))).toBe(day(2));
-    expect(parseMark("true")).toBeNull();
-    expect(parseMark(null)).toBeNull();
+    // The first version stored only the date; it still reads.
+    expect(parseMark(day(2))).toEqual({ at: day(2), pending: [] });
+    expect(parseMark(JSON.stringify({ at: day(2), pending: ["a", 3] }))).toEqual({
+      at: day(2),
+      pending: ["a"],
+    });
+    expect(parseMark("true")).toEqual({ at: null, pending: [] });
+    expect(parseMark(null)).toEqual({ at: null, pending: [] });
+    expect(JSON.parse(serializeMark({ at: day(2), pending: ["a"] }))).toEqual({
+      at: day(2),
+      pending: ["a"],
+    });
   });
 
   it("without a mark every entry goes; with one, only what came after it", () => {
-    expect(planLocalMigration(log, null).map((e) => e.id)).toEqual(["a", "b", "c"]);
-    expect(planLocalMigration(log, day(6)).map((e) => e.id)).toEqual(["b", "c"]);
-    expect(planLocalMigration(log, day(0))).toEqual([]);
-    expect(planLocalMigration(log, day(6))[0]).toEqual({
+    expect(planLocalMigration(log, mark(null)).map((e) => e.id)).toEqual(["a", "b", "c"]);
+    expect(planLocalMigration(log, mark(day(6))).map((e) => e.id)).toEqual(["b", "c"]);
+    expect(planLocalMigration(log, mark(day(0)))).toEqual([]);
+    // C1: one still undecided at the last run goes again, whatever its date, until it is decided.
+    expect(planLocalMigration(log, mark(day(0), ["a"])).map((e) => e.id)).toEqual(["a"]);
+    expect(planLocalMigration(log, mark(day(6)))[0]).toEqual({
       id: "b",
       outcome: "meeting",
       at: day(5),
@@ -194,12 +232,15 @@ describe("local migration (D3, D11, CA2)", () => {
   it("an entry dated in the future still goes (the database clamps it to now)", () => {
     const future = new Date(NOW.getTime() + 86_400_000).toISOString();
     expect(
-      planLocalMigration({ x: { outcome: "replied", at: future, edited: false } }, day(0)),
+      planLocalMigration({ x: { outcome: "replied", at: future, edited: false } }, mark(day(0))),
     ).toHaveLength(1);
   });
 
   it("the notice, in the person's words; already recorded is never «fuera» (U6)", () => {
     expect(migrationNotice({ uploaded: 0, outside: 0, failed: 0 })).toBeNull();
+    // Undecided ones are not «fuera»: they wait quietly for the next run (C1).
+    expect(migrationNotice({ uploaded: 0, outside: 0, failed: 0, waiting: 3 })).toBeNull();
+    expect(migrationNotice({ uploaded: 2, outside: 0, failed: 0, waiting: 3 })!.lines).toEqual([]);
     expect(migrationNotice({ uploaded: 4, outside: 2, failed: 0 })).toEqual({
       title: "Subimos 4 resultados que tenías sólo en este navegador. Ahora los ve tu equipo.",
       lines: ["2 quedaron fuera porque esas sugerencias no se aceptaron."],

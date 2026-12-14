@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { decideSuggestion } from "@/lib/agent.functions";
 import {
   canViewStrategy,
@@ -142,7 +143,16 @@ export function SuggestionBoard() {
   const marks = useMarkOutcome();
   type Row = (typeof rows)[number];
   const outcomeCell = (s: Row, size: "default" | "sm") => {
-    if (outcomes.isPending) return <p className="text-meta">Cargando…</p>;
+    // Varo V10: the shape of the chips while they load, never a word that jumps.
+    if (outcomes.isPending)
+      return (
+        <div role="status" aria-busy="true" className="grid grid-cols-2 gap-1.5 md:gap-2">
+          <span className="sr-only">Cargando…</span>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-11 rounded-full md:h-9" />
+          ))}
+        </div>
+      );
     if (outcomes.isError)
       return (
         <div className="space-y-1">
@@ -472,7 +482,7 @@ export function SuggestionBoard() {
           {rows.map((s) => {
             const overdue = isOverdue(s);
             return (
-              <div key={s.id} className="space-y-3 py-4 text-sm">
+              <div key={s.id} className="space-y-3 px-5 py-4 text-sm">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs uppercase">
                   <span className={s.priority === 1 ? "text-signal" : "text-muted-foreground"}>
                     {PRIO[s.priority]}

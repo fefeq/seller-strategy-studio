@@ -18,9 +18,10 @@ const h = vi.hoisted(() => ({
   migrate: vi.fn(),
 }));
 
-vi.mock("@/lib/suggestion-outcomes-data", () => ({
+vi.mock("@/lib/suggestion-outcomes-data", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/suggestion-outcomes-data")>()),
   recordOutcome: h.record,
-  currentOutcome: h.current,
+  currentOutcomeRow: h.current,
   outcomeErrorText: h.errText,
   loadCheckList: h.loadCheck,
   loadOutcomes: h.loadOutcomes,
@@ -96,6 +97,15 @@ const outcome = (n: number, o: string | null, by = "me", extra: Record<string, u
   ...extra,
 });
 
+/** What record_suggestion_outcome returns: the row with its author and time (review C4). */
+const saved = (sid: string, o: string | null, by = "me", at = "2026-12-14T10:00:00Z") => ({
+  suggestion_id: sid,
+  outcome: o,
+  draft_edited: false,
+  recorded_by: by,
+  recorded_at: at,
+});
+
 const wrap = (ui: React.ReactElement) =>
   render(
     <QueryClientProvider
@@ -120,7 +130,7 @@ beforeEach(() => {
     h.migrate,
   ])
     f.mockReset();
-  h.record.mockResolvedValue({});
+  h.record.mockImplementation(async (_db: unknown, sid: string, o: string | null) => saved(sid, o));
   vi.mocked(toast).mockClear();
   vi.mocked(toast.error).mockClear();
   localStorage.clear();
@@ -183,8 +193,13 @@ describe("«¿Cómo salió?» (D9, E1–E7)", () => {
     expect(opts.action.label).toBe("Deshacer");
     expect(opts.duration).toBe(5000);
 
-    // Undo goes back to what it was (none), only while the stored value is still the one it set (T15, T16).
-    h.current.mockResolvedValue("meeting");
+    // Varo V2: the read after saving may still bring the old value; the chip stays lit and the count moved.
+    await waitFor(() => expect(h.loadCheck.mock.calls.length).toBeGreaterThan(1));
+    expect(chip).toHaveAttribute("aria-checked", "true");
+    expect(within(block()).queryByText("1 sin marcar")).toBeNull();
+
+    // Undo goes back to what it was (none), only while the stored row is the very mark it made (T15, T16, C4).
+    h.current.mockResolvedValue(saved(uuid(1), "meeting"));
     await act(async () => opts.action.onClick());
     await waitFor(() =>
       expect(h.record).toHaveBeenLastCalledWith(expect.anything(), uuid(1), null, false),
@@ -200,7 +215,26 @@ describe("«¿Cómo salió?» (D9, E1–E7)", () => {
     const opts = toastCall("Guardado: Respondió")![1] as unknown as {
       action: { onClick: () => void };
     };
-    h.current.mockResolvedValue("no_reply");
+    h.current.mockResolvedValue(saved(uuid(1), "no_reply"));
+    await act(async () => opts.action.onClick());
+    await waitFor(() =>
+      expect(
+        toastCall("Ya cambió en otra pestaña o la marcó otra persona: no deshice nada."),
+      ).toBeTruthy(),
+    );
+    expect(h.record).toHaveBeenCalledTimes(1);
+  });
+
+  it("same value marked again by someone else: the old «Deshacer» does not apply either (C4)", async () => {
+    h.loadCheck.mockResolvedValue({ suggestions: [sug(1)], outcomes: [], names: {} });
+    wrap(<HowDidItGo />);
+    await screen.findByText("Llamar a la cuenta 1");
+    fireEvent.click(within(group(1)).getByRole("radio", { name: "Respondió" }));
+    await waitFor(() => expect(toastCall("Guardado: Respondió")).toBeTruthy());
+    const opts = toastCall("Guardado: Respondió")![1] as unknown as {
+      action: { onClick: () => void };
+    };
+    h.current.mockResolvedValue(saved(uuid(1), "replied", "ana", "2026-12-14T11:00:00Z"));
     await act(async () => opts.action.onClick());
     await waitFor(() =>
       expect(
@@ -238,9 +272,11 @@ describe("«¿Cómo salió?» (D9, E1–E7)", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Esta sugerencia volvió a estar pendiente: decídela de nuevo para marcar su resultado.",
-        expect.anything(),
+        { id: `outcome-error:${uuid(1)}` },
       ),
     );
+    // C2: its own notice (never the id of the last «Guardado», whose «Deshacer» it would inherit).
+    expect(toast.dismiss).toHaveBeenCalledWith(`outcome:${uuid(1)}`);
     expect(chip).toHaveAttribute("aria-checked", "false");
   });
 
@@ -336,7 +372,13 @@ describe("local migration when /inbox opens (D3, D11, CA2)", () => {
       [uuid(1)]: { outcome: "replied", at: ago(3), edited: true },
       [uuid(2)]: { outcome: "meeting", at: ago(2), edited: false },
     });
-    h.migrate.mockResolvedValue({ uploaded: 4, outside: 2, failed: 0 });
+    h.migrate.mockResolvedValue({
+      uploaded: 4,
+      outside: 2,
+      failed: 0,
+      waiting: 1,
+      waitingIds: [uuid(2)],
+    });
     wrap(<Host />);
     await waitFor(() =>
       expect(
@@ -354,8 +396,10 @@ describe("local migration when /inbox opens (D3, D11, CA2)", () => {
     )![1] as unknown as { description: string; duration: number };
     expect(opts.description).toBe("2 quedaron fuera porque esas sugerencias no se aceptaron.");
     expect(opts.duration).toBe(8000);
-    const mark = localStorage.getItem("nokko-outcomes-migrated:o1:me");
-    expect(mark).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // The mark keeps the date and the still undecided ones, which go next time (C1).
+    const mark = JSON.parse(localStorage.getItem("nokko-outcomes-migrated:o1:me")!);
+    expect(mark.at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(mark.pending).toEqual([uuid(2)]);
     expect(localStorage.getItem("nokko-outcomes:o1")).toContain(uuid(1));
 
     // Same page, opened again: it does not run twice (T9).
@@ -379,7 +423,7 @@ describe("local migration, partial failure (T10)", () => {
       "nokko-outcomes:o1",
       JSON.stringify({ [uuid(9)]: { outcome: "no_reply", at: ago(1), edited: false } }),
     );
-    h.migrate.mockResolvedValue({ uploaded: 3, outside: 0, failed: 2 });
+    h.migrate.mockResolvedValue({ uploaded: 3, outside: 0, failed: 2, waiting: 0, waitingIds: [] });
     wrap(<Host />);
     await waitFor(() => expect(h.migrate).toHaveBeenCalled());
     await waitFor(() =>

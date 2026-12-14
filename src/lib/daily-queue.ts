@@ -182,6 +182,19 @@ export function saveVariant(orgId: string, id: string, draft: string): boolean {
   return storageSet("local", variantKey(orgId), JSON.stringify(all));
 }
 
+/** The draft is back to the original: forget its variant, so the outcome is not sent as «editado» (review C5). */
+export function clearVariant(orgId: string, id: string): boolean {
+  try {
+    const v: unknown = JSON.parse(storageGet("local", variantKey(orgId)) ?? "{}");
+    if (!v || typeof v !== "object" || Array.isArray(v) || !(id in v)) return true;
+    const all = { ...(v as Record<string, string>) };
+    delete all[id];
+    return storageSet("local", variantKey(orgId), JSON.stringify(all));
+  } catch {
+    return storageSet("local", variantKey(orgId), "{}");
+  }
+}
+
 export function readVariant(orgId: string, id: string): string | null {
   try {
     const v: unknown = JSON.parse(storageGet("local", variantKey(orgId)) ?? "{}");

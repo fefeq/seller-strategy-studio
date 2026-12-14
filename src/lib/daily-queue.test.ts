@@ -8,6 +8,7 @@ import {
   parseOutcomes,
   pausedNote,
   readOutcomes,
+  clearVariant,
   readVariant,
   saveOutcomes,
   saveVariant,
@@ -96,5 +97,14 @@ describe("outcome capture", () => {
     );
     expect(readOutcomes("other")).toEqual({});
     if (saveVariant("org", "s1", "Mi versión")) expect(readVariant("org", "s1")).toBe("Mi versión");
+  });
+
+  it("a draft taken back to the original drops its variant, so «editado» is never sent (review C5)", () => {
+    if (!saveVariant("org", "s2", "Mi versión") || !saveVariant("org", "s3", "Otra")) return;
+    clearVariant("org", "s2");
+    expect(readVariant("org", "s2")).toBeNull();
+    expect(readVariant("org", "s3")).toBe("Otra");
+    clearVariant("org", "nunca-guardada");
+    expect(readVariant("org", "s3")).toBe("Otra");
   });
 });

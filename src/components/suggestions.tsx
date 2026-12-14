@@ -14,6 +14,7 @@ import { errorText } from "@/lib/errors";
 import { parseStrategy, strategyHeading } from "@/lib/strategy-suggestions";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  clearVariant,
   draftEdited,
   readVariant,
   saveVariant,
@@ -245,7 +246,10 @@ export function DraftBox({ id, draft }: { id: string; draft: string }) {
         maxLength={4000}
         onChange={(e) => setValue(e.target.value)}
         onBlur={() => {
-          if (orgId && edited) saveVariant(orgId, id, value);
+          if (!orgId) return;
+          // Back to the original: no variant, so the outcome is not marked «editado» (review C5).
+          if (edited) saveVariant(orgId, id, value);
+          else clearVariant(orgId, id);
         }}
         className="min-h-40 text-sm"
       />

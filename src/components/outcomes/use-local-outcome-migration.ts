@@ -1,6 +1,6 @@
 // specs/sugerencia-resultado (F-024, D3, D10, D11, O4, O7, O10, O11): the outcomes kept only in this browser
 // (src/lib/daily-queue.ts) go up once, when /inbox opens, in any tab and at any width. One mark per company and person
-// with the date of the last complete run; entries dated after it go next time. The local log is never deleted.
+// with the date of the last complete run and the still undecided suggestions; both go next time. The local log is never deleted.
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import {
   migrationNotice,
   parseMark,
   planLocalMigration,
+  serializeMark,
 } from "@/lib/suggestion-outcomes";
 import { migrateLocalOutcomes } from "@/lib/suggestion-outcomes-data";
 
@@ -45,7 +46,13 @@ export function useLocalOutcomeMigration() {
     const started = new Date().toISOString();
     void migrateLocalOutcomes(supabase, entries)
       .then((r) => {
-        if (!r.failed) storageSet("local", migrationMarkKey(orgId, userId), started);
+        // The undecided ones stay in the mark and are tried again next time (review C1).
+        if (!r.failed)
+          storageSet(
+            "local",
+            migrationMarkKey(orgId, userId),
+            serializeMark({ at: started, pending: r.waitingIds }),
+          );
         if (r.uploaded) void qc.invalidateQueries({ queryKey: OUTCOMES_KEY });
         const notice = migrationNotice(r);
         if (notice)

@@ -49,7 +49,10 @@ export function OutcomeCountsPanel({ quarter }: { quarter: string }) {
           <p className="text-meta">
             Todavía no hay resultados marcados en {quarter}. Se marcan en Sugerencias, en «¿Cómo
             salió?».{" "}
-            <Link to="/inbox" className="underline underline-offset-2">
+            <Link
+              to="/inbox"
+              className="font-medium text-accent-text underline-offset-4 hover:underline"
+            >
               Ir a Sugerencias
             </Link>
           </p>
