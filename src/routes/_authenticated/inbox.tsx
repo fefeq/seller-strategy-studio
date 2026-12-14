@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useJob } from "@/components/background";
 import { Page } from "@/components/page";
@@ -12,14 +12,11 @@ import { Button } from "@/components/ui/button";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { queueCount } from "@/lib/decision-queue";
 import { useMe } from "@/hooks/use-me";
-import { storageGet, storageSet } from "@/lib/safe-storage";
-
-/** P19: the view of this screen is remembered on the device. */
-const VIEW_KEY = "nokko-view-inbox";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
   // specs/bucle-visible D15 (4): /inbox?item=<key> opens that item (Inicio, mail, Telegram). Unknown keys show the queue.
-  // specs/sugerencias-contexto CA2: «?vista=decididas».
+  // specs/sugerencias-contexto CA2: «?vista=decididas». Nothing else remembers it: the menu and Inicio lead to what
+  // is pending (review C7).
   validateSearch: (s: Record<string, unknown>): { item?: string; vista?: "decididas" } => ({
     ...(typeof s.item === "string" && s.item.length <= 80 ? { item: s.item } : {}),
     ...(s.vista === "decididas" ? { vista: "decididas" as const } : {}),
@@ -47,13 +44,6 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 function Inbox() {
   const { item, vista } = Route.useSearch();
   const navigate = Route.useNavigate();
-  // A deep link to an item always shows what waits, whatever was remembered.
-  useEffect(() => {
-    if (!vista && !item && storageGet("local", VIEW_KEY) === "decididas")
-      void navigate({ search: { vista: "decididas" }, replace: true });
-    // Only on arrival: afterwards the pills decide.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const [who, setWho] = useState<"me" | "team">("me");
   const { data, isError } = useDecisionQueue({ live: true });
   const { data: me } = useMe();
@@ -107,10 +97,7 @@ function Inbox() {
           <QueueView
             initialKey={item}
             view={vista === "decididas" ? "decided" : "pending"}
-            onView={(v) => {
-              storageSet("local", VIEW_KEY, v === "decided" ? "decididas" : "pendientes");
-              void navigate({ search: v === "decided" ? { vista: "decididas" } : {} });
-            }}
+            onView={(v) => void navigate({ search: v === "decided" ? { vista: "decididas" } : {} })}
           />
           <AppliedChanges />
         </>

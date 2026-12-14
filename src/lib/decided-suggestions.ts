@@ -6,7 +6,7 @@ import { fetchAll } from "@/lib/fetch-all";
 import type { Db } from "@/lib/org-data";
 import { canViewStrategy, parseStrategy } from "@/lib/strategy-suggestions";
 
-export type DecidedState = "Aprobada" | "Aplicada" | "Descartada" | "Más tarde";
+export type DecidedState = "Aprobada" | "Hecha" | "Aplicada" | "Descartada" | "Más tarde";
 export type Decided = {
   id: string;
   item: QueueItem;
@@ -98,9 +98,12 @@ export async function loadDecided(
         ? "Descartada"
         : r.status === "snoozed"
           ? "Más tarde"
-          : applied.has(r.id)
-            ? "Aplicada"
-            : "Aprobada";
+          : !strategic
+            ? // The engine also closes these when the thing got done: nobody is said to have approved them.
+              "Hecha"
+            : applied.has(r.id)
+              ? "Aplicada"
+              : "Aprobada";
     const decidedAt = strategic ? (d?.decided_at ?? null) : operationalDate(r);
     return {
       id: r.id,

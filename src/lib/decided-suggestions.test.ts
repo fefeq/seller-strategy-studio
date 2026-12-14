@@ -118,12 +118,12 @@ describe("what was decided (CA2)", () => {
       strategic: true,
     });
     expect(rows[1]).toMatchObject({
-      state: "Aprobada",
+      state: "Hecha",
       strategic: false,
       decidedBy: null,
       reason: null,
     });
-    expect(rows[2]!.reason).toBeNull();
+    expect(rows[2]).toMatchObject({ state: "Aprobada", reason: null });
     expect(hiddenStrategy).toBe(false);
   });
 

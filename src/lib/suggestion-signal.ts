@@ -1,8 +1,8 @@
 // specs/sugerencias-contexto CA1, CA3: what each suggestion's signal is called and who can be decided together. Pure.
 // The group is only a read of the queue (ADR-002): every item is still decided by its own server decider.
-import { SPEND_TOOLS } from "@/lib/agent/spend-confirm";
 import type { QueueItem } from "@/lib/decision-queue";
-import { actionTool } from "@/lib/json";
+import type { Json } from "@/integrations/supabase/types";
+import { actionTool, jsonObject } from "@/lib/json";
 import { SETUP_QUESTION } from "@/lib/setup-questions";
 import {
   canAcceptStrategy,
@@ -51,12 +51,15 @@ export const originLabel = (item: QueueItem) =>
     ? signalLabel(item.row.detector)
     : item.origin;
 
+// A full stop only ends the sentence before a capital («S.L. no» is not a cut), and never after an initial or a title.
+const SENTENCE_END =
+  /\n|(?<=[.!?])(?<!(?<!\p{L})(?:\p{Lu}|Sr|Sra|Srta|Dr|Dra|Lic|Ing|Av|núm|aprox)\.)\s+(?=[\p{Lu}¿¡«])/u;
+
 /** The datum is the body's first sentence in its own words (D3: nothing is computed); the rest stays below. */
 export function splitSignal(body: string): { datum: string | null; rest: string } {
   const text = body.trim();
   if (!text) return { datum: null, rest: "" };
-  // A full stop only ends the sentence before a capital, so «S.L. no» is not a cut.
-  const cut = /\n|(?<=[.!?])\s+(?=[\p{Lu}¿¡«])/u.exec(text);
+  const cut = SENTENCE_END.exec(text);
   if (!cut) return { datum: text, rest: "" };
   return {
     datum: text.slice(0, cut.index).trim(),
@@ -64,7 +67,35 @@ export function splitSignal(body: string): { datum: string | null; rest: string 
   };
 }
 
-/** Out of a group: a change, a form, a question to answer, what spends, and what this role cannot accept. */
+/**
+ * The only actions a group may run: plain writes. A list of what is allowed, not of what spends, so a tool that
+ * generates with AI, spends or is added later is decided one by one.
+ */
+const GROUP_ACTIONS: Readonly<Record<string, string>> = {
+  create_task: "Crea una tarea",
+  update_deal: "Actualiza el deal",
+  update_lead: "Actualiza el lead",
+  update_account: "Actualiza la cuenta",
+  create_account: "Crea la cuenta",
+  set_play_enabled: "Activa un play",
+};
+
+/** What approving a suggestion of a group does, in words. */
+export function actionLabel(action: Json | null): string {
+  const tool = actionTool(action);
+  if (!tool) return "Se marca como hecha";
+  const date = jsonObject(jsonObject(action)?.args)?.close_date;
+  if (tool === "update_deal" && typeof date === "string" && date)
+    return `Mueve el cierre al ${new Intl.DateTimeFormat("es-ES", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(date))}`;
+  return GROUP_ACTIONS[tool] ?? "Hace una acción";
+}
+
+/** Out of a group: a change, a form, a question to answer, an action not in the list, what the role cannot accept. */
 function groupable(item: QueueItem, roles: readonly string[]): boolean {
   if (item.kind !== "suggestion") return false;
   const { detector, strategy, action } = item.row;
@@ -75,7 +106,7 @@ function groupable(item: QueueItem, roles: readonly string[]): boolean {
     !isProposalWithChange(strategy) &&
     !needsExecuteForm(strategy) &&
     canAcceptStrategy(roles, strategy) &&
-    !(tool && tool in SPEND_TOOLS)
+    (!tool || Object.hasOwn(GROUP_ACTIONS, tool))
   );
 }
 

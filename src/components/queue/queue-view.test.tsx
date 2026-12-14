@@ -1287,7 +1287,7 @@ describe("deciding a group by signal (CA3)", () => {
     await tick(5100);
     expect(h.decide).toHaveBeenCalledTimes(6);
     expect(vi.mocked(toast).mock.calls.at(-1)![0]).toBe(
-      "Descartaste 4 de 6. 2 no se pudieron: ya estaban decididas o no tienes permiso.",
+      "Descartaste 4 de 6. 1 ya estaba gestionada. 1 no se pudo: Sugerencia no encontrada",
     );
     expect(toast.error).not.toHaveBeenCalled();
     expect(options()).toHaveLength(2);
@@ -1402,5 +1402,96 @@ describe("«Decididas» (CA2, E8, E9)", () => {
       screen.getByText("Todavía no decidiste nada. Lo que apruebes o descartes aparecerá aquí."),
     ).toBeInTheDocument();
     expect(screen.getByText("Tu rol no ve las decisiones de estrategia.")).toBeInTheDocument();
+  });
+});
+
+describe("review of the group (C3, C5, V2)", () => {
+  const two = (tool: string) =>
+    ["a", "b"].map((id) =>
+      sug(id, 2, {
+        detector: "past_close_date",
+        action: { tool, args: { close_date: "2027-01-13" } },
+      }),
+    );
+
+  it("«Ver cuáles» says what approving each one does", async () => {
+    rows({ suggestions: two("update_deal") });
+    await open();
+    fireEvent.click(inBlock().getByRole("button", { name: "Ver cuáles" }));
+    expect(inBlock().getAllByText(/Mueve el cierre al 13 ene 2027/)).toHaveLength(2);
+  });
+
+  it("one marked reads in singular", async () => {
+    rows({ suggestions: six() });
+    await open();
+    fireEvent.click(inBlock().getByRole("button", { name: "Ver cuáles" }));
+    for (const b of inBlock().getAllByRole("checkbox").slice(1)) fireEvent.click(b);
+    fireEvent.click(inBlock().getByRole("button", { name: /^Descartar 1/ }));
+    await tick(5100);
+    expect(toast.success).toHaveBeenCalledWith("Descartaste 1 sugerencia.");
+  });
+
+  it("all handled by someone else is not an error", async () => {
+    rows({ suggestions: six() });
+    h.decide.mockResolvedValue({ status: "dismissed", message: "Ya estaba gestionada" });
+    await open();
+    fireEvent.click(inBlock().getByRole("button", { name: /^Descartar las 6/ }));
+    await tick(5100);
+    expect(vi.mocked(toast).mock.calls.at(-1)![0]).toBe("Las 6 ya estaban gestionadas.");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("on the phone the result notice goes up too (V2)", async () => {
+    h.mobile = true;
+    const width = window.innerWidth;
+    window.innerWidth = 375;
+    rows({ suggestions: six() });
+    await open();
+    fireEvent.click(inBlock().getByRole("button", { name: /^Descartar las 6/ }));
+    await tick(5100);
+    expect(toast.success).toHaveBeenCalledWith("Descartaste 6 sugerencias.", {
+      position: "top-center",
+    });
+    window.innerWidth = width;
+  });
+});
+
+describe("«Decididas» after the review (V3, V9)", () => {
+  it("a strategic row with no reason only says who; loading has the shape of the book", async () => {
+    h.decided = {
+      rows: [
+        {
+          id: "st",
+          state: "Aprobada",
+          strategic: true,
+          decidedAt: "2026-11-20T12:00:00Z",
+          decidedBy: "Leo Demo",
+          reason: null,
+          item: {
+            kind: "suggestion",
+            key: "s:st",
+            id: "st",
+            priority: 2,
+            title: "Crea un ICP",
+            origin: "Sugerencia",
+            createdAt: "2026-11-01T00:00:00Z",
+            spend: { text: "No gasta", spends: false },
+            row: strategic("st"),
+          },
+        },
+      ],
+      hiddenStrategy: false,
+    };
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "Decididas" }));
+    expect(document.querySelector("[data-skeleton]")).not.toBeNull();
+    expect(screen.getByText("Estado")).toBeInTheDocument();
+    await tick(10);
+    const row = screen.getByRole("button", { name: /Crea un ICP/ });
+    expect(row.textContent).toContain("Decidió Leo Demo");
+    expect(row.textContent).not.toContain("Motivo");
+    expect(screen.getByRole("region", { name: "Detalle de lo decidido" }).textContent).toContain(
+      "Sin motivo escrito",
+    );
   });
 });

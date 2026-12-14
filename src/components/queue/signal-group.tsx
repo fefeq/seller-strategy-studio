@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+import { LIST_FADE, useListFade } from "@/hooks/use-list-fade";
 import { useMe } from "@/hooks/use-me";
 import type { QueueItem } from "@/lib/decision-queue";
-import { signalGroup, type SignalGroup } from "@/lib/suggestion-signal";
+import { actionLabel, signalGroup, type SignalGroup } from "@/lib/suggestion-signal";
 
 type Props = {
   current: QueueItem;
@@ -27,6 +28,48 @@ export function SignalGroupBlock({ current, items, engine, whereOf, card = false
   const group = signalGroup(current, items, roles);
   if (!group || engine.pendingGroup(group.detector)) return null;
   return <Block key={group.detector} group={group} engine={engine} whereOf={whereOf} card={card} />;
+}
+
+/** «Ver cuáles»: its own component so the fade watches the list from the moment it opens. */
+function GroupList({
+  members,
+  out,
+  toggle,
+  whereOf,
+  card,
+}: {
+  members: QueueItem[];
+  out: ReadonlySet<string>;
+  toggle: (key: string) => void;
+  whereOf: (item: QueueItem) => string | null;
+  card: boolean;
+}) {
+  const scroll = useListFade<HTMLUListElement>();
+  return (
+    <ul
+      {...scroll}
+      className={`overflow-y-auto ${card ? "max-h-[50vh] px-4" : "max-h-60"} ${LIST_FADE}`}
+    >
+      {members.map((m) => (
+        <li key={m.key}>
+          <label
+            className={`flex cursor-pointer items-center gap-3 border-b border-hairline ${card ? "min-h-12" : "min-h-10"}`}
+          >
+            <Checkbox checked={!out.has(m.key)} onCheckedChange={() => toggle(m.key)} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm">{m.title}</span>
+              {/* What approving it writes comes first: it is what the person is saying yes to. */}
+              <span className="block truncate text-meta">
+                {[m.kind === "suggestion" ? actionLabel(m.row.action) : null, whereOf(m)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Block({
@@ -57,21 +100,7 @@ function Block({
     });
 
   const list = (
-    <ul className={card ? "max-h-[50vh] overflow-y-auto px-4" : "max-h-60 overflow-y-auto"}>
-      {group.members.map((m) => (
-        <li key={m.key}>
-          <label
-            className={`flex cursor-pointer items-center gap-3 border-b border-hairline ${card ? "min-h-12" : "min-h-10"}`}
-          >
-            <Checkbox checked={!out.has(m.key)} onCheckedChange={() => toggle(m.key)} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm">{m.title}</span>
-              <span className="block truncate text-meta">{whereOf(m)}</span>
-            </span>
-          </label>
-        </li>
-      ))}
-    </ul>
+    <GroupList members={group.members} out={out} toggle={toggle} whereOf={whereOf} card={card} />
   );
 
   const size = card ? "default" : "sm";
@@ -104,7 +133,11 @@ function Block({
     </>
   );
   const seeWhich = (
-    <Button variant="ghost" size={size} className={card ? "h-11 w-full" : ""}>
+    <Button
+      variant="ghost"
+      size={size}
+      className={`[&_svg]:transition-transform data-[state=open]:[&_svg]:rotate-180 ${card ? "h-11 w-full" : ""}`}
+    >
       <IconText icon={ChevronDown}>Ver cuáles</IconText>
     </Button>
   );
@@ -112,6 +145,7 @@ function Block({
   return (
     <section
       aria-label="Decidir en grupo"
+      data-group-open={open && !card ? "" : undefined}
       className="mt-5 border-t border-hairline pt-5"
       onPointerDown={(e) => e.stopPropagation()}
     >

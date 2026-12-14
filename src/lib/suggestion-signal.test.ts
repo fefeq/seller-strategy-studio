@@ -2,7 +2,13 @@
 import { describe, expect, it } from "vitest";
 import { decisionQueue, emptyRows, type QueueItem } from "@/lib/decision-queue";
 import { buildStrategySuggestion } from "@/lib/strategy-suggestions";
-import { originLabel, signalGroup, signalLabel, splitSignal } from "@/lib/suggestion-signal";
+import {
+  actionLabel,
+  originLabel,
+  signalGroup,
+  signalLabel,
+  splitSignal,
+} from "@/lib/suggestion-signal";
 
 const EXPECTED: [string, string][] = [
   ["stale_deal", "Deal sin movimiento"],
@@ -55,6 +61,14 @@ describe("the datum of the signal is the body's own words (D3)", () => {
       datum: "Acme S.L. no responde",
       rest: "Escribe otra vez",
     });
+  });
+  it.each([
+    "El Sr. Pérez no responde",
+    "La Dra. Ruiz pidió precio",
+    "Acme S.A. Norte sigue parada",
+    "Habla con J. García",
+  ])("an abbreviation is not the end of the sentence: %s", (body) => {
+    expect(splitSignal(`${body}. Llama hoy.`)).toEqual({ datum: `${body}.`, rest: "Llama hoy." });
   });
   it.each(["", "   \n "])("no body (%j) has no datum", (body) => {
     expect(splitSignal(body)).toEqual({ datum: null, rest: "" });
@@ -157,5 +171,46 @@ describe("origin of a row (CA1)", () => {
     const items = queue([row("a"), row("s", { strategy: strategy("experiment") })]);
     expect(originLabel(byId(items, "a"))).toBe("Huecos de MEDDPICC");
     expect(originLabel(byId(items, "s"))).toBe("Sugerencia");
+  });
+});
+
+describe("a group never generates with AI nor spends (C1)", () => {
+  const withTool = (tool: string, detector = "meeting_no_prep") =>
+    queue([
+      row("a", { detector, action: { tool, args: {} } }),
+      row("b", { detector, action: { tool, args: {} } }),
+    ]);
+  it.each(["prepare_meeting_brief", "research_account", "draft_followup", "a_tool_added_tomorrow"])(
+    "%s is decided one by one",
+    (tool) => {
+      const items = withTool(tool);
+      expect(signalGroup(byId(items, "a"), items, ["owner"])).toBeNull();
+    },
+  );
+  it.each([
+    "create_task",
+    "update_deal",
+    "update_lead",
+    "update_account",
+    "create_account",
+    "set_play_enabled",
+  ])("%s only writes data, so it can be grouped", (tool) => {
+    const items = withTool(tool);
+    expect(signalGroup(byId(items, "a"), items, ["owner"])!.members).toHaveLength(2);
+  });
+});
+
+describe("what approving each one does, in words (C3)", () => {
+  it.each([
+    [null, "Se marca como hecha"],
+    [{ tool: "update_deal", args: { close_date: "2027-01-13" } }, "Mueve el cierre al 13 ene 2027"],
+    [{ tool: "update_deal", args: {} }, "Actualiza el deal"],
+    [{ tool: "create_task", args: {} }, "Crea una tarea"],
+    [{ tool: "update_lead", args: {} }, "Actualiza el lead"],
+    [{ tool: "update_account", args: {} }, "Actualiza la cuenta"],
+    [{ tool: "create_account", args: {} }, "Crea la cuenta"],
+    [{ tool: "set_play_enabled", args: { enabled: true } }, "Activa un play"],
+  ])("%j", (action, label) => {
+    expect(actionLabel(action)).toBe(label);
   });
 });

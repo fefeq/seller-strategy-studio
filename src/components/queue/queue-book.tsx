@@ -129,7 +129,8 @@ function Detail({
   return (
     <section
       aria-label="Detalle de la decisión"
-      className="max-h-[calc(100vh-15rem)] min-w-0 overflow-y-auto p-6"
+      // With «Ver cuáles» open the panel grows with its list, so what stays out is never cut off.
+      className="max-h-[calc(100vh-15rem)] min-w-0 overflow-y-auto p-6 has-[[data-group-open]]:max-h-none"
     >
       <p className={`eyebrow ${item.priority === 1 ? "text-state-alarm" : ""}`}>
         {[PRIORITY_LABEL[item.priority], item.origin, where].filter(Boolean).join(" · ")}

@@ -61,8 +61,6 @@ type Outcome = {
 
 /** What decideSuggestionCore answers, without an error, when someone else got there first. */
 const HANDLED = "Ya estaba gestionada";
-const NOT_FOUND = "Sugerencia no encontrada";
-const REFUSED = "ya estaban decididas o no tienes permiso.";
 const groupKey = (detector: string) => `group:${detector}`;
 
 /** Sends one decision of one item to its server decider. Throws when it could not be sent. */
@@ -179,6 +177,58 @@ function useRunDecision() {
       return { tone: "info", message: "Falta tu confirmación", needsConfirmation: true };
     return { tone: r.ok ? "success" : "error", message: r.message };
   };
+}
+
+const many = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
+
+/** One notice for the whole group: what was done, what someone else had handled, and what failed. */
+function groupNotice(
+  verdict: "yes" | "no",
+  total: number,
+  handled: number,
+  errors: unknown[],
+  notes: string,
+) {
+  const done = total - handled - errors.length;
+  const already = handled
+    ? `${many(handled, "ya estaba gestionada", "ya estaban gestionadas")}.`
+    : "";
+  const failedText = errors.length
+    ? `${many(errors.length, "no se pudo", "no se pudieron")}: ${errorText(errors[0])}`
+    : "";
+  // Below md the buttons live at the bottom: like the countdown, the result goes up.
+  const options = {
+    ...(window.innerWidth < 768 ? { position: "top-center" as const } : {}),
+    ...(notes ? { description: notes } : {}),
+  };
+  const say = (show: (text: string, o?: typeof options) => void, text: string) =>
+    Object.keys(options).length ? show(text, options) : show(text);
+  if (done === total)
+    say(
+      toast.success,
+      `${verdict === "yes" ? "Aprobaste" : "Descartaste"} ${many(total, "sugerencia", "sugerencias")}.`,
+    );
+  else if (done)
+    say(
+      toast,
+      [
+        `${verdict === "yes" ? "Aprobaste" : "Descartaste"} ${done} de ${total}.`,
+        already,
+        failedText,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  else if (!errors.length) say(toast, `Las ${total} ya estaban gestionadas.`);
+  else {
+    const verb = verdict === "yes" ? "aprobar" : "descartar";
+    say(
+      toast.error,
+      handled
+        ? `No pude ${verb} ninguna. ${already} ${failedText}`
+        : `No pude ${verb} las ${total} sugerencias: ${errorText(errors[0])}`,
+    );
+  }
 }
 
 /** The word of the undo notice: what is about to happen, in the words of the button. */
@@ -341,6 +391,7 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
     stop(key);
     groups.current.delete(key);
     const failed = new Set<string>();
+    let handled = 0;
     const errors: unknown[] = [];
     const notes = new Set<string>();
     for (const item of items) {
@@ -348,33 +399,19 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
         const r = await suggestion({
           data: { id: item.id, decision: verdict === "yes" ? "approve" : "dismiss" },
         });
-        if (r.message === HANDLED) failed.add(item.key);
+        if (r.message === HANDLED) {
+          failed.add(item.key);
+          handled++;
+        }
         // «Hecho. …» may say what else happened (sent to Aprobaciones).
         else if (r.message.startsWith("Hecho. ")) notes.add(r.message.slice(7));
       } catch (e) {
         failed.add(item.key);
-        if (!(e instanceof Error && e.message === NOT_FOUND)) errors.push(e);
+        errors.push(e);
       }
     }
-    const total = items.length;
-    const done = total - failed.size;
-    const why = errors.length ? errorText(errors[0]) : REFUSED;
-    const extra = notes.size ? { description: [...notes].join(" · ") } : undefined;
-    const verb = verdict === "yes" ? "Aprobaste" : "Descartaste";
-    if (!failed.size) {
-      const text = `${verb} ${total} sugerencias.`;
-      if (extra) toast.success(text, extra);
-      else toast.success(text);
-    } else if (!done)
-      toast.error(
-        `No pude ${verdict === "yes" ? "aprobar" : "descartar"} las ${total} sugerencias: ${why}`,
-      );
-    else {
-      const n = failed.size;
-      const text = `${verb} ${done} de ${total}. ${n} no se ${n === 1 ? "pudo" : "pudieron"}: ${why}`;
-      if (extra) toast(text, extra);
-      else toast(text);
-    }
+    groupNotice(verdict, items.length, handled, errors, [...notes].join(" · "));
+    const done = items.length - failed.size;
     if (verdict === "yes" && done) invalidateSetup(qc);
     const stale = await reread(true);
     for (const item of items) {

@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { QueueWhy } from "@/components/queue/queue-why";
+import { ScreenState } from "@/components/page";
 import { useRecordNames } from "@/components/suggestions";
-import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
@@ -17,6 +17,7 @@ const COLS = "grid grid-cols-[7.375rem_minmax(0,1fr)_5.5rem] items-center gap-3 
 // Discarding is not an alarm: its dot is neutral and the word carries the meaning (P10).
 const DOT: Record<DecidedState, string> = {
   Aprobada: "bg-state-ok",
+  Hecha: "bg-state-ok",
   Aplicada: "bg-state-ok",
   "Más tarde": "bg-state-watch",
   Descartada: "bg-ink-faint",
@@ -31,6 +32,40 @@ const day = (iso: string | null, year = false) =>
         ...(year ? { year: "numeric" as const } : {}),
       }).format(new Date(iso))
     : "sin dato";
+
+const HEAD = (
+  <div aria-hidden className={`${COLS} border-b py-2`}>
+    <span className="eyebrow">Estado</span>
+    <span className="eyebrow">Qué</span>
+    <span className="eyebrow text-right">Fecha</span>
+  </div>
+);
+const BOOK =
+  "grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card shadow-soft";
+
+/** P2: the skeleton has the geometry of what it stands for: header, rows of 52 and the panel. */
+function BookSkeleton({ mobile }: { mobile: boolean }) {
+  const rows = Array.from({ length: 8 }, (_, i) => (
+    <div key={i} className={`border-b border-hairline px-3 py-3 ${mobile ? "h-16" : "h-13"}`}>
+      <Skeleton className="h-4 w-3/4 rounded-full" />
+    </div>
+  ));
+  if (mobile)
+    return <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">{rows}</div>;
+  return (
+    <div className={BOOK}>
+      <div className="min-w-0 border-r">
+        {HEAD}
+        {rows}
+      </div>
+      <div className="space-y-4 p-6">
+        <Skeleton className="h-3 w-32 rounded-full" />
+        <Skeleton className="h-6 w-3/4 rounded-full" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
 
 function useDecided() {
   const { data: me } = useMe();
@@ -67,7 +102,8 @@ function What({ row }: { row: Decided }) {
       )}
       {row.strategic && (
         <span className="block truncate text-meta">
-          Decidió {row.decidedBy ?? "sin dato"} · Motivo: {row.reason ?? "Sin motivo escrito"}
+          Decidió {row.decidedBy ?? "sin dato"}
+          {row.reason ? ` · Motivo: ${row.reason}` : ""}
         </span>
       )}
     </span>
@@ -118,22 +154,21 @@ export function DecidedView() {
     <p className="text-meta">Tu rol no ve las decisiones de estrategia.</p>
   ) : null;
 
-  if (isError && !data)
+  if (!data)
     return (
-      <div role="alert" className="space-y-3 border-t border-hairline py-8 text-sm text-ink-mid">
-        <p>No pudimos cargar lo que decidiste. Revisa tu conexión y reintenta.</p>
-        <Button size="sm" variant="outline" onClick={() => refetch()}>
-          Reintentar
-        </Button>
-      </div>
-    );
-  if (isPending)
-    return (
-      <div role="status" aria-busy="true" aria-label="Cargando lo decidido" className="space-y-1">
-        {Array.from({ length: 8 }, (_, i) => (
-          <Skeleton key={i} className="h-13 w-full rounded-xl" />
-        ))}
-      </div>
+      <ScreenState
+        isPending={isPending}
+        error={
+          isError
+            ? new Error("No pudimos cargar lo que decidiste. Revisa tu conexión y reintenta.")
+            : null
+        }
+        refetch={refetch}
+        skeleton="table"
+        pending={<BookSkeleton mobile={mobile} />}
+      >
+        {null}
+      </ScreenState>
     );
   if (!rows.length)
     return (
@@ -207,13 +242,9 @@ export function DecidedView() {
       </>
     );
   return (
-    <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card shadow-soft">
+    <div className={BOOK}>
       <div className="flex min-w-0 flex-col border-r">
-        <div aria-hidden className={`${COLS} border-b py-2`}>
-          <span className="eyebrow">Estado</span>
-          <span className="eyebrow">Qué</span>
-          <span className="eyebrow text-right">Fecha</span>
-        </div>
+        {HEAD}
         {list}
         {foot}
       </div>

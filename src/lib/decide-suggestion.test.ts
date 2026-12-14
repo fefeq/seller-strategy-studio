@@ -32,9 +32,14 @@ function fakeDb(suggestion: Record<string, unknown> | null, rpcData: string | nu
         get(_t, prop: string) {
           if (prop === "then")
             return (f: (v: unknown) => unknown) =>
-              // An insert answers with its id; a list read of this fake finds nothing.
+              // An insert answers with its id, an update with the row it wrote; a list read of this fake finds nothing.
               Promise.resolve({
-                data: c.kind === "insert" ? { id: "new-1" } : null,
+                data:
+                  c.kind === "insert"
+                    ? { id: "new-1" }
+                    : c.kind === "update"
+                      ? [{ id: "written" }]
+                      : null,
                 error: null,
               }).then(f);
           return (...a: unknown[]) => {
@@ -596,4 +601,55 @@ describe("group decision, by role", () => {
       decideSuggestionCore(ctx(lead.db, ["sales_leader"]), "o1", "dismiss"),
     ).resolves.toMatchObject({ status: "dismissed" });
   });
+});
+
+// C2: «Descartar» and «Más tarde» only say so when the row was really written.
+describe("discard and snooze look at what was written", () => {
+  const answering = (result: { data: unknown; error: unknown }) => {
+    const filters: unknown[][] = [];
+    const db = {
+      from: () => {
+        let writing = false;
+        const p: object = new Proxy(
+          {},
+          {
+            get(_t, prop: string) {
+              if (prop === "then")
+                return (f: (v: unknown) => unknown) => Promise.resolve(result).then(f);
+              return (...a: unknown[]) => {
+                if (prop === "maybeSingle")
+                  return Promise.resolve({ data: operational(), error: null });
+                if (prop === "update") writing = true;
+                else if (writing) filters.push([prop, ...a]);
+                return p;
+              };
+            },
+          },
+        );
+        return p;
+      },
+    } as unknown as ToolCtx["db"];
+    return { db, filters };
+  };
+
+  it.each(["dismiss", "snooze", "approve"] as const)(
+    "%s: a failed write is an error",
+    async (d) => {
+      const { db } = answering({ data: null, error: { message: "Sin conexión con la base" } });
+      await expect(decideSuggestionCore(ctx(db), "o1", d)).rejects.toThrow();
+      expect(remember).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["dismiss", "snooze"] as const)(
+    "%s: no row changed means someone else got there first",
+    async (d) => {
+      const { db, filters } = answering({ data: [], error: null });
+      await expect(decideSuggestionCore(ctx(db), "o1", d)).resolves.toMatchObject({
+        message: "Ya estaba gestionada",
+      });
+      expect(filters).toContainEqual(["eq", "status", "pending"]);
+      expect(remember).not.toHaveBeenCalled();
+    },
+  );
 });
