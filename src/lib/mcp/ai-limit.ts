@@ -1,5 +1,6 @@
 // specs/mcp-gasto: the brake of the MCP tools that call the AI (an external assistant can call them in a loop).
 // The check runs inside ask(), so it only counts and stops when a model is really going to be paid.
+import { aiPaused, type AiPauseReason } from "@/lib/ai-budget";
 import type { AiGate } from "@/lib/ai-usage";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import type { Db } from "@/lib/org-data";
@@ -16,6 +17,20 @@ export const MCP_AI_TOOLS: readonly string[] = [
 
 const HOUR = 3_600_000;
 const UNREAD = "No pude comprobar tu límite de pedidos con IA. Prueba de nuevo en unos minutos.";
+
+/**
+ * D2: by MCP the monthly AI cap stops these tools even when a person asks (in the app and Telegram they keep
+ * running). Who is told what follows the line of Inicio (FL-84 the Owner sees the cap, FL-85 everyone else).
+ */
+function capText(reason: AiPauseReason, roles: string[]) {
+  if (reason === "unread")
+    return "No pude leer el gasto de IA del mes. Prueba de nuevo en unos minutos.";
+  return `Se llegó al tope mensual de IA. ${
+    roles.includes("owner")
+      ? "Ver el tope: https://nokko.ai/integrations#tope-ia"
+      : "Pídele al Owner que lo revise."
+  }`;
+}
 
 /** Calls already let through whose row is not written yet. Per server instance. */
 const inFlight = new Map<string, number>();
@@ -42,7 +57,7 @@ async function recentCalls(userId: string) {
 }
 
 /** One per tool call. `release` goes in a finally: by then the row of the call is written. */
-export function mcpAiGate(who: { userId: string }, tool: string) {
+export function mcpAiGate(who: { userId: string; orgId: string; roles: string[] }, tool: string) {
   let held = 0;
   const release = () => {
     if (!held) return;
@@ -70,9 +85,11 @@ export function mcpAiGate(who: { userId: string }, tool: string) {
         : used.day + others >= MCP_AI_PER_DAY
           ? `Llegaste al límite de ${MCP_AI_PER_DAY} pedidos con IA por día. Prueba de nuevo más tarde.`
           : null;
-    if (over) {
+    const paused = over ? null : await aiPaused({ db: await admin(), orgId: who.orgId });
+    const stop = over ?? (paused ? capText(paused, who.roles) : null);
+    if (stop) {
       release();
-      throw new Error(over);
+      throw new Error(stop);
     }
   };
   return { tool, check, release } satisfies AiGate & { release: () => void };

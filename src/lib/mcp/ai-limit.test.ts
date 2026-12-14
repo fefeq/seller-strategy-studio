@@ -32,6 +32,8 @@ vi.mock("@/lib/google-drive", async (orig) => ({
 
 import { agentMcpTools } from "@/lib/mcp/tools/agent-tools";
 import { MCP_AI_PER_DAY, MCP_AI_PER_HOUR } from "@/lib/mcp/ai-limit";
+import { executeTool, type ToolCtx } from "@/lib/agent/tools";
+import { ASK_OWNER } from "@/components/home/strategy-week-line";
 
 const ORG = "org-1";
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -166,5 +168,66 @@ describe("MCP AI limit per person (CA1)", () => {
       "No pude comprobar tu límite de pedidos con IA.",
     );
     expect(provider).not.toHaveBeenCalled();
+  });
+});
+
+describe("monthly AI cap by MCP (CA2)", () => {
+  const month = new Date().toISOString();
+  const capped = (roles: string[]) => {
+    const fake = setup(
+      [
+        {
+          id: "c-1",
+          org_id: ORG,
+          user_id: "someone-else",
+          service: "ai",
+          cost: 10,
+          currency: "USD",
+          cost_kind: "measured",
+          created_at: month,
+        },
+      ],
+      roles,
+    );
+    fake.tables["org_budgets"] = [{ org_id: ORG, ai_monthly_limit_usd: 10 }];
+    return fake;
+  };
+
+  it.each(CALLS)(
+    "%s with the cap reached says so to the Owner and does not call the AI",
+    async (name, args) => {
+      capped(["owner"]);
+      await expect(call(name, args)).rejects.toThrow(
+        "Se llegó al tope mensual de IA. Ver el tope: https://nokko.ai/integrations#tope-ia",
+      );
+      expect(provider).not.toHaveBeenCalled();
+    },
+  );
+
+  it("anyone else is told to ask the Owner, in the words of Inicio (FL-85)", async () => {
+    capped(["ae"]);
+    await expect(call("draft_followup", { lead_id: LEAD })).rejects.toThrow(
+      `Se llegó al tope mensual de IA. ${ASK_OWNER}`,
+    );
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("an unreadable spend stops it too", async () => {
+    capped(["ae"]);
+    h.admin = fakeDb(
+      {},
+      { fail: (op) => (op.table === "org_budgets" ? { message: "boom" } : null) },
+    ).db;
+    await expect(call("draft_followup", { lead_id: LEAD })).rejects.toThrow(
+      "No pude leer el gasto de IA del mes. Prueba de nuevo en unos minutos.",
+    );
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("in the app, what a person asks for keeps running with the same cap reached", async () => {
+    const fake = capped(["ae"]);
+    await executeTool(h.ctx as ToolCtx, "draft_followup", { lead_id: LEAD });
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(fake.tables["integration_usage"]!.at(-1)).toMatchObject({ tool: null });
   });
 });
