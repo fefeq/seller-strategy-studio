@@ -1,4 +1,5 @@
 import { usePrimaryLine } from "@/hooks/use-business-lines";
+import { MissingData } from "@/components/missing-data";
 import { Trash2 } from "lucide-react";
 import { IconText } from "@/components/icon-text";
 import { Link } from "@tanstack/react-router";
@@ -6,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Field, Pick } from "@/components/fields";
+import { Field, Pick, SavedPick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MOTIONS, recommendMotion, type Motion } from "@/lib/metrics";
@@ -320,7 +321,7 @@ export function Motions() {
               return (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium">{s.name}</span>
-                  <Pick
+                  <SavedPick
                     aria-label={`Línea de negocio de ${s.name}`}
                     disabled={!canEditMotion}
                     value={own?.id ?? ""}
@@ -330,7 +331,7 @@ export function Motions() {
                         lines.map((l) => [l.id, l.name || `Línea ${l.position + 1}`]),
                       ),
                     }}
-                    onChange={(v) => upd(s.id, { business_line_id: v === "" ? null : v })}
+                    onSave={(v) => upd(s.id, { business_line_id: v === "" ? null : v })}
                   />
                 </li>
               );
@@ -510,6 +511,7 @@ export function Motions() {
                     <>
                       <FigureValue f={paybackReal} show={(n) => `${fmt1(n)} m`} />
                       <FigureNote f={paybackReal} className="block text-xs" />
+                      <MissingData f={paybackReal} />
                     </>,
                     seg.payback_months ? `${seg.payback_months} m` : "—",
                   ],

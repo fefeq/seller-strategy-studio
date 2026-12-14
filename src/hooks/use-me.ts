@@ -63,13 +63,16 @@ export const meQuery = queryOptions({
     if (inviteError) toast.error(errorText(inviteError), { id: "accept-invites-error" });
     if (!(await stillSame())) throw changed();
     if (isSessionEnding()) return null;
-    const [{ data: profile }, { data: members }] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      supabase
-        .from("org_members")
-        .select("org_id, role, created_at, organizations(name, currency, website, archived_at)")
-        .eq("user_id", user.id),
-    ]);
+    const [{ data: profile, error: profileError }, { data: members, error: membersError }] =
+      await Promise.all([
+        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+        supabase
+          .from("org_members")
+          .select("org_id, role, created_at, organizations(name, currency, website, archived_at)")
+          .eq("user_id", user.id),
+      ]);
+    // A read that failed is not «no companies»: it rejects, so the shell shows it and never offers to create one.
+    if (profileError || membersError) throw profileError ?? membersError;
     const all: Membership[] = (members ?? []).map((m: MemberRow) => ({
       org_id: m.org_id,
       role: m.role,

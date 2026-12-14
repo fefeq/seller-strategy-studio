@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { MissingData } from "@/components/missing-data";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useCurrency, useMe } from "@/hooks/use-me";
@@ -112,6 +113,7 @@ export function BudgetPanel({ year }: { year: number }) {
                 <FigureValue f={marginFigure(realMargin)} show={pct} />
               </p>
               <p className="text-xs text-muted-foreground">margen bruto real</p>
+              <MissingData f={marginFigure(realMargin)} />
             </div>
           </div>
         )}

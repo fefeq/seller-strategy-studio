@@ -1,8 +1,11 @@
 # Estado actual — Nokko
 
-Última actualización: 2026-12-11.
+Última actualización: 2026-12-14.
 
 ## En qué estamos
+
+**Tanda feedback de Fede (2026-12-14, `specs/tanda-feedback-fede/`):** F-013..F-019 construidos en
+`fix/tanda-feedback-fede`, con PR abierto; falta revisión independiente, merge, publicar y la prueba manual de la spec.
 
 nokko.ai ya corre la versión nueva (bundle `index-K0ZpjfMX.js`; deploy de Lovable `2f4741d1`): onboarding-v3 con
 «Lo básico», «Paso N de M» en la lectura «A fondo» y el aviso de empresa gemela («No crear: ir a…»). Falta probarlo a

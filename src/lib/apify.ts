@@ -184,21 +184,39 @@ export function reviewItems(raw: unknown, max = 50): Review[] {
     .slice(0, max);
 }
 
-/** The G2 product that best matches the competitor name (exact name first, else the first result). */
-export function pickG2Product(
-  products: unknown,
-  name: string,
-): { name: string; url: string } | null {
+export type G2Option = { name: string; url: string };
+
+/** G2 search results as choosable products, at most five. */
+export function g2Options(products: unknown): G2Option[] {
+  return ((Array.isArray(products) ? products : []) as RawItem[])
+    .filter((p) => p?.slug && p?.name)
+    .slice(0, 5)
+    .map((p) => ({ name: String(p.name), url: `https://www.g2.com/products/${p.slug}/reviews` }));
+}
+
+/** The G2 product with the competitor's exact name, or starting with it; null when neither (never a guess). */
+export function pickG2Product(products: unknown, name: string): G2Option | null {
   const list = ((Array.isArray(products) ? products : []) as RawItem[]).filter(
     (p) => p?.slug && p?.name,
   );
-  const exact =
+  const match =
     list.find((p) => norm(p.name) === norm(name)) ??
-    list.find((p) => norm(p.name).startsWith(norm(name))) ??
-    list[0];
-  return exact
-    ? { name: String(exact.name), url: `https://www.g2.com/products/${exact.slug}/reviews` }
-    : null;
+    list.find((p) => norm(p.name).startsWith(norm(name)));
+  return match ? g2Options([match])[0]! : null;
+}
+
+/** Nothing in the search is surely the competitor: the person picks one (its link runs no new search). */
+export class G2ChoiceNeeded extends Error {
+  constructor(
+    competitor: string,
+    readonly options: G2Option[],
+  ) {
+    super(
+      `No encontramos «${competitor}» en G2 con ese nombre. Elige el producto o pega su URL: ${options
+        .map((o) => `${o.name} (${o.url})`)
+        .join("; ")}.`,
+    );
+  }
 }
 
 /** Average stars of the reviews, one decimal; null without ratings. */

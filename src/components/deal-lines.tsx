@@ -250,10 +250,22 @@ export function DealLinesEditor({ dealId, orgId }: { dealId: string; orgId: stri
           <p className="text-xs text-muted-foreground">
             El valor anual (ACV) del deal es la suma de las líneas recurrentes en un año; los pagos
             únicos se suman aparte y no cuentan en el ACV ni en el margen.
-            {t.unknownCost
-              ? ` ${t.unknownCost === 1 ? "Una línea no tiene" : `${t.unknownCost} líneas no tienen`} coste: sin él no hay margen del deal.`
-              : ""}
           </p>
+          {t.unknownCost > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Carga el costo de{" "}
+              {[
+                ...new Set(
+                  lines.filter((l) => !isOneOff(l) && lineCost(l) == null).map((l) => l.name),
+                ),
+              ].join(", ")}{" "}
+              en{" "}
+              <Link to="/products" className="text-signal underline">
+                Productos
+              </Link>{" "}
+              o escríbelo en la línea: sin él no hay margen del deal.
+            </p>
+          )}
         </div>
       )}
       <div className="mt-3 flex gap-2">

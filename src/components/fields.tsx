@@ -1,4 +1,13 @@
-import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/native-select";
 import { Input } from "@/components/ui/input";
@@ -59,4 +68,36 @@ export function Pick({
       ))}
     </NativeSelect>
   );
+}
+
+/**
+ * A Pick that saves on change (specs/tanda-feedback-fede CA2): shows the choice at once, so arrow keys do not bounce
+ * back while the save is on its way, and returns to the saved value if it fails (the caller says why).
+ */
+export function SavedPick({
+  value,
+  onSave,
+  ...rest
+}: {
+  value: string;
+  options: Record<string, string>;
+  onSave: (v: string) => Promise<boolean>;
+  disabled?: boolean;
+  "aria-label"?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const pending = useRef(0);
+  const latest = useRef(0);
+  useEffect(() => {
+    if (!pending.current) setDraft(null);
+  }, [value]);
+  async function change(v: string) {
+    setDraft(v);
+    const turn = ++latest.current;
+    pending.current++;
+    const ok = await onSave(v);
+    pending.current--;
+    if (!ok && turn === latest.current) setDraft(null);
+  }
+  return <Pick {...rest} value={draft ?? value} onChange={change} />;
 }

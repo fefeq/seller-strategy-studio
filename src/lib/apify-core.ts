@@ -9,7 +9,9 @@ import { runActor } from "@/lib/apify-gateway";
 import {
   ACTORS,
   averageRating,
+  g2Options,
   g2ReviewsUrl,
+  G2ChoiceNeeded,
   jobItems,
   linkedinCompanyUrl,
   linkedinNews,
@@ -398,11 +400,10 @@ export async function competitorReviewsCore(
       { maxItems: 5 },
     );
     product = pickG2Product(found, competitor);
+    const options = g2Options(found);
+    if (!product && options.length) throw new G2ChoiceNeeded(competitor.trim(), options);
   }
-  if (!product)
-    throw new Error(
-      `No encuentro «${competitor}» en G2. Prueba con el nombre exacto del producto o pega su enlace de G2.`,
-    );
+  if (!product) throw new Error("No encontramos ese producto en G2; pega la URL.");
   const raw = await g2Run(
     spend,
     ACTORS.g2,

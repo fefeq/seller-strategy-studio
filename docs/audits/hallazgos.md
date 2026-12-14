@@ -1,6 +1,6 @@
 # Registro de hallazgos — Nokko
 
-Revisado: 2026-12-12
+Revisado: 2026-12-14
 Único registro de lo que encontraron las auditorías y revisiones. Lo escribe sólo el orquestador. Un hallazgo no
 desaparece: cambia de estado.
 
@@ -160,12 +160,28 @@ de código), Paul (flujos). Base: `fefeq/main` en `d47170e7`. ✔ = verificado p
 | F-010 | 2026-12-11 | 🟡  | Puesta en marcha / Productos | No acepta precio 0 para un plan gratis | UAT Fede (capturas), `specs/uat-fede-1/spec.md` | CHICO | cerrado | #241 (publicado 2026-12-12) | 2026-12-12 · código + publicado (Claude) |
 | F-011 | 2026-12-11 | 🟡  | Inicio → Completar con IA | Abre /onboarding/completar vacío aunque la empresa ya cargó web y fuentes | UAT Fede (capturas), `specs/uat-fede-1/spec.md` | CHICO | cerrado | #241 (publicado 2026-12-12) | 2026-12-12 · código + publicado (Claude) |
 | F-012 | 2026-12-11 | 🔵  | Estrategia / win rate | Pedido: win rate inicial por benchmark de tipo de negocio | UAT Fede (capturas), `specs/uat-fede-1/spec.md` | MEDIANO | abierto | specs/uat-fede-1/ | 2026-12-11 · Fede |
+| F-013 | 2026-12-14 | 🔴  | Shell / use-me | Si falla la carga del usuario la app queda en blanco y puede ofrecer crear la empresa de nuevo | Feedback Fede 2026-12-14 (FD-03), verif. Maga/Varo/George; `route.tsx:160,306`, `use-me.ts:66-72` | MEDIANO | cerrado | #250 (publicado 2026-12-14) | 2026-12-14 · código + publicado (Claude) |
+| F-014 | 2026-12-14 | 🟡  | Productos | El desplegable de línea rebota con el teclado (valor sólo del servidor, guarda en cada cambio) | Feedback Fede 2026-12-14 (FD-07), verif. Maga/Varo/George; `products.tsx:293-301`, `motions.tsx:333` | CHICO | cerrado | #250 (publicado 2026-12-14) | 2026-12-14 · código + publicado (Claude) |
+| F-015 | 2026-12-14 | 🟡  | Productos | Guardar un campo rearma la fila y borra lo que se escribía en otro (key con valores; rompe P14) | Feedback Fede 2026-12-14 (FD-08), verif. Maga/Varo/George; `products.tsx:231-247` | CHICO | cerrado | #250 (publicado 2026-12-14) | 2026-12-14 · código + publicado (Claude) |
+| F-016 | 2026-12-14 | 🟡  | Leads → Entrada | Import CSV sin barra de avance, sin aviso al salir y sin decir cuánto entró si se corta | Feedback Fede 2026-12-14 (FD-09, FD-14), verif. Maga/Varo/George; `leads.entrada.tsx:549-593` | CHICO | cerrado | #250 (publicado 2026-12-14) | 2026-12-14 · código + publicado (Claude) |
+| F-017 | 2026-12-14 | 🟡  | Leads → Entrada | «Por envío» acepta hasta 500 pero el servidor corta en 200 sin decirlo | Feedback Fede 2026-12-14 (FD-15), verif. Maga/Varo/George; `leads.entrada.tsx:244-248`, `leads.ts:757`, `api/public/leads.ts:81` | CHICO | cerrado | #250 (publicado 2026-12-14) | 2026-12-14 · código + publicado (Claude) |
+| F-018 | 2026-12-14 | 🟡  | Battlecards / G2 | Buscar competidor por nombre toma el primer resultado de G2 sin avisar (producto equivocado) | Feedback Fede 2026-12-14 (FD-11), verif. Maga/Varo/George; `apify.ts:188-202` | CHICO | cerrado | #250 (publicado 2026-12-14) | 2026-12-14 · código + publicado (Claude) |
+| F-019 | 2026-12-14 | 🔵  | Economía unitaria | Margen y payback en «—» sin decir qué dato falta cargar | Feedback Fede 2026-12-14 (FD-02), verif. Maga/Varo/George; `unit-economics.ts:85-102`, `deal-lines.ts:72-82` | CHICO | cerrado | #250 (publicado 2026-12-14) | 2026-12-14 · código + publicado (Claude) |
+| F-020 | 2026-12-14 | 🔵  | Carga de pantallas | Esqueleto sin límite de tiempo ni aviso de demora; Productos sin ScreenState | Feedback Fede 2026-12-14 (FD-06), verif. Maga/Varo/George; `app-pending.tsx:7`, `products.tsx:217-224` | MEDIANO | abierto | specs/ui-amigable/ (D9, capa 1) | 2026-12-14 · código (Claude) |
+| F-021 | 2026-12-14 | 🟡  | Conexiones de entrada | La pausa por límite diario no avisa (sólo línea en Entrada) ni muestra el uso del día | Feedback Fede 2026-12-14 (FD-12, FD-16), verif. Maga/Varo/George; `0104:12-15`, `leads.entrada.tsx:206` | MEDIANO | abierto | — | 2026-12-14 · código (Claude) |
+| F-022 | 2026-12-14 | 🔵  | Leads / calificación IA | Al importar no se avisa que la IA califica 25 por corrida | Feedback Fede 2026-12-14 (FD-10), verif. Maga/Varo/George; `lead-qualify.functions.ts:5`, `lead-qualification.tsx:68` | CHICO | abierto | — | 2026-12-14 · código (Claude) |
+| F-023 | 2026-12-14 | 🔵  | Sugerencias | Falta la señal en sugerencias operativas, vista de decididas con motivo y decidir en grupo | Feedback Fede 2026-12-14 (FD-22, FD-23, FD-24), verif. Maga/Varo/George; `queue-why.tsx:86-106`, `use-queue-decisions.ts:94-118` | MEDIANO | abierto | — | 2026-12-14 · código (Claude) |
+| F-024 | 2026-12-14 | 🔵  | Sugerencias | «Capturar resultado» se guarda sólo en el dispositivo; no hay vínculo a métrica | Feedback Fede 2026-12-14 (FD-25), verif. Maga/Varo/George; `suggestions.tsx:300` | GRANDE | abierto | — | 2026-12-14 · código (Claude) |
+| F-025 | 2026-12-14 | 🔵  | MCP | El MCP lista ~139 herramientas a cualquier rol (valida al ejecutar) | Feedback Fede 2026-12-14 (FD-13), verif. Maga/Varo/George; `mcp/index.ts:24-30`, `agent-tools.ts:157,181` | MEDIANO | abierto | — (ver O-003) | 2026-12-14 · código (Claude) |
+| F-026 | 2026-12-14 | 🔵  | Hub | Borrar documento «bloqueado por modo automático» no se reproduce; probable pedido al agente, que no tiene herramienta de borrar | Feedback Fede 2026-12-14 (FD-05), verif. Maga/Varo/George; `doc-editor.tsx:111-124`, `autonomy.ts:36` | CHICO | abierto | — (repro con Fede) | 2026-12-14 · código (Claude) |
 
 ## Resumen
 
 Abiertos: 🔴 1 · 🟡 33 · 🔵 51 — 2026-12-11 (O-012, O-013, O-014 y O-016 cerrados con 0122; O2 y O4 de Oli cerrados en #205; O-015 cerrado y O-014 acotado en #208; cerrados O-001, los 12 de #193 y los 9 de #195; P-021 y P-042 quedan parciales).
 
 ## Notas para el seguimiento
+
+- Feedback Fede 2026-12-14: «skills» (FD-18..20) no existe como concepto de producto (`gtm-engine/skills.ts` desconectado, R-003); decidir si equivale a «play a medida» antes de diseñar. FD-01 y FD-21 respondidos a Fede (cantidad por línea de deal; límites 200/envío, 100 y 500 por defecto por conexión).
 
 - O-003: los críticos de `bun audit` (`shell-quote`, `cross-spawn`) son de dev o build y no corren en el servidor.
 - Para el tope de IA en USD (`specs/tope-ia-usd/`), George marcó lo que la spec no contempla: sumar en SQL y no en

@@ -166,7 +166,8 @@ export function AccountJobs({ accountId }: { accountId: string }) {
   );
 }
 
-type Card = Awaited<ReturnType<typeof battlecardFromReviews>>;
+type Answer = Awaited<ReturnType<typeof battlecardFromReviews>>;
+type Card = Exclude<Answer, { options: unknown }>;
 
 /** Hub › Objeciones: reads a competitor's recent G2 reviews and drafts a battlecard to review and save. */
 export function BattlecardFromReviews({ onSaved }: { onSaved: (docId: string) => void }) {
@@ -176,9 +177,11 @@ export function BattlecardFromReviews({ onSaved }: { onSaved: (docId: string) =>
   const [max, setMax] = useState(20);
   const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<Card | null>(null);
-  async function go() {
+  const [options, setOptions] = useState<{ name: string; url: string }[]>([]);
+  async function go(target = competitor.trim()) {
     setBusy(true);
     setCard(null);
+    setOptions([]);
     try {
       if (
         !(await confirmSpend(
@@ -188,7 +191,9 @@ export function BattlecardFromReviews({ onSaved }: { onSaved: (docId: string) =>
         ))
       )
         return;
-      setCard(await run({ data: { competitor: competitor.trim(), max } }));
+      const answer = await run({ data: { competitor: target, max } });
+      if ("options" in answer) setOptions(answer.options);
+      else setCard(answer);
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -232,7 +237,7 @@ export function BattlecardFromReviews({ onSaved }: { onSaved: (docId: string) =>
             className="flex flex-wrap gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (competitor.trim().length >= 2) go();
+              if (competitor.trim().length >= 2) void go();
             }}
           >
             <Input
@@ -272,6 +277,20 @@ export function BattlecardFromReviews({ onSaved }: { onSaved: (docId: string) =>
           <p className="text-xs text-muted-foreground">
             Gasta saldo de Apify: unos 0,06 $ por cada 10 reseñas. Tarda menos de un minuto.
           </p>
+          {options.length > 0 && (
+            <div className="space-y-2 border-t pt-4">
+              <p className="text-sm">
+                No encontramos ese producto en G2 con ese nombre. Elige el correcto o pega su URL.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {options.map((o) => (
+                  <Button key={o.url} variant="outline" disabled={busy} onClick={() => go(o.url)}>
+                    Elegir {o.name}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
           {card && (
             <div className="space-y-3 border-t pt-4">
               <p className="eyebrow">

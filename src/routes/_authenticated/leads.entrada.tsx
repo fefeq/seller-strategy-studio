@@ -4,7 +4,7 @@ import { IconText } from "@/components/icon-text";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
@@ -13,6 +13,7 @@ import { Field, Pick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +36,7 @@ import {
   dealsWithoutCloseDate,
   intakeStageOptions,
   LEAD_LIMITS,
+  MAX_ACCOUNTS_PER_SEND,
   type CsvField,
 } from "@/lib/leads";
 import { useStages } from "@/components/stage-settings";
@@ -235,24 +237,13 @@ function Sources({
                   </Field>
                 </div>
               )}
-              <div className="w-24">
-                <Field label="Por envío">
-                  {canManage ? (
-                    <Input
-                      type="number"
-                      min={1}
-                      max={500}
-                      defaultValue={s.max_per_request}
-                      onBlur={(e) => {
-                        const v = Math.round(Number(e.target.value));
-                        if (v >= 1 && v <= 500 && v !== s.max_per_request)
-                          upd(s.id, { max_per_request: v });
-                      }}
-                    />
-                  ) : (
-                    <p>{s.max_per_request}</p>
-                  )}
-                </Field>
+              <div className="w-32">
+                <PerSend
+                  saved={s.max_per_request}
+                  cap={s.kind === "leads" ? LEAD_LIMITS.maxLeads : MAX_ACCOUNTS_PER_SEND}
+                  canManage={canManage}
+                  onSave={(v) => upd(s.id, { max_per_request: v })}
+                />
               </div>
               <div className="w-24">
                 <Field label="Al día">
@@ -294,6 +285,45 @@ function Sources({
       )}
       <HowTo />
     </section>
+  );
+}
+
+/** «Por envío» never takes more than the link accepts (specs/tanda-feedback-fede CA5); a bigger stored value shows the cap. */
+function PerSend({
+  saved,
+  cap,
+  canManage,
+  onSave,
+}: {
+  saved: number;
+  cap: number;
+  canManage: boolean;
+  onSave: (v: number) => void;
+}) {
+  const shown = Math.min(saved, cap);
+  return (
+    <Field label="Por envío" why={`Máximo ${cap} por envío`}>
+      {canManage ? (
+        <Input
+          key={shown}
+          type="number"
+          min={1}
+          max={cap}
+          defaultValue={shown}
+          onBlur={(e) => {
+            let v = Math.round(Number(e.target.value));
+            if (v > cap) {
+              toast.error(`El máximo es ${cap} por envío: se guarda ${cap}.`);
+              v = cap;
+              e.target.value = String(cap);
+            }
+            if (v >= 1 && v !== shown) onSave(v);
+          }}
+        />
+      ) : (
+        <p>{shown}</p>
+      )}
+    </Field>
   );
 }
 
@@ -540,9 +570,23 @@ function CsvImport() {
   const [rows, setRows] = useState<Record<string, string>[] | null>(null);
   const [mapping, setMapping] = useState<Record<string, CsvField | null>>({});
   const [progress, setProgress] = useState<number | null>(null);
+  // What got in when an upload was cut short (specs/tanda-feedback-fede CA4).
+  const [cut, setCut] = useState<string | null>(null);
+  const running = progress != null;
+  // The batches are sent from this tab: leaving it would stop the upload, so the browser asks first.
+  useEffect(() => {
+    if (!running) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [running]);
   async function onFile(file: File) {
     const parsed = parseCsv(await readCsvText(file));
     if (!parsed.length) return toast.error("El archivo no tiene filas.");
+    setCut(null);
     setRows(parsed);
     setMapping(columnMapping(Object.keys(parsed[0] ?? {})));
   }
@@ -559,6 +603,8 @@ function CsvImport() {
     // The importer reads the columns as the person mapped them, not by guessing again.
     const mapped = applyColumnMapping(rows, mapping);
     const total = { created: 0, updated: 0, errors: 0 };
+    let done = 0;
+    setCut(null);
     setProgress(0);
     try {
       for (let i = 0; i < mapped.length; i += LEAD_LIMITS.maxLeads) {
@@ -568,14 +614,17 @@ function CsvImport() {
         total.created += r.created;
         total.updated += r.updated;
         total.errors += r.errors.length;
-        setProgress(Math.min(rows.length, i + LEAD_LIMITS.maxLeads));
+        done = Math.min(rows.length, i + LEAD_LIMITS.maxLeads);
+        setProgress(done);
       }
       toast.success(
         `${total.created} leads nuevos · ${total.updated} actualizados${total.errors ? ` · ${total.errors} con errores (mira «Últimos leads»)` : ""}`,
       );
       setRows(null);
     } catch (e) {
-      toast.error(errorText(e));
+      const message = `Entraron ${done} de ${rows.length}. Vuelve a subir el mismo archivo: no duplica.`;
+      setCut(`${message} ${errorText(e)}`);
+      toast.error(message);
     } finally {
       setProgress(null);
       qc.invalidateQueries();
@@ -638,11 +687,28 @@ function CsvImport() {
                 fecha de cierre, asígnala arriba.
               </p>
             )}
-            <Button className="mt-3 w-full" disabled={progress != null} onClick={start}>
-              {progress != null
-                ? `Importando ${progress}/${rows.length}…`
-                : `Importar ${rows.length} leads`}
+            <Button className="mt-3 w-full" disabled={running} onClick={start}>
+              {running ? "Importando…" : `Importar ${rows.length} leads`}
             </Button>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Sin tope de filas; se envía de a {LEAD_LIMITS.maxLeads}.
+            </p>
+            {progress != null && (
+              <div className="mt-3 space-y-1">
+                <Progress aria-label="Filas importadas" value={(progress / rows.length) * 100} />
+                <p className="font-mono text-xs tabular-nums">
+                  {progress} de {rows.length} filas
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  No cierres esta pestaña: la importación se corta.
+                </p>
+              </div>
+            )}
+            {cut && (
+              <p role="alert" className="mt-3 text-sm text-destructive">
+                {cut}
+              </p>
+            )}
           </div>
         )}
       </div>
