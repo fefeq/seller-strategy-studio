@@ -2,6 +2,7 @@
 // start_onboarding_read enqueues the same onboarding_read job the Fuentes step starts; list_onboarding_blocks shows what each block
 // would save; approve_onboarding_block saves one block with the same items the Bloques step applies (protectManual keeps manual data)
 // and records it in block_status, so the screen and the chat stay in sync. Both writes go through the usual confirmation card.
+import { UserError } from "@/lib/errors";
 import { z } from "zod";
 import { def, type AgentTool, type ToolCtx } from "../tool-kit";
 import {
@@ -34,7 +35,7 @@ async function session(c: ToolCtx) {
 async function itemsByBlock(c: ToolCtx) {
   const s = await session(c);
   if (!s?.proposal)
-    throw new Error(
+    throw new UserError(
       "Aún no hay propuesta: empieza con start_onboarding_read (la web de tu empresa) o en /onboarding.",
     );
   const [segs, setup] = await Promise.all([

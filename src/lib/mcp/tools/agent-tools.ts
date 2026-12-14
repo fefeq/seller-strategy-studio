@@ -7,7 +7,7 @@ import { saveToolTrace, traced, type ToolTraceRow } from "@/lib/agent/tool-trace
 import { listedFor, mcpCtx, json, text, type McpAppContext } from "../context";
 import { canDo } from "@/lib/field-actions";
 import { MCP_AI_TOOLS, mcpAiGate } from "../ai-limit";
-import { errorText } from "@/lib/errors";
+import { mcpErrorText, withoutStoredErrors } from "../error-text";
 
 const APP_URL = "https://nokko.ai/inbox";
 const EXTERNAL =
@@ -196,9 +196,10 @@ export const agentMcpTools = TOOLS.map((t) => {
           if (t.kind === "read") {
             const gate = MCP_AI_TOOLS.includes(t.name) ? mcpAiGate(c, t.name) : null;
             try {
-              return json(await executeTool(gate ? { ...c, gate } : c, t.name, args));
+              const out = await executeTool(gate ? { ...c, gate } : c, t.name, args);
+              return json(withoutStoredErrors(out));
             } catch (e) {
-              throw new ToolError(errorText(e));
+              throw new ToolError(mcpErrorText(e));
             } finally {
               gate?.release();
             }
@@ -221,7 +222,7 @@ export const agentMcpTools = TOOLS.map((t) => {
             summary,
             source: "mcp",
           });
-          if (error) throw new ToolError(errorText(error));
+          if (error) throw new ToolError(mcpErrorText(error));
           return text(
             `Acción preparada en ${c.orgName}: «${summary}». El usuario debe confirmarla en Nokko → Sugerencias (${APP_URL}).`,
           );

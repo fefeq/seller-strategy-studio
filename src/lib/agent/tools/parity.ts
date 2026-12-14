@@ -1,5 +1,6 @@
 // E4: the agent reaches what the screens show — Memoria, team rules, Conexiones (with a link to the service's card) and the
 // latest GTM Advisor recommendations. Reads reuse the screens' modules; the connection read only reports presence, never a value.
+import { UserError } from "@/lib/errors";
 import { z } from "zod";
 import { def, isLeader, type AgentTool } from "../tool-kit";
 import { KIND_LABEL, type Memory } from "@/lib/memory";
@@ -144,7 +145,7 @@ export const PARITY_TOOLS: AgentTool[] = [
     input: z.object({}),
     run: async (c) => {
       if (!isLeader(c.roles) || !canUseAdvisor(c.roles))
-        throw new Error("El Asesor GTM es solo para Owner y Sales Leader.");
+        throw new UserError("El Asesor GTM es solo para Owner y Sales Leader.");
       const { data, error } = await c.db
         .from("gtm_advisories")
         .select("goal,horizon,result,created_at")

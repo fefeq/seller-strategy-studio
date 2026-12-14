@@ -3,6 +3,7 @@
 // own folder: "Nokko / <empresa>" is created by Nokko, and any file or folder read, listed or linked must sit
 // inside it (checked by walking its parents). Folder rows are written only here, with the admin client,
 // after those checks; members read them with RLS.
+import { UserError } from "@/lib/errors";
 import type { AiGate } from "@/lib/ai-usage";
 import type { Db } from "@/lib/org-data";
 import {
@@ -150,13 +151,13 @@ async function insideCompany(
     chain.push(p);
     parent = p.parents?.[0];
   }
-  throw new Error(OUTSIDE_FOLDER);
+  throw new UserError(OUTSIDE_FOLDER);
 }
 
 const mustId = (ref: string) => {
   const id = driveIdFromUrl(ref);
   if (!id)
-    throw new Error(
+    throw new UserError(
       "Eso no parece un enlace de Google Drive. Copia el enlace del archivo o carpeta desde Drive.",
     );
   return id;
@@ -188,7 +189,7 @@ export async function browse(s: DriveScope, opts: { folderId?: string; query?: s
   }
   if (opts.folderId && opts.folderId !== root.id) {
     const { file, path } = await insideCompany(s, mustId(opts.folderId));
-    if (file.mimeType !== FOLDER_MIME) throw new Error("Eso no es una carpeta.");
+    if (file.mimeType !== FOLDER_MIME) throw new UserError("Eso no es una carpeta.");
     return { root, folder: toRef(file), path, files: (await listChildren(file.id)).map(toItem) };
   }
   return {
@@ -210,15 +211,15 @@ function base64(bytes: Uint8Array) {
 export async function readFile(s: DriveScope, ref: string) {
   const { file } = await insideCompany(s, mustId(ref));
   if (file.mimeType === FOLDER_MIME)
-    throw new Error("Eso es una carpeta: elige un archivo de dentro.");
+    throw new UserError("Eso es una carpeta: elige un archivo de dentro.");
   const plan = readPlan(file.mimeType);
   if (!plan)
-    throw new Error(
+    throw new UserError(
       `No puedo leer archivos de tipo ${kindLabel(file.mimeType).toLowerCase()}. Usa documentos, hojas, presentaciones, PDF o texto.`,
     );
   const tooBig = () => {
     if (Number(file.size ?? 0) > MAX_DOWNLOAD)
-      throw new Error("El archivo es demasiado grande para leerlo (máx. 10 MB).");
+      throw new UserError("El archivo es demasiado grande para leerlo (máx. 10 MB).");
   };
   let raw = "";
   if (plan.kind === "export") {
@@ -257,7 +258,7 @@ export async function readFile(s: DriveScope, ref: string) {
     }
   }
   const { text, truncated } = cleanText(raw);
-  if (!text) throw new Error("El archivo está vacío o no tiene texto que leer.");
+  if (!text) throw new UserError("El archivo está vacío o no tiene texto que leer.");
   return {
     id: file.id,
     name: file.name,
@@ -323,7 +324,7 @@ async function mustAccount(s: DriveScope, accountId: string) {
     .eq("org_id", s.orgId)
     .eq("id", accountId)
     .maybeSingle();
-  if (!data) throw new Error("No encuentro esa cuenta en esta empresa.");
+  if (!data) throw new UserError("No encuentro esa cuenta en esta empresa.");
   return data;
 }
 

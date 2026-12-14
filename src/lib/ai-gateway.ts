@@ -1,6 +1,7 @@
 // Raw-HTTP text helper shared by server functions and the agent. Server-only (reads secrets inside the call).
 // Walks aiProviders(): OpenRouter (the company's own Gemini, Claude and GPT keys), then Gemini directly; the Lovable
 // AI Gateway only when no OpenRouter key is set (its errors are terminal, never retried here).
+import { UserError } from "@/lib/errors";
 import {
   aiProviders,
   buildGenerateRequest,
@@ -85,7 +86,7 @@ export async function withFallback<T>(
       console.warn(`AI provider ${p} failed (${e.status}); trying ${chain[i + 1]}`);
     }
   }
-  throw last ?? new Error("La IA no está configurada");
+  throw last ?? new UserError("La IA no está configurada");
 }
 
 async function askGemini(system: string, user: string, opts: TrackedAskOpts) {
@@ -262,15 +263,15 @@ async function askLovable(system: string, user: string, opts: TrackedAskOpts) {
     },
     AI_TIMEOUT_MS,
   ).catch(noAnswer);
-  if (res.status === 429) throw new Error("Demasiadas peticiones, inténtalo en un momento.");
+  if (res.status === 429) throw new UserError("Demasiadas peticiones, inténtalo en un momento.");
   if (res.status === 402)
-    throw new Error(
+    throw new UserError(
       "Sin créditos de IA disponibles. Añade créditos en Ajustes → Planes y créditos.",
     );
   if (res.status === 403) {
     const body = await res.text().catch(() => "");
     console.error("AI gateway 403", { bodyLength: body.length });
-    throw new Error(
+    throw new UserError(
       "El uso de IA está bloqueado para este espacio de trabajo (límite o permisos). Revisa la configuración de IA.",
     );
   }
@@ -280,7 +281,7 @@ async function askLovable(system: string, user: string, opts: TrackedAskOpts) {
     console.error("AI gateway error", res.status, {
       bodyLength: (await res.text().catch(() => "")).length,
     });
-    throw new Error("La IA no respondió");
+    throw new UserError("La IA no respondió");
   }
   const reader = res.body.getReader();
   const dec = new TextDecoder();

@@ -1,6 +1,6 @@
 import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { errorText } from "@/lib/errors";
+import { mcpErrorText } from "../error-text";
 import { supabaseForUser } from "../supabase";
 import { json, markListing, text, type McpAppContext } from "../context";
 
@@ -58,7 +58,7 @@ export const switchCompany = defineTool({
       .from("profiles")
       .update({ current_org_id: company_id })
       .eq("id", userId);
-    if (error) throw new ToolError(errorText(error));
+    if (error) throw new ToolError(mcpErrorText(error));
     return text(
       `Empresa activa: ${(m.organizations as { name: string } | null)?.name ?? company_id}`,
     );

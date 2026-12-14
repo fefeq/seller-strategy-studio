@@ -1,5 +1,6 @@
 // Apollo.io through the Lovable connector gateway, plus the cores the screens (apollo.functions.ts),
 // the agent and MCP share. Server-only usage: env vars are read inside the calls.
+import { UserError } from "@/lib/errors";
 import type { ToolCtx } from "@/lib/agent/tool-kit";
 import { mustFind, ok } from "@/lib/agent/tool-kit";
 import {
@@ -50,7 +51,7 @@ function headers() {
   const lovable = process.env["LOVABLE_API_KEY"];
   const apollo = process.env["APOLLO_API_KEY"];
   if (!lovable || !apollo)
-    throw new Error(
+    throw new UserError(
       "Apollo no está conectado a Nokko. Pide al Owner que lo conecte en Conexiones.",
     );
   return {
@@ -85,13 +86,16 @@ async function apollo(
     if (!res.ok) {
       const raw = await res.text();
       console.error(`Apollo ${path} [${res.status}] body ${raw.length} chars`);
-      throw Object.assign(new Error(apolloErrorText(res.status, raw)), { status: res.status });
+      const text = apolloErrorText(res.status, raw);
+      // That one repeats the provider's words: it stays a plain error, which MCP never passes on.
+      const Kind = text.startsWith("Apollo no ha aceptado") ? Error : UserError;
+      throw Object.assign(new Kind(text), { status: res.status });
     }
     return await res.json();
   } catch (error) {
     if (signal.aborted) {
       throw Object.assign(
-        new Error(
+        new UserError(
           "Apollo no respondió en 15 segundos. No se ha reintentado para evitar un posible doble cobro. No podemos confirmar si Apollo consumió créditos; comprueba el consumo antes de repetir.",
         ),
         { code: "APOLLO_TIMEOUT" },

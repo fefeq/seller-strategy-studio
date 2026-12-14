@@ -3,6 +3,9 @@
 
 import { filesLimitText } from "@/lib/onboarding-files-limit";
 
+/** An error whose message we wrote for the person, with no provider or database text in it (specs/mcp-gasto D8). */
+export class UserError extends Error {}
+
 type ErrLike = { message?: unknown; code?: unknown; status?: unknown } | string | null | undefined;
 
 /** The one text of an expired session; the toast host adds the «Entrar» action to exactly this message. */

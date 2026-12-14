@@ -1,5 +1,6 @@
 // specs/mcp-gasto: the brake of the MCP tools that call the AI (an external assistant can call them in a loop).
 // The check runs inside ask(), so it only counts and stops when a model is really going to be paid.
+import { UserError } from "@/lib/errors";
 import { aiPaused, type AiPauseReason } from "@/lib/ai-budget";
 import { ledgerId, type AiGate } from "@/lib/ai-usage";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
@@ -99,7 +100,7 @@ export function mcpAiGate(who: { userId: string; orgId: string; roles: string[] 
     } catch (e) {
       console.error("MCP AI limit read failed", safeErrorLog(e));
       release();
-      throw new Error(UNREAD);
+      throw new UserError(UNREAD);
     }
     const over =
       used.hour + others >= MCP_AI_PER_HOUR
@@ -111,7 +112,7 @@ export function mcpAiGate(who: { userId: string; orgId: string; roles: string[] 
     const stop = over ?? (paused ? capText(paused, who.roles) : null);
     if (stop) {
       release();
-      throw new Error(stop);
+      throw new UserError(stop);
     }
   };
   const ledger = async () => ({ db: await admin(), orgId, userId });

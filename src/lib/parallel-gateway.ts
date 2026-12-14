@@ -1,5 +1,6 @@
 // Parallel through the Lovable connector gateway (managed connection: LOVABLE_API_KEY + PARALLEL_API_KEY, read
 // inside each call). Search, Task runs (create + non-blocking poll) and Responses. Server-only usage.
+import { UserError } from "@/lib/errors";
 import { parallelErrorText, searchAsNews } from "@/lib/parallel";
 import { timedFetch } from "@/lib/timed-fetch";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
@@ -12,7 +13,7 @@ async function call(
 ): Promise<Response> {
   const lovable = process.env["LOVABLE_API_KEY"];
   const key = process.env["PARALLEL_API_KEY"];
-  if (!lovable || !key) throw new Error("Parallel no está conectado a Nokko.");
+  if (!lovable || !key) throw new UserError("Parallel no está conectado a Nokko.");
   const res = await timedFetch(
     "Parallel",
     `${GATEWAY}${path}`,
@@ -30,7 +31,9 @@ async function call(
   if (!res.ok && !(init.okStatus ?? []).includes(res.status)) {
     const body = await res.text().catch(() => "");
     console.error(`Parallel ${path.split("?")[0]} [${res.status}] body ${body.length} chars`);
-    throw Object.assign(new Error(parallelErrorText(res.status, body)), { status: res.status });
+    // A 422 repeats the provider's body: it stays a plain error, which MCP never passes on.
+    const Kind = res.status === 422 ? Error : UserError;
+    throw Object.assign(new Kind(parallelErrorText(res.status, body)), { status: res.status });
   }
   return res;
 }

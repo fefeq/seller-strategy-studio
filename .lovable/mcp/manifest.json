@@ -31,7 +31,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "switch_company",
@@ -1625,7 +1626,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "delete_icp",
@@ -1657,7 +1659,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "delete_pillar",
@@ -1689,7 +1692,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "confirm_fields",

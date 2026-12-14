@@ -1,5 +1,6 @@
 // Need-based tools: the agent asks for what it needs and the orchestrator picks the services (src/lib/orchestrator/).
 // Prefer these over the per-service tools; those stay for explicit requests («búscalo en Clay»).
+import { UserError } from "@/lib/errors";
 import { monthAiBudget } from "@/lib/ai-budget";
 import { z } from "zod";
 import { ENRICH_LABEL } from "@/lib/clay";
@@ -125,7 +126,7 @@ export const NEED_TOOLS: AgentTool[] = [
     run: async (c) => {
       const [b, ai] = await Promise.all([monthBudget(c), monthAiBudget(c)]);
       if (b.readFailed)
-        throw new Error(
+        throw new UserError(
           "No se ha podido leer el gasto del mes. Vuelve a intentarlo en un momento.",
         );
       return {

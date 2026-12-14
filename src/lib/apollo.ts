@@ -1,5 +1,6 @@
 // Apollo.io (people search, email/phone reveal, company search and enrichment): pure rules shared by
 // the screens, the agent tools and MCP. Gateway calls live in src/lib/apollo-gateway.ts.
+import { UserError } from "@/lib/errors";
 import { cleanDomain } from "@/lib/leads";
 import { requireKey } from "@/lib/fit-key";
 import { normalizeForSave } from "@/lib/field-normalize";
@@ -55,7 +56,7 @@ export function peopleParams(
 ): Params {
   const d = cleanDomain(domain);
   if (!d)
-    throw new Error(
+    throw new UserError(
       "La cuenta no tiene dominio. Añádelo (empresa.com) para buscar a sus personas en Apollo.",
     );
   const p: Params = [["q_organization_domains_list[]", d]];
