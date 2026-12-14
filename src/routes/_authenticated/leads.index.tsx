@@ -13,6 +13,8 @@ import { useLeads, type Lead } from "@/hooks/use-leads";
 import { Page, Empty, Kpi, Panel, ScreenState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { PauseNotice } from "@/components/leads/pause-notice";
+import { usePausedSources } from "@/hooks/use-paused-sources";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { LeadsPending } from "@/components/leads/leads-pending";
@@ -94,6 +96,9 @@ function LeadsPage() {
   const touchLead = useLeadTouched();
   const qc = useQueryClient();
   const { data, isPending, error, refetch } = useLeads(orgId);
+  const { data: paused = [] } = usePausedSources(true);
+  // The notice's action is the view's one primary: the header's steps down (DESIGN P22).
+  const noticeActs = canSettings && paused.length > 0;
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -216,10 +221,16 @@ function LeadsPage() {
               )}
             </PopoverContent>
           </Popover>
-          {data && <NewLead segments={data.segments} variant={noLeads ? "outline" : "default"} />}
+          {data && (
+            <NewLead
+              segments={data.segments}
+              variant={noLeads || noticeActs ? "outline" : "default"}
+            />
+          )}
         </>
       }
     >
+      <PauseNotice sources={paused} canManage={canSettings} />
       {!view || !data ? (
         <ScreenState isPending={isPending} error={error} refetch={refetch} skeleton="cards">
           {null}
@@ -228,7 +239,7 @@ function LeadsPage() {
         <Empty
           illustration="leads"
           title="Aún no hay leads"
-          action={<UploadLeadsButton variant="default" />}
+          action={<UploadLeadsButton variant={noticeActs ? "outline" : "default"} />}
         >
           Sube un CSV, créalos a mano o conéctalos en{" "}
           <Link to="/leads/entrada" className="underline">

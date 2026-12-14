@@ -1,10 +1,13 @@
 // specs/tanda-feedback-fede CA4 (F-016) and CA5 (F-017): the CSV import says how far it got and warns before leaving;
 // «Por envío» never takes more than the server accepts. Fictional data, fake database and importer, no network.
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
+  roles: ["owner"] as string[],
+  /** The next writes to Supabase answer with this error. */
+  writeError: null as { message: string } | null,
   sources: [] as Record<string, unknown>[],
   updates: [] as Record<string, unknown>[],
   calls: [] as number[],
@@ -15,13 +18,24 @@ const h = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "order", "limit", "eq", "delete"]) q[m] = () => q;
+    for (const m of ["select", "order", "limit", "delete", "not"]) q[m] = () => q;
+    let patch: Record<string, unknown> | null = null;
     q.update = (v: Record<string, unknown>) => {
       h.updates.push(v);
+      patch = v;
+      return q;
+    };
+    q.eq = (column: string, value: unknown) => {
+      // A successful write changes the fake row, so what the screen reads next is what it wrote.
+      if (patch && column === "id" && !h.writeError)
+        h.sources = h.sources.map((s) => (s.id === value ? { ...s, ...patch } : s));
       return q;
     };
     q.then = (r: (v: unknown) => unknown) =>
-      Promise.resolve({ data: table === "lead_sources" ? h.sources : [], error: null }).then(r);
+      Promise.resolve({
+        data: table === "lead_sources" ? h.sources : [],
+        error: patch ? h.writeError : null,
+      }).then(r);
     return q;
   };
   return { supabase: { from } };
@@ -45,7 +59,9 @@ vi.mock("@/lib/leads.functions", () => ({
     );
   },
 }));
-vi.mock("@/hooks/use-me", () => ({ useMe: () => ({ data: { roles: ["owner"] } }) }));
+vi.mock("@/hooks/use-me", () => ({
+  useMe: () => ({ data: { roles: h.roles, currentOrg: { org_id: "o1" } } }),
+}));
 vi.mock("@/components/stage-settings", () => ({ useStages: () => ({ stages: [] }) }));
 vi.mock("@/components/flow-strip", () => ({ FlowStrip: () => null }));
 vi.mock("@/components/import-review", () => ({ ImportReview: () => null }));
@@ -66,6 +82,8 @@ const TOTAL = LEAD_LIMITS.maxLeads + 50;
 
 beforeEach(() => {
   h.sources = [];
+  h.roles = ["owner"];
+  h.writeError = null;
   h.updates.length = 0;
   h.calls.length = 0;
   h.pending.length = 0;
@@ -226,5 +244,172 @@ describe("«Hoy: N de M filas» (CA1)", () => {
     expect(await screen.findByText("En pausa")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reactivar" }));
     await waitFor(() => expect(h.updates).toEqual([{ active: true, paused_reason: null }]));
+  });
+});
+
+// specs/avisos-cupo CA2 (E3–E8; escenarios T1, T2, T4, T6, T8): the notice of a connection paused by the daily limit.
+describe("paused by the daily limit (CA2)", () => {
+  const source = (o: Record<string, unknown> = {}) => ({
+    id: "s1",
+    name: "Webhook Demo A",
+    kind: "leads",
+    mode: "review",
+    active: false,
+    paused_reason: "Se superó el límite diario de 200 filas.",
+    default_stage: "new",
+    token_hint: "abcd",
+    received_count: 0,
+    daily_limit: 200,
+    max_per_request: 50,
+    day_count: 200,
+    day_date: new Date().toISOString().slice(0, 10),
+    ...o,
+  });
+  const notice = () => screen.findByRole("status");
+  const noticeText = async () => (await notice()).textContent ?? "";
+  const inNotice = async () => within(await notice());
+  const FORBIDDEN = /en cola|hasta mañana|se reanuda/i;
+
+  it("with today's quota used up: warns, offers to raise the limit (T1)", async () => {
+    h.sources = [source()];
+    show();
+    const text = await noticeText();
+    expect(text).toContain("En pausa");
+    expect(text).toContain("Webhook Demo A");
+    expect(text).toContain("Hoy: 200 de 200");
+    expect(text).toContain("Los envíos se rechazan hasta que la reactives");
+    expect(text).toContain("el próximo envío la vuelve a pausar");
+    expect(text).toContain("al menos 250");
+    expect(document.body.textContent).not.toMatch(FORBIDDEN);
+    const n = await inNotice();
+    const limit = n.getByRole<HTMLInputElement>("spinbutton", { name: "Límite diario" });
+    expect(limit.value).toBe("200");
+    const raise = n.getByRole<HTMLButtonElement>("button", { name: "Subir límite y reactivar" });
+    expect(raise.disabled).toBe(true);
+    expect(n.getByRole("button", { name: "Reactivar igual" })).toBeTruthy();
+    fireEvent.change(limit, { target: { value: "300" } });
+    expect(raise.disabled).toBe(false);
+    fireEvent.click(raise);
+    await waitFor(() =>
+      expect(h.updates).toEqual([{ active: true, paused_reason: null, daily_limit: 300 }]),
+    );
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  });
+
+  it("«Nueva conexión» steps down to outline while the notice holds the primary", async () => {
+    h.sources = [source()];
+    show();
+    await notice();
+    expect(screen.getByRole("button", { name: "+ Nueva conexión" }).className).not.toContain(
+      "bg-primary",
+    );
+  });
+
+  it("the row's «Reactivar» takes the focus to the limit instead of writing (T1)", async () => {
+    h.sources = [source()];
+    show();
+    await notice();
+    const row = screen
+      .getAllByRole("button", { name: "Reactivar" })
+      .find((b) => !screen.getByRole("status").contains(b))!;
+    fireEvent.click(row);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("spinbutton", { name: "Límite diario" }),
+      ),
+    );
+    expect(h.updates).toEqual([]);
+  });
+
+  it("«Reactivar igual» keeps the limit (T6)", async () => {
+    h.sources = [source({ day_count: 170 })];
+    show();
+    expect(await noticeText()).toContain("Hoy ya entraron 170 de 200");
+    expect(await noticeText()).toContain("al menos 220");
+    fireEvent.click((await inNotice()).getByRole("button", { name: "Reactivar igual" }));
+    await waitFor(() => expect(h.updates).toEqual([{ active: true, paused_reason: null }]));
+  });
+
+  it.each([20, 150])("with room for a full send (%i used): only «Reactivar» (T6)", async (used) => {
+    h.sources = [source({ day_count: used })];
+    show();
+    const n = await inNotice();
+    expect(n.getByRole("button", { name: "Reactivar" })).toBeTruthy();
+    expect(n.queryByRole("spinbutton")).toBeNull();
+    expect(await noticeText()).not.toContain("vuelve a pausar");
+  });
+
+  it("reactivated: notice gone, the row says «Activa» and nothing is written twice (T4)", async () => {
+    h.sources = [source({ day_count: 20 })];
+    show();
+    const button = (await inNotice()).getByRole("button", { name: "Reactivar" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(screen.getByText("Activa")).toBeTruthy();
+    expect(h.updates).toEqual([{ active: true, paused_reason: null }]);
+  });
+
+  it("a failed write says why and leaves the notice as it was (E8)", async () => {
+    h.sources = [source({ day_count: 20 })];
+    h.writeError = { message: "Failed to fetch" };
+    show();
+    fireEvent.click((await inNotice()).getByRole("button", { name: "Reactivar" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(vi.mocked(toast.error).mock.calls[0]![0]).toContain("No hay conexión");
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.getByText("En pausa", { selector: "span.text-xs *, span.text-xs" })).toBeTruthy();
+  });
+
+  it.each([["sdr"], ["ae"]])("%s reads the notice without actions (T2)", async (role) => {
+    h.roles = [role];
+    h.sources = [source()];
+    show();
+    const text = await noticeText();
+    expect(text).toContain("Hoy: 200 de 200");
+    expect(text).toContain("Pídele a un Owner, Sales Leader o Marketing que la reactive.");
+    expect(text).not.toContain("reactives");
+    expect((await inNotice()).queryByRole("button")).toBeNull();
+    expect((await inNotice()).queryByRole("spinbutton")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reactivar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pausar" })).toBeNull();
+  });
+
+  it("marketing has the actions (T2)", async () => {
+    h.roles = ["marketing"];
+    h.sources = [source()];
+    show();
+    expect(
+      (await inNotice()).getByRole("button", { name: "Subir límite y reactivar" }),
+    ).toBeTruthy();
+  });
+
+  it("paused by hand gives no notice (T5)", async () => {
+    h.sources = [source({ paused_reason: null })];
+    show();
+    await screen.findByText("En pausa");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("several paused: one notice, three rows and «y 1 más» (T8)", async () => {
+    h.sources = [
+      ...["A", "B", "C", "D"].map((x) =>
+        source({ id: x, name: `Conexión ${x}`, day_count: x === "A" ? 20 : 200 }),
+      ),
+      source({ id: "m", name: "Manual", paused_reason: null }),
+    ];
+    show();
+    const text = await noticeText();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(text).toContain("En pausa · 4 conexiones");
+    for (const x of ["A", "B", "C"]) expect(text).toContain(`Conexión ${x}`);
+    expect(text).not.toContain("Conexión D");
+    expect(text).not.toContain("Manual");
+    expect((await inNotice()).getByText("y 1 más")).toBeTruthy();
+    // One primary action in the view: the other rows' buttons step down.
+    const primaries = (await inNotice())
+      .getAllByRole("button")
+      .filter((b) => b.className.includes("bg-primary"));
+    expect(primaries).toHaveLength(1);
   });
 });

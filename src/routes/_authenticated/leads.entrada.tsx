@@ -41,7 +41,15 @@ import {
 import { useStages } from "@/components/stage-settings";
 import { importLeads } from "@/lib/leads.functions";
 import { errorText } from "@/lib/errors";
-import { ENTRY_SOURCE_COLUMNS, perSendLimit, usedToday } from "@/lib/intake-pause";
+import {
+  ENTRY_SOURCE_COLUMNS,
+  type EntrySource,
+  isLimitPaused,
+  perSendLimit,
+  quotaTight,
+  usedToday,
+} from "@/lib/intake-pause";
+import { PauseNotice } from "@/components/leads/pause-notice";
 import { ImportReview } from "@/components/import-review";
 import { askConfirm } from "@/components/confirm-dialog";
 
@@ -88,6 +96,14 @@ function Leads() {
   const canManage = !!me?.roles.some(
     (r) => r === "owner" || r === "sales_leader" || r === "marketing",
   );
+  const { data: sources = [] } = useQuery({
+    queryKey: ["lead-sources"],
+    queryFn: async () =>
+      (await supabase.from("lead_sources").select(ENTRY_SOURCE_COLUMNS).order("created_at")).data ??
+      [],
+  });
+  // A row that needs the limit raised hands the decision to the notice above (one place for one decision).
+  const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
   return (
     <Page
       eyebrow="Leads reales"
@@ -98,15 +114,18 @@ function Leads() {
         </Button>
       }
     >
-      <p className="-mt-4 mb-8 max-w-3xl text-sm text-muted-foreground">
+      <p className="-mt-4 mb-6 max-w-3xl text-sm text-muted-foreground">
         Cada lead entra en <strong>Leads</strong> con su cuenta, su contacto, su etapa (Nuevo,
         Contactado, MQL o SQL) y su fecha. Si ya trae una etapa de venta (Propuesta, Negociación… o
         una de las etapas de tu pipeline), entra directamente como <strong>oportunidad</strong> en
         la pipeline. Si vuelve a llegar el mismo lead, se actualiza en lugar de duplicarse. Leads,
         pipeline, métricas y la calculadora de Estrategia GTM se recalculan solas al momento.
       </p>
+      <PauseNotice sources={sources} canManage={canManage} focus={focus} />
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Sources
+          sources={sources}
+          onDecide={(id) => setFocus({ id, n: (focus?.n ?? 0) + 1 })}
           canManage={canManage}
           isLeader={!!me?.roles.some((r) => r === "owner" || r === "sales_leader")}
           isOwner={!!me?.roles.includes("owner")}
@@ -128,22 +147,20 @@ const intakeUrl = (kind: string, key = "TU_CLAVE") =>
   `${publicBase()}/api/public/${kind === "accounts" ? "accounts" : "leads"}?key=${key}`;
 
 function Sources({
+  sources,
+  onDecide,
   canManage,
   isLeader,
   isOwner,
 }: {
+  sources: EntrySource[];
+  onDecide: (id: string) => void;
   canManage: boolean;
   isLeader: boolean;
   isOwner: boolean;
 }) {
   const STAGE_OPTS = intakeStageOptions(useStages().stages);
   const qc = useQueryClient();
-  const { data: sources = [] } = useQuery({
-    queryKey: ["lead-sources"],
-    queryFn: async () =>
-      (await supabase.from("lead_sources").select(ENTRY_SOURCE_COLUMNS).order("created_at")).data ??
-      [],
-  });
   // One write at a time per connection: a second click never writes twice.
   const [busy, setBusy] = useState<string | null>(null);
   async function setActive(id: string, active: boolean) {
@@ -164,7 +181,7 @@ function Sources({
   ) {
     const { error } = await supabase.from("lead_sources").update(patch).eq("id", id);
     if (error) toast.error(errorText(error));
-    qc.invalidateQueries({ queryKey: ["lead-sources"] });
+    await qc.invalidateQueries({ queryKey: ["lead-sources"] });
   }
   async function remove(id: string) {
     if (
@@ -183,7 +200,7 @@ function Sources({
     <section className="rounded-2xl border bg-card p-6 shadow-soft">
       <div className="mb-1 flex items-center justify-between gap-3">
         <h2 className="text-3xl">Conexiones de entrada</h2>
-        {canManage && <NewSource isLeader={isLeader} />}
+        {canManage && <NewSource isLeader={isLeader} quiet={sources.some(isLimitPaused)} />}
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
         Un enlace seguro por origen (formulario, Zapier, Make, n8n, tu CRM o una lista de Sales
@@ -261,6 +278,7 @@ function Sources({
                 <Field label="Al día">
                   {canManage ? (
                     <Input
+                      key={s.daily_limit}
                       type="number"
                       min={1}
                       max={20000}
@@ -281,7 +299,9 @@ function Sources({
                   variant={s.active ? "ghost" : "outline"}
                   size="sm"
                   disabled={busy === s.id}
-                  onClick={() => setActive(s.id, !s.active)}
+                  onClick={() =>
+                    isLimitPaused(s) && quotaTight(s) ? onDecide(s.id) : setActive(s.id, !s.active)
+                  }
                 >
                   {s.active ? "Pausar" : "Reactivar"}
                 </Button>
@@ -354,7 +374,8 @@ function PerSend({
   );
 }
 
-function NewSource({ isLeader }: { isLeader: boolean }) {
+/** `quiet`: the pause notice holds the one primary of the view. */
+function NewSource({ isLeader, quiet }: { isLeader: boolean; quiet: boolean }) {
   const STAGE_OPTS = intakeStageOptions(useStages().stages);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -391,7 +412,9 @@ function NewSource({ isLeader }: { isLeader: boolean }) {
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogTrigger asChild>
-        <Button size="sm">+ Nueva conexión</Button>
+        <Button size="sm" variant={quiet ? "outline" : "default"}>
+          + Nueva conexión
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

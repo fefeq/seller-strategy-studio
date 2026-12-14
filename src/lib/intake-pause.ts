@@ -1,6 +1,7 @@
 // specs/avisos-cupo S1–S3, S6, D7: what «paused by the daily limit» and «today's use» mean, once, for the Inicio card,
 // the notice of Leads and Entrada de leads, and each connection's row. Pure; the pause itself is decided by the
 // database (reserve_intake_quota).
+import type { Tables } from "@/integrations/supabase/types";
 import { LEAD_LIMITS, MAX_ACCOUNTS_PER_SEND } from "@/lib/leads";
 
 /** S1: the columns a screen may read about a connection's quota. Never `*`, never the key hash. */
@@ -9,6 +10,24 @@ export const LEAD_SOURCE_COLUMNS =
 /** Entrada de leads also draws the rest of the row. */
 export const ENTRY_SOURCE_COLUMNS =
   `${LEAD_SOURCE_COLUMNS}, mode, default_stage, token_hint, received_count, last_received_at` as const;
+
+export type EntrySource = Pick<
+  Tables<"lead_sources">,
+  | "id"
+  | "name"
+  | "kind"
+  | "active"
+  | "paused_reason"
+  | "daily_limit"
+  | "max_per_request"
+  | "day_count"
+  | "day_date"
+  | "mode"
+  | "default_stage"
+  | "token_hint"
+  | "received_count"
+  | "last_received_at"
+>;
 
 export type QuotaSource = {
   kind: string;
