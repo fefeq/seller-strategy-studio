@@ -100,7 +100,7 @@ describe("CA-1 values of the palette (DESIGN §4, dirección B 2026-12-13)", () 
       "area-3-soft": "#36203a",
       "area-4": "#a3b1c6",
       "area-4-soft": "#1d2027",
-      "guide-soft": "#301f14",
+      "guide-soft": "#2a221d",
       coral: "#d9895f",
       "state-ok": "#4ade80",
       "state-watch": "#fbbf24",
