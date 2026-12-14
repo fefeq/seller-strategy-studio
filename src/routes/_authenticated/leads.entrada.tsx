@@ -621,7 +621,8 @@ function CsvImport() {
           data: { rows: mapped.slice(i, i + LEAD_LIMITS.maxLeads), defaultStage: stage },
         });
         total.created += r.leadsCreated;
-        total.updated += r.updated;
+        // Every imported row that added no lead, also one that opened a deal on a lead already there.
+        total.updated += r.created + r.updated - r.leadsCreated;
         total.errors += r.errors.length;
         setProgress(Math.min(rows.length, i + LEAD_LIMITS.maxLeads));
       }
@@ -632,7 +633,11 @@ function CsvImport() {
     } catch (e) {
       // «Entraron» counts leads created; the rows sent are what the bar shows (tanda-detalles CA4).
       const known = total.updated ? ` Otros ${total.updated} ya estaban y se actualizaron.` : "";
-      const message = `Entraron ${total.created} de ${rows.length}.${known} Vuelve a subir el mismo archivo: no duplica.`;
+      // The batch that failed may have got part of the way in: the count is a floor, not the total.
+      const got = total.created
+        ? `Entraron al menos ${total.created} de ${rows.length}.`
+        : `No se confirmó ningún lead nuevo de ${rows.length}.`;
+      const message = `${got}${known} Vuelve a subir el mismo archivo: no duplica.`;
       setCut(`${message} ${errorText(e)}`);
       toast.error(message);
     } finally {

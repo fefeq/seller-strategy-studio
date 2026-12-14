@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   },
   confirm: vi.fn(async () => false),
   existing: 0,
+  dealsOnly: 0,
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -57,9 +58,10 @@ vi.mock("@/lib/leads.functions", () => ({
         // Some rows are leads that were already there: they are sent, not created.
         ok: () =>
           done({
-            created: data.rows.length,
+            // A sales-stage row on a lead that was already there counts as «created» (its deal), not as a lead.
+            created: data.rows.length - h.existing + h.dealsOnly,
             leadsCreated: data.rows.length - h.existing,
-            updated: h.existing,
+            updated: h.existing - h.dealsOnly,
             errors: [],
           }),
         fail: () => reject(new Error("Failed to fetch")),
@@ -93,8 +95,10 @@ beforeEach(() => {
   h.pending.length = 0;
   h.blocker = null;
   h.existing = 0;
+  h.dealsOnly = 0;
   h.confirm.mockClear();
   vi.mocked(toast.error).mockClear();
+  vi.mocked(toast.success).mockClear();
 });
 
 /** jsdom's File has no arrayBuffer: give it one. */
@@ -187,8 +191,30 @@ describe("CSV import progress (F-016)", () => {
     await waitFor(() => expect(h.pending).toHaveLength(2));
     await act(async () => h.pending[1]!.fail());
     expect((await screen.findByRole("alert")).textContent).toContain(
-      `Entraron ${LEAD_LIMITS.maxLeads - 30} de ${TOTAL}. Otros 30 ya estaban y se actualizaron.`,
+      `Entraron al menos ${LEAD_LIMITS.maxLeads - 30} de ${TOTAL}. Otros 30 ya estaban y se actualizaron.`,
     );
+  });
+
+  it("deals created for leads that were already there count as updated (tanda-detalles CA4)", async () => {
+    h.existing = 50;
+    h.dealsOnly = 50;
+    const { container } = show();
+    await startImport(container);
+    await act(async () => h.pending[0]!.ok());
+    await waitFor(() => expect(h.pending).toHaveLength(2));
+    await act(async () => h.pending[1]!.ok());
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    // Both batches: 250 rows, 100 of them on leads that were already there.
+    expect(toast.success).toHaveBeenCalledWith(`${TOTAL - 100} leads nuevos · 100 actualizados`);
+  });
+
+  it("with nothing confirmed it does not say «al menos 0»", async () => {
+    const { container } = show();
+    await startImport(container);
+    await act(async () => h.pending[0]!.fail());
+    const text = (await screen.findByRole("alert")).textContent;
+    expect(text).toContain(`No se confirmó ningún lead nuevo de ${TOTAL}.`);
+    expect(text).not.toContain("al menos");
   });
 
   it("when a batch fails it says how many got in and that uploading again does not duplicate", async () => {
@@ -199,7 +225,7 @@ describe("CSV import progress (F-016)", () => {
     await act(async () => h.pending[1]!.fail());
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(
-      `Entraron ${LEAD_LIMITS.maxLeads} de ${TOTAL}. Vuelve a subir el mismo archivo: no duplica.`,
+      `Entraron al menos ${LEAD_LIMITS.maxLeads} de ${TOTAL}. Vuelve a subir el mismo archivo: no duplica.`,
     );
     expect(alert.textContent).toContain("No hay conexión");
     expect(warnsOnLeave()).toBe(false);
