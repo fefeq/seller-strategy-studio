@@ -10,6 +10,8 @@ const STUDY = {
   publisher: "Ebsta + Pavilion",
   report: "GTM Benchmarks Report 2025",
   year: 2025,
+  /** Where the two figures are in the report. */
+  page: "p.\u00a06",
   scope: "datos 2024, tech/SaaS global",
   definition: "oportunidades ganadas sobre abiertas",
   /** D3: the study does not say what exactly it divides by. */
@@ -31,20 +33,35 @@ export const BENCHMARK_EXPLAINED =
 export const benchmarkById = (id: string | undefined) =>
   WIN_RATE_BENCHMARKS.find((b) => b.id === id);
 
+/** «19 %» with a no-break space: the figure never wraps away from its sign. */
+export const percent = (n: number) => `${n}\u00a0%`;
+
 /** «19 % · nuevo logo» */
-export const benchmarkLabel = (b: WinRateBenchmark) => `${b.value} % · ${b.label}`;
+export const benchmarkLabel = (b: WinRateBenchmark) => `${percent(b.value)} · ${b.label}`;
 
 /** The citation kept with a chosen value. */
 export const benchmarkQuote = (b: WinRateBenchmark) =>
-  `${benchmarkLabel(b)} · ${b.publisher}, ${b.report} · ${b.scope} · ${b.definition}, ${b.caveat} · ${b.url}`;
+  `${benchmarkLabel(b)} · ${b.publisher}, ${b.report}, ${b.page} · ${b.scope} · ${b.definition}, ${b.caveat} · ${b.url}`;
 
-/** The study as shown under the options. */
-export const benchmarkStudyText = () =>
-  `${STUDY.publisher}, ${STUDY.report} · ${STUDY.scope} · ${STUDY.definition}`;
+/** The study as shown under the options, in the groups that are joined with «·». */
+export const benchmarkStudyParts = () => [
+  `${STUDY.publisher}, ${STUDY.report}, ${STUDY.page}`,
+  STUDY.scope,
+  STUDY.definition,
+];
 
 /** S5: names both figures, compares neither against the company's own. */
-export const benchmarkReferenceText = () =>
-  `Referencia de mercado: ${WIN_RATE_BENCHMARKS.map((b) => `${b.value} % ${b.label}`).join(" · ")} (${STUDY.publisher}, ${STUDY.year})`;
+export const benchmarkReferenceParts = () => {
+  const [first, ...rest] = WIN_RATE_BENCHMARKS.map((b) => `${percent(b.value)} ${b.label}`);
+  const source = `(${STUDY.publisher}, ${STUDY.year}, ${STUDY.page})`;
+  return [
+    `Referencia de mercado: ${first}`,
+    ...rest.slice(0, -1),
+    `${rest[rest.length - 1]} ${source}`,
+  ];
+};
+
+export const benchmarkReferenceText = () => benchmarkReferenceParts().join(" · ");
 
 export const BENCHMARK_URL = STUDY.url;
 

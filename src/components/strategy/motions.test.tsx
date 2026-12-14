@@ -48,7 +48,7 @@ const pyme = segRow({
 const won = (amount: number, closed_at: string) =>
   dealRow({ segment_id: "a", amount, stage: "won", closed_at, created_at: "2026-09-01T10:00:00Z" });
 
-const show = async (tables: Partial<FakeDb["tables"]>) => {
+const show = async (tables: Partial<FakeDb["tables"]>, client = new QueryClient()) => {
   db.tables = {
     segments: [],
     deals: [],
@@ -57,7 +57,7 @@ const show = async (tables: Partial<FakeDb["tables"]>) => {
     ...tables,
   };
   const r = render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <Motions />
     </QueryClientProvider>,
   );
@@ -169,7 +169,15 @@ describe("Win rate con referencia de mercado (F-012)", () => {
       stage: "lost",
       closed_at: new Date(Date.UTC(2026, 10, 15, 12) - days * 86_400_000).toISOString(),
     });
-  const line = /Referencia de mercado: 19 % nuevo logo · 45 % expansión/;
+  const line =
+    /Referencia de mercado: 19\s% nuevo logo · 45\s% expansión \(Ebsta \+ Pavilion, 2025, p\.\s6\)/;
+  /** The innermost elements whose whole text matches (the line is split in unbreakable groups). */
+  const lines = (re: RegExp = line) =>
+    [...document.querySelectorAll("p, td, span")].filter(
+      (el) =>
+        re.test(el.textContent ?? "") &&
+        ![...el.children].some((c) => re.test(c.textContent ?? "")),
+    ) as HTMLElement[];
   // The same cell lives in the phone card and in the desktop table.
   const triggers = () => screen.queryAllByRole("button", { name: "Ver referencia" });
   const winInputs = () => screen.getAllByDisplayValue("19") as HTMLInputElement[];
@@ -178,6 +186,7 @@ describe("Win rate con referencia de mercado (F-012)", () => {
     cleanup();
     db.writes = undefined;
     db.failWrites = false;
+    db.failReads = undefined;
     toastError.mockClear();
   });
 
@@ -188,9 +197,13 @@ describe("Win rate con referencia de mercado (F-012)", () => {
     fireEvent.click(triggers()[0]!);
     const dialog = await screen.findByRole("dialog");
     const options = within(dialog).getAllByRole("button", { pressed: false });
-    expect(options.map((o) => o.textContent)).toEqual(["19 % · nuevo logo", "45 % · expansión"]);
+    // no-break space: the figure never wraps away from its «%»
+    expect(options.map((o) => o.textContent)).toEqual([
+      "19\u00a0% · nuevo logo",
+      "45\u00a0% · expansión",
+    ]);
     expect(dialog.textContent).toContain(
-      "Ebsta + Pavilion, GTM Benchmarks Report 2025 · datos 2024, tech/SaaS global · oportunidades ganadas sobre abiertas",
+      "Ebsta + Pavilion, GTM Benchmarks Report 2025, p.\u00a06 · datos 2024, tech/SaaS global · oportunidades ganadas sobre abiertas",
     );
     expect(within(dialog).getByRole("link", { name: /Ver estudio/ })).toHaveAttribute(
       "target",
@@ -203,7 +216,7 @@ describe("Win rate con referencia de mercado (F-012)", () => {
     await show({ segments: [empty] });
     await waitFor(() => expect(triggers().length).toBe(2));
     fireEvent.click(triggers()[0]!);
-    fireEvent.click(await screen.findByRole("button", { name: "19 % · nuevo logo" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^19\s% · nuevo logo$/ }));
     await waitFor(() => expect(db.writes).toHaveLength(1));
     const [w] = db.writes!;
     expect(w).toMatchObject({ table: "segments", id: "a", patch: { win_rate_target: 19 } });
@@ -211,9 +224,9 @@ describe("Win rate con referencia de mercado (F-012)", () => {
       win_rate_target: { source: "ebsta_pavilion_2025", kind: "fuente", confirmedBy: "u1" },
     });
     await waitFor(() => expect(triggers()).toEqual([]));
-    expect(
-      screen.getAllByText("Referencia · Ebsta + Pavilion 2025 · elegida por ti").length,
-    ).toBeGreaterThan(0);
+    expect(lines(/^Referencia · Ebsta \+ Pavilion 2025 · elegida por ti$/).length).toBeGreaterThan(
+      0,
+    );
     expect(winInputs().length).toBeGreaterThan(0);
     // focus returns to the field, and leaving it unchanged writes nothing (the mark stays)
     await waitFor(() => expect(winInputs()).toContain(document.activeElement));
@@ -227,7 +240,7 @@ describe("Win rate con referencia de mercado (F-012)", () => {
     await waitFor(() => expect(triggers().length).toBe(2));
     db.failWrites = true;
     fireEvent.click(triggers()[0]!);
-    fireEvent.click(await screen.findByRole("button", { name: "19 % · nuevo logo" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^19\s% · nuevo logo$/ }));
     await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
     expect(toastError.mock.calls[0]![0]).toMatch(/conexión|conectar|red/i);
     expect(screen.queryByDisplayValue("19")).toBeNull();
@@ -238,23 +251,74 @@ describe("Win rate con referencia de mercado (F-012)", () => {
     await show({ segments: [pyme] });
     await screen.findByText("Segmento · Pyme");
     expect(triggers()).toEqual([]);
-    expect(screen.queryByText(line)).toBeNull();
+    expect(lines()).toEqual([]);
   });
 
   it("with no closed deal in 365 days (366) it is still offered", async () => {
     await show({ segments: [empty], deals: [closed(366)] });
     await waitFor(() => expect(triggers().length).toBe(2));
-    expect(screen.queryByText(line)).toBeNull();
+    expect(lines()).toEqual([]);
   });
 
-  it("with 1 closed deal in the window: no trigger, only the reference line, outside the real block", async () => {
+  it("with 1 closed deal in the window: no trigger, only the reference line, outside any tint", async () => {
     await show({ segments: [empty], deals: [closed(1)] });
-    await waitFor(() => expect(screen.getAllByText(line).length).toBe(2));
+    await waitFor(() => expect(lines().length).toBe(2));
     expect(triggers()).toEqual([]);
-    for (const el of screen.getAllByText(line)) {
-      // the «real» block: the phone card dl and the tinted desktop cells (not the selected row or card)
-      expect(el.closest("dl, td.bg-signal\\/5")).toBeNull();
+    for (const el of lines()) {
+      expect(el.closest(".bg-signal\\/5")).toBeNull();
       expect(el.textContent).not.toMatch(/encima|debajo/);
     }
+  });
+
+  it("from md the line is a note row under the segment, described by the field", async () => {
+    await show({ segments: [empty], deals: [closed(1)] });
+    await waitFor(() => expect(lines().length).toBe(2));
+    const note = lines()
+      .find((el) => el.closest("tr"))!
+      .closest("tr")!;
+    const data = note.previousElementSibling as HTMLElement;
+    expect(data.querySelector("input")).toBeTruthy();
+    expect(data.className).not.toContain("border-b");
+    const field = [...data.querySelectorAll("input")].find((i) =>
+      i.getAttribute("aria-describedby"),
+    )!;
+    const cell = document.getElementById(field.getAttribute("aria-describedby")!)!;
+    expect(note.contains(cell)).toBe(true);
+    // from «Win rate obj. %» to the last column
+    const head = [...note.closest("table")!.querySelectorAll("thead th")];
+    const from = head.findIndex((th) => th.textContent === "Win rate obj. %");
+    expect(Number(cell.getAttribute("colspan"))).toBe(head.length - from);
+  });
+
+  it("R1: a list left by another screen under its own key is never taken as «no closed deals»", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["deals-real"], []);
+    db.failReads = ["deals"];
+    await show({ segments: [empty] }, client);
+    await screen.findAllByDisplayValue("Pyme");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(triggers()).toEqual([]);
+  });
+
+  it("R3: a figure someone else saved meanwhile is not overwritten", async () => {
+    db.writes = [];
+    await show({ segments: [empty] });
+    await waitFor(() => expect(triggers().length).toBe(2));
+    fireEvent.click(triggers()[0]!);
+    const option = await screen.findByRole("button", { name: /^19\s% · nuevo logo$/ });
+    db.tables.segments = [{ ...empty, win_rate_target: 30 }];
+    fireEvent.click(option);
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    expect(toastError.mock.calls[0]![0]).toContain("ya tiene un win rate");
+    expect(db.writes).toEqual([]);
+    await waitFor(() => expect(screen.getAllByDisplayValue("30").length).toBeGreaterThan(0));
+    expect(screen.queryByDisplayValue("19")).toBeNull();
+  });
+
+  it("V6: the trigger is at least 44 px below md", async () => {
+    await show({ segments: [empty] });
+    await waitFor(() => expect(triggers().length).toBe(2));
+    expect(triggers()[0]!.className).toMatch(/\bh-11\b/);
+    expect(triggers()[0]!.className).toMatch(/\bmin-w-11\b/);
   });
 });

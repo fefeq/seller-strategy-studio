@@ -7,7 +7,7 @@
 **F-012 · Win rate con benchmark citado (2026-12-14, `specs/benchmark-win-rate/`):** construido en
 `feat/f012-win-rate-benchmark`, con PR abierto y sin migración (incluye los commits de `docs/pendientes-uat`). Falta:
 revisión visual de las capturas de `docs/design/capturas/benchmark-win-rate/`, prueba manual (escenarios.md, «Prueba
-antes del merge»; quién puede editar: spec «Construcción»), confirmar 19 % contra el PDF y sí de Marcelo para mergear.
+antes del merge»; quién puede editar: spec «Construcción»), sí de Marcelo para mergear.
 
 **Retoques después de B (2026-12-14, `specs/ui-amigable` «Build retoques»):** cabecera de Pipeline, píldoras en
 Sugerencias, tira de venta debajo en celular, «Completar cuentas» con todas las incompletas, paso 3 de Puesta en marcha,

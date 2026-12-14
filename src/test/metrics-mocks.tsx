@@ -8,6 +8,8 @@ export type FakeDb = {
   /** Every update sent, with the row id it was filtered by; applied to the fixture rows. */
   writes?: { table: string; id: unknown; patch: Record<string, unknown> }[];
   failWrites?: boolean;
+  /** Tables whose reads answer with an error. */
+  failReads?: string[];
 };
 
 export function fakeSupabaseModule(db: FakeDb) {
@@ -21,7 +23,9 @@ export function fakeSupabaseModule(db: FakeDb) {
       {
         get: (_t, p) =>
           p === "then"
-            ? reply(db.tables[table] ?? [])
+            ? db.failReads?.includes(table)
+              ? reply(null, new TypeError("Failed to fetch"))
+              : reply(db.tables[table] ?? [])
             : p === "update"
               ? (patch: Record<string, unknown>) => write(table, patch)
               : () => chain(table),
@@ -29,16 +33,23 @@ export function fakeSupabaseModule(db: FakeDb) {
     );
   const write = (table: string, patch: Record<string, unknown>) => {
     let id: unknown;
+    const nulls: string[] = [];
     const q: object = new Proxy(
       {},
       {
         get: (_t, p) => {
           if (p === "eq") return (_c: string, v: unknown) => ((id = v), q);
+          if (p === "is") return (c: string) => (nulls.push(c), q);
           if (p !== "then") return () => q;
           if (db.failWrites) return reply(null, new TypeError("Failed to fetch"));
+          const hit = (r: unknown) =>
+            (r as { id?: unknown }).id === id &&
+            nulls.every((c) => (r as Record<string, unknown>)[c] == null);
+          // An `is null` filter that matches nothing updates no row.
+          if (nulls.length && !(db.tables[table] ?? []).some(hit)) return reply([]);
           db.writes?.push({ table, id, patch });
           db.tables[table] = (db.tables[table] ?? []).map((r) =>
-            (r as { id?: unknown }).id === id ? { ...(r as object), ...patch } : r,
+            hit(r) ? { ...(r as object), ...patch } : r,
           );
           return reply([{ id }]);
         },

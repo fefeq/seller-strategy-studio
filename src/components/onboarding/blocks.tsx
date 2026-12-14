@@ -41,7 +41,7 @@ import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { segmentActuals } from "@/lib/pipeline-real";
 import type { DealLike, SegLike } from "@/lib/segment-coverage";
 import { benchmarkById, type WinRateBenchmark } from "@/lib/win-rate-benchmark";
-import { referenceMarks } from "@/lib/win-rate-mark";
+import { referenceMarks, typedMarks } from "@/lib/win-rate-mark";
 import { confirmed } from "@/lib/save";
 
 type Status = Partial<Record<BlockId, BlockState>>;
@@ -242,16 +242,20 @@ export function BlocksStep({
     (bySegment[String(it.args.segment_id ?? "")] ?? { winRate: null, closedSample: 0 });
 
   /**
-   * F-012 CA4: a win rate picked from the reference is saved with its source. The point is already saved (the tool has
-   * no way to say where a figure came from, and the agent must not), so the mark is written after it, under RLS.
+   * F-012 CA4: a win rate is saved with where it came from: the reference, or the person. The point is already saved (the
+   * tool has no way to say it, and the agent must not), so the mark is written after it, under RLS.
    */
-  async function markReference(id: string, ref: WinRateBenchmark) {
+  async function markWinRate(id: string, ref: WinRateBenchmark | undefined) {
     const row = await supabase.from("segments").select("field_sources").eq("id", id).single();
     if (row.error) throw row.error;
     await confirmed(
       supabase
         .from("segments")
-        .update({ field_sources: referenceMarks(row.data?.field_sources, ref, userId!) })
+        .update({
+          field_sources: ref
+            ? referenceMarks(row.data?.field_sources, ref, userId!)
+            : typedMarks(row.data?.field_sources, userId!),
+        })
         .eq("id", id)
         .select("id"),
     );
@@ -298,10 +302,12 @@ export function BlocksStep({
         toast.warning(`${count} guardados, ${bad.length} con error: ${bad[0]?.error ?? ""}`);
       for (const [i, x] of r.entries()) {
         const it = chosen[i]!;
-        const ref = it.needs === "win_rate" && benchmarkById(typed[it.key]?.reference);
         const id = String(it.args.segment_id ?? x.undo?.id ?? "");
-        if (!x.ok || !ref || !id) continue;
-        await markReference(id, ref).catch((e) =>
+        if (!x.ok || it.needs !== "win_rate" || !id) continue;
+        const ref = benchmarkById(typed[it.key]?.reference);
+        // A figure typed for an existing segment is already stamped by the database; an inserted one has no mark yet.
+        if (!ref && it.args.segment_id) continue;
+        await markWinRate(id, ref).catch((e) =>
           toast.warning(`Guardé el win rate, pero no su origen: ${errorText(e)}`),
         );
       }

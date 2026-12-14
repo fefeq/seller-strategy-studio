@@ -68,8 +68,11 @@ En el editor va en la misma escritura que la cifra. En el onboarding se escribe 
 (el agente no debe poder declarar un origen): si esa segunda escritura falla, la cifra queda, se avisa, y el origen
 queda como «persona» (segmento que ya existía) o sin marca (segmento nuevo).
 
-**URL citada:** https://benchmarks.ebsta.com/2025-gtm-benchmarks. Aviso: el informe da 19 % en nuevo logo, pero
-páginas de marketing de Ebsta dicen 18 %; se mantiene 19 % (D2), falta que Marcelo abra el PDF y lo confirme.
+**URL citada:** https://benchmarks.ebsta.com/2025-gtm-benchmarks. 19 % y 45 % verificadas en la p. 6 del informe
+(Ebsta y Pavilion); la cita lleva «p. 6». (Páginas de marketing de Ebsta dicen 18 %: manda el informe.)
+
+**Revisión del PR #263:** un win rate escrito a mano en el onboarding (también tras elegir y cambiar) queda «Escrito por
+ti»; «Ver referencia» sólo completa una celda que siga vacía en la base.
 
 ## Fuera de alcance
 Benchmarks por industria o tamaño (sin dato verificable) · el informe Ebsta 2026 y el interactivo de Benchmarkit

@@ -57,9 +57,10 @@ nuevos. Momento firma: ninguno nuevo; la referencia es una ayuda quieta, nunca c
   onboarding. Esc o clic afuera cierra y devuelve el foco al disparador. Elegir guarda, cierra y lleva el foco al
   campo, que ya muestra la cifra (el disparador desaparece porque la celda dejó de estar vacía).
 - **Línea con dato propio** (CA3, S5, P10): `text-meta` `ink-faint`, sin punto, sin icono de estado, sin color;
-  «Ver estudio» igual que arriba. En la tabla, debajo del campo de «Win rate obj. %», ajusta en 2-3 renglones con
-  `max-w-56`; la columna no se ensancha. Nunca dentro del bloque «Win rate real» (`bg-signal/5`): al lado se leería
-  como comparación.
+  «Ver estudio» igual que arriba. En la tabla (≥ md), la línea y el origen guardado no van en la celda: van en una nota
+  debajo de la fila (fila extra sin filete superior, desde «Win rate obj. %» hasta el final, un renglón, sin fondo,
+  `pb-3`, con `aria-describedby` desde el campo). En 375 quedan bajo el campo, y la tarjeta seleccionada no se tiñe si
+  muestra la línea. Nunca dentro del bloque «Win rate real» (`bg-signal/5`): al lado se leería como comparación.
 - **Origen guardado**: «Referencia · Ebsta + Pavilion 2025 · elegida por ti» en el mismo `text-meta` que hoy usa
   `sourceText`; editarla pasa a «Escrito por ti · Confirmado». Cambio de `sourceText` + `SOURCE_LABEL` (S3).
 

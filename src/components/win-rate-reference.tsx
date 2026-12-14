@@ -1,6 +1,6 @@
 // F-012 (specs/benchmark-win-rate): the cited market reference for a win rate, the same block in the onboarding and in
 // the segments editor. A quiet help: nothing is chosen until the person chooses, and the primary button stays «Guardar».
-import { useId } from "react";
+import { Fragment, useId, type ReactNode } from "react";
 import { Check, ExternalLink } from "lucide-react";
 import { IconText } from "@/components/icon-text";
 import { Toggle } from "@/components/ui/toggle";
@@ -9,13 +9,27 @@ import {
   BENCHMARK_URL,
   WIN_RATE_BENCHMARKS,
   benchmarkLabel,
-  benchmarkReferenceText,
-  benchmarkStudyText,
+  benchmarkReferenceParts,
+  benchmarkStudyParts,
   type BenchmarkId,
   type WinRateBenchmark,
 } from "@/lib/win-rate-benchmark";
 
-function StudyLink() {
+/** «a · b · c» where a line may break only before a «·», which stays with what follows it. */
+export function Dotted({ parts }: { parts: ReactNode[] }) {
+  return parts.map((part, i) =>
+    i === 0 ? (
+      <Fragment key={i}>{part}</Fragment>
+    ) : (
+      <Fragment key={i}>
+        {" "}
+        <span className="whitespace-nowrap">· {part}</span>
+      </Fragment>
+    ),
+  );
+}
+
+export function StudyLink() {
   return (
     <a
       href={BENCHMARK_URL}
@@ -66,7 +80,7 @@ export function WinRateOptions({
       </div>
       <p className="text-meta measure-body mt-2 !text-ink-mid">{BENCHMARK_EXPLAINED}</p>
       <p className="text-meta mt-1">
-        {benchmarkStudyText()} · <StudyLink />
+        <Dotted parts={[...benchmarkStudyParts(), <StudyLink />]} />
       </p>
     </div>
   );
@@ -76,7 +90,7 @@ export function WinRateOptions({
 export function WinRateReferenceLine({ className = "" }: { className?: string }) {
   return (
     <p className={`text-meta ${className}`}>
-      {benchmarkReferenceText()} · <StudyLink />
+      <Dotted parts={[...benchmarkReferenceParts(), <StudyLink />]} />
     </p>
   );
 }

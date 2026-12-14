@@ -33,14 +33,16 @@ describe("benchmark constants (CA5)", () => {
       expect(b.year).toBe(2025);
       expect(b.url).toMatch(/^https:\/\//);
       expect(benchmarkQuote(b)).toContain(b.url);
-      expect(benchmarkQuote(b)).toContain(`${b.value} %`);
+      expect(benchmarkQuote(b)).toContain(`${b.value}\u00a0%`);
+      expect(b.page).toBe("p.\u00a06");
+      expect(benchmarkQuote(b)).toContain("p.\u00a06");
     }
     expect(BENCHMARK_SOURCE).toBe("ebsta_pavilion_2025");
   });
 
   it("the reference line names both figures and compares nothing (S5)", () => {
     expect(benchmarkReferenceText()).toBe(
-      "Referencia de mercado: 19 % nuevo logo · 45 % expansión (Ebsta + Pavilion, 2025)",
+      "Referencia de mercado: 19\u00a0% nuevo logo · 45\u00a0% expansión (Ebsta + Pavilion, 2025, p.\u00a06)",
     );
   });
 });

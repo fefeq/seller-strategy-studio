@@ -1,6 +1,6 @@
 import { useId } from "react";
-import { WinRateOptions, WinRateReferenceLine } from "@/components/win-rate-reference";
-import { benchmarkById, benchmarkLabel, hasOwnWinRate } from "@/lib/win-rate-benchmark";
+import { Dotted, WinRateOptions, WinRateReferenceLine } from "@/components/win-rate-reference";
+import { benchmarkById, benchmarkLabel, hasOwnWinRate, percent } from "@/lib/win-rate-benchmark";
 import { WIN_RATE_WINDOWS } from "@/lib/unit-economics";
 import type { Actuals } from "@/lib/pipeline-real";
 import { Input } from "@/components/ui/input";
@@ -92,7 +92,9 @@ export function MissingField({
           />
           {reference && (
             <p className="text-meta mt-1 !text-ink">
-              Referencia elegida: {benchmarkLabel(reference)}. Puedes cambiarla.
+              Referencia elegida:{" "}
+              <span className="whitespace-nowrap">{benchmarkLabel(reference)}</span>. Puedes
+              cambiarla.
             </p>
           )}
         </div>
@@ -101,12 +103,17 @@ export function MissingField({
         <div className="basis-full">
           {real.winRate != null && (
             <p className="text-sm tabular-nums text-ink">
-              Win rate real: {Math.round(real.winRate)} % · {real.closedSample}{" "}
-              {real.closedSample === 1 ? "cerrado" : "cerrados"} ·{" "}
-              {WIN_RATE_WINDOWS.ultimos365.label.toLowerCase()}
+              <Dotted
+                parts={[
+                  `Win rate real: ${percent(Math.round(real.winRate))}`,
+                  `${real.closedSample} ${real.closedSample === 1 ? "cerrado" : "cerrados"}`,
+                  WIN_RATE_WINDOWS.ultimos365.label.toLowerCase(),
+                ]}
+              />
             </p>
           )}
-          <WinRateReferenceLine className="mt-1" />
+          {/* 12 px apart: the company's figure and the market's must not read as a pair (S5). */}
+          <WinRateReferenceLine className="mt-3" />
         </div>
       )}
     </div>

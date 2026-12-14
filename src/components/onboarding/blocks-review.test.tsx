@@ -479,7 +479,8 @@ describe("F-008 / F-009 (specs/uat-fede-1): the positioning point", () => {
 
 // F-012 (specs/benchmark-win-rate CA1–CA4): the cited reference under the missing win rate.
 describe("F-012: win rate from the market reference", () => {
-  const option = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+  const option = (name: string | RegExp) =>
+    screen.getByRole("button", { name }) as HTMLButtonElement;
   const newOne = () =>
     proposal({ segments: [segment("Nuevo", null)] as SetupProposal["segments"] });
   const field = () => screen.getByLabelText("Win rate (%) · Nuevo") as HTMLInputElement;
@@ -500,7 +501,7 @@ describe("F-012: win rate from the market reference", () => {
     withQuota();
     show(newOne());
     await open();
-    for (const name of ["19 % · nuevo logo", "45 % · expansión"])
+    for (const name of [/^19\s% · nuevo logo$/, /^45\s% · expansión$/])
       expect(option(name).getAttribute("aria-pressed")).toBe("false");
     expect(field().value).toBe("");
     expect(document.body.textContent).toContain(
@@ -516,12 +517,12 @@ describe("F-012: win rate from the market reference", () => {
     withQuota();
     show(newOne());
     await open();
-    fireEvent.click(option("19 % · nuevo logo"));
+    fireEvent.click(option(/^19\s% · nuevo logo$/));
     expect(field().value).toBe("19");
-    expect(option("19 % · nuevo logo").getAttribute("aria-pressed")).toBe("true");
-    expect(
-      screen.getByText("Referencia elegida: 19 % · nuevo logo. Puedes cambiarla."),
-    ).toBeTruthy();
+    expect(option(/^19\s% · nuevo logo$/).getAttribute("aria-pressed")).toBe("true");
+    expect(document.body.textContent!.replace(/\u00a0/g, " ")).toContain(
+      "Referencia elegida: 19 % · nuevo logo. Puedes cambiarla.",
+    );
     fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
     await waitFor(() => expect(state.writes).toHaveLength(1));
     expect(sent()[0]!.args).toMatchObject({ win_rate_target: 19 });
@@ -531,18 +532,20 @@ describe("F-012: win rate from the market reference", () => {
     });
   });
 
-  it("changing the figure drops the reference and writes no source mark", async () => {
+  it("R2: changing the figure drops the reference and the new one is marked as the person's", async () => {
     withQuota();
     show(newOne());
     await open();
-    fireEvent.click(option("45 % · expansión"));
+    fireEvent.click(option(/^19\s% · nuevo logo$/));
     type("Win rate (%) · Nuevo", "22");
-    expect(option("45 % · expansión").getAttribute("aria-pressed")).toBe("false");
+    expect(option(/^19\s% · nuevo logo$/).getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByText(/Referencia elegida/)).toBeNull();
     fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
-    await waitFor(() => expect(state.apply).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Aprobar/ })).toBeNull());
-    expect(state.writes).toEqual([]);
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    expect(sent()[0]!.args).toMatchObject({ win_rate_target: 22 });
+    expect(state.writes[0]!.patch.field_sources).toMatchObject({
+      win_rate_target: { source: "persona", kind: "persona", confirmedBy: "user-a" },
+    });
   });
 
   it("if the mark cannot be saved, it says so", async () => {
@@ -550,7 +553,7 @@ describe("F-012: win rate from the market reference", () => {
     state.failWrites = true;
     show(newOne());
     await open();
-    fireEvent.click(option("19 % · nuevo logo"));
+    fireEvent.click(option(/^19\s% · nuevo logo$/));
     fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
     await waitFor(() => expect(state.toastError).toHaveBeenCalled());
     expect(state.toastError.mock.calls[0]![0]).toContain("origen");
@@ -565,8 +568,8 @@ describe("F-012: win rate from the market reference", () => {
     state.tables.deals = ages.map(closed);
     show(proposal());
     await open();
-    expect(option("19 % · nuevo logo")).toBeTruthy();
-    expect(screen.queryByText(/Referencia de mercado:/)).toBeNull();
+    expect(option(/^19\s% · nuevo logo$/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Referencia de mercado:");
   });
 
   it("with 1 closed deal in the window it shows the real one and only the reference line", async () => {
@@ -576,9 +579,8 @@ describe("F-012: win rate from the market reference", () => {
     show(proposal());
     await open();
     expect(screen.queryByRole("button", { name: /19 %/ })).toBeNull();
-    expect(screen.getByText(/Win rate real: 100 % · 1 cerrado · últimos 365 días/i)).toBeTruthy();
-    expect(
-      screen.getByText(/Referencia de mercado: 19 % nuevo logo · 45 % expansión/),
-    ).toBeTruthy();
+    const text = document.body.textContent!.replace(/\u00a0/g, " ");
+    expect(text).toMatch(/Win rate real: 100 % · 1 cerrado · últimos 365 días/i);
+    expect(text).toContain("Referencia de mercado: 19 % nuevo logo · 45 % expansión");
   });
 });
