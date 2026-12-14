@@ -15,3 +15,29 @@ Revisado: 2026-12-14 · Carril: MEDIANO · Sin migración · Origen: nits de la 
 - **CA4** «Entraron N» cuenta los leads creados, no los enviados (la respuesta del servidor ya los distingue o se agrega un campo compatible). Test.
 - **CA5** Un nombre de competidor ambiguo en un paso de play no falla en seco: dice qué pasó y pide pegar la URL de G2 (F-018). Test.
 - **CA6** lint, tsc, test, build en verde; sin dependencias ni migración.
+
+## Build (2026-12-14, rama `fix/tanda-detalles-fede`)
+
+Un commit por CA; cada test se vio en rojo antes del arreglo. Lint (0 errores), tsc, test (600 archivos, 8637 tests)
+y build en verde. Sin migración ni dependencias; no se tocó login, sesión ni la guarda de `route.tsx`.
+
+- **CA1.** `use-me.ts`: el error de `profiles` se registra con `safeErrorLog`; la empresa actual sale del RPC
+  `current_org()` que ya existe y, si tampoco responde y hay una sola, de esa. Con varias y sin respuesta sigue siendo
+  error: abrir otra empresa mostraría rótulos que no son los de los datos. Nombre de respaldo en `lib/person-name.ts`.
+- **CA2.** `hooks/use-retry.ts`, usado por `ScreenState` y la barra. React Query vuelve a «pending» al reintentar, así
+  que el bloque mantiene el error con el botón apagado. Se devolvió la promesa en los `refetch` que la tiraban.
+- **CA3.** `useBlocker` + `askConfirm` en la importación. El aviso de cerrar la pestaña pasó del componente a la
+  importación: el envío sigue si la persona cambia de pantalla, y por eso el texto no dice que se corta.
+- **CA4.** `ingestLead` devuelve `leadCreated` e `importLeads` suma `leadsCreated` (en etapas de venta `status` habla
+  del deal). El aviso final y «Entraron N» usan leads creados; si hubo actualizados, se dice aparte.
+- **CA5.** Paso de reseñas de un play propio: la pausa es la de antes (mismo gasto), con motivo
+  `competitor_ambiguous`, texto que pide la URL de G2 en Posicionamiento, y el paso lee esa URL.
+  `splitCompetitors` ya no corta una URL por sus «/».
+
+**Abierto (decide Marcelo):** un play en pausa de seguridad no se puede reactivar (regla previa); por eso el texto pide
+crear uno nuevo. Permitir reactivar sólo este motivo cambia el circuito de gasto.
+
+**Queda manual (en la app publicada):** 1) Entrada: subir un CSV de más de 200 filas, tocar otra sección a mitad
+(«Seguir aquí» y «Salir») e intentar cerrar la pestaña. 2) Con la red cortada tras iniciar sesión, «Reintentar» muestra
+«Reintentando…». 3) Play propio con paso de reseñas y un competidor ambiguo (gasta Apify): ver el motivo de la pausa.
+CA1 no tiene prueba manual práctica: queda cubierto por sus tests.
