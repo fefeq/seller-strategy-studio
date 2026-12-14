@@ -1,9 +1,9 @@
-import { g2ReviewsUrl } from "@/lib/apify";
 // NK-0171 SDD 2 (SDD-20261113-plays-a-medida-biblioteca): the «De NOKKO» reference library.
 // Read-only, in code. Recipes start from competitors the company declares and reach accounts only through data
 // Nokko already stores (account_plans.competitors, deals.lost_competitor); with none, the signal is a company-level
 // suggestion with contact «sin dato». Wording is Nokko's own (anti-copy test against the PRD annex).
 
+import { g2ReviewsUrl } from "@/lib/apify";
 import { likeness } from "@/lib/match";
 import type { CitedMessage, FreshnessWindow, SourceKey, Step } from "./model";
 
@@ -145,22 +145,39 @@ export const LIBRARY: readonly Recipe[] = freeze<Recipe>([
 
 export const recipeSources = (r: Recipe): SourceKey[] => [...new Set(r.steps.map((s) => s.source))];
 
-/** Free-text competitor list → names («A, B; C y D», one per line too). */
-export function splitCompetitors(raw: string | null | undefined): string[] {
-  // A G2 link pasted next to a name is not a name (and «/» would cut it apart); alone, it names by its slug.
-  const names = (raw ?? "")
-    .replace(G2_LINK, " ")
+const G2_LINK = /(?:https?:\/\/)?(?:www\.)?g2\.com\/products\/([a-z0-9-]+)[^\s,;)\]>]*/gi;
+
+/** Each item of a free-text competitor list: its name, and the G2 links written beside it (none of them a name). */
+function competitorItems(raw: string | null | undefined) {
+  const slugs: string[] = [];
+  // Links are set aside before splitting: their «/» would cut them apart.
+  const items = (raw ?? "")
+    .replace(G2_LINK, (_, slug: string) => ` ⟦${slugs.push(slug) - 1}⟧ `)
     .split(/[,;\n/]|\s+y\s+|\s+and\s+/i)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return names.length ? names : [...(raw ?? "").matchAll(G2_LINK)].map((m) => m[1]!);
+    .map((item) => ({
+      name: item
+        .replace(/⟦\d+⟧/g, "")
+        .replace(/\(\s*\)|\[\s*\]|<\s*>/g, "")
+        .replace(/[\s:|–—-]+$/, "")
+        .trim(),
+      links: [...item.matchAll(/⟦(\d+)⟧/g)].map((m) => slugs[Number(m[1])]!),
+    }));
+  return { items: items.filter((i) => i.name), slugs };
 }
 
-const G2_LINK = /(?:https?:\/\/)?(?:www\.)?g2\.com\/products\/([a-z0-9-]+)[^\s,;]*/gi;
+/** Free-text competitor list → names («A, B; C y D», one per line too). With only G2 links, their slugs. */
+export function splitCompetitors(raw: string | null | undefined): string[] {
+  const { items, slugs } = competitorItems(raw);
+  return items.length ? items.map((i) => i.name) : slugs;
+}
 
-/** The first G2 product link the company pasted among its competitors, or null. */
+/**
+ * The G2 link that is surely the first competitor's (the one a reviews step reads): written beside its name, or the
+ * only competitor's. With several and the link elsewhere it could be another's, so none: the name is searched.
+ */
 export function g2LinkIn(raw: string | null | undefined): string | null {
-  const slug = [...(raw ?? "").matchAll(G2_LINK)][0]?.[1];
+  const { items, slugs } = competitorItems(raw);
+  const slug = items.length > 1 ? items[0]!.links[0] : slugs[0];
   return slug ? g2ReviewsUrl(`g2.com/products/${slug}`) : null;
 }
 

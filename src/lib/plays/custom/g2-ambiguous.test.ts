@@ -15,7 +15,7 @@ vi.mock("./measured-ai.server", () => ({ selectSignals: vi.fn() }));
 import { runActiveCustomPlays } from "./adapters.server";
 import { checkCustomControl } from "./controls";
 import { pauseNote } from "./execution";
-import { splitCompetitors } from "./library";
+import { g2LinkIn, splitCompetitors } from "./library";
 
 const proposal: Proposal = {
   name: "Sintético",
@@ -110,6 +110,31 @@ describe("ambiguous competitor in a play step", () => {
     expect(fake.source.mock.calls[0]![1].question).toBe(
       "https://www.g2.com/products/acme-crm/reviews",
     );
+  });
+  it("a link pasted next to the second competitor is never read as the first one's", async () => {
+    fake.source.mockResolvedValue({ signals: [], usage: [] });
+    const { db } = fakeDb("Acme, Beta https://g2.com/products/beta-crm");
+    await runActiveCustomPlays(db, "org");
+    expect(fake.source.mock.calls[0]![1].question).toBe("Acme");
+  });
+  it.each([
+    ["Acme https://g2.com/products/a-crm, Beta", "a-crm"],
+    ["Acme (https://g2.com/products/a-crm), Beta", "a-crm"],
+    ["https://g2.com/products/a-crm Acme, Beta", "a-crm"],
+    ["Acme\nhttps://g2.com/products/a-crm", "a-crm"],
+    ["g2.com/products/a-crm", "a-crm"],
+    // Several competitors and the link not beside the first: whose it is cannot be told.
+    ["Acme, Beta https://g2.com/products/b-crm", null],
+    ["Acme, Beta, https://g2.com/products/a-crm", null],
+    ["https://g2.com/products/a-crm, Acme, Beta", null],
+  ])("whose link is it: %j", (raw, slug) => {
+    expect(g2LinkIn(raw)).toBe(slug && `https://www.g2.com/products/${slug}/reviews`);
+  });
+  it("brackets around a link leave no trace in the name", () => {
+    expect(splitCompetitors("Acme (https://g2.com/products/a-crm), Beta")).toEqual([
+      "Acme",
+      "Beta",
+    ]);
   });
   it("the link does not break the competitor names apart", () => {
     expect(splitCompetitors("Acme https://www.g2.com/products/acme-crm/reviews, Otra")).toEqual([
