@@ -65,14 +65,18 @@ export const Route = createFileRoute("/api/public/accounts")({
           return json({ ok: false, error: "El envío debe ser JSON" }, 400);
         }
         const { asTextRecord, accountQuarantineRows } = await import("@/lib/import-batch");
+        const { MAX_ACCOUNTS_PER_SEND } = await import("@/lib/leads");
         const recs = records(body)
-          .slice(0, 501)
+          .slice(0, MAX_ACCOUNTS_PER_SEND + 1)
           .map(asTextRecord)
           .filter((r) => Object.keys(r).length);
         if (!recs.length)
           return json({ ok: false, error: "No se encontró ninguna cuenta en el envío" }, 400);
-        if (recs.length > 500)
-          return json({ ok: false, error: "Máximo 500 cuentas por envío" }, 413);
+        if (recs.length > MAX_ACCOUNTS_PER_SEND)
+          return json(
+            { ok: false, error: `Máximo ${MAX_ACCOUNTS_PER_SEND} cuentas por envío` },
+            413,
+          );
 
         const existing: { name: string; domain: string | null }[] = [];
         for (let from = 0; ; from += 1000) {

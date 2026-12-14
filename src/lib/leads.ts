@@ -755,3 +755,5 @@ export function normalizeLead(
 }
 
 export const LEAD_LIMITS = { maxBodyBytes: 256 * 1024, maxLeads: 200 } as const;
+/** Accounts taken by one send to the accounts link. */
+export const MAX_ACCOUNTS_PER_SEND = 500;

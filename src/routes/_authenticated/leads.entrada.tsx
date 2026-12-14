@@ -36,6 +36,7 @@ import {
   dealsWithoutCloseDate,
   intakeStageOptions,
   LEAD_LIMITS,
+  MAX_ACCOUNTS_PER_SEND,
   type CsvField,
 } from "@/lib/leads";
 import { useStages } from "@/components/stage-settings";
@@ -236,24 +237,13 @@ function Sources({
                   </Field>
                 </div>
               )}
-              <div className="w-24">
-                <Field label="Por envío">
-                  {canManage ? (
-                    <Input
-                      type="number"
-                      min={1}
-                      max={500}
-                      defaultValue={s.max_per_request}
-                      onBlur={(e) => {
-                        const v = Math.round(Number(e.target.value));
-                        if (v >= 1 && v <= 500 && v !== s.max_per_request)
-                          upd(s.id, { max_per_request: v });
-                      }}
-                    />
-                  ) : (
-                    <p>{s.max_per_request}</p>
-                  )}
-                </Field>
+              <div className="w-32">
+                <PerSend
+                  saved={s.max_per_request}
+                  cap={s.kind === "leads" ? LEAD_LIMITS.maxLeads : MAX_ACCOUNTS_PER_SEND}
+                  canManage={canManage}
+                  onSave={(v) => upd(s.id, { max_per_request: v })}
+                />
               </div>
               <div className="w-24">
                 <Field label="Al día">
@@ -295,6 +285,45 @@ function Sources({
       )}
       <HowTo />
     </section>
+  );
+}
+
+/** «Por envío» never takes more than the link accepts (specs/tanda-feedback-fede CA5); a bigger stored value shows the cap. */
+function PerSend({
+  saved,
+  cap,
+  canManage,
+  onSave,
+}: {
+  saved: number;
+  cap: number;
+  canManage: boolean;
+  onSave: (v: number) => void;
+}) {
+  const shown = Math.min(saved, cap);
+  return (
+    <Field label="Por envío" why={`Máximo ${cap} por envío`}>
+      {canManage ? (
+        <Input
+          key={shown}
+          type="number"
+          min={1}
+          max={cap}
+          defaultValue={shown}
+          onBlur={(e) => {
+            let v = Math.round(Number(e.target.value));
+            if (v > cap) {
+              toast.error(`El máximo es ${cap} por envío: se guarda ${cap}.`);
+              v = cap;
+              e.target.value = String(cap);
+            }
+            if (v >= 1 && v !== shown) onSave(v);
+          }}
+        />
+      ) : (
+        <p>{shown}</p>
+      )}
+    </Field>
   );
 }
 

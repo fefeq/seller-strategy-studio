@@ -133,3 +133,49 @@ describe("CSV import progress (F-016)", () => {
     expect(warnsOnLeave()).toBe(false);
   });
 });
+
+describe("«Por envío» (F-017)", () => {
+  const source = (kind: string, max_per_request: number) => ({
+    id: "s1",
+    name: "Conexión ficticia",
+    kind,
+    mode: "review",
+    active: true,
+    default_stage: "new",
+    token_hint: "abcd",
+    received_count: 0,
+    daily_limit: 500,
+    max_per_request,
+  });
+  const field = () => screen.findByRole<HTMLInputElement>("spinbutton", { name: "Por envío" });
+  const type = async (v: string) => {
+    const input = await field();
+    fireEvent.change(input, { target: { value: v } });
+    fireEvent.blur(input);
+    return input;
+  };
+
+  it("shows a stored value over the server cap as the real cap, and says the cap", async () => {
+    h.sources = [source("leads", 500)];
+    show();
+    expect((await field()).value).toBe(String(LEAD_LIMITS.maxLeads));
+    expect(screen.getByText(`Máximo ${LEAD_LIMITS.maxLeads} por envío`)).toBeTruthy();
+    expect(h.updates).toEqual([]);
+  });
+
+  it("does not take more than the cap: saves the cap and says why", async () => {
+    h.sources = [source("leads", 100)];
+    show();
+    const input = await type("400");
+    expect(input.value).toBe(String(LEAD_LIMITS.maxLeads));
+    expect(h.updates).toEqual([{ max_per_request: LEAD_LIMITS.maxLeads }]);
+    expect(vi.mocked(toast.error).mock.calls[0]![0]).toContain(String(LEAD_LIMITS.maxLeads));
+  });
+
+  it("an account connection keeps the accounts link's own limit (500)", async () => {
+    h.sources = [source("accounts", 100)];
+    show();
+    await type("400");
+    expect(h.updates).toEqual([{ max_per_request: 400 }]);
+  });
+});
