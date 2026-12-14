@@ -31,7 +31,7 @@ import {
 } from "@/lib/nav";
 import { CommandPalette, useCommandPalette } from "@/components/command-palette";
 import { OrgSwitcher } from "@/components/org-switcher";
-import { OrgOnboarding } from "@/components/org-onboarding";
+import { ShellMain } from "@/components/shell-main";
 import { AgentProvider, useAgent } from "@/components/agent";
 import { useSetup } from "@/hooks/use-setup";
 import { useSetupGuide } from "@/hooks/use-setup-guide";
@@ -80,7 +80,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function Shell() {
-  const { data: me } = useMe();
+  const { data: me, error: meError } = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
   // Ronda 3B: local demo mode (dev server only). Leaving it reloads /auth so no demo cache or patch survives.
@@ -157,6 +157,9 @@ function Shell() {
         />
       )}
       <nav className="flex-1 overflow-y-auto overscroll-contain px-3 py-2" aria-label="Secciones">
+        {!me && meError && (
+          <p className="px-3 py-2 text-xs text-ink-faint">No pudimos cargar el menú.</p>
+        )}
         {hasOrg &&
           NAV_GROUPS.map((g) => {
             const items = visibleItems(g, leader, advanced);
@@ -303,11 +306,7 @@ function Shell() {
         <main tabIndex={-1} className="min-w-0 flex-1 outline-none">
           {demo && <DemoBanner onExit={leaveDemo} onGuide={() => setTourOpen(true)} />}
           {hasOrg && <TopBar onSearch={() => setPaletteOpen(true)} userId={me?.user.id} />}
-          {!me ? null : hasOrg ? (
-            <Outlet key={me.currentOrg?.org_id} />
-          ) : (
-            <OrgOnboarding memberships={me.memberships} archived={me.archived} />
-          )}
+          <ShellMain outlet={<Outlet key={me?.currentOrg?.org_id} />} />
         </main>
         {demo && <DemoTour open={tourOpen} onClose={() => setTourOpen(false)} />}
         <TourHost tour={tour} />

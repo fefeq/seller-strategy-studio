@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Db } from "@/lib/org-data";
+import { G2ChoiceNeeded } from "@/lib/apify";
 import { userCtx } from "@/lib/agent.functions";
 
 async function scope(context: { supabase: unknown; userId: string }) {
@@ -24,7 +25,13 @@ export const battlecardFromReviews = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db, s } = await scope(context);
     const { battlecardCore } = await import("@/lib/apify-core");
-    return battlecardCore(db, data.competitor, data.max, s);
+    try {
+      return await battlecardCore(db, data.competitor, data.max, s);
+    } catch (e) {
+      // A choice for the person, not a failure; the card keeps its shape when there is one (CA6).
+      if (e instanceof G2ChoiceNeeded) return { options: e.options };
+      throw e;
+    }
   });
 
 /** A+: current LinkedIn role of a stakeholder vs the record (read only; the screen offers to copy the new title). */

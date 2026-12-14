@@ -7,12 +7,13 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency, useMe } from "@/hooks/use-me";
 import { Page } from "@/components/page";
-import { Field, Pick } from "@/components/fields";
+import { Field, Pick, SavedPick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { errorText } from "@/lib/errors";
 import { confirmed } from "@/lib/save";
+import { SavedInput } from "@/components/saved-input";
 import { useProducts } from "@/components/deal-lines";
 import {
   BILLING_LABELS,
@@ -55,8 +56,6 @@ function Products() {
   const { data: products = [], isLoading } = useProducts();
   const [f, setF] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
-  // Bumped when a save fails, so the fields go back to what the server has.
-  const [rev, setRev] = useState(0);
   // onboarding-v3 D7: each product's business line, read apart so the catalogue (and deals) keep working on a database
   // without migration 0111; a failed read only hides the picker. Narrow cast: the column is not in types.ts yet.
   const { data: lineLinks } = useQuery({
@@ -134,27 +133,32 @@ function Products() {
       Record<"name" | "price" | "cost" | "billing" | "active" | "business_line_id", unknown>
     >,
   ) {
-    if (
-      !(await save(() =>
-        confirmed(
-          supabase
-            .from("products")
-            .update(patch as never)
-            .eq("id", p.id)
-            .select("id"),
-        ),
-      ))
-    )
-      setRev((r) => r + 1);
+    return save(() =>
+      confirmed(
+        supabase
+          .from("products")
+          .update(patch as never)
+          .eq("id", p.id)
+          .select("id"),
+      ),
+    );
   }
-  function numField(p: Product, field: "price" | "cost", input: HTMLInputElement) {
+  function commitName(p: Product, raw: string) {
+    const v = raw.trim();
+    if (!v) return { text: p.name };
+    return { text: v, save: v === p.name ? undefined : () => update(p, { name: v }) };
+  }
+  function commitNumber(p: Product, field: "price" | "cost", raw: string) {
     const cur = p[field] == null ? null : Number(p[field]);
-    const r = checkLineField(field, input.value);
+    const saved = cur == null ? "" : String(cur);
+    const r = checkLineField(field, raw);
     if (!r.ok) {
-      input.value = cur == null ? "" : String(cur);
-      return toast.error(r.error);
+      toast.error(r.error);
+      return { text: saved };
     }
-    if (r.value !== cur) void update(p, { [field]: r.value });
+    if (r.value === cur) return { text: saved };
+    const text = r.value == null ? "" : String(r.value);
+    return { text, save: () => update(p, { [field]: r.value }) };
   }
 
   return (
@@ -228,34 +232,25 @@ function Products() {
           const m = productMarginPct(p);
           return (
             <li
-              key={`${p.id}-${p.name}-${p.price}-${p.cost}-${p.billing}-${rev}`}
+              key={p.id}
               className={`grid gap-3 py-3 text-sm sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_7rem] sm:items-center ${p.active ? "" : "opacity-60"}`}
             >
               {canEdit ? (
-                <Input
+                <SavedInput
                   aria-label={`Nombre de ${p.name}`}
-                  defaultValue={p.name}
+                  value={p.name}
                   maxLength={120}
-                  onBlur={(e) => {
-                    const v = e.currentTarget.value.trim();
-                    if (!v) {
-                      e.currentTarget.value = p.name;
-                      return;
-                    }
-                    if (v !== p.name) void update(p, { name: v });
-                  }}
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  commit={(raw) => commitName(p, raw)}
                 />
               ) : (
                 <span className="font-medium">{p.name}</span>
               )}
               {canEdit ? (
-                <Input
+                <SavedInput
                   aria-label={`Precio de ${p.name}`}
                   inputMode="decimal"
-                  defaultValue={String(p.price)}
-                  onBlur={(e) => numField(p, "price", e.currentTarget)}
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  value={String(p.price)}
+                  commit={(raw) => commitNumber(p, "price", raw)}
                 />
               ) : (
                 <span className="font-mono">
@@ -264,13 +259,12 @@ function Products() {
                 </span>
               )}
               {canEdit ? (
-                <Input
+                <SavedInput
                   aria-label={`Coste de ${p.name}`}
                   inputMode="decimal"
                   placeholder="sin coste"
-                  defaultValue={p.cost == null ? "" : String(p.cost)}
-                  onBlur={(e) => numField(p, "cost", e.currentTarget)}
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  value={p.cost == null ? "" : String(p.cost)}
+                  commit={(raw) => commitNumber(p, "cost", raw)}
                 />
               ) : (
                 <span className="font-mono">
@@ -278,11 +272,11 @@ function Products() {
                 </span>
               )}
               {canEdit ? (
-                <Pick
+                <SavedPick
                   aria-label={`Cobro de ${p.name}`}
                   value={String(p.billing)}
                   options={BILLING_LABELS}
-                  onChange={(v) => update(p, { billing: v })}
+                  onSave={(v) => update(p, { billing: v })}
                 />
               ) : (
                 <span>{BILLING_LABELS[p.billing as Billing]}</span>
@@ -290,14 +284,11 @@ function Products() {
               {lineLinks && lineLinks.lines.length > 0 && (
                 <span className="sm:col-span-full">
                   {canEdit ? (
-                    <Pick
+                    <SavedPick
                       aria-label={`Línea de negocio de ${p.name}`}
                       value={lineLinks.byProduct.get(p.id) ?? ""}
                       options={lineOptions(lineLinks.lines)}
-                      onChange={async (v) => {
-                        await update(p, { business_line_id: v === "" ? null : v });
-                        await qc.invalidateQueries({ queryKey: ["products", "lines"] });
-                      }}
+                      onSave={(v) => update(p, { business_line_id: v === "" ? null : v })}
                     />
                   ) : (
                     <span className="text-xs text-muted-foreground">
@@ -309,7 +300,11 @@ function Products() {
               )}
               <span className="flex items-center justify-between gap-2 sm:justify-end">
                 <span className="font-mono text-xs text-muted-foreground">
-                  {m == null ? "margen —" : `margen ${Math.round(m)} %`}
+                  {m != null
+                    ? `margen ${Math.round(m)} %`
+                    : p.cost == null
+                      ? "margen: carga el costo"
+                      : "margen: falta el precio"}
                 </span>
                 {canEdit && (
                   <label className="flex items-center gap-1 text-xs">

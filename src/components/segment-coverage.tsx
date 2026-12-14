@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { MissingData } from "@/components/missing-data";
 import { useMemo, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -303,6 +304,7 @@ function SegmentCard({
           </span>
         </div>
         <FigureNote f={f.payback} className="block text-xs text-muted-foreground" />
+        <MissingData f={f.payback} />
         {(() => {
           const m = f.margin;
           return m.source && m.value != null ? (

@@ -1,4 +1,5 @@
 import { Kpi } from "@/components/page";
+import { MissingData } from "@/components/missing-data";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -319,6 +320,7 @@ export function BudgetQuarters() {
                   <>
                     presupuesto <FigureValue f={marginFigure(yr.plan.margin)} show={pct} />
                     <Deviation prefix=" · " real={yr.actual.margin} plan={yr.plan.margin} points />
+                    <MissingData f={marginFigure(yr.actual.margin)} />
                   </>
                 }
               />
@@ -347,6 +349,7 @@ export function BudgetQuarters() {
                     presupuesto{" "}
                     <PlanValue f={yr.figures.planPayback} show={(n) => `${fmt1(n)} m`} /> · objetivo{" "}
                     {yr.payback.target != null ? `${yr.payback.target} m` : "—"}
+                    <MissingData f={yr.figures.payback} />
                   </>
                 }
               />
