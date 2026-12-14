@@ -26,6 +26,8 @@ export function StrategyWeekLine() {
     enabled: may && !!me?.currentOrg?.org_id,
     queryFn: () => read(),
     staleTime: 60_000,
+    // D15 (V6): a failed read hides the line; retrying would keep a skeleton on Inicio for seconds.
+    retry: false,
   });
   if (!may || isError) return null;
   // D15 (V6): isLoading, not isPending: a read that is off (no org yet) must not keep the skeleton forever.

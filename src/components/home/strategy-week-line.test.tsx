@@ -117,6 +117,18 @@ describe("Inicio: the line of the Monday review (T21)", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(document.body.textContent).toBe("");
   });
+  it("D15 (V6): a failed read is not retried behind a skeleton, even with the app's default retries", async () => {
+    h.read.mockReset();
+    h.read.mockRejectedValue(new Error("x"));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <StrategyWeekLine />
+      </QueryClientProvider>,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(h.read).toHaveBeenCalledTimes(1);
+  });
   it.each([["ae"], ["sdr"], ["deal_desk"]])(
     "%s sees nothing and asks nothing (E13)",
     async (role) => {
