@@ -158,13 +158,31 @@ describe("review 2 of Oli", () => {
     expect((await stored(id)).recorded_by).toBe(AE2);
     // the same outcome through record_suggestion_outcome also does (D6/O9)
     expect((await record(AE1, id, "replied")).recorded_by).toBe(AE1);
-    // and the exemption does not leak to a later statement of the same session
-    await asUser(
-      AE2,
-      "update suggestion_outcomes set outcome = 'replied' where suggestion_id = $1",
-      [id],
+    // and the flag does not leak to a later statement of the same transaction (review 3, O12): AE2 records another
+    // suggestion and then, in the same BEGIN…COMMIT, re-marks this one directly with the same outcome.
+    const other = await suggestion();
+    await as(db, AE2, () =>
+      db.exec(`begin;
+        select * from public.record_suggestion_outcome('${other}', 'meeting', false);
+        update suggestion_outcomes set outcome = 'replied' where suggestion_id = '${id}';
+        commit;`),
     );
+    expect((await stored(other)).recorded_by).toBe(AE2);
     expect((await stored(id)).recorded_by).toBe(AE1);
+  });
+
+  it("O13: no function executable by authenticated runs dynamic SQL or set_config with a variable name", async () => {
+    const fns = await rows(
+      `select p.oid::regprocedure::text as name, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')`,
+    );
+    expect(fns.map((f) => f.name)).toContain("record_suggestion_outcome(uuid,text,boolean)");
+    const offending = fns.filter(
+      (f) =>
+        /\bexecute\b(?!\s+function)/i.test(f.prosrc as string) ||
+        /set_config\s*\(\s*[^'\s]/i.test(f.prosrc as string),
+    );
+    expect(offending.map((f) => f.name)).toEqual([]);
   });
 
   it("O4: suggestion_id never changes and org_id stays, even for service_role", async () => {

@@ -35,6 +35,11 @@ CREATE INDEX IF NOT EXISTS suggestion_outcomes_org_recorded_idx
 -- them the author only through record_suggestion_outcome (D6/O9), which flags its own UPDATE with the transaction-local
 -- setting nokko.outcome_record; a direct UPDATE that changes nothing keeps author and date (review 2, O1). Undo (outcome
 -- NULL) keeps the previous author. Without a session (service_role, SQL editor) what is given stays.
+-- Why the flag is safe (as 0073): the browser cannot set nokko.outcome_record. PostgREST only runs the functions of the
+-- exposed schema and has no way to run set_config or SET, and no function executable by authenticated runs dynamic SQL or
+-- set_config with a variable name (src/lib/AGENTS.md; checked in src/lib/suggestion-outcomes.pg.test.ts). It is
+-- transaction-local and record_suggestion_outcome switches it off right after its one UPDATE. Even if forged, it would only
+-- re-sign as author a row that person may already mark through record_suggestion_outcome.
 CREATE OR REPLACE FUNCTION public.suggestion_outcomes_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 DECLARE
