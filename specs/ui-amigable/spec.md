@@ -373,5 +373,32 @@ Sin migración, sin dependencias nuevas, sin rutas ni server functions nuevas y 
   sugerencias), empresa nueva 1, cero = «Estás al día», pausa = campo apagado + «Ver el tope» con las 4 tarjetas; sin
   scroll lateral a 375.
 - **Queda abierto:** el filtro de Cuentas (capa 4); E-3.9 (F5/atrás sin reenviar) y E-3.10 (que no cobra) se prueban a
-  mano en la preview; la próxima reunión del AE sale de las 6 reuniones que ya lee `homeQuery` (una reunión suya más
-  lejana no aparece hasta que entra en esas 6).
+  mano en la preview.
+
+### Arreglos de capa 3 (D15, 2026-12-14, mismo PR #255)
+
+- **R1** `stale()` corre `staleDeals()` sobre todos los deals de la empresa y después se queda con `owner_id` = yo: el
+  umbral sale del ciclo real de la empresa, como en Pipeline. **R2** `homeQuery` lee deals y cuentas con
+  `.limit(READ_CAP)`; con deals en el tope no hay tarjeta de riesgo, sin actividad ni «al día» del AE. **R3**
+  `useNextMeeting` (en `use-home-today.ts`) hace dos lecturas ya filtradas (`created_by` = yo · `deals!inner` con
+  `deals.owner_id` = yo, desde ahora, `limit(1)`) y se queda con la más cercana; `homeQuery` ya no alimenta la
+  tarjeta. **R4/R5** `useLeadsToQualify`: `count` con `head` de `leads` propios, abiertos y `qualification is null`; sale
+  `leadsQuery` de Inicio. **R6** las tarjetas esperan cada fuente del rol (`isLoading`; una lectura apagada no deja el
+  esqueleto); `useStaleSettings` devuelve `segmentsFailed` y entonces no hay número de «Retoma tus deals». **R7**
+  `localDay()` en `today-inbox.ts`: «Hoy», «vence hoy» y las reuniones de hoy usan el día local.
+- **V1–V4** banda con filete desde md, `al-dia` de dos cartas, texto arriba, columnas desde lg = número de tarjetas y
+  una sola tarjeta horizontal con el cuadro (medido en DOM: Owner/AE `lg:grid-cols-4`, empresa nueva `md:grid-cols-1`
+  + `md:flex-row`). `piezas-muestra.html/png` de capa 1 actualizado. **V5** «Hoy» sin filas y con la cola leída y vacía
+  = una línea `text-meta` sin chips (empresa nueva). **V6** `StrategyWeekLine` con `isLoading` y `retry: false`: en las
+  capturas de líder quedaba el esqueleto mientras reintentaba (3 reintentos ≈ 7 s); ahora una lectura fallida lo oculta
+  enseguida. **V7** sin punto. **V8** `aiResumeLine()` (mes UTC siguiente, como `ai-budget.ts`) sólo con pausa por tope
+  existente; además «IA en pausa» en Inicio ahora exige `paused && !readFailed`: un gasto que no se pudo leer no dice
+  «se alcanzó el tope» (el servidor sigue frenando la IA automática por su cuenta). **V9** `dark:disabled:bg-paper-edge`
+  en default, destructive y outline (`ink-faint` sobre `paper-edge` oscuro 5,15:1). **V10** la fila de la cola dice
+  «Espera tu decisión» + lo más urgente, sin cifra ni «Al menos».
+- **Tests (primero en rojo, commit 04887edc):** 34 fallos nuevos en `home-cards`, `today-inbox`, `use-home-today`
+  (nuevo, Supabase falso que aplica los filtros), `queue-summary`, `ask-nokko`, `today-inbox.test.tsx`, `budget-copy`,
+  `ui-b-tokens`, `-home` (R6, V1, V3, V4, V8) más `illustrations` (V2) y `strategy-week-line` (V6). `metrics-no-storage`
+  suma una decisión en espera para seguir viendo los chips (V5). Suite: 585 archivos, 8416 tests en verde.
+- **Capturas** recapturadas las 20 (`docs/design/capturas/ui-b-capa3/`, mismo arnés temporal no commiteado). En las de
+  pausa no aparece «Se reanuda…» porque en modo demo no hay dato del tope (correcto según V8).
