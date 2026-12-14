@@ -22,7 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Empty } from "@/components/page";
+import { Empty, ScreenState } from "@/components/page";
+import { FETCH_ALL_MAX, fetchAll } from "@/lib/fetch-all";
 import { SaveToDriveButton } from "@/components/drive";
 import { errorText } from "@/lib/errors";
 import { countryName } from "@/lib/assignment";
@@ -473,20 +474,28 @@ export function EnrichTableButton({
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<(EnrichRow & { name: string })[] | null>(null);
-  const { data: accs = [] } = useQuery({
+  // Every account, newest first: the dialog must not offer fewer than «Sin completar N» of Cuentas counts.
+  const accsQ = useQuery({
     queryKey: ["accounts-enrich"],
     enabled: open,
-    queryFn: async () =>
-      ((
-        await supabase
+    queryFn: () =>
+      fetchAll<Acc>((from, to) =>
+        supabase
           .from("accounts")
           .select("id,name,domain,industry,size,country,notes")
           .order("created_at", { ascending: false })
-          .limit(300)
-      ).data ?? []) as Acc[],
+          .order("id")
+          .range(from, to),
+      ),
   });
+  const accs = useMemo(() => accsQ.data?.rows ?? [], [accsQ.data]);
   // The same «sin completar» rule as Cuentas and the card of Inicio (src/lib/account-filters.ts).
   const missing = useMemo(() => accs.filter(incompleteAccount), [accs]);
+  // The ones to complete go first; inside each group the newest one stays first.
+  const listed = useMemo(
+    () => [...missing, ...accs.filter((a) => !incompleteAccount(a))],
+    [accs, missing],
+  );
   // Preselect only when the dialog opens (or the candidate list size changes), never over a manual selection.
   useEffect(() => {
     if (open && !Object.keys(sel).length)
@@ -556,14 +565,24 @@ export function EnrichTableButton({
             </DialogDescription>
           </DialogHeader>
           {!rows && (
-            <>
+            <ScreenState
+              isPending={accsQ.isPending}
+              error={accsQ.error}
+              refetch={() => void accsQ.refetch()}
+            >
+              {accsQ.data?.truncated && (
+                <p role="status" className="text-sm text-state-watch">
+                  Leímos las primeras {FETCH_ALL_MAX.toLocaleString("es-ES")} cuentas: puede faltar
+                  alguna sin completar.
+                </p>
+              )}
               <p className="text-sm">
                 {chosen.length} elegidas{" "}
                 {chosen.length > 25 && <span className="text-destructive">(máximo 25)</span>} ·{" "}
                 {missing.length} con datos sin completar
               </p>
               <ul className="max-h-72 divide-y overflow-y-auto border-t">
-                {accs.map((a) => (
+                {listed.map((a) => (
                   <li key={a.id} className="flex items-center gap-2 py-1.5 text-sm">
                     <Checkbox
                       checked={!!sel[a.id]}
@@ -590,7 +609,7 @@ export function EnrichTableButton({
                   ? "Investigando (unos segundos por cada 5 cuentas)…"
                   : `Completar ${chosen.length}`}
               </Button>
-            </>
+            </ScreenState>
           )}
           {rows && (
             <div className="space-y-3">
