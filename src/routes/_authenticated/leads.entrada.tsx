@@ -1,10 +1,10 @@
 import { Trash2 } from "lucide-react";
 import { UPLOAD_LEADS_ANCHOR } from "@/components/leads/upload-leads";
 import { IconText } from "@/components/icon-text";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
@@ -562,6 +562,11 @@ function HowTo() {
   );
 }
 
+function warnBeforeClosing(e: BeforeUnloadEvent) {
+  e.preventDefault();
+  e.returnValue = "";
+}
+
 function CsvImport() {
   const STAGE_OPTS = intakeStageOptions(useStages().stages);
   const qc = useQueryClient();
@@ -573,16 +578,18 @@ function CsvImport() {
   // What got in when an upload was cut short (specs/tanda-feedback-fede CA4).
   const [cut, setCut] = useState<string | null>(null);
   const running = progress != null;
-  // The batches are sent from this tab: leaving it would stop the upload, so the browser asks first.
-  useEffect(() => {
-    if (!running) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [running]);
+  // Moving around the app keeps the batches going, but the progress is left behind (tanda-detalles CA3).
+  useBlocker({
+    disabled: !running,
+    enableBeforeUnload: false,
+    shouldBlockFn: async ({ current, next }) =>
+      current.pathname !== next.pathname &&
+      !(await askConfirm("La importación no ha terminado", {
+        body: "Si sales de esta pantalla, sigue mientras no cierres la pestaña, pero dejas de ver el avance.",
+        confirmLabel: "Salir",
+        cancelLabel: "Seguir aquí",
+      })),
+  });
   async function onFile(file: File) {
     const parsed = parseCsv(await readCsvText(file));
     if (!parsed.length) return toast.error("El archivo no tiene filas.");
@@ -606,6 +613,9 @@ function CsvImport() {
     let done = 0;
     setCut(null);
     setProgress(0);
+    // The batches are sent from this tab: closing it stops the upload, so the browser asks first. Tied to the
+    // upload, not to the screen: it goes on if the person moves to another one.
+    window.addEventListener("beforeunload", warnBeforeClosing);
     try {
       for (let i = 0; i < mapped.length; i += LEAD_LIMITS.maxLeads) {
         const r = await run({
@@ -626,6 +636,7 @@ function CsvImport() {
       setCut(`${message} ${errorText(e)}`);
       toast.error(message);
     } finally {
+      window.removeEventListener("beforeunload", warnBeforeClosing);
       setProgress(null);
       qc.invalidateQueries();
     }

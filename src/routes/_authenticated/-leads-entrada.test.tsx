@@ -10,6 +10,16 @@ const h = vi.hoisted(() => ({
   calls: [] as number[],
   /** Each import call waits here: resolve it, or reject it to cut the upload. */
   pending: [] as { ok: () => void; fail: () => void }[],
+  /** What the screen last asked the router to block. */
+  blocker: null as null | {
+    disabled?: boolean;
+    enableBeforeUnload?: unknown;
+    shouldBlockFn: (a: {
+      current: { pathname: string };
+      next: { pathname: string };
+    }) => Promise<boolean>;
+  },
+  confirm: vi.fn(async () => false),
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -29,7 +39,11 @@ vi.mock("@/integrations/supabase/client", () => {
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: React.ReactNode }) => <a href="#x">{children}</a>,
+  useBlocker: (o: NonNullable<typeof h.blocker>) => {
+    h.blocker = o;
+  },
 }));
+vi.mock("@/components/confirm-dialog", () => ({ askConfirm: h.confirm }));
 vi.mock("@tanstack/react-start", async (original) => ({
   ...(await original<typeof import("@tanstack/react-start")>()),
   useServerFn: (f: unknown) => f,
@@ -69,6 +83,8 @@ beforeEach(() => {
   h.updates.length = 0;
   h.calls.length = 0;
   h.pending.length = 0;
+  h.blocker = null;
+  h.confirm.mockClear();
   vi.mocked(toast.error).mockClear();
 });
 
@@ -117,6 +133,41 @@ describe("CSV import progress (F-016)", () => {
     await act(async () => h.pending[1]!.ok());
     await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
     expect(warnsOnLeave()).toBe(false);
+  });
+
+  it("asks before leaving inside the app while it runs (tanda-detalles CA3)", async () => {
+    const { container } = show();
+    const go = (next: string) =>
+      h.blocker!.shouldBlockFn({
+        current: { pathname: "/leads/entrada" },
+        next: { pathname: next },
+      });
+    expect(h.blocker!.disabled).toBe(true);
+    await startImport(container);
+    expect(h.blocker!.disabled).toBe(false);
+    // «Seguir aquí» blocks; «Salir» lets the person go.
+    expect(await go("/home")).toBe(true);
+    h.confirm.mockResolvedValueOnce(true);
+    expect(await go("/home")).toBe(false);
+    expect(h.confirm).toHaveBeenCalledTimes(2);
+    // Staying on the same screen (an anchor) asks nothing.
+    expect(await go("/leads/entrada")).toBe(false);
+    expect(h.confirm).toHaveBeenCalledTimes(2);
+    await act(async () => h.pending[0]!.ok());
+    await waitFor(() => expect(h.pending).toHaveLength(2));
+    await act(async () => h.pending[1]!.ok());
+    await waitFor(() => expect(h.blocker!.disabled).toBe(true));
+  });
+
+  it("keeps warning about closing the tab after leaving the screen, until it ends", async () => {
+    const { container, unmount } = show();
+    await startImport(container);
+    unmount();
+    expect(warnsOnLeave()).toBe(true);
+    await act(async () => h.pending[0]!.ok());
+    await waitFor(() => expect(h.pending).toHaveLength(2));
+    await act(async () => h.pending[1]!.ok());
+    await waitFor(() => expect(warnsOnLeave()).toBe(false));
   });
 
   it("when a batch fails it says how many got in and that uploading again does not duplicate", async () => {
