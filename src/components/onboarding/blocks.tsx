@@ -230,7 +230,7 @@ export function BlocksStep({
 
   const bySegment = useMemo(
     () =>
-      snapshot && dealsQ.data
+      snapshot && Array.isArray(dealsQ.data)
         ? segmentActuals(snapshot.segments as unknown as SegLike[], dealsQ.data as DealLike[])
             .bySegment
         : undefined,
