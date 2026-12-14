@@ -37,6 +37,11 @@ export type QuotaSource = {
   day_date: string | null;
 };
 
+/** Who creates, pauses and reactivates connections (the «leaders update» policy of lead_sources). */
+export function canManageSources(roles: readonly string[]) {
+  return roles.some((r) => r === "owner" || r === "sales_leader" || r === "marketing");
+}
+
 /** S2: the manual pause leaves no reason; the daily limit writes one. */
 export function isLimitPaused(s: { active: boolean; paused_reason: string | null }) {
   return !s.active && s.paused_reason != null;

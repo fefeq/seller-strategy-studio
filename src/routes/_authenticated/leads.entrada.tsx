@@ -42,6 +42,7 @@ import { useStages } from "@/components/stage-settings";
 import { importLeads } from "@/lib/leads.functions";
 import { errorText } from "@/lib/errors";
 import {
+  canManageSources,
   ENTRY_SOURCE_COLUMNS,
   type EntrySource,
   isLimitPaused,
@@ -93,9 +94,7 @@ function publicBase() {
 
 function Leads() {
   const { data: me } = useMe();
-  const canManage = !!me?.roles.some(
-    (r) => r === "owner" || r === "sales_leader" || r === "marketing",
-  );
+  const canManage = canManageSources(me?.roles ?? []);
   const { data: sources = [] } = useQuery({
     queryKey: ["lead-sources"],
     queryFn: async () =>

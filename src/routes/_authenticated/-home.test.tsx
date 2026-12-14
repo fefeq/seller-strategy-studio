@@ -26,9 +26,15 @@ type Fixture = {
   aiReadFailed?: boolean;
   staleLoading?: boolean;
   segmentsFailed?: boolean;
+  paused?: { name: string }[];
+  pausedLoading?: boolean;
 };
 
-const h = vi.hoisted(() => ({ f: null as unknown as Fixture, open: vi.fn() }));
+const h = vi.hoisted(() => ({
+  f: null as unknown as Fixture,
+  open: vi.fn(),
+  pausedEnabled: [] as boolean[],
+}));
 
 const ACME = (): Fixture => ({
   roles: ["owner"],
@@ -103,6 +109,14 @@ vi.mock("@/components/stale-settings", () => ({
           isLoading: false,
           isError: false,
         },
+}));
+vi.mock("@/hooks/use-paused-sources", () => ({
+  usePausedSources: (enabled: boolean) => {
+    h.pausedEnabled.push(enabled);
+    return !enabled || h.f.pausedLoading
+      ? { data: undefined, isLoading: enabled, isError: false }
+      : { data: h.f.paused ?? [], isLoading: false, isError: false };
+  },
 }));
 vi.mock("@/components/home/today-inbox", () => ({
   TodayInbox: () => <section data-testid="today">Hoy</section>,
@@ -406,5 +420,49 @@ describe("V1, V3, V4: card layout", () => {
     f.pct = 100;
     await mount(f);
     expect((await cardList()).className).toMatch(/lg:grid-cols-3/);
+  });
+});
+
+// specs/avisos-cupo CA3 (E1, E2; escenarios T2, T3): the card of a paused connection.
+describe("paused connection card (CA3)", () => {
+  const paused = () => ({ ...ACME(), paused: [{ name: "Webhook Demo A" }] });
+
+  it.each(["owner", "sales_leader", "marketing"])(
+    "%s: first card, to Entrada de leads",
+    async (role) => {
+      h.pausedEnabled.length = 0;
+      const f = paused();
+      f.roles = [role];
+      await mount(f);
+      const links = within(await cardList()).getAllByRole("link");
+      expect(links.length).toBeLessThanOrEqual(4);
+      expect(links[0]).toHaveTextContent("Reactiva tu conexión");
+      expect(links[0]).toHaveTextContent(
+        "Webhook Demo A llegó a su límite diario y rechaza los envíos",
+      );
+      expect(links[0]).toHaveAttribute("href", "/leads/entrada");
+      expect(h.pausedEnabled.at(-1)).toBe(true);
+    },
+  );
+
+  it.each(["ae", "sdr"])("%s: the connections are not even read", async (role) => {
+    h.pausedEnabled.length = 0;
+    const f = paused();
+    f.roles = [role];
+    await mount(f);
+    await screen.findByTestId("today");
+    expect(screen.queryByText("Reactiva tu conexión")).toBeNull();
+    expect(h.pausedEnabled.length).toBeGreaterThan(0);
+    expect(h.pausedEnabled).not.toContain(true);
+  });
+
+  it("while the connections load, the cards wait", async () => {
+    const f = paused();
+    f.pausedLoading = true;
+    await mount(f);
+    await screen.findByTestId("today");
+    expect(
+      screen.getByRole("status", { name: "Cargando lo que puedes mover hoy" }),
+    ).toBeInTheDocument();
   });
 });
