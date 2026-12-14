@@ -44,6 +44,24 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   remapeada en `styles.css` (sm 4, md y lg 16, 3xl 20), superficies flotantes 20/16 con `shadow-soft` como única
   sombra, Kpi `inline`/`compact` en `metric-s`, Checkbox marcado índigo, Label sin mayúsculas, «al-dia» con tres
   cartas iguales en diagonal y el aviso «lento» con `aria-live` fuera de la región `aria-busy`.
+- **D11 — Capa 2: iconos y merge** (orquestador, 2026-12-14): iconos de la barra según la tabla de Varo en
+  `diseno.md` («Iconos de la barra»); dentro del círculo de 28 px el icono va de 16 px (y 20 dentro del de 36 de
+  «Hoy»), regla que se suma a DESIGN §6. Capa 1 mergeada (#252) con el sí de Marcelo; la capa 2 arranca
+  acompañada (merge y publicación con su sí, CA6).
+
+- **D12 — Arreglos de capa 2 tras la revisión independiente y la de Varo** (orquestador, 2026-12-14; Marcelo:
+  «arreglá todo junto»). R1 el riel muestra todos los ítems visibles aunque el grupo esté plegado (no tiene títulos
+  que desplegar). R2 el clic manda: un grupo se pliega aunque la ruta activa esté adentro y `aria-expanded` refleja el
+  estado real; al llegar a una pantalla de un grupo plegado, se abre (`openOnArrival`). R3 «Paso N de 7 · Seguir» va a
+  `/onboarding`, que vuelve al paso guardado (diseno.md §4, `openStep`). R4 la tarjeta de la barra usa la condición de
+  la de Inicio (`showRoadmapCard`: sin sesión, ocultada o al 100 % no se muestra) y nunca dice «Paso 7 de 7»: el
+  último paso cuenta como 6 de 7 con 2 por hacer hasta llegar al 100 %. V1 ítem activo con `border-hairline`. V2
+  desvanecido de 24 px en el borde inferior del área que scrollea (regla general en DESIGN §5). V3 selector de empresa
+  en píldora sin relleno con `ChevronsUpDown`, sin rol, `Check` en la actual. V4 conteo en Badge (barra) y píldora
+  índigo llena con aro `paper` (riel), tope 99+. V5–V6 DESIGN (Alert en §7, P21/P22, X5 → capa 3). V7 un eje de
+  contenido a 20 px. V8 esqueleto con filas de 40 + 2; en error «Pregúntale a Nokko» **no** se queda, porque el
+  agente lee la empresa actual de `useMe` y sin esa lectura no puede abrir una conversación. V9 banda de 64 px y
+  `Milestone` en tinta. Fuera: V10 isotipo del riel (X10 sigue abierto).
 
 ## Criterios de aceptación
 
@@ -213,3 +231,67 @@ dependencias nuevas, sin rutas nuevas, y sin tocar archivos NUNCA (`__root.tsx`,
 
 Pendiente: revisión visual (Varo/Maga) de la capa 1, revisión independiente, merge y publicación con el sí de Marcelo;
 escenarios y capas 2–5.
+
+## Build capa 2 (2026-12-14, `feat/ui-b-capa2`)
+
+Cumple CA2 y D9 (capa 2) y D11; CA6 queda pendiente de la revisión visual (Varo/Maga), la independiente y el sí de
+Marcelo. Sin migración, sin dependencias nuevas, sin rutas nuevas y sin tocar archivos NUNCA. En `route.tsx` el diff
+empieza en la l. 83: `beforeLoad`, `errorComponent`, `pendingComponent` y `ssr` (l. 62-80) quedan idénticos y un test
+(`-route-shell.test.ts`) los compara byte a byte.
+
+- **`src/lib/nav.ts`:** grupos `day` / `sell` / `strategy` / `settings` (Tu día, Vender fijos; Tu estrategia plegable
+  abierto; Ajustes plegable cerrado) con `defaultOpen` y `area` (1–4); las 26 entradas de §1 con `leadersOnly`,
+  `advancedOnly` y `paletteOnly` intactos; `NAV_ICONS` con los 26 destinos de la tabla de Varo; plegado en
+  `nokko-nav-groups-v2` vía `safe-storage` (`readOpenGroups`/`saveOpenGroups`; lo guardado en la clave vieja no
+  pliega los grupos nuevos). ⌘K usa los mismos cuatro títulos.
+- **`src/components/shell/sidebar.tsx` (nuevo, presentacional):** modos `full`, `rail` y `drawer`. «Pregúntale a
+  Nokko ⌘J» arriba (abre el mismo panel que ⌘J, `data-tour="agent"` en barra y riel); círculo de área 28 con icono 16;
+  activo = píldora blanca + `shadow-soft` + 600 + círculo lleno (`ink-reverse`) + `aria-current="page"`; barra de
+  256 px sobre `paper` sin borde; riel de 64 px con tooltip (Radix ya instalado) y nombre accesible; tarjeta de
+  Puesta en marcha al pie (`guide-soft`, pieza 6 en banda, «Te faltan N pasos» · «Paso N de 7 · Seguir» → `/onboarding`)
+  que se desplaza junto con los grupos para no tapar la lista; D9: esqueleto mientras carga y «No pudimos cargar el
+  menú.» + Reintentar (refetch de `useMe`). `ui/sidebar.tsx` no se adopta.
+- **`route.tsx` (sólo Shell/TopBar/SetupPill):** sale «Agente ⌘J» de la cabecera (queda búsqueda y avisos); área de
+  trabajo = panel `paper-raised` radio 20 con `shadow-soft` a 8 px del borde desde md (medido: x 256, y 8, borde
+  derecho en 1432 de 1440); cajón móvil con los mismos grupos sobre `paper`; barra inferior sin cambios (P8).
+  `SetupPill` pasa a `useSetupProgress` → `onboardingProgress()` en `src/lib/onboarding.ts` (D8: cuenta los 7 pasos
+  de `STEP_IDS`; oculta con estrategia al 100 %, con la tarjeta ocultada o mientras no se sabe).
+- **`IconText`** suma `circle="sm" | "lg"` (`ICON_CIRCLE`: 28/16 y 36/20, D11). **`tour.ts`:** el paso `agent`
+  se titula «¿Dudas? Pregúntale a Nokko» y en escritorio se abre debajo, alineado al inicio (la barra está a la
+  izquierda); en celular sigue sobre la barra inferior.
+- **DESIGN.md:** P7 reescrito con los grupos construidos, §6 con la regla del icono en el círculo (D11), P21 «Tarea
+  larga» y P22 «Cupo y pausa» nuevos en §8 (D9, desde F-016 y F-021), registro en §12.
+- **Tests (primero en rojo: 27 fallos en 7 archivos + 2 archivos que no cargaban, `tour` y `sidebar`):**
+  `nav.test.ts` reescrito (4 grupos, 26 entradas, etiquetas, flags, abierto/cerrado, clave v2, icono de la tabla por
+  destino sin repetir, iconos de la barra inferior), `nav-wave-one` al contrato nuevo, `icon-rule` (27 iconos únicos,
+  ninguno de acción, regla del círculo), `tour.test.ts` (ancla en barra y riel, fuera de la cabecera),
+  `sidebar.test.tsx` (22: grupos, plegado, flags, `aria-current`, círculo, Pregúntale a Nokko, riel con tooltip,
+  esqueleto, error, tarjeta, cajón), `onboarding-progress.test.ts`, `-route-shell.test.ts`, `touch-targets` y
+  `flujos-menores-links` apuntan a `sidebar.tsx`. Suite: 581 archivos, 8322 tests en verde; lint 0 errores; tsc y
+  build verdes.
+- **Capturas** (`docs/design/capturas/ui-b-capa2/`, 14; modo demo local con datos inventados, todo pedido fuera de
+  localhost bloqueado, recorrido descartado, alto de la ventana; el banner «Modo demo local» se oculta con CSS en la
+  captura porque no es parte del producto): `inicio-barra-1440`, `inicio-riel-1440` (tooltip «Leads»),
+  `plegados-1440`, `cajon-375`, `inferior-375`, en claro y oscuro; `barra-cargando-1440` y `barra-error-1440` en
+  claro y oscuro con un arnés temporal (no commiteado) que monta la barra real en ese estado junto al `ScreenState`.
+- **Quedaba abierto (para Varo), resuelto en D12:** scroll sin pista (V2), conteo del riel sin píldora (V4), activo
+  poco visible en oscuro (V1). Sigue abierto: `theme-color` en `__root.tsx` (NUNCA) y el isotipo del riel (X10).
+
+**Arreglos tras la revisión (D12, 2026-12-14, mismo PR #253):**
+- `nav.ts`: `groupOpen` (lo guardado manda; sin nada guardado se abre en sus pantallas o toma su valor por defecto) y
+  `openOnArrival` (el shell lo aplica al cambiar de ruta y sólo guarda si cambió). `onboardingProgress` pasa por
+  `showRoadmapCard` y limita el paso a 6 de 7.
+- `sidebar.tsx`: el riel lista todo; píldora con borde (transparente en reposo, `hairline` activa); `pl-[7px]` + borde
+  de 1 px dejan el círculo en x 20, igual que el título de grupo y el selector (medido en el navegador); desvanecido por
+  máscara con `data-scroll-fade` (ResizeObserver + scroll) en barra, riel y cajón; conteo en Badge y en píldora
+  `bg-accent-brand` (el índigo del botón principal) con `ring-2 ring-paper`, tope 99+; esqueleto con la geometría real; tarjeta con banda `h-16` y
+  `Milestone` en `text-ink`. `org-switcher.tsx` según V3 (en el cajón, `pt-2`).
+- Tests primero (16 en rojo): `sidebar.test.tsx` (riel con grupos plegados, plegar con la ruta adentro, borde activo,
+  conteo 99+ en barra y riel, eje de 20 px, desvanecido, esqueleto 40 + 2, tarjeta), `nav.test.ts` (`groupOpen`,
+  `openOnArrival`), `onboarding-progress.test.ts` (sin sesión, nunca 7 de 7) y `org-switcher.test.tsx` (nuevo).
+  Suite: 582 archivos, 8337 tests en verde; lint 0 errores; tsc y build verdes. `route.tsx` l. 62-80 sigue idéntico.
+  El rol de cada empresa sigue en la lista del selector; la actual lleva `Check` índigo con «Actual» para lectores.
+- Capturas rehechas (mismas 14) + `inicio-barra-1024-claro.png` (a 1024 la barra sigue completa: 256 px + panel de
+  760, sin scroll lateral). En el modo demo no hay sesión de puesta en marcha, así que la tarjeta del pie no aparece
+  (R4); queda cubierta por los tests.
+

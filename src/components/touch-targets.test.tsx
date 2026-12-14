@@ -113,10 +113,13 @@ describe("Ronda 2A: shell navigation touch targets below md", () => {
     expect(bar).toContain("<IconText icon={AGENT_ICON}");
   });
 
-  it("sidebar links, group toggles, the setup pill and the user menu are 44 px tall on mobile only", () => {
-    expect(shell).toMatch(/const linkClass =\s*"[^"]*min-h-11[^"]*md:min-h-0/);
-    expect(shell).toMatch(/aria-expanded=\{open\}\s*className="[^"]*min-h-11[^"]*md:min-h-8/);
-    expect(fn("SetupPill")).toMatch(/min-h-11[^"]*md:min-h-8/);
+  // specs/ui-amigable capa 2: the sidebar moved to components/shell/sidebar.tsx; its pills are 40 px from md (P7).
+  it("sidebar links, group toggles, «Pregúntale a Nokko», the setup card and the user menu are 44 px tall on mobile", () => {
+    const bar = src("./shell/sidebar.tsx");
+    expect(bar).toMatch(/const linkClass =\s*"[^"]*min-h-11[^"]*md:min-h-10/);
+    expect(bar).toMatch(/aria-expanded=\{open\}\s*className="[^"]*min-h-11[^"]*md:min-h-8/);
+    expect(bar).toMatch(/const askClass =\s*"[^"]*min-h-11[^"]*md:min-h-10/);
+    expect(bar).toMatch(/function SetupCard[\s\S]*min-h-11/);
     expect(fn("UserMenu")).toContain("min-h-11");
   });
 });

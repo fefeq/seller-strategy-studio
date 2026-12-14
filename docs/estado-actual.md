@@ -9,6 +9,11 @@
 (incluye los commits de docs de `docs/ui-amigable`). Falta: revisión visual de Varo/Maga con las capturas de
 `docs/design/capturas/ui-b-capa1/`, revisión independiente, sí de Marcelo para mergear y publicar.
 
+**UI amigable, capa 2 · barra (2026-12-14, `specs/ui-amigable/`):** barra B (Tu día · Vender · Tu estrategia ·
+Ajustes, «Pregúntale a Nokko ⌘J», riel, tarjeta de Puesta en marcha, esqueleto y error) en `feat/ui-b-capa2`, con PR
+abierto. Falta: revisión visual de Varo/Maga con `docs/design/capturas/ui-b-capa2/`, revisión independiente, sí de
+Marcelo para mergear y publicar.
+
 **Tanda feedback de Fede (2026-12-14, `specs/tanda-feedback-fede/`):** F-013..F-019 construidos en
 `fix/tanda-feedback-fede`, con PR abierto; falta revisión independiente, merge, publicar y la prueba manual de la spec.
 

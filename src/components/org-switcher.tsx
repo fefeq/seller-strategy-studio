@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { IconText } from "@/components/icon-text";
 import { supabase } from "@/integrations/supabase/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -52,15 +54,14 @@ export function OrgSwitcher({
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button className="mx-3 mb-4 flex w-[calc(100%-1.5rem)] items-center justify-between rounded-md border border-sidebar-border bg-sidebar-accent px-3 py-2 text-left">
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-sidebar-accent-foreground">
-                {current?.name ?? "Elige empresa"}
-              </span>
-              <span className="block truncate text-xs text-sidebar-foreground/60">
-                {current ? ROLES[current.role as Role]?.label : ""}
-              </span>
-            </span>
+          {/* specs/ui-amigable D12 · V3: a 40 px pill without fill on the 20 px axis; the role lives in the foot menu. */}
+          <button className="mx-3 mb-2 flex min-h-11 w-[calc(100%-1.5rem)] items-center rounded-full px-2 text-left text-ink transition-colors hover:bg-paper-sunk md:min-h-10">
+            <IconText
+              icon={ChevronsUpDown}
+              className="w-full min-w-0 flex-row-reverse justify-between text-sm font-semibold [&>span:last-child]:truncate [&>svg]:text-ink-faint"
+            >
+              {current?.name ?? "Elige empresa"}
+            </IconText>
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-1">
@@ -78,9 +79,12 @@ export function OrgSwitcher({
                 </span>
               </span>
               {m.org_id === current?.org_id && (
-                <span className="shrink-0 text-signal" aria-label="actual">
-                  ✓
-                </span>
+                <IconText
+                  icon={Check}
+                  className="shrink-0 text-accent-brand [&>span:last-child]:sr-only"
+                >
+                  Actual
+                </IconText>
               )}
             </button>
           ))}

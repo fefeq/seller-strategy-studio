@@ -19,11 +19,12 @@ import { canUseAdvisor } from "@/lib/advisor";
 import { NAV_GROUPS, type NavGroup } from "@/lib/nav";
 import { hitTarget, paletteItems, type HitKind } from "@/lib/palette";
 
-// The sidebar's «Hoy» has no visible title and «Más» only means something next to the menu.
+// Same four groups as the sidebar (specs/ui-amigable capa 2), so ⌘K and the menu read alike.
 const PALETTE_HEADINGS: Record<NavGroup["key"], string> = {
-  daily: "Ir a",
-  strategy: "Estrategia",
-  more: "Más pantallas",
+  day: "Tu día",
+  sell: "Vender",
+  strategy: "Tu estrategia",
+  settings: "Ajustes",
 };
 
 type Hit = { kind: HitKind; id: string; name: string; sub: string | null };

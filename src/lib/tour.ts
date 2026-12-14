@@ -88,11 +88,12 @@ export const TOUR_STEPS: TourStep[] = [
     path: "/inbox",
     variants: [
       {
+        // specs/ui-amigable S2: «Pregúntale a Nokko» on top of the sidebar (bar and rail); the bottom bar on the phone.
         anchor: "agent",
-        title: "¿Dudas? Pregúntale al agente",
+        title: "¿Dudas? Pregúntale a Nokko",
         body: "Te ayuda a priorizar, preparar una llamada o escribir a una cuenta.",
         desktopExtra: "Ábrelo con ⌘J.",
-        place: { side: "bottom", align: "end" },
+        place: { side: "bottom", align: "start" },
         mobilePlace: { side: "top", align: "end" },
       },
     ],
