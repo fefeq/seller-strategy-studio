@@ -10,7 +10,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     path: "/home",
     title: "Tu día en 20 min, sin culpa",
-    body: "Mira el escudo «Nada sale sin tu permiso». Prueba el selector de 15/30/60 min y abre la tarjeta «Ahora».",
+    body: "Mira el escudo «Nada sale sin tu permiso». Pregúntale a Nokko qué movemos hoy, abre una tarjeta y prueba el selector de 15/30/60 min.",
   },
   {
     path: "/inbox",

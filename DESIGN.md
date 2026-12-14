@@ -81,8 +81,8 @@ los pasteles son fondo de ilustración e icono, no cuentan como acento.
 - Tema oscuro: mismos tokens con los valores de la derecha; ver DECISIONES del 2026-12-13 en §12.
 - [INCONSISTENTE] X4 · Alias `lime`, `blue`, `red`, `signal` = índigo (171 usos en 77 archivos). «red» engaña.
 - [INCONSISTENTE] X5 · Tinta llena como segunda primaria («Agente ⌘J», chip «30 min», Switch) → lo cierra B: el
-  agente pasa a la barra (hecho en capa 2), el Switch encendido es índigo (capa 1); queda el chip «30 min» →
-  píldora [B·capa 3].
+  agente pasa a la barra (hecho en capa 2), el Switch encendido es índigo (capa 1) y el chip «30 min» activo es
+  píldora `accent-brand-soft` + borde índigo (capa 3).
 
 ## 5. Espacio y grilla
 

@@ -14,6 +14,11 @@ Ajustes, «Pregúntale a Nokko ⌘J», riel, tarjeta de Puesta en marcha, esquel
 abierto. Falta: revisión visual de Varo/Maga con `docs/design/capturas/ui-b-capa2/`, revisión independiente, sí de
 Marcelo para mergear y publicar.
 
+**UI amigable, capa 3 · Inicio (2026-12-14, `specs/ui-amigable/`):** «¿Qué movemos hoy?» con AskNokko, hasta 4
+tarjetas por rol (regla pura `src/lib/home-cards.ts`) y «Mientras tanto» en `feat/ui-b-capa3`, con PR abierto. Falta:
+revisión visual de Varo/Maga con `docs/design/capturas/ui-b-capa3/`, revisión independiente, prueba manual de capa 3
+(escenarios.md 1–4), sí de Marcelo para mergear y publicar; el filtro «Sin completar» de Cuentas llega con la capa 4.
+
 **Tanda feedback de Fede (2026-12-14, `specs/tanda-feedback-fede/`):** F-013..F-019 construidos en
 `fix/tanda-feedback-fede`, con PR abierto; falta revisión independiente, merge, publicar y la prueba manual de la spec.
 

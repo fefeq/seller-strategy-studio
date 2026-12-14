@@ -304,3 +304,60 @@ empieza en la l. 83: `beforeLoad`, `errorComponent`, `pendingComponent` y `ssr` 
   760, sin scroll lateral). En el modo demo no hay sesión de puesta en marcha, así que la tarjeta del pie no aparece
   (R4); queda cubierta por los tests.
 
+## Build capa 3 (2026-12-14, `feat/ui-b-capa3`)
+
+Cumple CA3 (E2–E5) y D13; CA6 queda pendiente de la revisión visual (Varo/Maga), la independiente y el sí de Marcelo.
+Sin migración, sin dependencias nuevas, sin rutas ni server functions nuevas y sin tocar archivos NUNCA ni `route.tsx`.
+
+- **`home.tsx`:** saludo `lede` → h1 `display` «¿Qué movemos hoy?» → AskNokko → hasta 4 tarjetas → «Mientras tanto»
+  (`head` + línea-conclusión de `homeHeadline` en `lede`, sólo con dato, P1 + lista «Hoy» con `data-tour="home-today"`).
+  Salen `NowCard`, `RoadmapCard` («Completar con IA», «Hazme las preguntas», «Ocultar»), la franja de tres cifras y
+  «+ Nuevo deal»: una sola acción principal, el campo (X13). Ancho 900 px y `pt-14` desde md (DESIGN §5).
+- **`src/lib/home-cards.ts` (puro):** `homeRole` (Owner/Sales Leader = líder; SDR; el resto como AE), `homeCards` y
+  `homeUpToDate`, con las fuentes de la tabla del plan: cola (`queueCount` sobre sub-listas: prioridad 1, `approval`,
+  el resto), `homeScope` (riesgo), `staleDeals()` con `useStaleSettings` (nunca 14 fijo), `incompleteAccount` de
+  `src/lib/account-filters.ts` (nuevo; `parallel.tsx` usa la misma regla), `onboardingProgress` («te faltan N de 7»,
+  pasos cerrados, el mismo número que la barra, D13), `leadsQuery` (sólo SDR: abierto, propio o sin dueño y sin
+  `readQualification`), respuestas (null = sin buzón = sin tarjeta) y tareas. Órdenes: líder urgente · riesgo ·
+  cuentas · estrategia · aprobaciones; AE próxima reunión o tarea · sin actividad · respuestas · sugerencias; SDR
+  leads · respuestas · tareas de hoy · sugerencias. Fuente desconocida o con error = sin tarjeta; con `queue.failed`
+  no hay ninguna tarjeta de la cola; cuentas en el tope de 1 000 filas = sin tarjeta (no se cuenta una lista cortada).
+  Empresa nueva (líder sin sesión de puesta en marcha, sin cuentas ni deals) = sólo «Empieza tu puesta en marcha»; sin
+  empresa = sólo «Crea tu empresa» (abre `OrgCreateForm`). «Estás al día» sólo con todas las fuentes del rol leídas.
+- **Tarjeta (`home/home-cards.tsx`):** sólo navega (`/inbox?item=`, `/deals?deal=`, `/accounts?filtro=sin-completar`,
+  `/accounts/$id`, `/onboarding`, `/replies`, `/leads`, `#hoy`); radio 20 + `shadow-soft`; banda de 88 px sobre el
+  pastel del destino desde md; en celular lista vertical con el `cuadro` 88×88 a la izquierda. **Desvío:** 2 columnas
+  en md y 4 desde lg (a 768 con la barra de 256 cada tarjeta quedaba en ~95 px); a 1440 son 4 (medido: 193 px cada una).
+- **AskNokko (`home/ask-nokko.tsx`):** ↵ → `useAgent().open({ prompt, fresh: true })` y el campo se vacía (E-3.9);
+  ⇧↵ salto; IME no envía; vacío = Enviar apagado; foco al entrar sólo desde 768 px; «Nada sale sin tu permiso» debajo
+  (P13, con los dominios excluidos sólo en demo). IA en pausa (`orchestratorStatus().ai.paused`) = campo apagado +
+  «Ver el tope» → `/integrations#tope-ia` (Owner, FL-84) o «Pídele al Owner que lo revise.» (FL-85, ahora en
+  `budget-copy.ts`); las tarjetas siguen.
+- **«Hoy»:** filas `paper-edge` radio 16 con círculo de área de 36 px (`CalendarDays` reunión `area-2`, `ListTodo`
+  tarea `area-1`, el icono de Respuestas `area-2`); `QueueSummary`, `StrategyWeekLine` y `BudgetPauseLine` en la misma
+  fila suave (sin filete de tinta). Chip «30 min» activo en píldora índigo suave (X5). `useTodayTasks`/`useHomeReplies`
+  pasan a `src/hooks/use-home-today.ts` y los comparten la lista y las tarjetas (una consulta).
+- **`homeQuery`:** sólo columnas nuevas (deals `segment_id,closed_at,created_at,updated_at`; meetings
+  `created_by,deal_id`; accounts `industry,size,country,owner_id`), sin `fetchAll`; un error de lectura ahora es error
+  de la consulta (antes daba una lista vacía, que habría dicho «al día» o «empresa nueva» sin datos).
+- **`/accounts`:** `validateSearch` acepta `?filtro=mias|atencion|sin-completar` (opcional, desconocido = nada). **El
+  filtrado lo aplica la capa 4** (píldoras): hasta entonces la tarjeta «Completa N cuentas» abre Cuentas sin filtrar.
+- **Borrados:** `home/guide-card.tsx` y `onboarding/home-card.tsx` (nadie más los usaba) con `home-card.test.tsx`; el
+  test de `guide.test.ts` que leía el código de `guide-card.tsx` se va con él (`searchedFromJobs` sigue cubierto).
+  El texto de la guía demo ya no nombra la tarjeta «Ahora».
+- **Tests (primero en rojo: 3 archivos que no cargaban + 11 fallos):** `home-cards.test.ts` (31: por rol Owner, Sales
+  Leader, AE, SDR; empresa nueva; sin empresa; 0 tarjetas; cola fallida; nunca 0; tope de filas; destinos y piezas),
+  `ask-nokko.test.tsx` (8: ↵, ⇧↵, IME, vacío, foco escritorio/celular, pausa FL-84/FL-85), `-home.test.tsx` (13:
+  composición, X13, AE, al día, cola fallida, empresa nueva, sin empresa, pausa Owner/AE, guardas de fuente),
+  `today-inbox.test.tsx` (ancla `home-today` y filas B, chip X5), y reescritos al contrato nuevo
+  `metrics-no-storage` (Inicio con el storage roto), `decision-queue-guards` y `flujos-menores-links` (apuntan a
+  `home-cards`). Suite: 584 archivos, 8393 tests en verde; lint 0 errores; tsc y build verdes.
+- **Capturas** (`docs/design/capturas/ui-b-capa3/`, 20; modo demo local con datos inventados, arnés temporal no
+  commiteado para rol, escenario e IA en pausa; recorrido demo descartado, banner demo oculto, alto de ventana):
+  `owner`, `ae`, `nueva`, `cero` y `pausa` a 375 y 1440, en `light` y `dark`. Verificado por DOM: Owner 4 (2 urgentes ·
+  1 en riesgo · 5 cuentas · te faltan 3 de 7), AE 4 (próxima reunión · 2 sin actividad · 3 respuestas · 5
+  sugerencias), empresa nueva 1, cero = «Estás al día», pausa = campo apagado + «Ver el tope» con las 4 tarjetas; sin
+  scroll lateral a 375.
+- **Queda abierto:** el filtro de Cuentas (capa 4); E-3.9 (F5/atrás sin reenviar) y E-3.10 (que no cobra) se prueban a
+  mano en la preview; la próxima reunión del AE sale de las 6 reuniones que ya lee `homeQuery` (una reunión suya más
+  lejana no aparece hasta que entra en esas 6).
