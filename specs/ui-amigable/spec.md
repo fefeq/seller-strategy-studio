@@ -402,3 +402,37 @@ Sin migración, sin dependencias nuevas, sin rutas ni server functions nuevas y 
   suma una decisión en espera para seguir viendo los chips (V5). Suite: 585 archivos, 8416 tests en verde.
 - **Capturas** recapturadas las 20 (`docs/design/capturas/ui-b-capa3/`, mismo arnés temporal no commiteado). En las de
   pausa no aparece «Se reanuda…» porque en modo demo no hay dato del tope (correcto según V8).
+
+## Build capa 4 (2026-12-14, `feat/ui-b-capa4`)
+
+Cumple CA4 (E6, E7) y D13; CA6 queda pendiente de la revisión visual (Varo/Maga), la independiente y el sí de Marcelo.
+Sin migración, sin dependencias, rutas ni server functions nuevas y sin tocar archivos NUNCA, `route.tsx` ni onboarding.
+
+- **Cuentas (`accounts.index.tsx`):** h1 «Tus cuentas» + la conclusión en `lede` (`Page` suma la prop `lede`), sin eyebrow.
+  Cabecera P12: «Más acciones» (ghost: Reparto para leaders, Completar cuentas, Importar CSV) · «Buscar empresas de tu
+  ICP» (outline) · «Nueva cuenta» (primaria, sin «+»). `EnrichTableButton` acepta `open`/`onOpenChange`.
+- **Píldoras** Todas · Mías · Necesitan atención · Sin completar con conteo sobre todas las cuentas (`radiogroup`), en
+  `?filtro=`; reglas puras en `src/lib/account-filters.ts`. Sin `?filtro=`, AE y SDR con ≥ 1 cuenta propia abren en
+  «Mías» y el resto en «Todas»; por eso la URL admite además `todas` (elegirla por encima del rol). Valor desconocido =
+  Todas. Orden: salud roja primero y después puntuación (el interruptor «Por puntuación» sigue: apagado, por nombre).
+- **Tarjetas | Tabla (P19):** `src/hooks/use-screen-view.ts`, clave `nokko-view:accounts:<userId>` vía `safe-storage`,
+  leída en un efecto; desconocido = tarjetas. En < md siempre tarjetas, sin control de vista ni selección. La selección
+  (y su barra con Exportar CSV) vive sólo en Tabla y se limpia al salir.
+- **Lote y permisos (D13):** hoy no existe borrado en lote en Cuentas (la barra sólo exporta CSV), aunque FL-111 y E-4.5
+  lo nombran. No se agregó ninguno: cambiaría permisos y borraría datos (D7).
+- **Vacíos:** pieza `cuentas`, `leads`, `pipeline` y `al-dia`, con `data-illustration` en `IllustrationBox`. Cuentas,
+  Leads y Pipeline vacíos muestran sólo el vacío (sin cifras en cero) y la única primaria está en él; en Leads «+ Nuevo
+  lead» de la cabecera pasa a outline. Filtro o búsqueda sin resultados = línea quieta. Pipeline no dice «no hay deals»
+  con la lectura pendiente o fallida.
+- **Copy:** «ACCIONES» y «MOVER A…» → «Más acciones» (`quick-actions.tsx`, `move-menu.tsx`, que también usan Leads y
+  Personas); el menú de Pipeline sigue titulado «Mover a…».
+- **Métricas:** la cifra «comprometido vs real» va en `metric-s` y sólo puede cortar entre los dos importes.
+- **Tests (primero en rojo: 37 fallos en 7 archivos):** `account-filters.test.ts`, `-accounts-cards.test.tsx`,
+  `-list-empties.test.tsx`, `list-copy.test.ts`, `metrics/forecast-figure.test.tsx`; sumas en `queue-view.test.tsx` y
+  `board-move.test.tsx`. `-accounts-states.test.tsx` cambia dos cosas sin aflojar: el nombre del botón (sin «+») y un
+  stub de `useSearch`. Suite: 595 archivos, 8525 tests en verde; lint 0 errores; tsc y build verdes.
+- **Capturas** (`docs/design/capturas/ui-b-capa4/`, 26, claro y oscuro; modo demo local con datos inventados y arnés
+  temporal no commiteado; pedidos fuera de localhost bloqueados, banner demo oculto, alto de ventana): Cuentas en
+  Tarjetas a 1440 y 375, Tabla a 1440 y tras recargar, «Mías» con 0, y los 4 vacíos a 375 y 1440.
+- **Queda a mano:** E-4.5 como AE en la preview; la cifra de Métricas con importes reales; el diálogo «Completar
+  cuentas» abierto desde «Más acciones» (no se ejecutó: gasta crédito).
