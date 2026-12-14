@@ -41,6 +41,19 @@ export type ExecutionResult = {
   suggestionCount: number;
 };
 
+/** What the person reads on a play in safety pause (specs/tanda-detalles-fede CA5 adds the competitor one). */
+export function pauseNote(pause: string): string {
+  if (pause === "competitor_ambiguous")
+    return "Pausa: no encontramos en G2 a tu competidor con ese nombre. Pega la URL de su página de G2 junto al nombre, en Estrategia → Posicionamiento → Alternativa competitiva, y crea el play de nuevo: este queda pausado.";
+  const why =
+    pause === "provider_denied"
+      ? "el proveedor denegó el acceso"
+      : pause === "uncertain"
+        ? "hay un paso sin resultado confirmado"
+        : "la ejecución necesita revisión";
+  return `Pausa de seguridad: ${why}. No se reintenta automáticamente.`;
+}
+
 function pauseReason(error: unknown): PauseReason | null {
   if (!error || typeof error !== "object") return null;
   const e = error as { status?: unknown; refusal?: unknown };

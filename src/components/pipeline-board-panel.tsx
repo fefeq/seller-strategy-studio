@@ -98,10 +98,9 @@ export function PipelineBoardPanel({ quarter }: { quarter: string }) {
         <ScreenState
           isPending={isPending || !!leads.isPending}
           error={error ?? leads.error}
-          refetch={() => {
-            if (error) void refetch();
-            if (leads.error) void leads.refetch();
-          }}
+          refetch={() =>
+            Promise.all([error ? refetch() : null, leads.error ? leads.refetch() : null])
+          }
           skeleton="cards"
         >
           {null}
