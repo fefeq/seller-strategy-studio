@@ -132,7 +132,7 @@ describe("the frame (P20, E-5.6)", () => {
     render(<Onboarding />);
     expect(screen.getByText("Paso 2 de 7 · Profundidad")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "Tu estrategia GTM, a tu ritmo" }),
+      screen.getByRole("heading", { level: 1, name: "¿Cuánto quieres que lea Nokko?" }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /Exprés/ })).toBeInTheDocument();
     expect(
@@ -199,9 +199,20 @@ describe("capa 5 fixes · Varo and the frame (V1, V2, V3, V7, R7)", () => {
   it("V7: steps 2–7 have their h1 and a lede right under it, as in «Lo básico»", () => {
     state.session = session({ step: "depth", basics });
     render(<Onboarding />);
-    const h1 = screen.getByRole("heading", { level: 1, name: "Tu estrategia GTM, a tu ritmo" });
+    const h1 = screen.getByRole("heading", { level: 1, name: "¿Cuánto quieres que lea Nokko?" });
     const lede = h1.nextElementSibling;
     expect(lede).toHaveClass("lede", "mt-2");
+  });
+
+  it("D19: each step names itself in plain words in its h1 (P1)", () => {
+    const title = (step: string) => {
+      cleanup();
+      state.session = session({ step, basics });
+      render(<Onboarding />);
+      return screen.getByRole("heading", { level: 1 }).textContent;
+    };
+    expect(title("depth")).toBe("¿Cuánto quieres que lea Nokko?");
+    expect(title("sources")).toBe("Dale tus fuentes a Nokko");
   });
 
   it("R7: moving to another step puts the focus on its h1; entering the page does not steal it", () => {

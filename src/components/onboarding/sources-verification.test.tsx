@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ upload: vi.fn(), remove: vi.fn(), error: vi.fn() }));
 vi.mock("@/hooks/use-me", () => ({
@@ -21,6 +21,9 @@ vi.mock("@/components/drive", () => ({ DriveRefButton: () => null }));
 vi.mock("@/lib/background.functions", () => ({ startBackgroundJob: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: h.error, info: vi.fn() } }));
 import { SourcesStep } from "./sources";
+
+// The names also show next to «Elegir archivos» (D19): these assertions are about the list of sources.
+const inList = () => within(screen.getByRole("list", { name: "Fuentes añadidas" }));
 const upload = (...names: string[]) =>
   fireEvent.change(document.getElementById("ob-files") as HTMLInputElement, {
     target: { files: names.map((name) => new File(["synthetic"], name, { type: "text/plain" })) },
@@ -57,7 +60,7 @@ describe("F8: source upload lifecycle", () => {
     await waitFor(() => expect(screen.getByText("lista")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
     await waitFor(() => expect(h.error).toHaveBeenCalled());
-    expect(screen.getByText("kept.txt")).toBeTruthy();
+    expect(inList().getByText("kept.txt")).toBeTruthy();
     expect(h.error.mock.calls[0]?.[0]).not.toContain("permission denied");
   });
   it("twenty failed uploads leave all twenty slots free for a new document", async () => {
@@ -68,6 +71,6 @@ describe("F8: source upload lifecycle", () => {
     h.upload.mockResolvedValue({ error: null });
     upload("accepted.txt");
     await waitFor(() => expect(h.upload).toHaveBeenCalledTimes(21));
-    expect(screen.getByText("accepted.txt")).toBeTruthy();
+    expect(inList().getByText("accepted.txt")).toBeTruthy();
   });
 });

@@ -1,0 +1,111 @@
+// specs/ui-amigable D19 (V8, V9): «Tus fuentes» picks files with its own control in Spanish (never the browser's
+// native field), the aside says «Costo» and every row of it lines up. Fictional files.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), uploads: [] as string[] }));
+
+vi.mock("@/hooks/use-me", () => ({
+  useMe: () => ({
+    data: {
+      user: { id: "user-1" },
+      currentOrg: { org_id: "org-1", website: "" },
+      roles: ["owner"],
+    },
+  }),
+}));
+// Uploads go straight to the private bucket (Fase 1); here every upload succeeds and is recorded.
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    storage: {
+      from: () => ({
+        upload: async (path: string) => (state.uploads.push(path), { error: null }),
+        remove: async () => ({ error: null }),
+      }),
+    },
+  },
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
+}));
+// The Drive picker hands back { id, name }; a button per fictitious document stands in for it.
+vi.mock("@/components/drive", () => ({
+  DriveSetupButton: () => null,
+  DriveRefButton: ({ onPick }: { onPick: (f: { id: string; name: string }) => void }) => (
+    <>
+      <button onClick={() => onPick({ id: "drv-1", name: "brief" })}>drive-1</button>
+      <button onClick={() => onPick({ id: "drv-2", name: "brief" })}>drive-2</button>
+    </>
+  ),
+}));
+vi.mock("@/lib/background.functions", () => ({ startBackgroundJob: vi.fn() }));
+vi.mock("sonner", () => ({
+  toast: {
+    success: vi.fn(),
+    error: (m: string) => state.error(m),
+    info: (m: string) => state.info(m),
+  },
+}));
+
+import { startBackgroundJob } from "@/lib/background.functions";
+import { MAX_SOURCES } from "@/lib/onboarding-files-limit";
+import { SourcesStep } from "./sources";
+
+const pdf = (name: string) => new File(["%PDF-1.4 prueba"], name, { type: "application/pdf" });
+const input = () => document.getElementById("ob-files") as HTMLInputElement;
+const add = (...files: File[]) => fireEvent.change(input(), { target: { files } });
+const aside = () => screen.getByRole("list", { name: "Fuentes añadidas" });
+
+beforeEach(() => {
+  state.error.mockReset();
+  state.info.mockReset();
+  state.uploads.length = 0;
+});
+afterEach(cleanup);
+
+describe("SourcesStep: own file control in Spanish", () => {
+  it("the native field is hidden and out of the tab order; a pill button opens it", () => {
+    render(<SourcesStep depth="express" onStarted={() => {}} />);
+    expect(input().className.split(" ")).toContain("hidden");
+    expect(input().tabIndex).toBe(-1);
+    const open = vi.spyOn(input(), "click").mockImplementation(() => {});
+    const button = screen.getByRole("button", { name: "Elegir archivos" });
+    expect(button.getAttribute("type")).toBe("button");
+    expect(button.className).toContain("rounded-full");
+    expect(button.getAttribute("aria-describedby")).toBe("ob-files-help");
+    fireEvent.click(button);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Ningún archivo elegido")).toBeTruthy();
+  });
+
+  it("says the names of the chosen files next to the button, and forgets a removed one", async () => {
+    render(<SourcesStep depth="express" onStarted={() => {}} />);
+    add(pdf("plan.pdf"), pdf("deck.pdf"));
+    const names = await screen.findByTestId("ob-files-names");
+    await waitFor(() => expect(names.textContent).toBe("plan.pdf, deck.pdf"));
+    await waitFor(() => expect(within(aside()).getAllByText("lista")).toHaveLength(2));
+    fireEvent.click(within(aside()).getAllByRole("button", { name: "Quitar" })[0]!);
+    await waitFor(() => expect(names.textContent).toBe("deck.pdf"));
+  });
+
+  it("the aside says «Costo», never «Coste»", () => {
+    render(<SourcesStep depth="express" onStarted={() => {}} />);
+    expect(screen.getByText("Costo aproximado")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/coste/i);
+  });
+
+  it("every row of the aside keeps name, state and «Quitar» in the same three columns", async () => {
+    render(<SourcesStep depth="express" notes="Vendo software" onStarted={() => {}} />);
+    fireEvent.change(screen.getByLabelText("O pega lo que tengas"), { target: { value: "hola" } });
+    add(pdf("plan.pdf"));
+    await waitFor(() => expect(within(aside()).getByText("lista")).toBeTruthy());
+    const rows = within(aside()).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.className).toContain("grid-cols-[minmax(0,1fr)_auto_4.5rem]");
+      expect(row.className).toContain("items-center");
+      expect(row.children).toHaveLength(3);
+    }
+  });
+});
