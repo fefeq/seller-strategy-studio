@@ -4,6 +4,11 @@
 
 ## En qué estamos
 
+**UI amigable, dirección B, capa 1 (2026-12-14, `specs/ui-amigable/`):** tokens, radios 20/16/píldora,
+`shadow-soft`, estado «lento» de `ScreenState` y las 6 piezas SVG construidos en `feat/ui-b-capa1`, con PR abierto
+(incluye los commits de docs de `docs/ui-amigable`). Falta: revisión visual de Varo/Maga con las capturas de
+`docs/design/capturas/ui-b-capa1/`, revisión independiente, sí de Marcelo para mergear y publicar.
+
 **Tanda feedback de Fede (2026-12-14, `specs/tanda-feedback-fede/`):** F-013..F-019 construidos en
 `fix/tanda-feedback-fede`, con PR abierto; falta revisión independiente, merge, publicar y la prueba manual de la spec.
 

@@ -141,4 +141,46 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
   - S9 · Antes de las tareas, la spec suma «Fuera de alcance» (FL-89, filtro en Pipeline, barra móvil) y «Riesgos y
     vuelta atrás» (revertir el PR de la capa; sin datos que deshacer).
 
-Pendiente: aprobación del plan técnico (Marcelo), escenarios, build.
+## Build capa 1 (2026-12-14, `feat/ui-b-capa1`)
+
+Cumple CA1 y D9 (capa 1); CA6 queda pendiente de la revisión visual y del sí de Marcelo. Sin migración, sin
+dependencias nuevas, sin rutas nuevas, y sin tocar archivos NUNCA (`__root.tsx`, `route.tsx`, autogenerados, `vite.config.ts`).
+
+- **Tokens (DESIGN §4, §6):** `paper` `#faf8f4`, `paper-sunk`, `paper-edge`, `hairline(-firm)`, `area-1…4(-soft)`,
+  `guide-soft`, `coral` y `--shadow-soft` en claro y oscuro, expuestos a Tailwind (`bg-area-2-soft`, `shadow-soft`…).
+  Utilidades nuevas `display`, `lede`, `metric-s`. Salen la regla global `.rounded-lg.border.bg-card`, las utilidades
+  sin rol (`lede-xl/l/m`, `figure`, `figure-s`, `smallcaps`, `kicker`, `note`, `evidence`, `measure-note`) y Space
+  Grotesk 500/700. Los usos de esas utilidades pasan a `eyebrow`, `text-xs font-medium`, `text-xs text-ink-mid`,
+  `display` (sólo landing y lede de /auth) o `page-title`.
+- **Regla global de tarjetas:** 135 cadenas de clase en 78 archivos (el plan contaba 129/74 con `rounded-lg`; se suman
+  las `rounded-xl … bg-card`) pasan a `rounded-2xl border bg-card shadow-soft` sin cambiar el layout.
+- **Componentes:** Button píldora con altos 44/40 (`sm` 36 desde md), primaria índigo y `secondary` suave (nunca tinta
+  llena); Card y Kpi/Panel radio 20 + `shadow-soft`; Input, Textarea, Select y NativeSelect radio 16; Badge índigo
+  suave; ToggleGroup en píldoras (activa = índigo suave + borde índigo); Switch encendido índigo; Progress con pista
+  `paper-sunk` y relleno índigo; Skeleton con los radios de §6.
+- **ScreenState lento (D9, F-020):** a los 8 s de carga suma «Está tardando más de lo normal» + «Reintentar» outline
+  sin sacar el esqueleto; el reloj se reinicia en cada carga y el error gana. Productos pasa a `ScreenState` (carga,
+  error con Reintentar, lento).
+- **Ilustraciones (D5, §9):** `src/components/illustrations/` con las 6 piezas (`dia`, `al-dia`, `cuentas`, `leads`,
+  `pipeline`, `guia`), un componente `Illustration` con `format: "vacio" | "banda"` (la banda pone la composición en
+  x 230–410 y recorta con `xMidYMid slice`), `IllustrationBox` con el pastel del destino, y `Empty` con prop opcional
+  `illustration` (todavía sin usos: llegan en las capas 3 y 4). La curva de la llave sale de `ISOTIPO_CURVE` de
+  `brand.tsx`. Ninguna pieza tiene hex, texto, degradé ni opacidad.
+- **Tests (primero en rojo, 71 fallos en 7 archivos):** `illustrations.test.tsx` (sin hex, `aria-hidden`,
+  `focusable`, vocabulario y una sola chispa coral), `screen-state.test.tsx` (lento con fake timers), `-products-edit`
+  (carga y error), `color-palette.test.ts` reescrito (CA-1 con los valores B, CA-2 sobre los 9 fondos, CA-8 colores de
+  área y coral, CA-9 hoja de estilos B), `ui-b-tokens.test.tsx`, `touch-targets` (altos nuevos) y `ui-pieces`
+  (Kpi/Panel/Empty). Suite: 578 archivos, 8234 tests en verde; lint sin errores; tsc y build en verde.
+- **Contraste AA** (fórmula WCAG, calculado del `styles.css` y cubierto por `color-palette.test.ts`): `ink-faint` peor
+  caso 4,52 (claro, `area-3-soft`) y 4,65 (oscuro, `area-3-soft`); `ink-mid` ≥ 6,73; `ink` ≥ 12,91; área sobre su
+  pastel ≥ 4,60; estados sobre `paper-edge` ≥ 4,87; coral 2,57 → sólo decorativo (test que impide `text/border/bg-coral`).
+- **Capturas** (datos inventados, Supabase falso en localhost, todo pedido externo bloqueado; nada de producción ni
+  login real): `docs/design/capturas/ui-b-capa1/` — Inicio, Cuentas, Pipeline, Estrategia y Métricas a 375 y 1440, claro
+  y oscuro (20) + `piezas-muestra.png` y `.html` (las 6 piezas en vacío y en banda a 88/120/64 px, claro y oscuro).
+- **Queda abierto:** el color de la barra del navegador (`theme-color`) sigue en `#f6f6f4` en `__root.tsx`, el
+  manifiesto y `theme-toggle.tsx` porque `__root.tsx` es NUNCA; cambiarlo a `#faf8f4` pide autorización. El 404 de
+  `__root.tsx` usa `font-bold` (SG 700 ya no se carga: se ve con el 600). Chips y barras de progreso hechos a mano con
+  `bg-primary`/`bg-ink` en pantallas (≈ 15) siguen en tinta: son de las capas 2 y 4 (X5).
+
+Pendiente: revisión visual (Varo/Maga) de la capa 1, revisión independiente, merge y publicación con el sí de Marcelo;
+escenarios y capas 2–5.
