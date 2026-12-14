@@ -20,14 +20,46 @@ inicial por benchmark. La regla del repo es «sin fuente verificable, sin dato»
   mostrarse como valor de partida y queda sólo como referencia; el umbral lo define Sergio con lo que ya existe en el
   código, nunca un número nuevo inventado.
 
-## Criterios de aceptación (borrador; Sergio, Maga y Varo los ajustan)
-- **CA1** Donde hoy se carga el win rate inicial, se ofrece «Usar referencia del sector: 19 % (nuevo logo)» o «45 %
-  (expansión)» con fuente, año y enlace visibles, editable, nunca precargado sin que la persona lo elija. Test.
-- **CA2** Sin tipo de oportunidad claro o fuera de lo cubierto: «sin dato», sin cifra. Test.
-- **CA3** Con deals cerrados propios, se usa el win rate propio (regla de D4). Test.
-- **CA4** Las constantes tienen test que exige fuente, año y URL, y que no haya otra cifra sin fuente.
-- **CA5** lint, tsc, test, build en verde; sin dependencias ni migración.
+## Criterios de aceptación (ajustados por Sergio 2026-12-14; Maga y Varo ajustan textos y forma)
+- **CA1** En los dos lugares donde hoy se carga `segments.win_rate_target` (onboarding, `missing-field.tsx` con
+  `needs: "win_rate"`; estrategia, editor de segmento en `components/strategy/motions.tsx`) se ofrecen dos opciones
+  explícitas, «19 % · nuevo logo» y «45 % · expansión», con fuente, año y enlace visibles. Elegir una sólo completa
+  el campo; queda editable y se guarda con el botón de siempre. Test por cada lugar.
+- **CA2** Nada viene elegido ni se infiere el tipo: si la persona no elige ni escribe, el campo sigue vacío y se lee
+  «sin dato» como hoy. Ninguna otra cifra aparece (industria, tamaño, modelo de venta, mercado). Test.
+- **CA3** Si el segmento ya tiene win rate real (`segmentActuals` de `pipeline-real.ts`: `closedSample ≥ 1` en
+  `WIN_RATE_WINDOWS.ultimos365`), no se ofrecen las opciones como valor de partida: se muestra el real con su ventana
+  y el benchmark sólo como referencia en texto, sin botón. Test con 0 y con 1 deal cerrado en la ventana.
+- **CA4** Guardar un valor elegido de la referencia deja en `segments.field_sources.win_rate_target` una marca de
+  tipo «fuente» con la cita; si la persona cambia la cifra, la marca pasa a «persona» (`provenance.ts`). Test.
+- **CA5** Las constantes viven en un único módulo puro de `src/lib/` con cifra, definición, fuente, año y URL;
+  un test exige esos campos y que sean sólo las dos de D2.
+- **CA6** lint, tsc, test, build en verde; sin dependencias, sin migración, sin cambios de RLS ni grants.
+
+## Validación
+Sergio: LISTA CON CONDICIONES · 2026-12-14
+- **S1** (CONDICIÓN) Sin migración: no existe columna de tipo de oportunidad en `deals` ni en `segments`
+  (`acquisition_motion` es plg/slg/marketing/partner, no expansión). El tipo lo elige la persona; no se deduce de
+  `acquisition_motion`, `motion` ni de cuentas con deals ganados. Si hiciera falta una columna, vuelve a PREGUNTÁ PRIMERO.
+- **S2** (CONDICIÓN) Umbral de D4 = el ya existente: hay win rate real cuando `actuals().closedSample ≥ 1` en los
+  últimos 365 días, el mismo que usan `/metrics`, `pipeline-board-panel` y el MCP. No se agrega otro número.
+- **S3** (CONDICIÓN) Constantes en `src/lib/win-rate-benchmark.ts` (puro, sin I/O), leídas por las dos pantallas;
+  ninguna cifra literal en componentes. El rótulo de la fuente se suma a `SOURCE_LABEL` de `provenance.ts`.
+- **S4** (CONDICIÓN) Permisos sin cambio: ve y usa la referencia quien hoy puede editar el win rate del segmento,
+  con la misma escritura y la RLS actual (`is_org_member`). Sin objetos nuevos, sin GRANT. Datos públicos del estudio.
+- **S5** (NOTA) El win rate real propio mezcla nuevo logo y expansión (no hay cómo separarlos); el texto no debe
+  sugerir que se compara contra una de las dos cifras.
+- Vuelta atrás: revertir el PR; los valores ya guardados son de la persona y quedan, con su marca de origen.
 
 ## Fuera de alcance
 Benchmarks por industria o tamaño (sin dato verificable) · el informe Ebsta 2026 y el interactivo de Benchmarkit
 (pendientes de revisar si alguien tiene acceso) · conversión de monedas.
+
+## Datos y seguridad
+Se escribe sólo `segments.win_rate_target` y `segments.field_sources` (campos que ya existen) con las políticas de siempre;
+sin tablas, columnas, grants ni migración. Las cifras viven como constantes de código con su fuente.
+
+## Riesgos y vuelta atrás
+Riesgo: que una persona lea el benchmark como promesa. Mitigación: se ofrece sin precargar, con fuente, año y definición a
+la vista, y pasa a «sólo referencia» cuando hay win rate propio. Vuelta atrás: revertir el PR; los valores ya elegidos
+quedan como cualquier win rate cargado a mano, con su origen registrado.
