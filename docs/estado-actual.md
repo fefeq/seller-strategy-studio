@@ -9,6 +9,13 @@ listas, #257 Puesta en marcha) y límite de gasto MCP (#254, O-028/F-025/O-029).
 Inicio (recargar/atrás, «Completa N cuentas»), Cuentas como AE en «Mías», Puesta en marcha (atrás/adelante, recargar,
 otra pestaña). Pendientes después de B en D19 de `specs/ui-amigable/spec.md`; siguen F-021, F-022, F-023, F-024, F-026.
 
+**F-024 resultado de sugerencias, tramo base de datos (2026-12-14, `specs/sugerencia-resultado/`):** migración
+`0130_suggestion_outcomes` (+ marca `0131`, journal idx 128–129) con tabla, RLS, grants por columna,
+`record_suggestion_outcome` y `suggestion_outcome_counts`, y test PGlite `src/lib/suggestion-outcomes.pg.test.ts`, en
+`marceloburgueno/f024-migracion-0130` con PR abierto. NO aplicada en producción. Falta: revisión de Oli del SQL real,
+sí de Marcelo para mergear, aplicarla por el agente de Lovable con foto de permisos antes/después, regenerar `types.ts`
+y recién ahí el código (OutcomeCapture, migración local, Métricas).
+
 **MCP: gasto de IA, herramientas por rol y errores (2026-12-14, `specs/mcp-gasto/`):** O-028, F-025 y O-029
 construidos en `fix/mcp-gasto`, con PR abierto y sin migración. Falta: revisión independiente, sí de Marcelo para
 mergear y publicar, y la prueba manual de la spec (gasta IA).
