@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LIST_FADE, useListFade } from "@/hooks/use-list-fade";
 import { IconText } from "@/components/icon-text";
 import { Illustration } from "@/components/illustrations";
-import { Isotipo, Lockup } from "@/components/brand";
+import { Brace, Lockup } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -188,7 +188,8 @@ function Rail(p: SidebarProps) {
   return (
     <TooltipProvider delayDuration={150}>
       <Link to="/home" aria-label="Inicio" className="mb-3 mt-6">
-        <Isotipo className="size-8" />
+        {/* No tile behind it, as the lockup of the open bar (Marcelo, 2026-12-14). */}
+        <Brace className="text-ink" />
       </Link>
       {p.state === "ready" && (
         <RailTip label="Pregúntale a Nokko ⌘J">

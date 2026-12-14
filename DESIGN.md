@@ -139,7 +139,7 @@ el papel oscuro) [B·capa 5, V3].
 | AskNokko | `home/ask-nokko.tsx` (nuevo) [B·capa 3] | campo de Inicio: radio 16, `shadow-soft`, Enviar primaria | sólo en Inicio |
 | QuestionStep / AnswerSummary | `onboarding/` (nuevos) [B·capa 5] | P20 | |
 | FlowStrip, SwipeDeck, IconText, EntityCombobox, askConfirm/askText, SessionUnverified, CommandPalette | como hoy | | |
-| Brace / Lockup / Isotipo | `brand.tsx` | llave ≥ 32 px, lockup ≥ 140 px, isotipo < 32 px | no redibujar; «Nokko», nunca en mayúsculas |
+| Brace / Lockup / Isotipo | `brand.tsx` | llave ≥ 32 px, lockup ≥ 140 px, isotipo < 32 px | no redibujar; «Nokko», nunca en mayúsculas; el riel usa la llave (`Brace`, sin placa) |
 
 Estados: foco `:focus-visible` índigo 2 px + 2 px; deshabilitado `paper-sunk` + `ink-faint` sin sombra (en oscuro
 `paper-edge` + `ink-faint`, 5,15:1; `paper-sunk` en oscuro es más hundido que la página y el botón desaparecía,
@@ -147,7 +147,8 @@ D15 V9 de specs/ui-amigable); carga =
 Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
 - X9 · cerrado (D19): quedan dos controles, Tabs (secciones) y píldoras (filtro y vista); «Para mí | Equipo» de
   Sugerencias son píldoras con `aria-pressed`.
-- X10 · cerrado (D19): la llave del lockup y el `Isotipo` usan el mismo índigo (`accent-brand`).
+- X10 · cerrado (D19): la llave del lockup y el `Isotipo` usan el mismo índigo (`accent-brand`). El riel dibuja la
+  llave sin placa, como el lockup de la barra (decisión de Marcelo, 2026-12-14); la placa queda para icono de app.
 
 ## 8. Patrones
 

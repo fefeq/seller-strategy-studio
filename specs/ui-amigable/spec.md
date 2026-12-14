@@ -619,7 +619,9 @@ y sus tests sin cambios.
   (N4); mientras Cuentas carga se ven las píldoras sin conteo y deshabilitadas (N5); «Quitar» llega al borde del aside
   (N6); el diálogo sólo le saca el foco a la X cuando llega la lista (N7). Capturas rehechas (40). Suite: 604 archivos,
   8659 tests; lint 0 errores; tsc y build verdes.
+- **Logo del riel (Marcelo, 2026-12-14):** sin placa: la llave (`Brace`) en tinta con la curva índigo, como el lockup
+  de la barra. Ya no queda pendiente.
 - **Pendiente (N8):** `useGrouping` en `useCurrency` (helper compartido: va aparte).
 - **Queda:** la cabecera de Leads (P12) y los h2 de Entrada de leads, en otra pasada (avisos-cupo); el Button
-  deshabilitado en oscuro que D19 pedía revisar (no estaba en este brief); prueba a mano en la preview y sí de
-  Marcelo para mergear y publicar.
+  deshabilitado en oscuro que D19 pedía revisar (no estaba en este brief); prueba a mano en la preview y publicar
+  (Marcelo autorizó el merge de #261 el 2026-12-14).
