@@ -1,0 +1,170 @@
+// @vitest-environment node
+// specs/mcp-gasto CA1: the MCP tools that call the AI are limited per person. The whole handler runs, with the real
+// tool registry and ai-gateway; the database, Drive and the provider's `fetch` are fakes. Fictional data.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ToolContext } from "@lovable.dev/mcp-js";
+import { fakeDb } from "@/test/fake-db";
+
+const h = vi.hoisted(() => ({ ctx: null as unknown, admin: null as unknown }));
+vi.mock("@/lib/mcp/context", async (orig) => ({
+  ...(await orig<typeof import("@/lib/mcp/context")>()),
+  mcpCtx: async () => h.ctx,
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return h.admin;
+  },
+}));
+vi.mock("@/lib/google-drive", async (orig) => ({
+  ...(await orig<typeof import("@/lib/google-drive")>()),
+  getFile: async (id: string) =>
+    id === "rootfolder0000000001"
+      ? { id, name: "Empresa", mimeType: "application/vnd.google-apps.folder" }
+      : {
+          id,
+          name: "Ficticio.pdf",
+          mimeType: "application/pdf",
+          size: "10",
+          parents: ["rootfolder0000000001"],
+        },
+  downloadBytes: async () => new Uint8Array([1, 2, 3]),
+}));
+
+import { agentMcpTools } from "@/lib/mcp/tools/agent-tools";
+import { MCP_AI_PER_DAY, MCP_AI_PER_HOUR } from "@/lib/mcp/ai-limit";
+
+const ORG = "org-1";
+const USER = "11111111-1111-4111-8111-111111111111";
+const ACCOUNT = "22222222-2222-4222-8222-222222222222";
+const LEAD = "33333333-3333-4333-8333-333333333333";
+const HOUR = 3_600_000;
+
+const CALLS = [
+  ["draft_proposal", { account_id: ACCOUNT }],
+  ["draft_followup", { lead_id: LEAD }],
+  ["drive_read_file", { file: "filepdf0000000000001" }],
+] as const;
+
+const used = (n: number, ago: number, over: Record<string, unknown> = {}) =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `u-${ago}-${i}`,
+    org_id: ORG,
+    user_id: USER,
+    tool: "draft_followup",
+    service: "ai",
+    cost: null,
+    currency: "USD",
+    cost_kind: "unknown",
+    created_at: new Date(Date.now() - ago).toISOString(),
+    ...over,
+  }));
+
+const provider = vi.fn(async () =>
+  Response.json({ candidates: [{ content: { parts: [{ text: "Borrador ficticio" }] } }] }),
+);
+
+function setup(usage: Record<string, unknown>[] = [], roles = ["ae"]) {
+  const fake = fakeDb({
+    integration_usage: usage,
+    accounts: [{ id: ACCOUNT, org_id: ORG, name: "Cuenta Ficticia" }],
+    leads: [
+      {
+        id: LEAD,
+        org_id: ORG,
+        company: "Ficticia SL",
+        stage: "contacted",
+        contacted_at: new Date(Date.now() - 4 * 24 * HOUR).toISOString(),
+        email: null,
+      },
+    ],
+    drive_folders: [
+      { org_id: ORG, account_id: null, folder_id: "rootfolder0000000001", name: "Empresa" },
+    ],
+  });
+  h.ctx = { db: fake.db, orgId: ORG, userId: USER, roles, currency: "EUR", orgName: "Ficticia" };
+  h.admin = fake.db;
+  return fake;
+}
+
+const call = (name: string, args: unknown) =>
+  agentMcpTools.find((t) => t.name === name)!.handler(args as never, {} as ToolContext<never>);
+
+beforeEach(() => {
+  provider.mockClear();
+  vi.stubGlobal("fetch", provider);
+  vi.stubEnv("GEMINI_API_KEY", "test-key");
+  vi.stubEnv("OPENROUTER_API_KEY", "");
+  vi.stubEnv("AI_PROVIDER", "");
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const perHour = `Llegaste al límite de ${MCP_AI_PER_HOUR} pedidos con IA por hora. Prueba de nuevo en unos minutos.`;
+const perDay = `Llegaste al límite de ${MCP_AI_PER_DAY} pedidos con IA por día. Prueba de nuevo más tarde.`;
+
+describe("MCP AI limit per person (CA1)", () => {
+  it("the limits are 30 per hour and 200 per day", () => {
+    expect([MCP_AI_PER_HOUR, MCP_AI_PER_DAY]).toEqual([30, 200]);
+  });
+
+  it.each(CALLS)(
+    "%s under the limit calls the AI and records user and tool",
+    async (name, args) => {
+      const fake = setup(used(MCP_AI_PER_HOUR - 1, 60_000));
+      await call(name, args);
+      expect(provider).toHaveBeenCalledTimes(1);
+      expect(fake.tables["integration_usage"]!.at(-1)).toMatchObject({
+        org_id: ORG,
+        user_id: USER,
+        tool: name,
+        trigger: "manual",
+      });
+    },
+  );
+
+  it.each(CALLS)("%s at the hourly limit says so and does not call the AI", async (name, args) => {
+    setup(used(MCP_AI_PER_HOUR, 60_000));
+    await expect(call(name, args)).rejects.toThrow(perHour);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("at the daily limit says so even with a quiet last hour", async () => {
+    setup(used(MCP_AI_PER_DAY, 5 * HOUR));
+    await expect(call("draft_followup", { lead_id: LEAD })).rejects.toThrow(perDay);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("counts across the person's companies, and only their own MCP calls of the last day", async () => {
+    setup(used(MCP_AI_PER_HOUR, 60_000, { org_id: "org-2" }));
+    await expect(call("draft_followup", { lead_id: LEAD })).rejects.toThrow(perHour);
+    setup([
+      ...used(MCP_AI_PER_HOUR, 60_000, { user_id: "someone-else" }),
+      ...used(MCP_AI_PER_HOUR, 60_000, { tool: null }),
+      ...used(MCP_AI_PER_DAY, 25 * HOUR),
+    ]);
+    await call("draft_followup", { lead_id: LEAD });
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls in flight count too: parallel requests cannot go past the limit", async () => {
+    setup(used(MCP_AI_PER_HOUR - 1, 60_000));
+    const out = await Promise.allSettled([
+      call("draft_followup", { lead_id: LEAD }),
+      call("draft_followup", { lead_id: LEAD }),
+      call("draft_followup", { lead_id: LEAD }),
+    ]);
+    expect(out.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+
+  it("if the usage cannot be read, the AI is not called", async () => {
+    setup();
+    h.admin = fakeDb({}, { fail: () => ({ message: "boom" }) }).db;
+    await expect(call("draft_followup", { lead_id: LEAD })).rejects.toThrow(
+      "No pude comprobar tu límite de pedidos con IA.",
+    );
+    expect(provider).not.toHaveBeenCalled();
+  });
+});

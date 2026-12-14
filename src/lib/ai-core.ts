@@ -1,7 +1,7 @@
 // AI generations shared by the screens (server functions in ai.functions.ts, user client with RLS) and the
 // agent tools (also run with the privileged client from Telegram). With a scope, every query filters by
 // the company and team knowledge, so the privileged path reads exactly what the user could read in the app.
-import type { AiUsage } from "@/lib/ai-usage";
+import type { AiGate, AiUsage } from "@/lib/ai-usage";
 import { ask } from "@/lib/ai-gateway";
 import {
   loadAgentRules,
@@ -69,6 +69,8 @@ export type AiOptions = {
   tool?: string;
   /** The caller already passed the AI cap check (the pilot, before reserving). */
   capChecked?: boolean;
+  /** The caller's own brake (MCP). */
+  gate?: AiGate;
 };
 
 /** Whose AI call this is: the scope's company, else the one of the row read under RLS. */
@@ -86,6 +88,7 @@ const usageFor = (
   need,
   ...(opts.tool ? { tool: opts.tool, required: true } : {}),
   ...(opts.capChecked ? { capChecked: true } : {}),
+  ...(opts.gate ? { gate: opts.gate } : {}),
 });
 
 /**

@@ -17,6 +17,7 @@ const scope = (c: ToolCtx) => ({
   db: c.db,
   orgId: c.orgId,
   userId: c.userId,
+  ...(c.gate ? { gate: c.gate } : {}),
 });
 const item = (f: {
   id: string;

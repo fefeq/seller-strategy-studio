@@ -3,6 +3,7 @@
 // own folder: "Nokko / <empresa>" is created by Nokko, and any file or folder read, listed or linked must sit
 // inside it (checked by walking its parents). Folder rows are written only here, with the admin client,
 // after those checks; members read them with RLS.
+import type { AiGate } from "@/lib/ai-usage";
 import type { Db } from "@/lib/org-data";
 import {
   cleanText,
@@ -33,7 +34,7 @@ import {
 import { driveQ } from "@/lib/drive";
 import { BINDING_WRITE_DENIED, canWriteBinding, isBindingDoc } from "@/lib/knowledge-rules";
 
-export type DriveScope = { db: Db; orgId: string; userId: string };
+export type DriveScope = { db: Db; orgId: string; userId: string; gate?: AiGate };
 export type FolderRef = { id: string; name: string; url: string | null };
 export type FileItem = {
   id: string;

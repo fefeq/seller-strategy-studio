@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { TOOLS, canUseTool, executeTool, summarizeAction } from "@/lib/agent/tools";
 import { saveToolTrace, traced, type ToolTraceRow } from "@/lib/agent/tool-trace";
 import { mcpCtx, json, text } from "../context";
+import { MCP_AI_TOOLS, mcpAiGate } from "../ai-limit";
 import { errorText } from "@/lib/errors";
 
 const APP_URL = "https://nokko.ai/inbox";
@@ -181,10 +182,13 @@ export const agentMcpTools = TOOLS.map((t) =>
           if (!canUseTool(t, c.roles))
             throw new ToolError("Tu rol en esta empresa no permite esta acción");
           if (t.kind === "read") {
+            const gate = MCP_AI_TOOLS.includes(t.name) ? mcpAiGate(c, t.name) : null;
             try {
-              return json(await executeTool(c, t.name, args));
+              return json(await executeTool(gate ? { ...c, gate } : c, t.name, args));
             } catch (e) {
               throw new ToolError((e as Error).message);
+            } finally {
+              gate?.release();
             }
           }
           const parsed = t.input.safeParse(args ?? {});

@@ -3,6 +3,7 @@
 // scopes org_id explicitly and every id the model passes is checked to belong to the caller's company.
 import { z } from "zod";
 import type { Db } from "@/lib/org-data";
+import type { AiGate } from "@/lib/ai-usage";
 import type { Role } from "@/lib/roles";
 import { sortStages, stageByLabel, type Stage } from "@/lib/stages";
 import { DISQUALIFIED, LEAD_STAGES } from "@/lib/lead-funnel";
@@ -15,6 +16,8 @@ export type ToolCtx = {
   currency: string;
   /** Set when nobody asked (the pilot runs an action by itself): the monthly AI cap stops its AI calls. */
   trigger?: "automatic";
+  /** Only calls that come through MCP (specs/mcp-gasto): the tools that pay a model hand it to ask(). */
+  gate?: AiGate;
 };
 
 export type AgentTool<S extends z.ZodTypeAny = z.ZodTypeAny> = {

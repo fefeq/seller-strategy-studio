@@ -50,6 +50,7 @@ export function providerErrorBody(e: ProviderError): string {
 export type TrackedAskOpts = AskOpts & { usage: AiUsage };
 
 export async function ask(system: string, user: string, opts: TrackedAskOpts) {
+  await opts.usage.gate?.check();
   if (!opts.usage.capChecked) await assertAiAllowed(opts.usage);
   return withFallback(aiProviders(process.env), (p) =>
     p === "lovable" ? askLovable(system, user, opts) : askOwn(p, system, user, opts),

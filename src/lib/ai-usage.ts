@@ -5,6 +5,13 @@ import type { Db } from "@/lib/org-data";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { logUsage, type Trigger } from "@/lib/orchestrator/usage";
 
+/** A caller with its own brake (the MCP tools, specs/mcp-gasto): asked right before a model is paid. */
+export type AiGate = {
+  /** The tool name the row of the call carries: what the brake counts. */
+  tool: string;
+  check: () => Promise<void>;
+};
+
 export type AiUsage = {
   db: Db;
   /** null = the caller's current company (a person's request through their own client). */
@@ -19,6 +26,7 @@ export type AiUsage = {
   required?: boolean;
   /** The caller already passed assertAiAllowed for this call (the pilot, before reserving). */
   capChecked?: boolean;
+  gate?: AiGate;
 };
 
 const amount = (v: unknown): number | null =>
@@ -36,6 +44,7 @@ export function openrouterCost(usage: unknown): number | null {
 }
 
 export async function logAiCall(a: AiUsage, cost: number | null) {
+  const tool = a.gate?.tool ?? a.tool;
   let saved = false;
   try {
     saved = await logUsage(
@@ -48,7 +57,7 @@ export async function logAiCall(a: AiUsage, cost: number | null) {
           kind: "measured",
           currency: "USD",
           volume: 1,
-          ...(a.tool ? { tool: a.tool } : {}),
+          ...(tool ? { tool } : {}),
         },
       ],
       a.trigger,
