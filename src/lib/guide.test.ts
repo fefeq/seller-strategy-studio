@@ -58,19 +58,6 @@ describe("«Lanza tu primera búsqueda» (onboarding-v3 P5, CA15)", () => {
     expect(searchedFromJobs(null)).toBe(false);
     expect(searchedFromJobs(undefined)).toBe(false);
   });
-  it("the card counts only this company's search jobs, never discoveries or accounts", async () => {
-    const { readFileSync } = await import("node:fs");
-    const card = readFileSync("src/components/home/guide-card.tsx", "utf8");
-    const q = card.slice(
-      card.indexOf('queryKey: ["guide-searched"'),
-      card.indexOf(
-        "const steps = guideSteps({\n    hasCompany: !!orgId,\n    onboardingStep: onboarding?.step,\n    searched,",
-      ),
-    );
-    expect(q).toContain('.eq("org_id", orgId!)');
-    expect(q).not.toContain('from("discoveries")');
-    expect(q).not.toContain('from("accounts")');
-  });
 });
 
 // M-004 (specs/tanda-hallazgos): the onboarding card is the Owner's job; AE, SDR and other roles without strategy

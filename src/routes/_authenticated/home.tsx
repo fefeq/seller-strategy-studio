@@ -1,20 +1,23 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useCurrency, useMe } from "@/hooks/use-me";
 import { useSetup } from "@/hooks/use-setup";
-import { NowCard } from "@/components/home/guide-card";
-import { TodayInbox } from "@/components/home/today-inbox";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
+import { leadsQuery } from "@/hooks/use-leads";
+import { useStaleSettings } from "@/components/stale-settings";
+import { AskNokko } from "@/components/home/ask-nokko";
+import { HomeCards, HomeCardsSkeleton } from "@/components/home/home-cards";
+import { TodayInbox } from "@/components/home/today-inbox";
+import { useHomeReplies, useTodayTasks } from "@/hooks/use-home-today";
+import { Empty } from "@/components/page";
 import { queueCount } from "@/lib/decision-queue";
-import { NewDealButton } from "@/components/new-deal";
-import { showRoadmapCard } from "@/lib/onboarding";
-import { Button } from "@/components/ui/button";
-import { Empty, Kpi } from "@/components/page";
-import { ROLES, type Role } from "@/lib/roles";
+import { homeCards, homeRole, homeUpToDate } from "@/lib/home-cards";
 import { homeHeadline } from "@/lib/headlines";
-import { CRM_IMPORT, homeScope } from "@/lib/today-inbox";
+import { homeScope } from "@/lib/today-inbox";
+import { orchestratorStatus } from "@/lib/orchestrator.functions";
 import { homeQuery, settle } from "@/hooks/screen-queries";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { DEMO_EXCLUDED_DOMAINS, isDemoMode } from "@/lib/demo-mode";
@@ -35,14 +38,45 @@ export const Route = createFileRoute("/_authenticated/home")({
   component: HomePage,
 });
 
+/** The AI cap paused the AI (same status as Conexiones). Unknown or unreadable = not paused: it never blocks by guess. */
+function useAiPaused(enabled: boolean): boolean {
+  const read = useServerFn(orchestratorStatus);
+  const { data } = useQuery({
+    queryKey: ["orchestrator-status"],
+    enabled,
+    queryFn: () => read(),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return data?.ai?.paused === true;
+}
+
+/**
+ * specs/ui-amigable capa 3 (CA3; DESIGN P1, P3, P13, P15): greeting → «¿Qué movemos hoy?» → the field of Nokko → up to
+ * 4 cards (pure rule in src/lib/home-cards.ts) → «Mientras tanto» with the conclusion line and «Hoy». One primary
+ * action: the field. The cards never use AI, so they keep working with the AI paused.
+ */
 function HomePage() {
   const { data: me } = useMe();
   const { money: fmt } = useCurrency();
-  const { data: setup } = useSetup();
-  const { data: onboarding } = useOnboarding();
-  const { data: queue } = useDecisionQueue();
-  const { data } = useQuery(homeQuery);
+  const { data: setup, isError: setupError } = useSetup();
+  const { data: onboarding, isError: onboardingError } = useOnboarding();
+  const queueQ = useDecisionQueue();
+  const homeQ = useQuery(homeQuery);
+  const data = homeQ.data;
   const orgId = me?.currentOrg?.org_id;
+  const userId = me?.user.id;
+  const roles = me?.roles ?? [];
+  const role = homeRole(roles);
+  const leader = role === "leader";
+  const staleQ = useStaleSettings();
+  const tasksQ = useTodayTasks();
+  const repliesQ = useHomeReplies();
+  const leadsQ = useQuery({
+    ...leadsQuery(orgId ?? ""),
+    enabled: !!orgId && role === "sdr",
+  });
+  const paused = useAiPaused(!!orgId);
   const [budget, setBudget] = useState<TimeBudget>(parseBudget(null));
   const [excluded, setExcluded] = useState<number | null>(null);
   // Browser storage is read after hydration so server and client render the same first frame.
@@ -56,105 +90,78 @@ function HomePage() {
     setBudget(b);
     if (orgId) storageSet("local", budgetKey(orgId), b);
   }
-  const roles = me?.roles ?? [];
-  const role = (roles[0] ?? "ae") as Role;
-  const leader = roles.some((r) => r === "owner" || r === "sales_leader");
-  // The strategy card already shows what is missing; the deck does not repeat it.
-  const strategyPending = leader && !!setup && showRoadmapCard(onboarding, setup.status.pct);
-  // One scope for the headline and the strip: a leader sees the company, everyone else their own deals.
-  const scope = homeScope(data?.deals ?? [], { leader, userId: me?.user.id });
+
+  // Each source is passed only once it is known: loading or failed = undefined = no card and never «al día».
+  const input = {
+    role,
+    userId,
+    hasOrg: !!me?.currentOrg,
+    queue: queueQ.isError ? undefined : queueQ.data,
+    home: homeQ.isError ? undefined : data,
+    stale: staleQ.isError ? undefined : staleQ.data,
+    onboarding:
+      leader && setup && !setupError && !onboardingError && onboarding !== undefined
+        ? { session: onboarding, setupPct: setup.status.pct }
+        : undefined,
+    replies: repliesQ.isError ? undefined : repliesQ.data,
+    leads: leadsQ.isError ? undefined : leadsQ.data?.leads,
+    tasks: tasksQ.isError ? undefined : tasksQ.data,
+    now: new Date(),
+  };
+  const cards = homeCards(input);
+  const upToDate = homeUpToDate(input);
+  // The cards wait for the person and the main reads, so they never pop in one by one with a guessed order.
+  const loading = !me || (input.hasOrg && (homeQ.isPending || queueQ.isPending));
+
+  const scope = homeScope(data?.deals ?? [], { leader, userId });
   const today = new Date().toISOString().slice(0, 10);
   const meetings = data?.meetings ?? [];
   const firstName = me?.profile?.full_name?.split(" ")[0] ?? "";
-  const hello = firstName ? `Hola, ${firstName}` : "Inicio";
+  const hello = firstName ? `Hola, ${firstName}` : "Hola";
   const headline = homeHeadline({
     ...scope,
-    decisions: queueCount(queue?.items ?? []),
-    partial: !!queue?.failed.length,
+    decisions: queueCount(queueQ.data?.items ?? []),
+    partial: !!queueQ.data?.failed.length,
     meetingsToday: meetings.filter((m) => m.scheduled_at?.slice(0, 10) === today).length,
     money: fmt,
-    fallback: hello,
+    fallback: "",
   });
 
-  // Ronda 2B: titular, una tarjeta «Ahora», una franja de tres cifras y una sola lista «Hoy».
-  // Sin FlowStrip: Inicio no es un paso del flujo, es el punto de partida.
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-28 pt-6 sm:px-5 md:px-10 md:py-10">
-      <header className="mb-6 md:mb-8">
-        <p className="eyebrow">{[hello, ROLES[role]?.label].filter(Boolean).join(" · ")}</p>
-        <h1 className="page-title mt-1 max-w-[48ch] text-balance break-words [overflow-wrap:anywhere]">
-          {data ? headline : hello}
-        </h1>
-        <TrustLine excluded={excluded} />
+    <div className="mx-auto max-w-[900px] px-4 pb-28 pt-6 sm:px-5 md:px-10 md:pt-14">
+      <header>
+        <p className="lede">{hello}</p>
+        <h1 className="display mt-1 text-balance">¿Qué movemos hoy?</h1>
+        <AskNokko paused={paused} owner={roles.includes("owner")} excluded={excluded} />
       </header>
-      <div className="space-y-8">
-        <NowCard strategyPending={strategyPending} />
-        {data && scope.openDeals === 0 ? (
-          <Empty
-            title={leader ? "Todavía no hay deals abiertos" : "Todavía no tienes deals abiertos"}
-            action={<NewDealButton />}
-            secondaryAction={
-              <Button variant="outline" asChild>
-                <Link to={CRM_IMPORT.to}>{CRM_IMPORT.label}</Link>
-              </Button>
-            }
-          >
-            Crea tu primer deal o tráelo de tu CRM para ver aquí tu pipeline y lo que está en
-            riesgo.
+      {loading ? (
+        <HomeCardsSkeleton />
+      ) : cards.length ? (
+        <HomeCards cards={cards} />
+      ) : upToDate ? (
+        <div className="mt-8 md:mt-10">
+          <Empty illustration="dia" title="Estás al día">
+            Pregúntale a Nokko qué preparar.
           </Empty>
-        ) : (
-          <div
-            aria-label={leader ? "Cifras de la empresa" : "Tus cifras"}
-            role="group"
-            className="grid grid-cols-3 divide-x divide-hairline rounded-2xl border bg-card [&>*]:px-4 [&>*]:py-3 shadow-soft"
-          >
-            <Kpi
-              size="inline"
-              label="Pipeline abierto"
-              value={data ? fmt(scope.openAmount) : "—"}
-              hint={
-                data ? `${scope.openDeals} ${scope.openDeals === 1 ? "deal" : "deals"}` : undefined
-              }
-            />
-            <Kpi
-              size="inline"
-              label="Ponderado"
-              value={data ? fmt(scope.weighted) : "—"}
-              hint="por probabilidad"
-            />
-            <Kpi
-              size="inline"
-              label="Deals en riesgo"
-              value={data ? String(scope.riskDeals) : "—"}
-              tone={scope.riskDeals ? "alarm" : undefined}
-              hint={scope.riskDeals ? fmt(scope.riskAmount) : undefined}
-              hintTone={scope.riskDeals ? "alarm" : undefined}
+        </div>
+      ) : null}
+      {input.hasOrg && (
+        <section aria-labelledby="meanwhile-title" className="mt-8 md:mt-12">
+          <h2 id="meanwhile-title" className="head">
+            Mientras tanto
+          </h2>
+          {/* P1: the conclusion opens «Mientras tanto»; with no data there is no line, never an invented number. */}
+          {data && headline && <p className="lede mt-1 max-w-[64ch]">{headline}</p>}
+          <div className="mt-4">
+            <TodayInbox
+              meetings={meetings}
+              budget={budget}
+              controls={<BudgetPicker value={budget} onChange={pickBudget} />}
             />
           </div>
-        )}
-        <TodayInbox
-          meetings={meetings}
-          budget={budget}
-          controls={<BudgetPicker value={budget} onChange={pickBudget} />}
-        />
-      </div>
+        </section>
+      )}
     </div>
-  );
-}
-
-/**
- * V2 trust line: nothing leaves without the person's permission. The excluded-domains count only appears when
- * there is a real list behind it (the demo today), never an invented number.
- */
-function TrustLine({ excluded }: { excluded: number | null }) {
-  return (
-    <p className="mt-2 flex items-center gap-2 text-xs text-ink-mid">
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-state-ok" />
-      <span className="min-w-0 break-words">
-        Nada sale sin tu permiso
-        {excluded ? ` · ${excluded} dominios excluidos (clientes e inversores)` : ""}
-      </span>
-    </p>
   );
 }
 
@@ -183,7 +190,7 @@ function BudgetPicker({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(b.id)}
-            className={`min-h-9 rounded-full border px-3 text-xs md:min-h-7 ${on ? "border-ink bg-ink text-ink-reverse" : "border-hairline text-ink-mid hover:text-ink"}`}
+            className={`min-h-9 rounded-full border px-3 text-xs md:min-h-7 ${on ? "border-accent-brand bg-accent-brand-soft font-medium text-accent-text" : "border-hairline text-ink-mid hover:text-ink"}`}
           >
             {b.label}
           </button>

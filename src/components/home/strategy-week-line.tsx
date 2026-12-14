@@ -8,11 +8,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
 import { canUseAdvisor } from "@/lib/advisor";
+import { ASK_OWNER } from "@/lib/budget-copy";
 import { strategyWeekLine } from "@/lib/strategy-weekly.functions";
 
-const ROW = "flex min-h-16 items-center gap-4 border-t-[3px] border-t-primary px-1 py-3";
-const QUIET = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink px-1 py-3";
-export const ASK_OWNER = "Pídele al Owner que lo revise.";
+const ROW =
+  "mt-2 flex min-h-16 items-center gap-4 rounded-xl border border-accent-brand bg-paper-edge px-3 py-3";
+const QUIET =
+  "mt-2 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-paper-edge px-3 py-3";
+export { ASK_OWNER };
 
 export function StrategyWeekLine() {
   const { data: me } = useMe();

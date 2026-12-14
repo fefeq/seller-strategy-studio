@@ -3,6 +3,8 @@
 // Conexiones say the same thing.
 export const LIMIT_ERROR = "Has llegado al límite mensual de gasto en fuentes.";
 export const ASK_OWNER_LIMIT = "Pídele al Owner que suba el límite.";
+/** FL-85: the AI cap paused something and the person is not the Owner (Inicio and the strategy review line). */
+export const ASK_OWNER = "Pídele al Owner que lo revise.";
 
 /** True for the error a reading stores when the limit stopped it (any wording it had). */
 export function isLimitError(text: string | null | undefined): boolean {

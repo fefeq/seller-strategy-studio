@@ -63,13 +63,36 @@ describe("TodayInbox with a time budget", () => {
   });
 });
 
+describe("«Hoy» keeps the anchor of the guided tour (S2, E-3.11)", () => {
+  it("the list carries data-tour=home-today and its rows sit on paper-edge, radius 16, with a 36 px circle", async () => {
+    const { container } = wrap(<TodayInbox meetings={[]} budget="60" />);
+    await screen.findAllByRole("listitem");
+    expect(container.querySelector('[data-tour="home-today"]')).not.toBeNull();
+    const row = screen.getAllByRole("listitem")[0]!.firstElementChild!;
+    expect(row.className).toMatch(/bg-paper-edge/);
+    expect(row.className).toMatch(/rounded-xl/);
+    expect(row.querySelector("[data-icon-circle]")?.className).toMatch(/size-9/);
+  });
+});
+
 describe("Inicio wiring (source guard)", () => {
   it("passes the time budget to «Hoy» and shows the excluded count only from a real list", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/routes/_authenticated/home.tsx", "utf8");
+    const ask = readFileSync("src/components/home/ask-nokko.tsx", "utf8");
     expect(src).toMatch(/budget=\{budget\}/);
-    expect(src).toMatch(/Nada sale sin tu permiso/);
+    // P13: the trust line moved under the field of Nokko.
+    expect(ask).toMatch(/Nada sale sin tu permiso/);
     expect(src).toMatch(/isDemoMode\(\) \? DEMO_EXCLUDED_DOMAINS\.length : null/);
-    expect(src).not.toMatch(/14 dominios/);
+    expect(src).toMatch(/excluded=\{excluded\}/);
+    expect(src + ask).not.toMatch(/14 dominios/);
+  });
+  it("X5: the active time chip is a B pill (indigo soft + indigo border), never filled ink", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/routes/_authenticated/home.tsx", "utf8");
+    const picker = src.slice(src.indexOf("function BudgetPicker"));
+    expect(picker).not.toMatch(/bg-ink\b|border-ink\b/);
+    expect(picker).toMatch(/bg-accent-brand-soft/);
+    expect(picker).toMatch(/border-accent-brand/);
   });
 });

@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { queueCount, PRIORITY_LABEL } from "@/lib/decision-queue";
 
-const ROW = "flex min-h-16 items-center gap-4 border-t border-ink px-1 py-3";
+const ROW = "mt-2 flex min-h-16 items-center gap-4 rounded-xl bg-paper-edge px-3 py-3";
 
 export function QueueSummary() {
   const { data, isPending, isError } = useDecisionQueue();

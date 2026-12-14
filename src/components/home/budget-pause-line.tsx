@@ -20,7 +20,7 @@ export function BudgetPauseLine() {
   if (!data?.paused) return null;
   const owner = !!me?.roles.includes("owner");
   return (
-    <p className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink px-1 py-3 text-sm text-ink-mid">
+    <p className="mt-2 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-paper-edge px-3 py-3 text-sm text-ink-mid">
       <span>Lo automático con coste está en pausa por el límite mensual.</span>
       {owner ? (
         <Link

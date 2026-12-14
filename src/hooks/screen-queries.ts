@@ -13,16 +13,25 @@ export const homeQuery = queryOptions({
   queryFn: async () => {
     assertSessionOpen(); // NK-0169
     const [deals, meetings, people, accounts] = await Promise.all([
-      supabase.from("deals").select("id,name,stage,amount,probability,health,close_date,owner_id"),
+      // ui-amigable capa 3: + the columns staleDeals() needs for «Tus deals sin actividad» (plan técnico).
+      supabase
+        .from("deals")
+        .select(
+          "id,name,stage,amount,probability,health,close_date,owner_id,segment_id,closed_at,created_at,updated_at",
+        ),
       supabase
         .from("meetings")
-        .select("id,title,scheduled_at,account_id")
+        .select("id,title,scheduled_at,account_id,created_by,deal_id")
         .gte("scheduled_at", new Date(Date.now() - 864e5).toISOString())
         .order("scheduled_at")
         .limit(6),
       supabase.from("people").select("id,tier,crm_stage"),
-      supabase.from("accounts").select("id,name,health"),
+      supabase.from("accounts").select("id,name,health,industry,size,country,owner_id"),
     ]);
+    // ui-amigable capa 3: a failed read is an error, never an empty list (the cards would say «al día» or «empresa
+    // nueva» from nothing). The screen keeps the field and «Hoy»; the query retries.
+    const failed = [deals, meetings, people, accounts].find((r) => r.error)?.error;
+    if (failed) throw failed;
     return {
       deals: deals.data ?? [],
       meetings: meetings.data ?? [],

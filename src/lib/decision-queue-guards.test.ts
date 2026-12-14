@@ -33,7 +33,8 @@ const QUEUE_FILES = [
   "src/components/suggestions.tsx",
   "src/components/home/queue-summary.tsx",
   "src/components/home/today-inbox.tsx",
-  "src/components/home/guide-card.tsx",
+  "src/components/home/home-cards.tsx",
+  "src/lib/home-cards.ts",
   "src/components/briefing.tsx",
 ];
 
@@ -93,6 +94,7 @@ describe("one number everywhere (CA5, T3)", () => {
   it.each([
     "src/routes/_authenticated/route.tsx",
     "src/routes/_authenticated/home.tsx",
+    "src/lib/home-cards.ts",
     "src/routes/_authenticated/inbox.tsx",
     "src/components/briefing.tsx",
     "src/components/agent-queue.tsx",
