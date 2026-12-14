@@ -108,6 +108,9 @@ los pasteles son fondo de ilustración e icono, no cuentan como acento.
 - [INCONSISTENTE] X7 · Tres radios de tarjeta en una pantalla (12 forzado, 20–24 en Inicio, 8 en KPI) → lo cierra B.
 - Iconos (NK-0168): lucide vía `IconText`, trazo 1,75, 16 en botones, 20 en nav, siempre con texto. En la barra y
   en «Hoy» el icono va dentro de un **círculo de área** (28 px barra, 36 px «Hoy»; `area-N-soft` + icono `area-N`).
+  **Dentro del círculo de 28 el icono es de 16; dentro del de 36, de 20** (`IconText circle="sm" | "lg"`,
+  `ICON_CIRCLE`; test `icon-rule`) [B·capa 2, D11]. Un icono por destino, ninguno de acción (tabla en
+  `specs/ui-amigable/diseno.md`, «Iconos de la barra»).
 - [INCONSISTENTE] X8 · «+ Nuevo …» con «+» de texto en 7 casos, no `IconText` con `Plus`.
 
 ## 7. Componentes
@@ -149,11 +152,22 @@ Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
 `P4 · Error: errorText() = qué pasó + qué hacer, en español; nunca error.message crudo · src/lib/errors.ts · toda la UI`
 `P5 · Reversible antes que confirmar: deshacer con plazo; askConfirm sólo para borrar · AGENTS.md · decisiones`
 `P6 · Icono = icono + texto (NK-0168) · icon-rule.test.ts · todo icono`
-`P7 · Navegación [revisado B]: arriba «Pregúntale a Nokko ⌘J» (píldora blanca, abre el panel del agente); cuatro
-  grupos con título `eyebrow` 600: Tu día (fijo) · Vender (fijo) · Tu estrategia (plegable, abierto) · Ajustes
-  (plegable, cerrado); sin «Más». Ítem = píldora de 40 px con círculo de área; activo = píldora blanca + `shadow-soft`
-  + 600 + círculo lleno (`area-N` con icono blanco), nunca sólo el fondo. Riel colapsado = círculos con tooltip.
-  `leadersOnly`/`advancedOnly` y ⌘K intactos · Maga 2026-12-13 · src/lib/nav.ts`
+`P7 · Navegación [B, construido en capa 2]: barra de 256 px sobre `paper`, sin borde (`components/shell/sidebar.tsx`;
+  `ui/sidebar.tsx` no se usa). Arriba «Pregúntale a Nokko ⌘J» (píldora blanca con `shadow-soft`, círculo `area-1`;
+  abre el panel del agente y lleva `data-tour="agent"`); la cabecera ya no tiene «Agente ⌘J». Cuatro grupos con
+  título `eyebrow` 600, cada uno pone el color del círculo de sus ítems: **Tu día** (fijo, `area-1`: Inicio ·
+  Sugerencias · Aprobaciones) · **Vender** (fijo, `area-2`: Cuentas · Leads · Pipeline · Personas · Respuestas ·
+  Descubiertos) · **Tu estrategia** (plegable, abierto, `area-3`: Estrategia GTM · Plays · Métricas · Productos ·
+  Conocimiento · ABM y partners · Asesor GTM `leadersOnly` · Ciclo GTM, Debates, Theory U `advancedOnly`) ·
+  **Ajustes** (plegable, cerrado, `area-4`: Empresa · Equipo · Conexiones · Conectar asistentes · Memoria); sin «Más».
+  Un grupo plegado se abre solo si estás en una de sus pantallas; lo plegado se recuerda en `nokko-nav-groups-v2`.
+  Ítem = píldora de 40 px (44 en celular) con círculo de área de 28 e icono de 16; activo = píldora blanca +
+  `shadow-soft` + 600 + círculo lleno (`area-N` con icono `ink-reverse`) + `aria-current="page"`, nunca sólo el fondo.
+  Riel (⌘B) = los mismos círculos con tooltip y nombre accesible. Al pie, mientras falte, la tarjeta de Puesta en
+  marcha (`guide-soft`, pieza 6 en banda, «Te faltan N pasos» · «Paso N de 7 · Seguir», D8), que se desplaza con la
+  lista. Mientras carga, esqueleto; si falla, «No pudimos cargar el menú.» + Reintentar (P2). Cajón móvil con los
+  mismos grupos; barra inferior sin cambios (P8). Puesta en marcha y Configuración sólo en ⌘K (`paletteOnly`) ·
+  Maga 2026-12-13 + Varo 2026-12-14 · src/lib/nav.ts`
 `P8 · Móvil: barra inferior de 5 + cajón; barras pegajosas con safe-area; campos a 16 px; táctil ≥ 44 px · < md`
 `P9 · Sugerencias [revisado B]: lista a la izquierda y detalle en panel radio 20 a la derecha; el ítem elegido es
   píldora blanca con `shadow-soft` (como P7); punto de urgencia + título + origen + «ahora»; «Por qué ahora» en
@@ -184,6 +198,17 @@ Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
   después» en texto. **Resumen «¿Está bien así?»**: una pantalla con todas las respuestas en filas (rótulo
   `section-title` + respuesta `text-body` + «Cambiar» por fila), «Sí, seguir» única primaria; nunca edición en el
   resumen · IKEA + Maga 2026-12-13 · Puesta en marcha paso 1; todo cuestionario de ≤ 5 preguntas para no expertos`
+
+`P21 · Tarea larga: lo que tarda más que un clic y no se puede dejar a medias (importar un CSV, leer fuentes) muestra
+  barra `ui/progress` + «X de N» en `text-meta`, y mientras corre un aviso fijo «No cierres esta pestaña» con
+  `beforeunload` activo. Si se corta o falla, dice cuánto entró y qué hacer («Entraron X de N. Vuelve a subir el mismo
+  archivo: no duplica»); nunca un error crudo ni un cero que no es (P4). Los límites se dicen antes de empezar
+  («Sin tope de filas; se envía de a 200») · F-016 (#250), D9 · Leads → Entrada y toda tarea larga`
+`P22 · Cupo y pausa: cuando un tope (diario, de gasto o de envío) pausa algo, se avisa donde la persona lo va a ver
+  (aviso o línea en la pantalla de la conexión, no sólo en una lista lejana), con el uso de hoy («120 de 200 hoy»),
+  cuándo se reanuda y quién puede cambiar el tope (sólo el Owner, por rol). Estado = punto + palabra («En pausa»,
+  P10); lo que no usa el cupo sigue andando (como las tarjetas de Inicio con la IA en pausa). Sin dato, «sin dato»;
+  nunca una cifra estimada · F-021 (abierto), D9 · Conexiones de entrada, topes de IA`
 
 - [INCONSISTENTE] X11 · El eyebrow repite el título («Cuentas / Cuentas») → lo cierra P1 revisado [B·capa 4].
 - [INCONSISTENTE] X12 · Tres vacíos distintos en pantallas principales → lo cierra P3 revisado [B·capa 4].
@@ -267,3 +292,5 @@ la aprueba Marcelo.
 - 2026-12-13 · El color de área es del **grupo** de la barra (no de cada pantalla ni rotativo): el mismo tono marca
   el mismo lugar en la barra, en las tarjetas de Inicio, en «Hoy» y en los avatares · Varo, por P10 y §2.
 - 2026-12-13 · El tema oscuro se mantiene con los valores de §4 [PROVISORIO hasta que Marcelo confirme] · Varo.
+- 2026-12-14 · Capa 2 (barra): P7 reescrito con los grupos construidos; §6 suma la regla icono 16 en círculo 28 / 20 en
+  círculo 36 (D11); nuevos P21 «Tarea larga» y P22 «Cupo y pausa» (D9, desde F-016 y F-021) · specs/ui-amigable.

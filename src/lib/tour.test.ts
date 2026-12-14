@@ -1,4 +1,5 @@
 // specs/recorrido-guiado: the pure rules of the guided tour (escenarios T1–T9, T12, T14–T16, T23, T24).
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   TOUR_STEPS,
@@ -208,5 +209,34 @@ describe("texts (CA6, D13)", () => {
     expect(TOUR_TOASTS.dismiss.title).toBe(
       "No volverá a aparecer solo. Puedes verlo desde tu menú › Ver recorrido.",
     );
+  });
+});
+
+// specs/ui-amigable S2 · CA2: the agent step points at «Pregúntale a Nokko», at the top of the sidebar and of the rail.
+describe("agent step anchored to «Pregúntale a Nokko» (capa 2)", () => {
+  const agent = TOUR_STEPS.find((s) => s.id === "agent")!.variants[0]!;
+  const sidebar = readFileSync("src/components/shell/sidebar.tsx", "utf8");
+  const shell = readFileSync("src/routes/_authenticated/route.tsx", "utf8");
+
+  it("names Nokko and opens beside the top of the sidebar on desktop, above the bottom bar on the phone", () => {
+    expect(agent.anchor).toBe("agent");
+    expect(agent.title).toBe("¿Dudas? Pregúntale a Nokko");
+    expect(agent.place).toEqual({ side: "bottom", align: "start" });
+    expect(agent.mobilePlace).toEqual({ side: "top", align: "end" });
+  });
+  it("the anchor lives on «Pregúntale a Nokko» in the full sidebar and in the rail", () => {
+    expect(sidebar.match(/data-tour="agent"/g)).toHaveLength(2);
+    expect(sidebar).toContain("Pregúntale a Nokko");
+  });
+  it("the desktop top bar no longer carries «Agente ⌘J»; only the mobile bottom bar keeps its own anchor (P8)", () => {
+    const top = shell.slice(
+      shell.indexOf("function TopBar("),
+      shell.indexOf("\nfunction ", shell.indexOf("function TopBar(") + 1),
+    );
+    expect(top).not.toContain('data-tour="agent"');
+    expect(top).not.toMatch(/Agente\s*<kbd/);
+    const bottom = shell.slice(shell.indexOf("function BottomBar("));
+    expect(bottom.match(/data-tour="agent"/g)).toHaveLength(1);
+    expect(shell.match(/data-tour="agent"/g)).toHaveLength(1);
   });
 });

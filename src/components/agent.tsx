@@ -341,7 +341,7 @@ export function AgentProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ open, docked: isOpen && docked }}>
       {children}
-      {/* Opened from the top bar (Agente ⌘J), the mobile bottom bar and ⌘K; no floating button over the content. */}
+      {/* Opened from «Pregúntale a Nokko ⌘J» in the sidebar, the mobile bottom bar and ⌘K; no floating button. */}
       <Sheet open={isOpen} onOpenChange={setOpen} modal={!docked}>
         <SheetContent
           side={side}

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { IconText } from "@/components/icon-text";
 import { useEffect, useRef, useState } from "react";
 import { BackgroundJobsWatcher } from "@/components/background";
@@ -23,23 +23,25 @@ import { canUseAdvisor } from "@/lib/advisor";
 import {
   AGENT_ICON,
   NAV,
-  NAV_GROUPS,
   NAV_ICONS,
-  groupOpen,
   isActive,
-  visibleItems,
+  readOpenGroups,
+  saveOpenGroups,
+  type NavGroupKey,
 } from "@/lib/nav";
 import { CommandPalette, useCommandPalette } from "@/components/command-palette";
 import { OrgSwitcher } from "@/components/org-switcher";
 import { ShellMain } from "@/components/shell-main";
 import { AgentProvider, useAgent } from "@/components/agent";
 import { useSetup } from "@/hooks/use-setup";
-import { useSetupGuide } from "@/hooks/use-setup-guide";
+import { useOnboarding } from "@/hooks/use-onboarding";
+import { onboardingProgress } from "@/lib/onboarding";
+import { Sidebar, type SidebarProps, type SidebarState } from "@/components/shell/sidebar";
 import { useDetectOnOpen } from "@/components/suggestions";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { queueCount } from "@/lib/decision-queue";
 import { useLivePipeline } from "@/hooks/use-live-pipeline";
-import { Isotipo, Lockup } from "@/components/brand";
+import { Lockup } from "@/components/brand";
 import { AppPending } from "@/components/app-pending";
 import { useTheme } from "@/components/theme-toggle";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -80,7 +82,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function Shell() {
-  const { data: me, error: meError } = useMe();
+  const { data: me, error: meError, refetch: refetchMe } = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
   // Ronda 3B: local demo mode (dev server only). Leaving it reloads /auth so no demo cache or patch survives.
@@ -121,6 +123,15 @@ function Shell() {
     path,
   });
   const pendingDecisions = queueCount(useDecisionQueue().data?.items ?? []);
+  const setup = useSetupProgress();
+  // D9: the bar never sits empty: skeleton while the person loads, an error with «Reintentar» if that read failed.
+  const menuState: SidebarState = me
+    ? hasOrg
+      ? "ready"
+      : "no-org"
+    : meError
+      ? "error"
+      : "loading";
 
   // Close the mobile menu whenever the route changes (links, back button, redirects).
   useEffect(() => setNavOpen(false), [path]);
@@ -138,92 +149,49 @@ function Shell() {
     },
   };
 
-  // Same sidebar content on desktop (fixed column) and on mobile (drawer under the top bar).
-  const linkClass =
-    "my-0.5 flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-base text-ink-mid transition-colors hover:bg-paper-sunk hover:text-ink data-[status=active]:bg-lime-soft data-[status=active]:font-semibold data-[status=active]:text-ink md:min-h-0 md:py-1.5 md:text-sm";
-  const sidebar = (mobile: boolean) => (
-    <>
-      {!mobile && (
-        <div className="px-5 pb-4 pt-6">
-          <Lockup />
-        </div>
-      )}
-      {me && hasOrg && (
-        <OrgSwitcher
-          memberships={me.memberships}
-          archived={me.archived}
-          current={me.currentOrg}
-          userId={me.user.id}
+  // Same sidebar content on desktop (bar or rail) and on mobile (drawer under the top bar): components/shell/sidebar.
+  const sidebar = (mode: "full" | "rail" | "drawer") => (
+    <AgentSidebar
+      mode={mode}
+      path={path}
+      state={menuState}
+      onRetry={() => void refetchMe()}
+      leader={leader}
+      advanced={advanced}
+      openGroups={openGroups}
+      onToggleGroup={(key, open) => setOpenGroups({ ...openGroups, [key]: open })}
+      onAsked={() => setNavOpen(false)}
+      pendingDecisions={pendingDecisions}
+      setup={setup}
+      onExpand={mode === "rail" ? () => setCollapsed(false) : undefined}
+      orgSwitcher={
+        me &&
+        hasOrg && (
+          <OrgSwitcher
+            memberships={me.memberships}
+            archived={me.archived}
+            current={me.currentOrg}
+            userId={me.user.id}
+          />
+        )
+      }
+      footer={
+        <UserMenu
+          name={me?.profile?.full_name ?? ""}
+          role={role ? (ROLES[role]?.label ?? "") : ""}
+          advanced={advanced}
+          onAdvanced={setAdvanced}
+          onCollapse={mode === "drawer" ? undefined : () => setCollapsed(true)}
+          onSignOut={signOut}
+          tour={tour.menu}
+          onTour={() => {
+            // On the phone the menu lives in the drawer: it closes so the tour does not open over it.
+            setNavOpen(false);
+            tour.openFromMenu();
+          }}
         />
-      )}
-      <nav className="flex-1 overflow-y-auto overscroll-contain px-3 py-2" aria-label="Secciones">
-        {!me && meError && (
-          <p className="px-3 py-2 text-xs text-ink-faint">No pudimos cargar el menú.</p>
-        )}
-        {hasOrg &&
-          NAV_GROUPS.map((g) => {
-            const items = visibleItems(g, leader, advanced);
-            const open = groupOpen({ ...g, items }, path, openGroups[g.key]);
-            return (
-              <div key={g.key} className={g.collapsible ? "mt-3" : ""}>
-                {g.collapsible && (
-                  <button
-                    type="button"
-                    onClick={() => setOpenGroups({ ...openGroups, [g.key]: !open })}
-                    aria-expanded={open}
-                    className="flex min-h-11 w-full items-center rounded-md px-3 text-xs font-medium text-ink-faint hover:text-ink md:min-h-8"
-                  >
-                    <IconText icon={open ? ChevronDown : ChevronRight}>{g.title}</IconText>
-                  </button>
-                )}
-                {open &&
-                  items.map((n) => {
-                    const icon = NAV_ICONS[n.to];
-                    const badge = n.to === "/inbox" ? pendingDecisions : 0;
-                    return (
-                      <Link
-                        key={n.to}
-                        to={n.to as never}
-                        className={`${linkClass} ${g.collapsible ? "pl-[2.125rem]" : ""}`}
-                      >
-                        {icon ? (
-                          <IconText icon={icon} size="nav">
-                            {n.label}
-                          </IconText>
-                        ) : (
-                          n.label
-                        )}
-                        {badge > 0 && (
-                          <span
-                            className="ml-auto rounded-full bg-paper-sunk px-1.5 font-mono text-xs tabular-nums text-ink"
-                            aria-label={`${badge} pendientes de tu decisión`}
-                          >
-                            {badge > 99 ? "99+" : badge}
-                          </span>
-                        )}
-                      </Link>
-                    );
-                  })}
-              </div>
-            );
-          })}
-      </nav>
-      {hasOrg && <SetupPill />}
-      <UserMenu
-        name={me?.profile?.full_name ?? ""}
-        role={role ? (ROLES[role]?.label ?? "") : ""}
-        advanced={advanced}
-        onAdvanced={setAdvanced}
-        onCollapse={mobile ? undefined : () => setCollapsed(true)}
-        onSignOut={signOut}
-        tour={tour.menu}
-        onTour={() => {
-          // On the phone the menu lives in the drawer: it closes so the tour does not open over it.
-          setNavOpen(false);
-          tour.openFromMenu();
-        }}
-      />
-    </>
+      }
+    />
   );
 
   return (
@@ -275,35 +243,29 @@ function Shell() {
             side="left"
             {...swipe}
             // Starts under the top bar; the bar's ✕ closes it (the sheet's own X is hidden).
-            className="top-[calc(3.5rem+env(safe-area-inset-top))] flex h-auto w-[85vw] max-w-xs flex-col gap-0 border-hairline bg-sidebar p-0 text-sidebar-foreground md:hidden [&>button:first-child]:sr-only [&>button:first-child]:focus:not-sr-only"
+            className="top-[calc(3.5rem+env(safe-area-inset-top))] flex h-auto w-[85vw] max-w-xs flex-col gap-0 border-hairline bg-paper p-0 text-sidebar-foreground md:hidden [&>button:first-child]:sr-only [&>button:first-child]:focus:not-sr-only"
             onOpenAutoFocus={(e) => e.preventDefault()}
           >
             <SheetTitle className="sr-only">Menú</SheetTitle>
-            {sidebar(true)}
+            {sidebar("drawer")}
           </SheetContent>
         </Sheet>
 
-        {/* Desktop/tablet: full sidebar, or a slim rail when closed (remembered per browser). */}
+        {/* Desktop/tablet (DESIGN §5, P7): the bar on paper without a border, or the rail of circles (remembered). */}
         {collapsed ? (
-          <aside className="sticky top-0 hidden h-screen w-14 shrink-0 flex-col items-center gap-4 border-r border-hairline bg-sidebar py-6 text-sidebar-foreground md:flex">
-            <Link to="/home" aria-label="Inicio">
-              <Isotipo className="size-8" />
-            </Link>
-            <button
-              onClick={() => setCollapsed(false)}
-              aria-label="Abrir menú"
-              title="Abrir menú"
-              className="flex size-9 items-center justify-center text-lg text-ink-mid hover:text-ink"
-            >
-              ›
-            </button>
+          <aside className="sticky top-0 hidden h-screen w-16 shrink-0 flex-col items-center bg-paper text-sidebar-foreground md:flex">
+            {sidebar("rail")}
           </aside>
         ) : (
-          <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-hairline bg-sidebar text-sidebar-foreground md:flex">
-            {sidebar(false)}
+          <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-paper text-sidebar-foreground md:flex">
+            {sidebar("full")}
           </aside>
         )}
-        <main tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        {/* From md the work area is a white panel, radius 20, 8 px from the window edge (DESIGN §5). */}
+        <main
+          tabIndex={-1}
+          className="min-w-0 flex-1 outline-none md:m-2 md:ml-0 md:min-h-[calc(100vh-1rem)] md:rounded-2xl md:border md:border-hairline md:bg-paper-raised md:shadow-soft"
+        >
           {demo && <DemoBanner onExit={leaveDemo} onGuide={() => setTourOpen(true)} />}
           {hasOrg && <TopBar onSearch={() => setPaletteOpen(true)} userId={me?.user.id} />}
           <ShellMain outlet={<Outlet key={me?.currentOrg?.org_id} />} />
@@ -348,53 +310,33 @@ function DemoBanner({ onExit, onGuide }: { onExit: () => void; onGuide: () => vo
   );
 }
 
-/** Desktop top bar: search (⌘K), the agent (⌘J) and notices, out of the way of the content. */
+/** Desktop top bar: search (⌘K) and notices. The agent left it for «Pregúntale a Nokko» in the sidebar (P7, X5). */
 function TopBar({ onSearch, userId }: { onSearch: () => void; userId: string | undefined }) {
-  const { open } = useAgent();
   return (
-    <div className="sticky top-0 z-30 hidden h-14 items-center gap-3 border-b border-hairline bg-background/85 px-6 backdrop-blur md:flex lg:px-10">
+    <div className="sticky top-0 z-30 hidden h-14 items-center gap-3 rounded-t-2xl border-b border-hairline bg-paper-raised/85 px-6 backdrop-blur md:flex lg:px-10">
       <button
         onClick={onSearch}
-        className="flex h-9 w-full max-w-md items-center justify-between rounded-lg border border-hairline bg-card px-3 text-sm text-ink-faint shadow-xs hover:border-hairline-firm"
+        className="flex h-9 w-full max-w-md items-center justify-between rounded-full border border-hairline bg-paper px-4 text-sm text-ink-faint hover:border-hairline-firm"
       >
         Buscar cuentas, leads, pantallas…
-        <kbd className="rounded-md bg-paper-sunk px-1.5 py-0.5 text-xs font-medium text-ink-mid">
+        <kbd className="rounded bg-paper-sunk px-1.5 py-0.5 text-xs font-medium text-ink-mid">
           ⌘K
         </kbd>
       </button>
       <div className="ml-auto flex items-center gap-4">
         <NotificationCenter userId={userId} />
-        <button
-          data-tour="agent"
-          onClick={() => open()}
-          className="flex h-9 items-center gap-2 rounded-lg bg-ink px-3 text-sm font-semibold text-ink-reverse hover:bg-ink/85"
-          aria-label="Abrir agente GTM"
-        >
-          Agente <kbd className="rounded bg-ink-reverse/15 px-1.5 text-xs">⌘J</kbd>
-        </button>
       </div>
     </div>
   );
 }
 
-/** Which collapsible menu groups are open, remembered in this browser. */
+/** Which folding groups are open, remembered in this browser under nokko-nav-groups-v2 (lib/nav). */
 function useOpenGroups() {
-  const KEY = "nokko-nav-groups";
-  const [v, set] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    try {
-      set(JSON.parse(localStorage.getItem(KEY) ?? "{}"));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  const save = (n: Record<string, boolean>) => {
+  const [v, set] = useState<Partial<Record<NavGroupKey, boolean>>>({});
+  useEffect(() => set(readOpenGroups()), []);
+  const save = (n: Partial<Record<NavGroupKey, boolean>>) => {
     set(n);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(n));
-    } catch {
-      /* ignore */
-    }
+    saveOpenGroups(n);
   };
   return [v, save] as const;
 }
@@ -494,29 +436,25 @@ function BottomBar() {
   );
 }
 
-/** Discreet setup state under the menu: «Completar tu estrategia X/Y» until every milestone is done, then nothing. */
-function SetupPill() {
-  const { data } = useSetup();
-  const { nextStep } = useSetupGuide();
-  const items = data?.status.items;
-  if (!items?.length) return null;
-  const done = items.filter((i) => i.done).length;
-  if (done >= items.length) return null;
-  const next = nextStep?.label.split(" (")[0];
+/** The sidebar inside AgentProvider: «Pregúntale a Nokko» opens the same panel as ⌘J (CA2). */
+function AgentSidebar({ onAsked, ...p }: Omit<SidebarProps, "onAsk"> & { onAsked: () => void }) {
+  const { open } = useAgent();
   return (
-    <div className="px-3 pb-3">
-      <Link
-        to="/onboarding/completar"
-        title={next ? `Siguiente: ${next}` : undefined}
-        className="flex min-h-11 items-center justify-between gap-2 rounded-full border border-hairline px-3 text-xs text-ink-mid hover:border-hairline-firm hover:text-ink md:min-h-8"
-      >
-        <span>Completar tu estrategia</span>
-        <span className="font-mono font-semibold tabular-nums text-ink">
-          {done}/{items.length}
-        </span>
-      </Link>
-    </div>
+    <Sidebar
+      {...p}
+      onAsk={() => {
+        onAsked();
+        open();
+      }}
+    />
   );
+}
+
+/** The Puesta en marcha card at the foot of the bar (D8): «Paso N de 7 · Seguir» while something is missing. */
+function useSetupProgress() {
+  const { data: session } = useOnboarding();
+  const { data } = useSetup();
+  return onboardingProgress(session, data?.status.pct);
 }
 
 /** Sidebar footer: who you are, and the personal preferences (advanced links, theme, fold) behind one menu. */

@@ -217,3 +217,50 @@ dependencias nuevas, sin rutas nuevas, y sin tocar archivos NUNCA (`__root.tsx`,
 
 Pendiente: revisión visual (Varo/Maga) de la capa 1, revisión independiente, merge y publicación con el sí de Marcelo;
 escenarios y capas 2–5.
+
+## Build capa 2 (2026-12-14, `feat/ui-b-capa2`)
+
+Cumple CA2 y D9 (capa 2) y D11; CA6 queda pendiente de la revisión visual (Varo/Maga), la independiente y el sí de
+Marcelo. Sin migración, sin dependencias nuevas, sin rutas nuevas y sin tocar archivos NUNCA. En `route.tsx` el diff
+empieza en la l. 83: `beforeLoad`, `errorComponent`, `pendingComponent` y `ssr` (l. 62-80) quedan idénticos y un test
+(`-route-shell.test.ts`) los compara byte a byte.
+
+- **`src/lib/nav.ts`:** grupos `day` / `sell` / `strategy` / `settings` (Tu día, Vender fijos; Tu estrategia plegable
+  abierto; Ajustes plegable cerrado) con `defaultOpen` y `area` (1–4); las 26 entradas de §1 con `leadersOnly`,
+  `advancedOnly` y `paletteOnly` intactos; `NAV_ICONS` con los 26 destinos de la tabla de Varo; plegado en
+  `nokko-nav-groups-v2` vía `safe-storage` (`readOpenGroups`/`saveOpenGroups`; lo guardado en la clave vieja no
+  pliega los grupos nuevos). ⌘K usa los mismos cuatro títulos.
+- **`src/components/shell/sidebar.tsx` (nuevo, presentacional):** modos `full`, `rail` y `drawer`. «Pregúntale a
+  Nokko ⌘J» arriba (abre el mismo panel que ⌘J, `data-tour="agent"` en barra y riel); círculo de área 28 con icono 16;
+  activo = píldora blanca + `shadow-soft` + 600 + círculo lleno (`ink-reverse`) + `aria-current="page"`; barra de
+  256 px sobre `paper` sin borde; riel de 64 px con tooltip (Radix ya instalado) y nombre accesible; tarjeta de
+  Puesta en marcha al pie (`guide-soft`, pieza 6 en banda, «Te faltan N pasos» · «Paso N de 7 · Seguir» → `/onboarding`)
+  que se desplaza junto con los grupos para no tapar la lista; D9: esqueleto mientras carga y «No pudimos cargar el
+  menú.» + Reintentar (refetch de `useMe`). `ui/sidebar.tsx` no se adopta.
+- **`route.tsx` (sólo Shell/TopBar/SetupPill):** sale «Agente ⌘J» de la cabecera (queda búsqueda y avisos); área de
+  trabajo = panel `paper-raised` radio 20 con `shadow-soft` a 8 px del borde desde md (medido: x 256, y 8, borde
+  derecho en 1432 de 1440); cajón móvil con los mismos grupos sobre `paper`; barra inferior sin cambios (P8).
+  `SetupPill` pasa a `useSetupProgress` → `onboardingProgress()` en `src/lib/onboarding.ts` (D8: cuenta los 7 pasos
+  de `STEP_IDS`; oculta con estrategia al 100 %, con la tarjeta ocultada o mientras no se sabe).
+- **`IconText`** suma `circle="sm" | "lg"` (`ICON_CIRCLE`: 28/16 y 36/20, D11). **`tour.ts`:** el paso `agent`
+  se titula «¿Dudas? Pregúntale a Nokko» y en escritorio se abre debajo, alineado al inicio (la barra está a la
+  izquierda); en celular sigue sobre la barra inferior.
+- **DESIGN.md:** P7 reescrito con los grupos construidos, §6 con la regla del icono en el círculo (D11), P21 «Tarea
+  larga» y P22 «Cupo y pausa» nuevos en §8 (D9, desde F-016 y F-021), registro en §12.
+- **Tests (primero en rojo: 27 fallos en 7 archivos + 2 archivos que no cargaban, `tour` y `sidebar`):**
+  `nav.test.ts` reescrito (4 grupos, 26 entradas, etiquetas, flags, abierto/cerrado, clave v2, icono de la tabla por
+  destino sin repetir, iconos de la barra inferior), `nav-wave-one` al contrato nuevo, `icon-rule` (27 iconos únicos,
+  ninguno de acción, regla del círculo), `tour.test.ts` (ancla en barra y riel, fuera de la cabecera),
+  `sidebar.test.tsx` (22: grupos, plegado, flags, `aria-current`, círculo, Pregúntale a Nokko, riel con tooltip,
+  esqueleto, error, tarjeta, cajón), `onboarding-progress.test.ts`, `-route-shell.test.ts`, `touch-targets` y
+  `flujos-menores-links` apuntan a `sidebar.tsx`. Suite: 581 archivos, 8322 tests en verde; lint 0 errores; tsc y
+  build verdes.
+- **Capturas** (`docs/design/capturas/ui-b-capa2/`, 14; modo demo local con datos inventados, todo pedido fuera de
+  localhost bloqueado, recorrido descartado, alto de la ventana; el banner «Modo demo local» se oculta con CSS en la
+  captura porque no es parte del producto): `inicio-barra-1440`, `inicio-riel-1440` (tooltip «Leads»),
+  `plegados-1440`, `cajon-375`, `inferior-375`, en claro y oscuro; `barra-cargando-1440` y `barra-error-1440` en
+  claro y oscuro con un arnés temporal (no commiteado) que monta la barra real en ese estado junto al `ScreenState`.
+- **Queda abierto (para Varo):** a 900 px de alto la lista scrollea sin pista visual (Métricas y la tarjeta quedan
+  bajo el pliegue); el conteo del riel es un número sin píldora junto al círculo de Sugerencias; en oscuro la píldora
+  activa se distingue sobre todo por el círculo lleno. `theme-color` sigue en `__root.tsx` (NUNCA).
+

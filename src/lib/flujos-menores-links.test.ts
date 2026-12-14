@@ -9,6 +9,7 @@ describe("CTAs de la puesta en marcha (P-051)", () => {
     "src/components/onboarding/home-card.tsx",
     "src/components/onboarding/pipeline.tsx",
     "src/routes/_authenticated/route.tsx",
+    "src/components/shell/sidebar.tsx",
   ])("%s no enlaza a /setup", (file) => {
     expect(read(file)).not.toMatch(/["']\/setup["']/);
   });
