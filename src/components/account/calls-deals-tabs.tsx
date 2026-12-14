@@ -1,3 +1,5 @@
+import { IconText } from "@/components/icon-text";
+import { Plus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -113,10 +115,10 @@ export function DealsTab({
           <DealSourceField aria-label="Fuente" value={source} onChange={setSource} />
         </div>
         <Button size="sm" onClick={add}>
-          + Nuevo deal
+          <IconText icon={Plus}>Nuevo deal</IconText>
         </Button>
       </div>
-      {list.length === 0 && <Empty>Esta cuenta no tiene deals. Crea uno con «+ Nuevo deal».</Empty>}
+      {list.length === 0 && <Empty>Esta cuenta no tiene deals. Crea uno con «Nuevo deal».</Empty>}
       {list.map((d) => (
         <Link
           key={d.id}

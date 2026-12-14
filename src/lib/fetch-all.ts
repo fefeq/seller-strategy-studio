@@ -4,13 +4,15 @@
  * `max` is a safety ceiling; when it is hit `truncated` is true so the screen can say so.
  */
 export const PAGE = 1000;
+/** The default safety ceiling; a screen that warns about a cut list reads the figure from here. */
+export const FETCH_ALL_MAX = 20_000;
 
 export async function fetchAll<T>(
   page: (
     from: number,
     to: number,
   ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-  max = 20_000,
+  max = FETCH_ALL_MAX,
 ): Promise<{ rows: T[]; truncated: boolean }> {
   const rows: T[] = [];
   for (let from = 0; from < max; from += PAGE) {

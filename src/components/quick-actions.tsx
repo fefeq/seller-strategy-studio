@@ -51,9 +51,9 @@ function Trigger({ label }: { label: string }) {
     <DropdownMenuTrigger
       aria-label={label}
       onClick={(e) => e.stopPropagation()}
-      className="font-mono text-xs uppercase tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-ink-mid hover:bg-paper-edge hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
     >
-      Acciones
+      Más acciones
     </DropdownMenuTrigger>
   );
 }
@@ -99,7 +99,7 @@ export function AccountQuickActions({ account }: { account: QuickAccount }) {
 
   return (
     <DropdownMenu>
-      <Trigger label={`Acciones de ${account.name}`} />
+      <Trigger label={`Más acciones de ${account.name}`} />
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         <DropdownMenuLabel>{account.name}</DropdownMenuLabel>
         <DropdownMenuItem
@@ -214,7 +214,7 @@ export function LeadQuickActions({
 
   return (
     <DropdownMenu>
-      <Trigger label={`Acciones de ${lead.company}`} />
+      <Trigger label={`Más acciones de ${lead.company}`} />
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         <DropdownMenuLabel>{lead.company}</DropdownMenuLabel>
         {!closed && next && (
@@ -339,7 +339,7 @@ export function PersonQuickActions({ person }: { person: QuickPerson }) {
 
   return (
     <DropdownMenu>
-      <Trigger label={`Acciones de ${name}`} />
+      <Trigger label={`Más acciones de ${name}`} />
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         <DropdownMenuLabel>{name}</DropdownMenuLabel>
         {person.email && (

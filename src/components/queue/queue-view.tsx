@@ -169,14 +169,15 @@ export function QueueView({ initialKey }: { initialKey?: string } = {}) {
         </p>
       ) : complete ? (
         <Empty
+          illustration="al-dia"
           title="Estás al día"
           action={
-            <Button size="sm" onClick={recheck} data-tour="inbox-empty">
+            <Button onClick={recheck} data-tour="inbox-empty">
               Buscar sugerencias ahora
             </Button>
           }
           secondaryAction={
-            <Button size="sm" variant="outline" asChild>
+            <Button variant="outline" asChild>
               <Link to="/deals" search={{ deal: undefined }}>
                 Ir al pipeline
               </Link>
