@@ -300,7 +300,11 @@ function Products() {
               )}
               <span className="flex items-center justify-between gap-2 sm:justify-end">
                 <span className="font-mono text-xs text-muted-foreground">
-                  {m == null ? "margen —" : `margen ${Math.round(m)} %`}
+                  {m != null
+                    ? `margen ${Math.round(m)} %`
+                    : p.cost == null
+                      ? "margen: carga el costo"
+                      : "margen: falta el precio"}
                 </span>
                 {canEdit && (
                   <label className="flex items-center gap-1 text-xs">

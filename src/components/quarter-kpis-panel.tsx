@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MissingData } from "@/components/missing-data";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -205,7 +206,12 @@ export function QuarterKpisPanel({ quarter }: { quarter: string }) {
             <Headline
               label={`Payback ${quarter}`}
               value={<FigureValue f={current.figures.payback} show={months} />}
-              mark={<FigureNote f={current.figures.payback} />}
+              mark={
+                <>
+                  <FigureNote f={current.figures.payback} />
+                  <MissingData f={current.figures.payback} />
+                </>
+              }
             />
           </div>
         )}

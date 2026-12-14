@@ -1,4 +1,5 @@
 import { usePrimaryLine } from "@/hooks/use-business-lines";
+import { MissingData } from "@/components/missing-data";
 import { Trash2 } from "lucide-react";
 import { IconText } from "@/components/icon-text";
 import { Link } from "@tanstack/react-router";
@@ -510,6 +511,7 @@ export function Motions() {
                     <>
                       <FigureValue f={paybackReal} show={(n) => `${fmt1(n)} m`} />
                       <FigureNote f={paybackReal} className="block text-xs" />
+                      <MissingData f={paybackReal} />
                     </>,
                     seg.payback_months ? `${seg.payback_months} m` : "—",
                   ],

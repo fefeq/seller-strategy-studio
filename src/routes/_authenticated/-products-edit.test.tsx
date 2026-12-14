@@ -95,7 +95,7 @@ describe("Productos: editing a row", () => {
     fireEvent.change(input("Precio de Plan Pro"), { target: { value: "20" } });
     fireEvent.blur(input("Precio de Plan Pro"));
     fireEvent.change(input("Coste de Plan Pro"), { target: { value: "5" } });
-    await waitFor(() => expect(screen.getByText("margen —")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("margen: carga el costo")).toBeTruthy());
     await waitFor(() => expect(h.updates).toHaveLength(1));
     await new Promise((r) => setTimeout(r, 20));
     expect(input("Precio de Plan Pro").value).toBe("20");
