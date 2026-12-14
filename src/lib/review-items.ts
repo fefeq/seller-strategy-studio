@@ -2,6 +2,7 @@
 // needs before it can be saved. A point waiting for its datum is not counted and not sent; a product whose name is
 // already in the catalogue is never sent. Nothing is estimated: what is missing is written by the person.
 import type { ProposalItem } from "@/lib/setup-extraction";
+import type { BenchmarkId } from "@/lib/win-rate-benchmark";
 
 export type Missing = "price" | "win_rate" | "quota";
 export type Billing = "monthly" | "annual" | "one_off";
@@ -11,7 +12,12 @@ export type ReviewItem = ProposalItem & {
   exists?: boolean;
 };
 /** What the person typed in the dashed field of a point. */
-export type Typed = { value?: string; billing?: Billing | "" };
+export type Typed = {
+  value?: string;
+  billing?: Billing | "";
+  /** The win rate came from the market reference (F-012); typing drops it. */
+  reference?: BenchmarkId | undefined;
+};
 
 const norm = (s: unknown) =>
   String(s ?? "")

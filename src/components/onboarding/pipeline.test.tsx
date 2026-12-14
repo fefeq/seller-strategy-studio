@@ -132,6 +132,8 @@ describe("PipelineStep", () => {
     ]);
     expect(await heading()).toBe(`Necesitas ${eur(400000)} de pipeline este trimestre`);
     expect(screen.getByText("sin dato · falta su win rate")).toBeTruthy();
+    // F-012 CA2: the market reference is never used here as a default.
+    expect(document.body.textContent).not.toMatch(/19 %|45 %|Ebsta/);
   });
 });
 

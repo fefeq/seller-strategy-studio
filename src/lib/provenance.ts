@@ -3,6 +3,8 @@
 // an update changes the field without touching field_sources. A value without a mark is «sin dato»: it is never
 // read as written by a person.
 
+import { BENCHMARK_SOURCE } from "@/lib/win-rate-benchmark";
+
 export type OriginKind = "persona" | "fuente" | "ia" | "supuesto" | "sin_dato";
 export type FieldSource = {
   source: string;
@@ -21,6 +23,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   parallel: "Parallel",
   web: "Web de la empresa",
   strategic_review: "Revisión estratégica",
+  [BENCHMARK_SOURCE]: "Ebsta + Pavilion 2025",
 };
 
 /** Origins update_account accepts: never «persona» (only a person's own edit is that). */
@@ -212,6 +215,9 @@ export function keepUnreadable(
 export function sourceText(s: FieldSource | undefined): string | null {
   const o = originOf(s);
   if (!s || !o) return null;
+  // F-012 D5: a figure the person picked from the market reference is not an automatic one.
+  if (s.source === BENCHMARK_SOURCE && o.kind === "fuente")
+    return `Referencia · ${SOURCE_LABEL[s.source]} · elegida por ti`;
   const d = new Date(s.at);
   const day = isNaN(d.getTime())
     ? ""

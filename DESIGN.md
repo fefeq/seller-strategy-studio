@@ -236,6 +236,18 @@ Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
   nunca una cifra estimada. **Excepción explícita:** los topes de gasto se muestran siempre en EUR
   (`org_budgets.monthly_limit`), nunca se convierten a la moneda de la empresa (P11 no aplica) · F-021 (abierto), D9 ·
   Conexiones de entrada, topes de IA`
+`P23 · Decisión en grupo por señal [PROPUESTO, lo aprueba Marcelo]: el grupo lo arma la señal (el `detector`), no la
+  selección libre. Vive dentro del detalle, debajo de los botones de la decisión individual, separado por filete
+  `hairline` y sin fondo: «Esta señal se repite en N sugerencias» con N en `metric-s` tabular (cifra real, nunca
+  estimada) · «Ver cuáles» (casillas todas marcadas, se desmarca; hoja inferior en < md) · «Aprobar las N» outline y
+  «Descartar las N» ghost, `sm`, sin atajo de teclado; la primaria índigo sigue siendo la individual. Lo excluido se
+  dice siempre en `text-meta` («K quedan fuera: …»). Un solo aviso P5 para el grupo, Z lo deshace entero; resultado
+  parcial en aviso neutro «M de N» y lo que falló vuelve a la lista (P4). Nunca seis avisos ni confirmación previa ·
+  Maga + Varo 2026-12-14 · specs/sugerencias-contexto (CA3) · Sugerencias (P9)`
+`P24 · Marcar resultado [PROPUESTO, lo aprueba Marcelo]: radiogroup de píldoras (`OutcomeChips`, 44 px; `sm` 36 sólo
+  en tabla md+); encendido = `accent-brand-soft` + borde índigo + `Check` (como filtro activo), nunca tinta llena ni
+  color de estado; 1 clic guarda + toast P5 «Guardado: X · Deshacer»; quien marcó antes va en `text-meta` antes de
+  tocar; sin permiso, texto quieto (nunca chips apagados) · Varo 2026-12-14 · specs/sugerencia-resultado`
 
 - [INCONSISTENTE] X11 · El eyebrow repite el título («Cuentas / Cuentas») → lo cierra P1 revisado [B·capa 4].
 - [INCONSISTENTE] X12 · Tres vacíos distintos en pantallas principales → lo cierra P3 revisado [B·capa 4].
@@ -332,6 +344,10 @@ la aprueba Marcelo.
   tarjetas desde lg, una sola horizontal desde md; filete bajo la banda; `al-dia` de dos cartas (atrás `area-1`);
   deshabilitado en oscuro `paper-edge` + `ink-faint` (§7); «Nada sale sin tu permiso» sin punto de estado; la cifra
   de decisiones se dice una vez (tarjeta y línea-conclusión, no en la fila de «Hoy»).
+- 2026-12-14 · [PROPUESTO] P23 «Decisión en grupo por señal»; la Señal de una sugerencia es texto (etiqueta 600 + dato),
+  nunca Badge ni color; «Decididas» reusa la geometría del libro en sólo lectura · Varo, specs/sugerencias-contexto.
+- 2026-12-14 · [PROPUESTO] P24 «Marcar resultado»; en Métricas, «Sin respuesta» va en `series-5` (ausencia, no alarma) ·
+  Varo, specs/sugerencia-resultado.
 - 2026-12-14 · Aviso P22: `paper-edge` + `border-hairline`, sin sombra, `role="status"`; si trae acción, es la única
   índigo de la vista y la de la cabecera baja a `outline`; el estado de una fila nunca lleva barra de uso · Varo,
   specs/avisos-cupo.

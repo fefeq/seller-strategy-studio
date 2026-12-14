@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { IconText } from "@/components/icon-text";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Field, Pick, SavedPick } from "@/components/fields";
@@ -31,6 +31,15 @@ import {
   readAcquisitionMotion,
 } from "@/lib/acquisition-motion";
 import type { TablesUpdate } from "@/integrations/supabase/types";
+import { WinRateCell } from "@/components/strategy/win-rate-cell";
+import { Dotted, StudyLink } from "@/components/win-rate-reference";
+import { readSources, sourceText } from "@/lib/provenance";
+import {
+  benchmarkReferenceParts,
+  hasOwnWinRate,
+  type WinRateBenchmark,
+} from "@/lib/win-rate-benchmark";
+import { referenceMarks } from "@/lib/win-rate-mark";
 
 export const MOTION_OPTS = Object.fromEntries(
   Object.entries(MOTIONS).map(([k, v]) => [k, v.label]),
@@ -121,15 +130,20 @@ export function Motions() {
           .order("acv_min")
       ).data ?? [],
   });
-  const { data: deals = [] } = useQuery({
-    queryKey: ["deals-real"],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("deals")
-          .select("gross_margin,segment_id,amount,stage,close_date,closed_at,updated_at,created_at")
-      ).data ?? [],
+  const { data: dealsData } = useQuery({
+    // Its own key under «deals-real» (live updates still reach it): other screens cache an empty list when their read
+    // fails, and that must not pass for «no closed deals».
+    queryKey: ["deals-real", "motions"],
+    // A failed read throws: «no closed deals» must not be assumed (F-012 CA3).
+    queryFn: async () => {
+      const r = await supabase
+        .from("deals")
+        .select("gross_margin,segment_id,amount,stage,close_date,closed_at,updated_at,created_at");
+      if (r.error) throw r.error;
+      return r.data ?? [];
+    },
   });
+  const deals = useMemo(() => dealsData ?? [], [dealsData]);
   const { data: costs = [] } = useQuery({
     queryKey: ["segment-coverage", "cac-12m"],
     queryFn: async () =>
@@ -238,6 +252,30 @@ export function Motions() {
     if ((previous == null ? null : Number(previous)) === next) return;
     if (!(await upd(s.id, { [k]: next }))) input.value = previous == null ? "" : String(previous);
   }
+  /** F-012: saves a figure picked from the market reference together with its source. */
+  async function pickBenchmark(id: string, b: WinRateBenchmark) {
+    const row = await supabase.from("segments").select("field_sources").eq("id", id).single();
+    if (row.error) {
+      toast.error(errorText(row.error));
+      return false;
+    }
+    // Only an empty cell is filled: a figure someone else saved meanwhile is never overwritten.
+    const r = await supabase
+      .from("segments")
+      .update({
+        win_rate_target: b.value,
+        field_sources: referenceMarks(row.data?.field_sources, b, me!.user.id),
+      })
+      .eq("id", id)
+      .is("win_rate_target", null)
+      .select("id");
+    if (r.error) toast.error(errorText(r.error));
+    else if (!r.data?.length)
+      toast.error("Este segmento ya tiene un win rate guardado. No lo he cambiado.");
+    qc.invalidateQueries({ queryKey: ["segments"] });
+    qc.invalidateQueries({ queryKey: ["setup"] });
+    return !!r.data?.length;
+  }
   async function add() {
     try {
       await confirmed(supabase.from("segments").insert({ name: "Nuevo segmento" }).select("id"));
@@ -260,8 +298,19 @@ export function Motions() {
   }
   const fmt1 = (n: number | null) =>
     n == null ? "—" : n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+  /** F-012: the segment has closed deals of its own; false while unknown. */
+  const hasOwnDeals = (id: string) => {
+    const own = dealsData && real.bySegment[id];
+    return !!own && hasOwnWinRate(own);
+  };
+  const winRateOrigin = (s: (typeof segs)[number]) =>
+    s.win_rate_target == null ? null : sourceText(readSources(s.field_sources).win_rate_target);
   // One editable cell, shared by the mobile cards and the desktop table.
-  const segCell = (s: (typeof segs)[number], k: (typeof SEG_COLS)[number][0]) => {
+  const segCell = (
+    s: (typeof segs)[number],
+    k: (typeof SEG_COLS)[number][0],
+    noteId?: string | null,
+  ) => {
     if (k === "motion") {
       const suggested = recommendMotion(Number(s.acv_min ?? 0));
       return (
@@ -288,6 +337,18 @@ export function Motions() {
       );
     }
     const error = invalid[`${s.id}:${k}`];
+    if (k === "win_rate_target")
+      return (
+        <WinRateCell
+          value={s.win_rate_target}
+          mark={readSources(s.field_sources).win_rate_target}
+          real={dealsData && real.bySegment[s.id]}
+          error={error}
+          {...(noteId === undefined ? {} : { noteId })}
+          onBlur={(input) => updNumber(s, k, input)}
+          onPick={(b) => pickBenchmark(s.id, b)}
+        />
+      );
     return (
       <>
         {/* Text with a decimal keyboard, not type=number: a number field hands back "" for «97,5» in some browsers, which read as «empty» and wiped the value. */}
@@ -647,13 +708,24 @@ export function Motions() {
         </div>
         <div className="divide-y divide-hairline border-t border-hairline md:hidden">
           {segs.map((s) => (
-            <div key={s.id} className={`space-y-3 py-4 ${seg?.id === s.id ? "bg-signal/5" : ""}`}>
+            <div
+              key={s.id}
+              // The reference line never sits on a tint (F-012 V5): the selected card stays white when it shows it.
+              className={`space-y-3 py-4 ${seg?.id === s.id && !hasOwnDeals(s.id) ? "bg-signal/5" : ""}`}
+            >
               <Field label="Segmento">
                 <Input defaultValue={s.name} onBlur={(e) => upd(s.id, { name: e.target.value })} />
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 {SEG_COLS.map(([k, h]) => (
-                  <div key={k} className={k === "motion" ? "col-span-2" : "min-w-0"}>
+                  <div
+                    key={k}
+                    className={
+                      k === "motion" || (k === "win_rate_target" && hasOwnDeals(s.id))
+                        ? "col-span-2"
+                        : "min-w-0"
+                    }
+                  >
                     <Field label={`${h}${MONEY_COLS.includes(k) ? ` (${symbol})` : ""}`}>
                       {segCell(s, k)}
                     </Field>
@@ -730,63 +802,97 @@ export function Motions() {
                   </tr>
                 </thead>
                 <tbody>
-                  {segs.map((s) => (
-                    <tr
-                      key={s.id}
-                      className={`border-b last:border-0 ${seg?.id === s.id ? "bg-signal/5" : ""}`}
-                    >
-                      <td className="sticky left-0 z-10 min-w-40 border-r bg-background px-2 py-2">
-                        {showReal ? (
-                          <Input
-                            aria-label="Nombre del segmento"
-                            defaultValue={s.name}
-                            onBlur={(e) =>
-                              e.target.value.trim() &&
-                              e.target.value !== s.name &&
-                              upd(s.id, { name: e.target.value.trim() })
-                            }
-                          />
-                        ) : (
-                          <span className="block px-1 font-medium">{s.name}</span>
-                        )}
-                      </td>
-                      {keys.map((k) => (
-                        <td
-                          key={k}
-                          className={`px-2 py-2 ${k === "motion" || k === "acquisition_motion" ? "min-w-44" : MONEY_COLS.includes(k) ? "min-w-28" : "min-w-20"}`}
+                  {segs.map((s) => {
+                    // F-012: the origin of the win rate and the market reference go in one line under the row.
+                    const from = (keys as readonly string[]).indexOf("win_rate_target");
+                    const origin = from < 0 ? null : winRateOrigin(s);
+                    const reference = from >= 0 && hasOwnDeals(s.id);
+                    const noteId = origin || reference ? `win-rate-note-${s.id}` : null;
+                    return (
+                      <Fragment key={s.id}>
+                        <tr
+                          className={`${noteId ? "" : "border-b last:border-0"} ${seg?.id === s.id ? "bg-signal/5" : ""}`}
                         >
-                          {segCell(s, k)}
-                        </td>
-                      ))}
-                      {showReal && (
-                        <>
-                          <td className="whitespace-nowrap bg-signal/5 px-3 py-2">
-                            <FigureValue f={segAcvOf(s)} show={(n) => money(Math.round(n), true)} />
-                            <FigureNote f={segAcvOf(s)} className="block text-xs" />
+                          <td className="sticky left-0 z-10 min-w-40 border-r bg-background px-2 py-2">
+                            {showReal ? (
+                              <Input
+                                aria-label="Nombre del segmento"
+                                defaultValue={s.name}
+                                onBlur={(e) =>
+                                  e.target.value.trim() &&
+                                  e.target.value !== s.name &&
+                                  upd(s.id, { name: e.target.value.trim() })
+                                }
+                              />
+                            ) : (
+                              <span className="block px-1 font-medium">{s.name}</span>
+                            )}
                           </td>
-                          <td className="whitespace-nowrap bg-signal/5 px-3 py-2">
-                            <FigureValue f={winRealOf(real.bySegment[s.id]?.winRate)} show={pct} />
-                          </td>
-                          <td className="whitespace-nowrap bg-signal/5 px-3 py-2">
-                            {days(real.bySegment[s.id]?.cycleDays)}
-                          </td>
-                          {isOwner && (
-                            <td className="px-2 py-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive"
-                                aria-label={`Eliminar ${s.name}`}
-                                onClick={() => setToDelete({ id: s.id, name: s.name })}
-                              >
-                                <IconText icon={Trash2}>Eliminar</IconText>
-                              </Button>
+                          {keys.map((k) => (
+                            <td
+                              key={k}
+                              className={`px-2 py-2 ${k === "motion" || k === "acquisition_motion" ? "min-w-44" : MONEY_COLS.includes(k) ? "min-w-28" : "min-w-20"}`}
+                            >
+                              {segCell(s, k, noteId)}
                             </td>
+                          ))}
+                          {showReal && (
+                            <>
+                              <td className="whitespace-nowrap bg-signal/5 px-3 py-2">
+                                <FigureValue
+                                  f={segAcvOf(s)}
+                                  show={(n) => money(Math.round(n), true)}
+                                />
+                                <FigureNote f={segAcvOf(s)} className="block text-xs" />
+                              </td>
+                              <td className="whitespace-nowrap bg-signal/5 px-3 py-2">
+                                <FigureValue
+                                  f={winRealOf(real.bySegment[s.id]?.winRate)}
+                                  show={pct}
+                                />
+                              </td>
+                              <td className="whitespace-nowrap bg-signal/5 px-3 py-2">
+                                {days(real.bySegment[s.id]?.cycleDays)}
+                              </td>
+                              {isOwner && (
+                                <td className="px-2 py-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive"
+                                    aria-label={`Eliminar ${s.name}`}
+                                    onClick={() => setToDelete({ id: s.id, name: s.name })}
+                                  >
+                                    <IconText icon={Trash2}>Eliminar</IconText>
+                                  </Button>
+                                </td>
+                              )}
+                            </>
                           )}
-                        </>
-                      )}
-                    </tr>
-                  ))}
+                        </tr>
+                        {noteId && (
+                          <tr className="border-b last:border-0">
+                            <td className="sticky left-0 z-10 border-r bg-background" />
+                            <td colSpan={from} />
+                            <td
+                              id={noteId}
+                              colSpan={keys.length - from + (showReal ? (isOwner ? 4 : 3) : 0)}
+                              className="text-meta px-2 pb-3"
+                            >
+                              <Dotted
+                                parts={[
+                                  ...(origin ? origin.split(" · ") : []),
+                                  ...(reference
+                                    ? [...benchmarkReferenceParts(), <StudyLink />]
+                                    : []),
+                                ]}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

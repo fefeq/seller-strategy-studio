@@ -1,7 +1,7 @@
 # Sugerencias con contexto: señal, decididas y decisión en grupo (F-023)
 
 Revisado: 2026-12-14 · Carril: MEDIANO · Origen: feedback de Fede FD-22, FD-23, FD-24 · Hallazgo: F-023
-Código: `src/components/queue-why.tsx:86-106`, `src/lib/use-queue-decisions.ts:94-118`, `src/components/queue-view.tsx`, ADR-001 y ADR-002 (cola única).
+Código: `src/components/queue/queue-why.tsx:86-106`, `src/components/queue/use-queue-decisions.ts`, `src/components/queue/queue-view.tsx`, ADR-001 y ADR-002 (cola única).
 
 ## Problema
 1. Las sugerencias operativas no muestran la señal o dato que las originó (FD-22).
@@ -12,9 +12,39 @@ Código: `src/components/queue-why.tsx:86-106`, `src/lib/use-queue-decisions.ts:
 - **D1** (Marcelo, 2026-12-14): «terminá de implementar todo» para el UAT; cada PR espera su sí para mergear.
 - **D2** (orquestador): sin migración si las decisiones ya se guardan (Sergio lo confirma); las acciones siguen sólo desde el servidor (ADR-001); la decisión en grupo reutiliza la cola única (ADR-002) y respeta deshacer antes que confirmar (P5).
 - **D3**: cifras y señales sólo de datos existentes; nunca inventadas (P1).
+- **D4** (Marcelo, 2026-12-14): «Decididas» sin migración: las de estrategia muestran quién, cuándo y motivo
+  (`strategy_decisions`); las operativas sólo estado y fecha. Guardar quién y motivo de las operativas queda fuera
+  (migración + carril GRANDE, se pregunta aparte).
+- **D5** (Marcelo, 2026-12-14): agrupar por tipo de señal (el `detector`), calculado en código (ADR-002.1).
 
-## Criterios de aceptación (borrador; Sergio, Maga y Varo los ajustan)
-- **CA1** Cada sugerencia operativa muestra la señal que la originó, con el dato real (P3, P4). Test.
-- **CA2** Vista «Decididas» con la decisión, quién y cuándo, y el motivo si existe. Test.
-- **CA3** Agrupar por iniciativa y decidir en grupo con deshacer; los permisos por sugerencia no cambian. Test por rol.
-- **CA4** lint, tsc, test, build en verde.
+## Criterios de aceptación
+- **CA1** Cada sugerencia operativa muestra «Señal»: etiqueta del `detector` + el dato de `body` + enlace al registro;
+  si no hay dato, «sin dato». Prohibido derivar cifras. Sin columna nueva. Test por cada detector operativo.
+- **CA2** Vista «Decididas»: estratégicas con quién, cuándo y motivo; operativas con estado y fecha (sin quién ni
+  motivo, D4). Lee con la sesión (RLS) y respeta `canViewStrategy` y precios (CA-19). Si el sync toca `updated_at` de
+  una ya decidida, la fecha se muestra como «sin dato». Test.
+- **CA3** Decidir en grupo por tipo de señal: llama a `decideSuggestionCore` por ítem desde el servidor; un rechazo no
+  frena al resto y se informa cuántas fallaron; una ventana de deshacer de 5 s para todo el grupo (`useQueueDecisions`).
+  Quedan fuera del grupo: propuestas con cambio, estratégicas con formulario y sugerencias que gastan saldo. Test por
+  rol: un AE no decide las asignadas a otro.
+- **CA4** lint, tsc, test, build en verde; sin migración ni dependencias.
+
+## Datos y seguridad
+Sin tablas, columnas, migraciones ni grants nuevos. Todo se lee con el cliente del navegador bajo la RLS de siempre;
+las decisiones salen del servidor (ADR-001) por el camino existente.
+
+## Fuera de alcance
+Guardar quién y motivo de las operativas · iniciativas definidas a mano · decidir en grupo propuestas con cambio.
+
+## Riesgos y vuelta atrás
+Una decisión en grupo equivocada: se deshace 5 s y después por el flujo normal. Vuelta atrás = revertir el PR.
+
+## Validación
+- Sergio: NO LISTA → condiciones S1–S6 incorporadas arriba (2026-12-14): CA2 limitado sin migración (D4), señal
+  = detector + body + enlace, grupo por detector con un rechazo no frena al resto, vista Decididas bajo RLS y rutas
+  corregidas a `src/components/queue/`.
+- Maga: flujo propuesto · 2 pasos (antes 6) · 2026-12-14
+- Varo: diseno.md · 9 estados · 2026-12-14
+
+## Decisiones de Marcelo — 2026-12-14
+- D6: confirmados el camino A (bloque de grupo dentro del detalle), las píldoras «Por decidir | Decididas», el patrón P23 y las 25 etiquetas de señal. Señal desconocida: no forma grupo (se decide de a una, etiqueta «Sugerencia»). AE: «quedan fuera» cuenta sólo lo que ve en su cola.
