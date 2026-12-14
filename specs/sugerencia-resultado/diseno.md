@@ -117,7 +117,7 @@ existente. Nuevo: `OutcomeChips` (fila de chips reutilizada en «¿Cómo salió?
 | E6 | P3 | reabierta | toast «Esta sugerencia volvió a estar pendiente…»; la fila sale del bloque al refrescar | CA1 |
 | E7 | P2 | marcada por otra persona | chip encendido + «Marcó Ana · hace 2 d» en la meta antes de tocar | CA1 |
 | E8 | P1 | migración local | toast neutro (sin icono), 2 líneas, 8 s, una vez por dispositivo; falla parcial igual | CA2 |
-| E9 | Equipo | sin permiso | texto quieto «Respondió · marcó Ana»; sin chips | CA4 |
+| E9 | Equipo | sin permiso | texto quieto «Respondió · marcó Ana»; sin chips | CA1 |
 
 ## Textos clave
 Los de Maga, sin cambios. Al aceptar, el aviso existente suma 2.ª línea `text-meta`: «Cuando sepas cómo salió,

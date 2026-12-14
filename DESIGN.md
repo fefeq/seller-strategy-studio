@@ -340,3 +340,5 @@ la aprueba Marcelo.
   de decisiones se dice una vez (tarjeta y línea-conclusión, no en la fila de «Hoy»).
 - 2026-12-14 · [PROPUESTO] P23 «Decisión en grupo por señal»; la Señal de una sugerencia es texto (etiqueta 600 + dato),
   nunca Badge ni color; «Decididas» reusa la geometría del libro en sólo lectura · Varo, specs/sugerencias-contexto.
+- 2026-12-14 · [PROPUESTO] P24 «Marcar resultado»; en Métricas, «Sin respuesta» va en `series-5` (ausencia, no alarma) ·
+  Varo, specs/sugerencia-resultado.

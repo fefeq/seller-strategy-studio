@@ -53,6 +53,7 @@ después) y recién después publicar el código. Vuelta atrás: revertir el PR;
   - S12 Los tests PGlite del plan (O1, O2, O3/D6, O5, O6, CA4) existen y pasan; la foto de permisos incluye las 3 funciones.
   - S13 La migración local corre en las dos superficies que montan `OutcomeCapture` y su marca guarda fecha.
 - Maga: flujo propuesto · 2 pasos (antes 3, y sin camino para marcar tras aceptar) · 2026-12-14
+- Varo: diseno.md · 9 estados · 2026-12-14
 
 ## Decisiones de Marcelo — 2026-12-14 (flujo)
 - D8: las «resueltas solas» se marcan sólo desde Equipo; Para mí muestra lo que la persona aprobó.
