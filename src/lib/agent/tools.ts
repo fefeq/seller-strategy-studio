@@ -1,6 +1,7 @@
 // Single tool registry shared by the in-app agent, Telegram and proactive suggestions.
 // Read tools run immediately; write tools only run after the user confirms.
 // Every handler filters/sets org_id explicitly (safe with privileged clients too).
+import { UserError } from "@/lib/errors";
 import { ACCOUNT_TOOLS } from "./tools/accounts";
 import { PIPELINE_TOOLS } from "./tools/pipeline";
 import { MEETING_TOOLS } from "./tools/meetings";
@@ -98,8 +99,8 @@ export function toolsFor(roles: string[]) {
 /** Validates args and runs a tool after checking role permissions. */
 export async function executeTool(ctx: ToolCtx, name: string, rawArgs: unknown) {
   const tool = getTool(name);
-  if (!tool) throw new Error(`Acción desconocida: ${name}`);
-  if (!canUseTool(tool, ctx.roles)) throw new Error("Tu rol no permite esta acción");
+  if (!tool) throw new UserError(`Acción desconocida: ${name}`);
+  if (!canUseTool(tool, ctx.roles)) throw new UserError("Tu rol no permite esta acción");
   const args = tool.input.parse(rawArgs ?? {});
   return tool.run(ctx, args);
 }

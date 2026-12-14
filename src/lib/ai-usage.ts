@@ -5,6 +5,24 @@ import type { Db } from "@/lib/org-data";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { logUsage, type Trigger } from "@/lib/orchestrator/usage";
 
+/** An id the ledger of a gated call cannot go without: never empty, so no column default fills it in. */
+export type LedgerId = string & { readonly ledgerId: true };
+export function ledgerId(value: string): LedgerId {
+  if (!value) throw new Error("No se pudo identificar la empresa o la persona de este pedido.");
+  return value as LedgerId;
+}
+
+/** A caller with its own brake (the MCP tools, specs/mcp-gasto): asked right before a model is paid. */
+export type AiGate = {
+  /** The tool name the row of the call carries: what the brake counts. */
+  tool: string;
+  check: () => Promise<void>;
+  /** Where the row of the call is written: it must not depend on the caller's session, or it could be skipped. */
+  ledger: () => Promise<{ db: Db; orgId: LedgerId; userId: LedgerId }>;
+  /** Told whether the row was written, so the brake counts the call once, from one place. */
+  recorded: (saved: boolean) => void;
+};
+
 export type AiUsage = {
   db: Db;
   /** null = the caller's current company (a person's request through their own client). */
@@ -19,6 +37,7 @@ export type AiUsage = {
   required?: boolean;
   /** The caller already passed assertAiAllowed for this call (the pilot, before reserving). */
   capChecked?: boolean;
+  gate?: AiGate;
 };
 
 const amount = (v: unknown): number | null =>
@@ -36,10 +55,11 @@ export function openrouterCost(usage: unknown): number | null {
 }
 
 export async function logAiCall(a: AiUsage, cost: number | null) {
+  const tool = a.gate?.tool ?? a.tool;
   let saved = false;
   try {
     saved = await logUsage(
-      { db: a.db, orgId: a.orgId ?? "", userId: a.userId ?? "" },
+      a.gate ? await a.gate.ledger() : { db: a.db, orgId: a.orgId ?? "", userId: a.userId ?? "" },
       a.need,
       [
         {
@@ -48,7 +68,7 @@ export async function logAiCall(a: AiUsage, cost: number | null) {
           kind: "measured",
           currency: "USD",
           volume: 1,
-          ...(a.tool ? { tool: a.tool } : {}),
+          ...(tool ? { tool } : {}),
         },
       ],
       a.trigger,
@@ -56,6 +76,8 @@ export async function logAiCall(a: AiUsage, cost: number | null) {
   } catch (e) {
     console.error("integration_usage insert failed", safeErrorLog(e));
   }
+  // A gated call is a person waiting for an answer already paid for: it is given, and the brake remembers the call.
+  if (a.gate) return a.gate.recorded(saved);
   // Automatic AI that cannot be recorded would never reach the cap: it stops instead of going on unseen.
   if (!saved && (a.required || a.trigger === "automatic"))
     throw new Error(

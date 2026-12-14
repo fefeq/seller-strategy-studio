@@ -7,7 +7,7 @@ import { costByChannel } from "@/lib/cac";
 import { quarterlyBudget, quartersOfYear } from "@/lib/segment-budget";
 import { isLeader } from "@/lib/agent/tool-kit";
 import { WIN_RATE_WINDOWS } from "@/lib/unit-economics";
-import { mcpCtx, json } from "../context";
+import { listedFor, mcpCtx, json, type McpAppContext } from "../context";
 
 const round = (n: number | null | undefined) => (n == null ? null : Math.round(n * 10) / 10);
 
@@ -19,7 +19,11 @@ function requireFinanceRole(c: { roles: string[] }) {
   if (!isLeader(c.roles)) throw new ToolError("Tu rol en esta empresa no permite esta acción");
 }
 
-export const realMetrics = defineTool({
+/** Listed only for who may run it (specs/mcp-gasto D5). */
+const forLeaders = listedFor(isLeader);
+
+export const realMetrics = defineTool.withAppContext<McpAppContext>()({
+  enabled: forLeaders,
   name: "get_real_metrics",
   title: "Métricas reales de pipeline",
   description:
@@ -64,7 +68,8 @@ export const realMetrics = defineTool({
   },
 });
 
-export const segmentCoverageTool = defineTool({
+export const segmentCoverageTool = defineTool.withAppContext<McpAppContext>()({
+  enabled: forLeaders,
   name: "get_segment_coverage",
   title: "Cobertura por segmento",
   description:

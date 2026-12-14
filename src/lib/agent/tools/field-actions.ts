@@ -2,6 +2,7 @@
 // screens: the role matrix of src/lib/field-actions.ts, the delete plan of src/lib/delete-rules.ts (a segment in use is
 // not deleted; deleting is the Owner's), and the 24 h undo. Tools run with privileged clients too (Telegram, cron), so
 // the role checks the screens get from RLS are made here in code. Write tools only run after the person confirms.
+import { UserError } from "@/lib/errors";
 import { z } from "zod";
 import { canDo, TRACKED_FIELDS, type ElementKind, type TrackedKind } from "@/lib/field-actions";
 import type { Json, TablesUpdate } from "@/integrations/supabase/types";
@@ -343,7 +344,9 @@ export const FIELD_ACTION_TOOLS: AgentTool[] = [
         .is("undone_at", null)
         .order("changed_at", { ascending: false });
       if (error)
-        throw new Error(/field_edit_log|relation/i.test(error.message) ? NO_LOG : error.message);
+        throw /field_edit_log|relation/i.test(error.message)
+          ? new UserError(NO_LOG)
+          : new Error(error.message);
       const now = new Date();
       return (data ?? []).map(toChangeEntry).map((e) => ({
         id: e.id,

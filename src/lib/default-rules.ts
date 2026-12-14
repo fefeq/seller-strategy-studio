@@ -3,6 +3,7 @@
 // with an explicit action, and each company edits them afterwards. The pattern is createLibraryCore's (insert what is missing,
 // by title), but not its blind read: a failed read here inserts nothing (CA-11), and titles are compared only inside the
 // company's Reglas section.
+import { UserError } from "@/lib/errors";
 import { BINDING_WRITE_DENIED, canWriteBinding } from "@/lib/knowledge-rules";
 import type { Db } from "@/lib/org-data";
 
@@ -82,7 +83,7 @@ async function readTitles(c: { db: Db; orgId: string }): Promise<Set<string>> {
       .eq("scope", "team");
     if (error) {
       console.error("default rules read failed", "query error");
-      throw new Error(DEFAULT_RULES_READ_FAILED);
+      throw new UserError(DEFAULT_RULES_READ_FAILED);
     }
     // Again in memory: the privileged client does not filter by company.
     return new Set(
@@ -96,7 +97,7 @@ async function readTitles(c: { db: Db; orgId: string }): Promise<Set<string>> {
   } catch (e) {
     if (e instanceof Error && e.message === DEFAULT_RULES_READ_FAILED) throw e;
     console.error("default rules read failed", e instanceof Error ? e.name : "unknown");
-    throw new Error(DEFAULT_RULES_READ_FAILED);
+    throw new UserError(DEFAULT_RULES_READ_FAILED);
   }
 }
 

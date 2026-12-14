@@ -31,7 +31,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "switch_company",
@@ -76,7 +77,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "get_segment_coverage",
@@ -99,7 +101,8 @@
           },
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "get_team_rules",
@@ -386,8 +389,7 @@
         "title": "Redactar seguimiento de un lead",
         "description": "Redacta con IA el seguimiento del día 3, 7 o 14 para un lead contactado sin respuesta, con el posicionamiento y los pilares de la empresa. Solo devuelve el borrador: no envía nada ni cambia el lead. Si no se indica el paso, usa el que toca.",
         "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": true,
+          "destructiveHint": false,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -1016,7 +1018,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "update_positioning",
@@ -1046,7 +1049,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_segments",
@@ -1182,7 +1186,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "create_icp",
@@ -1301,7 +1306,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "create_pillar",
@@ -1335,7 +1341,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "set_currency",
@@ -1360,7 +1367,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "set_quota",
@@ -1394,7 +1402,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "update_icp",
@@ -1617,7 +1626,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "delete_icp",
@@ -1649,7 +1659,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "delete_pillar",
@@ -1681,7 +1692,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "confirm_fields",
@@ -2270,8 +2282,7 @@
         "title": "Redactar propuesta de una cuenta",
         "description": "Redacta con IA un borrador de propuesta / business case para una cuenta (resumen, dolores, solución, impacto y ROI con supuestos marcados, plan y próximos pasos). Solo devuelve el borrador: no guarda ni envía nada.",
         "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": true,
+          "destructiveHint": false,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -3263,7 +3274,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_approvals",
@@ -3323,7 +3335,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "request_approval",
@@ -3909,8 +3922,7 @@
         "title": "Leer un archivo de Drive",
         "description": "Lee el texto de un archivo de la carpeta de la empresa en Google Drive (documentos, hojas, presentaciones, PDF, Word, texto). Los PDF los transcribe la IA y tardan unos segundos.",
         "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": false,
+          "destructiveHint": false,
           "openWorldHint": true
         },
         "inputSchema": {
@@ -4252,7 +4264,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "start_account_report",
@@ -4638,7 +4651,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_custom_plays",
@@ -4682,7 +4696,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "pause_custom_play",
@@ -4709,7 +4724,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "propose_custom_play",
@@ -4856,7 +4872,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "get_onboarding_status",
@@ -4987,7 +5004,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "add_default_rules",
@@ -5004,7 +5022,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_business_lines",
@@ -5248,7 +5267,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_my_pending_actions",
@@ -5294,7 +5314,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "autopilot_prepare_meeting",

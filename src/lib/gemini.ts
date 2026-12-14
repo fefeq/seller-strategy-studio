@@ -1,5 +1,6 @@
 // Direct Google Gemini support (own API key, billed by Google) — pure helpers, no I/O, so they are unit-tested.
 // Server code walks aiProviders(): own keys first (Gemini, then OpenRouter), the Lovable AI Gateway last as fallback.
+import { UserError } from "@/lib/errors";
 
 export type AiEnv = Record<string, string | undefined>;
 export type AiProvider = "gemini" | "openrouter" | "lovable";
@@ -208,7 +209,7 @@ export function extractText(body: unknown): string {
     throw new Error(
       "Gemini bloqueó la petición por sus filtros de seguridad. Reformula el texto e inténtalo de nuevo.",
     );
-  throw new Error("La IA no respondió");
+  throw new UserError("La IA no respondió");
 }
 
 // ---------- Errors ----------
@@ -326,11 +327,11 @@ export function normalizeJevAnswers(
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error("La IA devolvió una respuesta no válida");
+    throw new UserError("La IA devolvió una respuesta no válida");
   }
   const answers = (parsed as { answers?: Record<string, Record<string, unknown>> } | null)?.answers;
   if (!answers || typeof answers !== "object")
-    throw new Error("La IA devolvió una respuesta no válida");
+    throw new UserError("La IA devolvió una respuesta no válida");
   for (const [id, raw] of Object.entries(questions)) {
     const q = raw as JevQuestion;
     const a = answers[id];

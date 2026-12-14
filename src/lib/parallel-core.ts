@@ -1,5 +1,6 @@
 // Parallel cores shared by the screens (parallel.functions.ts), the agent/MCP tools (agent/tools/parallel.ts)
 // and the Inngest poller. Runs are written with the admin client after the caller's company was checked.
+import { UserError } from "@/lib/errors";
 import { createTaskRun, pollTaskRun, respond } from "@/lib/parallel-gateway";
 import {
   LIST_SCHEMA,
@@ -140,7 +141,7 @@ export async function checkRun(s: Scope | null, researchId: string) {
     .eq("id", researchId);
   if (s) q = q.eq("org_id", s.orgId);
   const { data: r } = await q.maybeSingle();
-  if (!r) throw new Error("No encuentro esa investigación en esta empresa.");
+  if (!r) throw new UserError("No encuentro esa investigación en esta empresa.");
   if (r.status !== "running" || !r.run_id) return { status: r.status as string, error: r.error };
   const p = await pollTaskRun(r.run_id);
   const now = new Date().toISOString();

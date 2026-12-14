@@ -1,9 +1,12 @@
 import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { mcpErrorText } from "../error-text";
 import { supabaseForUser } from "../supabase";
-import { json, text } from "../context";
+import { json, markListing, text, type McpAppContext } from "../context";
 
-export const listCompanies = defineTool({
+// Must stay the first tool of the server: `enabled` marks a `tools/list` request (context.ts, markListing).
+export const listCompanies = defineTool.withAppContext<McpAppContext>()({
+  enabled: markListing,
   name: "list_companies",
   title: "Listar empresas",
   description: "Lista las empresas a las que pertenece el usuario, su rol y cuál está activa.",
@@ -55,7 +58,7 @@ export const switchCompany = defineTool({
       .from("profiles")
       .update({ current_org_id: company_id })
       .eq("id", userId);
-    if (error) throw new ToolError(error.message);
+    if (error) throw new ToolError(mcpErrorText(error));
     return text(
       `Empresa activa: ${(m.organizations as { name: string } | null)?.name ?? company_id}`,
     );

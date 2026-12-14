@@ -1,11 +1,13 @@
 // Exposes the agent's single tool registry over MCP. Reads run now; writes become
 // pending actions the user confirms in the app (Sugerencias), exactly like the in-app agent.
-import { defineTool, ToolError } from "@lovable.dev/mcp-js";
+import { defineTool, ToolError, type AuthContext } from "@lovable.dev/mcp-js";
 import type { z } from "zod";
 import { TOOLS, canUseTool, executeTool, summarizeAction } from "@/lib/agent/tools";
 import { saveToolTrace, traced, type ToolTraceRow } from "@/lib/agent/tool-trace";
-import { mcpCtx, json, text } from "../context";
-import { errorText } from "@/lib/errors";
+import { listedFor, mcpCtx, json, text, type McpAppContext } from "../context";
+import { canDo } from "@/lib/field-actions";
+import { MCP_AI_TOOLS, mcpAiGate } from "../ai-limit";
+import { mcpErrorText, withoutStoredErrors } from "../error-text";
 
 const APP_URL = "https://nokko.ai/inbox";
 const EXTERNAL =
@@ -154,8 +156,17 @@ export const TITLES: Record<string, string> = {
   upsert_product: "Añadir producto al catálogo",
 };
 
-export const agentMcpTools = TOOLS.map((t) =>
-  defineTool({
+/** Tools without `roles` whose whole use is checked inside (specs/mcp-gasto D8): only the Owner deletes. */
+const CHECKED_INSIDE: Record<string, (roles: string[]) => boolean> = {
+  delete_segment: (roles) => canDo("segment", "delete", roles).allowed,
+  delete_icp: (roles) => canDo("icp", "delete", roles).allowed,
+  delete_pillar: (roles) => canDo("pillar", "delete", roles).allowed,
+};
+
+export const agentMcpTools = TOOLS.map((t) => {
+  const inside = CHECKED_INSIDE[t.name];
+  const mayUse = (roles: string[]) => canUseTool(t, roles) && (inside?.(roles) ?? true);
+  const def = {
     name: t.name,
     title: TITLES[t.name] ?? t.name.replace(/_/g, " "),
     description:
@@ -164,27 +175,33 @@ export const agentMcpTools = TOOLS.map((t) =>
         : t.description,
     inputSchema: ((t.input as z.ZodObject<z.ZodRawShape>).shape ?? {}) as z.ZodRawShape,
     // Clay and Apollo tools reach an outside data source and spend the workspace's allowance or credits.
-    annotations:
-      t.kind === "read"
+    // The ones that pay a model are not announced as read-only, so no client approves them by itself (D4).
+    annotations: MCP_AI_TOOLS.includes(t.name)
+      ? { destructiveHint: false, openWorldHint: EXTERNAL.test(t.name) }
+      : t.kind === "read"
         ? {
             readOnlyHint: true,
             idempotentHint: !EXTERNAL.test(t.name),
             openWorldHint: EXTERNAL.test(t.name),
           }
         : { readOnlyHint: false, destructiveHint: false, openWorldHint: EXTERNAL.test(t.name) },
-    handler: async (args, ctx) => {
+    handler: async (args: Record<string, unknown>, ctx: AuthContext) => {
       const c = await mcpCtx(ctx);
       // Tool trace (0108): name, outcome and duration only. Stored after the call and never fails it.
       const trace: ToolTraceRow[] = [];
       try {
         return await traced(trace, t, async () => {
-          if (!canUseTool(t, c.roles))
+          if (!mayUse(c.roles))
             throw new ToolError("Tu rol en esta empresa no permite esta acción");
           if (t.kind === "read") {
+            const gate = MCP_AI_TOOLS.includes(t.name) ? mcpAiGate(c, t.name) : null;
             try {
-              return json(await executeTool(c, t.name, args));
+              const out = await executeTool(gate ? { ...c, gate } : c, t.name, args);
+              return json(withoutStoredErrors(out));
             } catch (e) {
-              throw new ToolError((e as Error).message);
+              throw new ToolError(mcpErrorText(e));
+            } finally {
+              gate?.release();
             }
           }
           const parsed = t.input.safeParse(args ?? {});
@@ -205,7 +222,7 @@ export const agentMcpTools = TOOLS.map((t) =>
             summary,
             source: "mcp",
           });
-          if (error) throw new ToolError(errorText(error));
+          if (error) throw new ToolError(mcpErrorText(error));
           return text(
             `Acción preparada en ${c.orgName}: «${summary}». El usuario debe confirmarla en Nokko → Sugerencias (${APP_URL}).`,
           );
@@ -214,5 +231,8 @@ export const agentMcpTools = TOOLS.map((t) =>
         await saveToolTrace(c, { source: "mcp" }, trace);
       }
     },
-  }),
-);
+  };
+  // D5: a tool limited to some roles is only listed for them. The handler checks again when it runs.
+  if (!t.roles && !inside) return defineTool(def);
+  return defineTool.withAppContext<McpAppContext>()({ ...def, enabled: listedFor(mayUse) });
+});

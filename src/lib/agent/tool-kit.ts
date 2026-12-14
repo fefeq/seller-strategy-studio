@@ -1,8 +1,10 @@
 // Types and helpers shared by every tool module of the agent registry (src/lib/agent/tools.ts).
 // Tools also run with the privileged client (Telegram, cron), where RLS does not apply: every query
 // scopes org_id explicitly and every id the model passes is checked to belong to the caller's company.
+import { UserError } from "@/lib/errors";
 import { z } from "zod";
 import type { Db } from "@/lib/org-data";
+import type { AiGate } from "@/lib/ai-usage";
 import type { Role } from "@/lib/roles";
 import { sortStages, stageByLabel, type Stage } from "@/lib/stages";
 import { DISQUALIFIED, LEAD_STAGES } from "@/lib/lead-funnel";
@@ -15,6 +17,8 @@ export type ToolCtx = {
   currency: string;
   /** Set when nobody asked (the pilot runs an action by itself): the monthly AI cap stops its AI calls. */
   trigger?: "automatic";
+  /** Only calls that come through MCP (specs/mcp-gasto): the tools that pay a model hand it to ask(). */
+  gate?: AiGate;
 };
 
 export type AgentTool<S extends z.ZodTypeAny = z.ZodTypeAny> = {
@@ -57,7 +61,7 @@ export const one = <T>(
   what = "el registro",
 ): NonNullable<T> => {
   const d = ok(r);
-  if (d == null) throw new Error(`No encuentro ${what} en esta empresa.`);
+  if (d == null) throw new UserError(`No encuentro ${what} en esta empresa.`);
   return d;
 };
 export const like = (q: string) => `%${q.replace(/[%_,()]/g, " ").trim()}%`;
@@ -115,7 +119,7 @@ export async function mustFind<T = Record<string, unknown>>(
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data)
-    throw new Error(
+    throw new UserError(
       `No encuentro ${what} en esta empresa. Búscalo primero con search o con la herramienta de listado.`,
     );
   return data as T;
@@ -166,7 +170,7 @@ export async function resolveStage(
   const key = stageByLabel(raw, stages);
   const st = stages.find((s) => s.key === key);
   if (!st)
-    throw new Error(
+    throw new UserError(
       `La etapa «${raw}» no existe en esta empresa. Etapas: ${stages.map((s) => `${s.label} (${s.key})`).join(", ")}.`,
     );
   return { key: st.key, probability: st.probability, kind: st.kind, stages };

@@ -470,7 +470,7 @@ export const ACCOUNT_TOOLS: AgentTool[] = [
         c.db,
         a.account_id,
         { orgId: c.orgId, userId: c.userId },
-        { withPerson: true },
+        { withPerson: true, ...(c.gate ? { gate: c.gate } : {}) },
       );
       // The core already put the warning before the draft; here it is only repeated in mensaje (CA-4).
       return r.rulesRead ? { borrador: r.text } : { borrador: r.text, mensaje: RULES_READ_FAILED };

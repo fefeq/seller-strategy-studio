@@ -1,14 +1,15 @@
 import { CATALOG, type Play } from "./catalog";
 import { checkToggle } from "./status";
 import type { ToolCtx } from "@/lib/agent/tool-kit";
-import { errorText } from "@/lib/errors";
+import { errorText, UserError } from "@/lib/errors";
 
 // The one write of play_states, shared by the /plays screen (plays.functions.ts) and the agent tool set_play_enabled, so both answer the same:
 // role and block are checked here because privileged clients (Telegram, cron) skip RLS and the database does not know the catalogue.
 
 export function mustPlay(id: string): Play {
   const p = CATALOG.find((x) => x.id === id);
-  if (!p) throw new Error(`No existe el play «${id}». Consulta los disponibles con list_plays.`);
+  if (!p)
+    throw new UserError(`No existe el play «${id}». Consulta los disponibles con list_plays.`);
   return p;
 }
 
