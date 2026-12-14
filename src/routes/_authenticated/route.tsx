@@ -57,6 +57,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useNavAdvanced } from "@/hooks/use-nav-advanced";
+import { personName } from "@/lib/person-name";
 import { exitDemoMode, isDemoMode } from "@/lib/demo-mode";
 import { DemoTour, demoTourSeen, markDemoTourSeen } from "@/components/demo-tour";
 import { TourHost } from "@/components/tour/tour-host";
@@ -178,7 +179,7 @@ function Shell() {
       }
       footer={
         <UserMenu
-          name={me?.profile?.full_name ?? ""}
+          name={personName(me)}
           role={role ? (ROLES[role]?.label ?? "") : ""}
           advanced={advanced}
           onAdvanced={setAdvanced}

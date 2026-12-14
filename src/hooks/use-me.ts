@@ -1,6 +1,7 @@
 import { queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import { errorText } from "@/lib/errors";
 import { joinedNotices } from "@/lib/invite-notice";
 import { validatedUser } from "@/lib/session";
@@ -72,7 +73,7 @@ export const meQuery = queryOptions({
           .eq("user_id", user.id),
       ]);
     // A read that failed is not «no companies»: it rejects, so the shell shows it and never offers to create one.
-    if (profileError || membersError) throw profileError ?? membersError;
+    if (membersError) throw membersError;
     const all: Membership[] = (members ?? []).map((m: MemberRow) => ({
       org_id: m.org_id,
       role: m.role,
@@ -83,7 +84,16 @@ export const meQuery = queryOptions({
     }));
     const archived = all.filter((m) => m.archived);
     const memberships = all.filter((m) => !m.archived);
-    const currentOrgId = profile?.current_org_id ?? null;
+    // `profiles` alone failing does not block the app (specs/tanda-detalles-fede CA1) while the current company is
+    // still known: from the database, or because there is only one. With several and no answer, it is an error.
+    let currentOrgId = profile?.current_org_id ?? null;
+    if (profileError) {
+      console.error("profile read failed", safeErrorLog(profileError));
+      const { data, error } = await supabase.rpc("current_org");
+      if (!error) currentOrgId = data ?? null;
+      else if (memberships.length <= 1) currentOrgId = memberships[0]?.org_id ?? null;
+      else throw profileError;
+    }
     const goTo = async (orgId: string) => {
       const { error } = await supabase
         .from("profiles")
