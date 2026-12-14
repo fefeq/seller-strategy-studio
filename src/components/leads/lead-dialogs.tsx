@@ -1,9 +1,9 @@
 import { IconText } from "@/components/icon-text";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLeadTouched } from "@/components/background";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Switch } from "@/components/ui/switch";
+import { DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Field, Pick } from "@/components/fields";
@@ -170,14 +170,22 @@ export function SlaSettings({
   sla,
   canEdit,
   orgId,
+  open,
+  onOpenChange,
 }: {
   sla: LeadSla;
   canEdit: boolean;
   orgId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [v, setV] = useState<LeadSla>(sla);
+  // Each time it opens the fields start from the saved deadlines.
+  useEffect(() => {
+    if (open) setV(sla);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   async function save() {
     const clean = Object.fromEntries(
@@ -201,23 +209,14 @@ export function SlaSettings({
       );
     if (error) return toast.error(errorText(error));
     toast.success("Plazos guardados.");
-    setOpen(false);
+    onOpenChange(false);
     qc.invalidateQueries({ queryKey: ["leads"] });
     qc.invalidateQueries({ queryKey: ["lead-funnel"] });
     qc.invalidateQueries({ queryKey: ["stale-settings"] });
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) setV(sla);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="outline">Plazos por etapa</Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>¿Cuándo va con retraso un lead?</DialogTitle>
@@ -257,7 +256,7 @@ export function SlaSettings({
 }
 
 /** Per-company switch for the automatic completion of new leads' accounts (Apollo → Clay → web). Owner/Sales Leader change it. */
-export function AutoEnrichSwitch({ canEdit, orgId }: { canEdit: boolean; orgId: string }) {
+export function AutoEnrichItem({ canEdit, orgId }: { canEdit: boolean; orgId: string }) {
   const qc = useQueryClient();
   const { data: on } = useQuery({
     queryKey: ["auto-enrich", orgId],
@@ -282,17 +281,14 @@ export function AutoEnrichSwitch({ canEdit, orgId }: { canEdit: boolean; orgId: 
   }
   if (on === undefined) return null;
   return (
-    <label
-      className="flex items-center gap-2 text-sm"
+    <DropdownMenuCheckboxItem
+      className="min-h-11 md:min-h-0"
+      checked={on}
+      disabled={!canEdit}
       title={canEdit ? undefined : "Solo Owner o Sales Leader pueden cambiarlo."}
+      onCheckedChange={toggle}
     >
-      <Switch
-        checked={on}
-        disabled={!canEdit}
-        onCheckedChange={toggle}
-        aria-label="Completar cuentas automáticamente"
-      />
       Completar solo {on ? "· Activo" : "· Pausado"}
-    </label>
+    </DropdownMenuCheckboxItem>
   );
 }

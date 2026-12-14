@@ -72,7 +72,7 @@ vi.mock("@/components/company-logo", () => ({ CompanyLogo: () => <div /> }));
 vi.mock("@/components/background", () => ({ useLeadTouched: () => vi.fn() }));
 vi.mock("@/components/leads/lead-detail", () => ({ LeadDetail: () => <div /> }));
 vi.mock("@/components/leads/lead-dialogs", () => ({
-  AutoEnrichSwitch: () => <div />,
+  AutoEnrichItem: () => <div />,
   NewLead: () => <div />,
   SlaSettings: () => <div />,
 }));
@@ -80,6 +80,7 @@ vi.mock("@/components/leads/lead-qualification", () => ({
   QualSettingsDialog: () => <div />,
   QualTag: () => <div />,
   QualifyPending: () => <div />,
+  useQualifyPending: () => ({ shown: false }),
   leadQualView: () => ({}),
 }));
 vi.mock("@/components/board-dnd", () => ({

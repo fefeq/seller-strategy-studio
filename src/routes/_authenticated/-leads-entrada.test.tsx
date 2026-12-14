@@ -732,3 +732,15 @@ describe("figures and row fields", () => {
     expect(screen.getByRole("button", { name: "Reactivar" }).className).toContain("self-end");
   });
 });
+
+// specs/ui-amigable D19: the section headings of Entrada de leads do not compete with the h1 (DESIGN X1: h2 = `head`).
+describe("section headings", () => {
+  it("the three h2 use `head`, not a title size", async () => {
+    show();
+    for (const name of ["Conexiones de entrada", "Subir CSV", "Últimos leads"]) {
+      const h2 = await screen.findByRole("heading", { level: 2, name });
+      expect(h2.className, name).toContain("head");
+      expect(h2.className, name).not.toContain("text-3xl");
+    }
+  });
+});

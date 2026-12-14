@@ -1,5 +1,5 @@
 // P-016 (specs/tanda-hallazgos): the way in for leads, one click from Leads (header and empty state), to the CSV upload
-// of the existing Entrada de leads screen; «Ajustes de leads» keeps the rest of its options.
+// of the existing Entrada de leads screen; in the header it is in «Más acciones» while leads wait to be qualified (P12).
 import { Link } from "@tanstack/react-router";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
