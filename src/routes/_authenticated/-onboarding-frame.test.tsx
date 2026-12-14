@@ -30,7 +30,13 @@ vi.mock("@/hooks/use-onboarding", () => ({
   asJson: (v: unknown) => v,
 }));
 vi.mock("@/hooks/use-business-lines", () => ({
-  useBusinessLines: () => ({ data: [], isLoading: false, error: null, ports: {}, refresh: vi.fn() }),
+  useBusinessLines: () => ({
+    data: [],
+    isLoading: false,
+    error: null,
+    ports: {},
+    refresh: vi.fn(),
+  }),
 }));
 vi.mock("@tanstack/react-start", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-start")>()),
@@ -39,13 +45,23 @@ vi.mock("@tanstack/react-start", async (orig) => ({
 vi.mock("@/components/onboarding/blocks", () => ({ BlocksStep: () => null }));
 vi.mock("@tanstack/react-query", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-query")>()),
-  useQuery: () => ({ data: { status: "done", step: null, error: null, input: { depth: "express" } } }),
+  useQuery: () => ({
+    data: { status: "done", step: null, error: null, input: { depth: "express" } },
+  }),
 }));
 vi.mock("@/lib/background.functions", () => ({ startBackgroundJob: vi.fn() }));
 vi.mock("@/components/drive", () => ({ DriveSetupButton: () => null, DriveRefButton: () => null }));
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-router")>()),
-  Link: ({ children, to, className }: { children: React.ReactNode; to: string; className?: string }) => (
+  Link: ({
+    children,
+    to,
+    className,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    className?: string;
+  }) => (
     <a href={to} className={className}>
       {children}
     </a>
@@ -114,9 +130,13 @@ describe("the frame (P20, E-5.6)", () => {
     state.session = session({ step: "depth", basics });
     render(<Onboarding />);
     expect(screen.getByText("Paso 2 de 7 · Profundidad")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Tu estrategia GTM, a tu ritmo" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Exprés/ })).toBeInTheDocument();
-    expect(document.querySelector("[data-onboarding-piece] svg[aria-hidden='true']")).not.toBeNull();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Tu estrategia GTM, a tu ritmo" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Exprés/ })).toBeInTheDocument();
+    expect(
+      document.querySelector("[data-onboarding-piece] svg[aria-hidden='true']"),
+    ).not.toBeNull();
     expect(screen.getByRole("link", { name: "Seguir después" })).toHaveAttribute("href", "/home");
   });
 
@@ -127,7 +147,9 @@ describe("the frame (P20, E-5.6)", () => {
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
       "¿A quién se lo vendes?",
     ]);
-    expect(document.querySelector("[data-onboarding-piece] svg[aria-hidden='true']")).not.toBeNull();
+    expect(
+      document.querySelector("[data-onboarding-piece] svg[aria-hidden='true']"),
+    ).not.toBeNull();
     expect(screen.getByRole("link", { name: "Seguir después" })).toHaveAttribute("href", "/home");
   });
 });
@@ -171,7 +193,10 @@ describe("reload and back (E-5.7, S8)", () => {
 
   it("entering with a web and no answers asks the AI exactly once (S8)", async () => {
     state.website = "acme-demo.example";
-    state.session = session({ step: "basics", basics: { maturity: null, sells: "", buyer: "", how: "" } });
+    state.session = session({
+      step: "basics",
+      basics: { maturity: null, sells: "", buyer: "", how: "" },
+    });
     render(<Onboarding />);
     await waitFor(() => expect(state.prefill).toHaveBeenCalledTimes(1));
     await act(async () => {});

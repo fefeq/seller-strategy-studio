@@ -99,6 +99,38 @@ export function missingAnswers(b: Basics): CoreKey[] {
   return CORE_QUESTIONS.filter((q) => b[q.key].trim().length < 3).map((q) => q.key);
 }
 
+// ---------- One question at a time (specs/ui-amigable capa 5, DESIGN P20) ----------
+
+/** The screens of «Lo básico»: the maturity, the three core questions and «¿Está bien así?». */
+export type BasicsView = "maturity" | CoreKey | "summary";
+export const BASICS_VIEWS: readonly BasicsView[] = ["maturity", "sells", "buyer", "how", "summary"];
+
+/** P1 of P20: the maturity, asked as where the person is today. */
+export const MATURITY_TITLE = "¿Dónde estás hoy?";
+
+/**
+ * The screen a person lands on (E-5.5): the maturity if it is not chosen, then the first core question without an answer
+ * (fewer than three letters, as `basicsComplete`), and the summary once all are there. Derived from `basics` alone: taking
+ * it up again needs no new datum.
+ */
+export function firstUnanswered(b: Basics): BasicsView {
+  if (!b.maturity) return "maturity";
+  return missingAnswers(b)[0] ?? "summary";
+}
+
+/** Where Atrás goes: the screen before; the maturity is the first and has no Atrás. */
+export function previousView(v: BasicsView): BasicsView | null {
+  const n = BASICS_VIEWS.indexOf(v);
+  return n > 0 ? BASICS_VIEWS[n - 1]! : null;
+}
+
+/** The `text-meta` line under the step bar: only the three core questions are counted. */
+export function basicsMeta(v: BasicsView): string {
+  if (v === "maturity") return "Lo básico · para empezar";
+  if (v === "summary") return "Lo básico · tus respuestas";
+  return `Lo básico · pregunta ${CORE_QUESTIONS.findIndex((q) => q.key === v) + 1} de ${CORE_QUESTIONS.length}`;
+}
+
 const ANSWERS_HEADER = "--- Tus respuestas ---";
 
 /** A reading text without the block `basicsNotes` put in front of it (what is left is what the person pasted). */

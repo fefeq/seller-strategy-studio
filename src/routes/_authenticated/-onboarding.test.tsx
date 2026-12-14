@@ -175,7 +175,9 @@ describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
     };
     render(<Onboarding />);
     // specs/ui-amigable capa 5 (P20): «Lo básico» opens one question at a time, starting with the maturity.
-    expect(screen.getByRole("heading", { level: 1, name: "¿Dónde estás hoy?" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "¿Dónde estás hoy?" }),
+    ).toBeInTheDocument();
     expect(
       (screen.getByRole("button", { name: "3. Tus fuentes" }) as HTMLButtonElement).disabled,
     ).toBe(true);

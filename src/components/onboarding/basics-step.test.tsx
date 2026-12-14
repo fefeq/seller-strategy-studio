@@ -121,7 +121,10 @@ describe("P20 · the maturity (E-5.1)", () => {
     vi.useFakeTimers();
     show(EMPTY_BASICS);
     fireEvent.click(screen.getByRole("button", { name: /^Empiezo/ }));
-    expect(screen.getByRole("button", { name: /^Empiezo/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Empiezo/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(heading("¿Dónde estás hoy?")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(150));
     expect(heading("¿Qué vendes?")).toBeInTheDocument();
@@ -190,11 +193,13 @@ describe("P20 · questions, Atrás, ✓ Cambiar and saving (E-5.2, E8)", () => {
     const { onSave } = show({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" });
     type("Pymes de servicios");
     fireEvent.blur(field());
-    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ buyer: "Pymes de servicios" }));
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ buyer: "Pymes de servicios" }),
+    );
     onSave.mockClear();
     go();
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ buyer: "Pymes de servicios" }));
-    fireEvent.click(screen.getByRole("button", { name: "Atrás" }));
+    expect(heading("¿Cómo lo vendes hoy?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Atrás" }));
     expect(heading("¿A quién se lo vendes?")).toBeInTheDocument();
     expect(field()).toHaveValue("Pymes de servicios");
@@ -216,7 +221,10 @@ describe("P20 · questions, Atrás, ✓ Cambiar and saving (E-5.2, E8)", () => {
 describe("«Leer mi web» and «¿Está bien así?» (E-5.3, E-5.4, E9, S8)", () => {
   it("one AI call on entering and one per click, never more; «Cambiar» opens only that row; «Sí, seguir» goes on", async () => {
     prefill.mockResolvedValueOnce({ sells: "", buyer: "", how: "" });
-    const { onNext } = show({ ...EMPTY_BASICS, maturity: "sensing" }, { website: "acme-demo.example" });
+    const { onNext } = show(
+      { ...EMPTY_BASICS, maturity: "sensing" },
+      { website: "acme-demo.example" },
+    );
     await waitFor(() => expect(prefill).toHaveBeenCalledTimes(1));
     await act(async () => {});
     const card = screen.getByRole("region", { name: "Leer mi web" });
@@ -232,7 +240,10 @@ describe("«Leer mi web» and «¿Está bien así?» (E-5.3, E-5.4, E9, S8)", ()
     expect(heading("¿Está bien así?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Sí, seguir" }));
     expect(onNext).toHaveBeenCalledWith(
-      expect.objectContaining({ sells: "Software de nómina", buyer: "Pymes de servicios de España" }),
+      expect.objectContaining({
+        sells: "Software de nómina",
+        buyer: "Pymes de servicios de España",
+      }),
     );
     expect(prefill).toHaveBeenCalledTimes(2);
   });
@@ -244,7 +255,10 @@ describe("«Leer mi web» and «¿Está bien así?» (E-5.3, E-5.4, E9, S8)", ()
   });
 
   it("a failed reading says why and offers to retry, keeping what was written", async () => {
-    show({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software" }, { website: "acme-demo.example" });
+    show(
+      { ...EMPTY_BASICS, maturity: "sensing", sells: "Software" },
+      { website: "acme-demo.example" },
+    );
     type("Software de nómina");
     prefill.mockRejectedValueOnce(new Error("No pudimos leer tu web ahora."));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Leer mi web" })));

@@ -112,9 +112,9 @@ describe("firstUnanswered and the P20 order (specs/ui-amigable CA5)", () => {
     expect(firstUnanswered(EMPTY_BASICS)).toBe("maturity");
     expect(firstUnanswered({ ...EMPTY_BASICS, sells: "Software de agenda" })).toBe("maturity");
     expect(firstUnanswered({ ...EMPTY_BASICS, maturity: "sensing" })).toBe("sells");
-    expect(firstUnanswered({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" })).toBe(
-      "buyer",
-    );
+    expect(
+      firstUnanswered({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" }),
+    ).toBe("buyer");
     expect(
       firstUnanswered({ ...EMPTY_BASICS, maturity: "starting", sells: "Nómina", how: "Demo" }),
     ).toBe("buyer");

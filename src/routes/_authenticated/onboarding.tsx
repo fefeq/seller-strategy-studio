@@ -15,6 +15,7 @@ import { sourceStates, sourcesLine } from "@/lib/onboarding-source-states";
 import { BlocksStep } from "@/components/onboarding/blocks";
 import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
 import { BasicsStep } from "@/components/onboarding/basics-step";
+import { OnboardingFrame, StepBar } from "@/components/onboarding/frame";
 import { GuestOnboarding } from "@/components/onboarding/guest";
 import { askConfirm } from "@/components/confirm-dialog";
 import { EMPTY_PROPOSAL, type SetupProposal } from "@/lib/setup-extraction";
@@ -42,16 +43,6 @@ import {
   type Opinion,
   type Step,
 } from "@/lib/onboarding";
-
-const LABELS: Record<Step, string> = {
-  basics: "Lo básico",
-  depth: "Profundidad",
-  sources: "Tus fuentes",
-  reading: "Lectura",
-  diagnosis: "Líneas de negocio",
-  blocks: "Revisión",
-  roadmap: "El pipeline que necesitas",
-};
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({
@@ -181,31 +172,25 @@ function Onboarding() {
     await save({ step: id });
   }
 
-  const frame = (title: string, children: ReactNode) => (
-    <Page eyebrow="Puesta en marcha" title={title}>
-      {leader && <OnboardingViews />}
-      <ol className="mb-8 flex flex-wrap gap-x-6 gap-y-2 border-b border-hairline pb-3 text-sm">
-        {STEP_IDS.map((id, n) => (
-          <li key={id}>
-            <button
-              // A finished reading has nothing to show: it would only bounce forward again.
-              disabled={!canOpen(id) || (id === "reading" && id !== step && !!proposal)}
-              onClick={() => void goTo(id)}
-              className={
-                id === step
-                  ? "font-semibold text-ink underline underline-offset-4"
-                  : canOpen(id)
-                    ? "text-ink-mid"
-                    : "text-ink-faint"
-              }
-            >
-              {n + 1}. {LABELS[id]}
-            </button>
-          </li>
-        ))}
-      </ol>
+  // specs/ui-amigable capa 5 (P20): a bar of 7 segments that opens only reachable steps through `goTo` (F-007).
+  const bar = (
+    <StepBar
+      step={step}
+      // A finished reading has nothing to show: it would only bounce forward again.
+      disabled={(id) => !canOpen(id) || (id === "reading" && id !== step && !!proposal)}
+      onOpen={(id) => void goTo(id)}
+    />
+  );
+  const frame = (title: string | null, children: ReactNode) => (
+    <OnboardingFrame
+      bar={bar}
+      views={leader && <OnboardingViews />}
+      narrow={step === "basics"}
+      step={step}
+      title={title ?? undefined}
+    >
       {children}
-    </Page>
+    </OnboardingFrame>
   );
 
   // These steps write their own headline (the conclusion of what they show).
@@ -241,7 +226,7 @@ function Onboarding() {
   if (step === "roadmap") return <PipelineStep diagnosis={diag?.result ?? null} frame={frame} />;
 
   return frame(
-    "Tu estrategia GTM, a tu ritmo",
+    step === "basics" ? null : "Tu estrategia GTM, a tu ritmo",
     <>
       {step === "basics" && (
         <BasicsStep
