@@ -386,8 +386,7 @@
         "title": "Redactar seguimiento de un lead",
         "description": "Redacta con IA el seguimiento del día 3, 7 o 14 para un lead contactado sin respuesta, con el posicionamiento y los pilares de la empresa. Solo devuelve el borrador: no envía nada ni cambia el lead. Si no se indica el paso, usa el que toca.",
         "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": true,
+          "destructiveHint": false,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -2270,8 +2269,7 @@
         "title": "Redactar propuesta de una cuenta",
         "description": "Redacta con IA un borrador de propuesta / business case para una cuenta (resumen, dolores, solución, impacto y ROI con supuestos marcados, plan y próximos pasos). Solo devuelve el borrador: no guarda ni envía nada.",
         "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": true,
+          "destructiveHint": false,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -3909,8 +3907,7 @@
         "title": "Leer un archivo de Drive",
         "description": "Lee el texto de un archivo de la carpeta de la empresa en Google Drive (documentos, hojas, presentaciones, PDF, Word, texto). Los PDF los transcribe la IA y tardan unos segundos.",
         "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": false,
+          "destructiveHint": false,
           "openWorldHint": true
         },
         "inputSchema": {

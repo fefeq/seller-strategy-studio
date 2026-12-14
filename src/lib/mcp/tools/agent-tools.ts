@@ -165,8 +165,10 @@ export const agentMcpTools = TOOLS.map((t) =>
         : t.description,
     inputSchema: ((t.input as z.ZodObject<z.ZodRawShape>).shape ?? {}) as z.ZodRawShape,
     // Clay and Apollo tools reach an outside data source and spend the workspace's allowance or credits.
-    annotations:
-      t.kind === "read"
+    // The ones that pay a model are not announced as read-only, so no client approves them by itself (D4).
+    annotations: MCP_AI_TOOLS.includes(t.name)
+      ? { destructiveHint: false, openWorldHint: EXTERNAL.test(t.name) }
+      : t.kind === "read"
         ? {
             readOnlyHint: true,
             idempotentHint: !EXTERNAL.test(t.name),
