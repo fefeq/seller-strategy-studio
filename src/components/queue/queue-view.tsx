@@ -25,7 +25,7 @@ const SOURCE_OF: Record<QueueItem["kind"], QueueSource> = {
   change: "strategy",
 };
 
-/** S10: says which source could not be read. Goes between the header and the tabs. */
+/** S10: says which source could not be read. Goes between the header and the «Para mí | Equipo» pills. */
 export function PartialErrorStrip() {
   const { data, isError, refetch } = useDecisionQueue({ live: true });
   if (!data || (!isError && !data.failed.length)) return null;
