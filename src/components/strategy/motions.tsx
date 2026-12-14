@@ -31,6 +31,10 @@ import {
   readAcquisitionMotion,
 } from "@/lib/acquisition-motion";
 import type { TablesUpdate } from "@/integrations/supabase/types";
+import { WinRateCell } from "@/components/strategy/win-rate-cell";
+import { readSources } from "@/lib/provenance";
+import { hasOwnWinRate, type WinRateBenchmark } from "@/lib/win-rate-benchmark";
+import { referenceMarks } from "@/lib/win-rate-mark";
 
 export const MOTION_OPTS = Object.fromEntries(
   Object.entries(MOTIONS).map(([k, v]) => [k, v.label]),
@@ -121,15 +125,18 @@ export function Motions() {
           .order("acv_min")
       ).data ?? [],
   });
-  const { data: deals = [] } = useQuery({
+  const { data: dealsData } = useQuery({
     queryKey: ["deals-real"],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("deals")
-          .select("gross_margin,segment_id,amount,stage,close_date,closed_at,updated_at,created_at")
-      ).data ?? [],
+    // A failed read throws: «no closed deals» must not be assumed (F-012 CA3).
+    queryFn: async () => {
+      const r = await supabase
+        .from("deals")
+        .select("gross_margin,segment_id,amount,stage,close_date,closed_at,updated_at,created_at");
+      if (r.error) throw r.error;
+      return r.data ?? [];
+    },
   });
+  const deals = useMemo(() => dealsData ?? [], [dealsData]);
   const { data: costs = [] } = useQuery({
     queryKey: ["segment-coverage", "cac-12m"],
     queryFn: async () =>
@@ -238,6 +245,18 @@ export function Motions() {
     if ((previous == null ? null : Number(previous)) === next) return;
     if (!(await upd(s.id, { [k]: next }))) input.value = previous == null ? "" : String(previous);
   }
+  /** F-012: saves a figure picked from the market reference together with its source. */
+  async function pickBenchmark(id: string, b: WinRateBenchmark) {
+    const row = await supabase.from("segments").select("field_sources").eq("id", id).single();
+    if (row.error) {
+      toast.error(errorText(row.error));
+      return false;
+    }
+    return upd(id, {
+      win_rate_target: b.value,
+      field_sources: referenceMarks(row.data?.field_sources, b, me!.user.id),
+    });
+  }
   async function add() {
     try {
       await confirmed(supabase.from("segments").insert({ name: "Nuevo segmento" }).select("id"));
@@ -288,6 +307,17 @@ export function Motions() {
       );
     }
     const error = invalid[`${s.id}:${k}`];
+    if (k === "win_rate_target")
+      return (
+        <WinRateCell
+          value={s.win_rate_target}
+          mark={readSources(s.field_sources).win_rate_target}
+          real={dealsData && real.bySegment[s.id]}
+          error={error}
+          onBlur={(input) => updNumber(s, k, input)}
+          onPick={(b) => pickBenchmark(s.id, b)}
+        />
+      );
     return (
       <>
         {/* Text with a decimal keyboard, not type=number: a number field hands back "" for «97,5» in some browsers, which read as «empty» and wiped the value. */}
@@ -653,7 +683,17 @@ export function Motions() {
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 {SEG_COLS.map(([k, h]) => (
-                  <div key={k} className={k === "motion" ? "col-span-2" : "min-w-0"}>
+                  <div
+                    key={k}
+                    className={
+                      k === "motion" ||
+                      (k === "win_rate_target" &&
+                        real.bySegment[s.id] &&
+                        hasOwnWinRate(real.bySegment[s.id]!))
+                        ? "col-span-2"
+                        : "min-w-0"
+                    }
+                  >
                     <Field label={`${h}${MONEY_COLS.includes(k) ? ` (${symbol})` : ""}`}>
                       {segCell(s, k)}
                     </Field>

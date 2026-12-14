@@ -11,6 +11,8 @@ import {
   stampSources,
   stampUnconfirmed,
   keepUnreadable,
+  stampPerson,
+  SOURCE_LABEL,
 } from "./provenance";
 
 describe("provenance", () => {
@@ -184,5 +186,34 @@ describe("provenance", () => {
       expect(out).not.toHaveProperty("country");
       expect(keepUnreadable(null, {})).toEqual({});
     });
+  });
+});
+
+// F-012 (specs/benchmark-win-rate CA4, D5): a figure picked from the market reference is a «fuente» mark with its citation.
+describe("win rate picked from the market reference", () => {
+  const picked = stampConfirmed(
+    { name: { source: "persona", at: "2026-01-01T00:00:00Z" } },
+    [{ field: "win_rate_target", source: "ebsta_pavilion_2025", quote: "19 % · nuevo logo" }],
+    "u1",
+    "2026-12-14T10:00:00Z",
+  );
+
+  it("is a confirmed source mark that keeps the quote and the other marks", () => {
+    expect(picked.win_rate_target).toMatchObject({
+      kind: "fuente",
+      confirmed: true,
+      confirmedBy: "u1",
+      quote: "19 % · nuevo logo",
+    });
+    expect(picked.name?.source).toBe("persona");
+    expect(SOURCE_LABEL["ebsta_pavilion_2025"]).toBe("Ebsta + Pavilion 2025");
+    expect(sourceText(picked.win_rate_target)).toBe(
+      "Referencia · Ebsta + Pavilion 2025 · elegida por ti",
+    );
+  });
+
+  it("becomes the person's when they change the figure", () => {
+    const edited = stampPerson(picked, ["win_rate_target"], "2026-12-15T10:00:00Z", "u1");
+    expect(sourceText(edited.win_rate_target)).toMatch(/^Escrito por ti · Confirmado/);
   });
 });

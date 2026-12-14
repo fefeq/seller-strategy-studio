@@ -55,6 +55,22 @@ Maga: flujo propuesto · 4 pasos (antes 4) · 2026-12-14
 Varo: diseno.md · 7 estados · 2026-12-14
 Elisa: escenarios.md · 10 escenarios (ALTA 9) · 2026-12-14
 
+## Construcción — 2026-12-14
+**Quién puede editar hoy el win rate (S4, sin cambio; para la prueba manual, T7):**
+- **Editor de segmentos** (`/strategy`): la celda no tiene candado por rol y la política RLS `org update` de `segments`
+  (migración 0002) deja escribir a **cualquier miembro de la empresa** (`is_org_member`). «Ver referencia» lo ve cualquier
+  miembro. Otra empresa: rechazado por RLS. Borrar el segmento sigue siendo del Owner.
+- **Onboarding** (`missing-field.tsx`): los botones los ve quien llega a la revisión, pero aprobar guarda con la
+  herramienta `upsert_segment`, que sólo admite **Owner y Sales Leader** (otro rol: «Tu rol no permite esta acción»).
+
+**Marca de origen:** `source: ebsta_pavilion_2025`, `kind: fuente`, confirmada por quien eligió, con la cita en `quote`.
+En el editor va en la misma escritura que la cifra. En el onboarding se escribe justo después de guardar el punto
+(el agente no debe poder declarar un origen): si esa segunda escritura falla, la cifra queda, se avisa, y el origen
+queda como «persona» (segmento que ya existía) o sin marca (segmento nuevo).
+
+**URL citada:** https://benchmarks.ebsta.com/2025-gtm-benchmarks. Aviso: el informe da 19 % en nuevo logo, pero
+páginas de marketing de Ebsta dicen 18 %; se mantiene 19 % (D2), falta que Marcelo abra el PDF y lo confirme.
+
 ## Fuera de alcance
 Benchmarks por industria o tamaño (sin dato verificable) · el informe Ebsta 2026 y el interactivo de Benchmarkit
 (pendientes de revisar si alguien tiene acceso) · conversión de monedas.
