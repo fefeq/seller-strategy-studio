@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { queueCount } from "@/lib/decision-queue";
 import { useMe } from "@/hooks/use-me";
+import { HowDidItGo } from "@/components/outcomes/how-did-it-go";
+import { useLocalOutcomeMigration } from "@/components/outcomes/use-local-outcome-migration";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
   // specs/bucle-visible D15 (4): /inbox?item=<key> opens that item (Inicio, mail, Telegram). Unknown keys show the queue.
@@ -51,6 +53,8 @@ function Inbox() {
   const weekly = useJob("weekly_report", {
     onDone: () => qc.invalidateQueries({ queryKey: ["suggestions"] }),
   });
+  // specs/sugerencia-resultado D10, D11: the browser log goes up once, on any tab and at any width.
+  useLocalOutcomeMigration();
   const canReport = (me?.roles ?? []).some((r) => r === "owner" || r === "sales_leader");
   return (
     <Page
@@ -99,6 +103,8 @@ function Inbox() {
             view={vista === "decididas" ? "decided" : "pending"}
             onView={(v) => void navigate({ search: v === "decided" ? { vista: "decididas" } : {} })}
           />
+          {/* specs/sugerencia-resultado D9: under the queue (and under «Estás al día»). */}
+          {vista !== "decididas" && <HowDidItGo />}
           <AppliedChanges />
         </>
       )}

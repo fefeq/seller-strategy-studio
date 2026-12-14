@@ -32,6 +32,7 @@ import { LeadFunnelPanel } from "@/components/leads/lead-funnel-panel";
 import { FinancePanel } from "@/components/metrics/finance-panel";
 import { QuarterKpisPanel } from "@/components/quarter-kpis-panel";
 import { PipelineBoardPanel } from "@/components/pipeline-board-panel";
+import { OutcomeCountsPanel } from "@/components/outcomes/outcome-counts-panel";
 import { errorText } from "@/lib/errors";
 import { saveQuota } from "@/lib/save-quota";
 import { metricsHeadline } from "@/lib/headlines";
@@ -296,6 +297,7 @@ function Metrics() {
                     })}
                   </Panel>
                   <WinRatePanels quarter={quarter} bySource={m.bySource} byRep={m.byRep} />
+                  <OutcomeCountsPanel quarter={quarter} />
                   <Panel
                     title={`Deals que se han retrasado (${pct(m.slipRate)} del pipeline abierto)`}
                   >

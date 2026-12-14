@@ -5,13 +5,7 @@ import type { QueueActionsApi, QueueButton } from "@/components/queue/queue-acti
 import { QueueWhy } from "@/components/queue/queue-why";
 import { SignalGroupBlock } from "@/components/queue/signal-group";
 import type { QueueEngine } from "@/components/queue/use-queue-decisions";
-import {
-  CausalBadges,
-  DraftBox,
-  OutcomeCapture,
-  PRIORITY_DOT,
-  ageLabel,
-} from "@/components/suggestions";
+import { CausalBadges, DraftBox, PRIORITY_DOT, ageLabel } from "@/components/suggestions";
 import { Button } from "@/components/ui/button";
 import { causalChain } from "@/lib/daily-queue";
 import { PRIORITY_LABEL, type QueueItem } from "@/lib/decision-queue";
@@ -142,7 +136,6 @@ function Detail({
       </h2>
       <QueueWhy item={item} api={api} asking={engine.asking.has(item.key)} />
       {causal?.draftMessage && <DraftBox key={item.id} id={item.id} draft={causal.draftMessage} />}
-      {causal && <OutcomeCapture key={`o-${item.id}`} id={item.id} />}
       <div data-tour="inbox-decide" className="mt-5 flex flex-wrap gap-2">
         {button(a.primary, "default", "↵")}
         {button(a.later, "outline", "H")}

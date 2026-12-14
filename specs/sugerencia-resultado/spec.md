@@ -65,3 +65,26 @@ después) y recién después publicar el código. Vuelta atrás: revertir el PR;
 - D11: la migración local corre al abrir /inbox; toast único «N migrados · M fuera» por dispositivo y org+usuario, con marca de fecha (entradas posteriores migran después).
 - D12: `draft_edited` se conserva cuando otra persona o dispositivo corrige el resultado (p_edited NULL = conservar; nunca pasa de true a false).
 - D13: «últimos 30 días» y «Hecha hace N d» cuentan desde la aprobación; si no existe fecha de aprobación, se usa la mejor fecha disponible (decisión del build, documentada).
+
+## Construcción — parte visible (2026-12-14, `feat/f024-resultado-ui`)
+- Escritura sólo por `record_suggestion_outcome` (deshacer = outcome NULL; `p_edited` NULL = conservar, `true` sólo si
+  este dispositivo tiene un borrador editado). La migración local usa `upsert(..., { onConflict: 'suggestion_id',
+  ignoreDuplicates: true })` de a una fila, con sólo las columnas con grant (O11). Lógica pura en
+  `src/lib/suggestion-outcomes.ts`, lecturas y escrituras en `src/lib/suggestion-outcomes-data.ts` (ambos con test).
+- UI en `src/components/outcomes/`: `OutcomeChips` (P24, radiogroup de Radix, 44 px; `sm` 36 px sólo en la tabla de
+  Equipo md+), `useMarkOutcome` (optimista, toast «Guardado: X · Deshacer» 5 s; un «Deshacer» viejo no se aplica si el
+  valor guardado cambió, T15), `HowDidItGo`, `OutcomeCountsPanel` y `useLocalOutcomeMigration` (montado en /inbox, en
+  cualquier vista y ancho).
+- D13 (decisión del build): `suggestions` no guarda fecha de aprobación; se usa `updated_at` (último cambio de estado;
+  una reasignación o edición posterior también lo mueve) y, sin él, `created_at`.
+- Textos de la migración local: los de Maga (U6), no «N migrados · M fuera». Las ya registradas por el equipo no
+  cuentan como fuera. Con una falla, la marca no avanza.
+- Equipo: chips si `canActOnSuggestion` (D6: sin asignar, cualquiera; asignada, dueño, Owner y Sales Leader); si no,
+  texto quieto «Respondió · marcó Ana» o «Sin marcar».
+- Al aceptar en la cola, el aviso suma «Cuando sepas cómo salió, márcalo en «¿Cómo salió?».» (`OUTCOME_HINT`).
+- Métricas: período del trimestre elegido como [inicio, inicio del siguiente) (`p_to` exclusivo en la función).
+- Capturas (datos inventados, harness sin commitear): `docs/design/capturas/sugerencia-resultado/` a 375×812 y 1440,
+  claro y oscuro: «¿Cómo salió?» (con y sin marca), Equipo con Resultado, Métricas con datos y vacío. Medido en el
+  harness: chips 2×2 de 44 px a 375, una fila de 44 px a 1440, sin desborde horizontal ni errores de consola.
+  Pendiente: revisión visual de Varo/Maga sobre esas capturas.
+- Chequeos: lint (0 errores), `tsc`, `vitest` (618 archivos) y `build` en verde.

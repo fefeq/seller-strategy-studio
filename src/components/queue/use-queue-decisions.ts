@@ -36,6 +36,8 @@ const isProposal = (item: QueueItem) =>
   item.kind === "suggestion" && isProposalWithChange(item.row.strategy);
 
 export const UNDO_SECONDS = 5;
+/** Second line of the notice when a suggestion is accepted (specs/sugerencia-resultado, Varo «Textos clave»). */
+export const OUTCOME_HINT = "Cuando sepas cómo salió, márcalo en «¿Cómo salió?».";
 const ELSEWHERE = "Ya se decidió en otro lugar";
 
 export type Verdict = "yes" | "no" | "later";
@@ -360,6 +362,9 @@ export function useQueueDecisions(onReturn: (key: string) => void) {
         if (proposal) toast.dismiss(noticeId(key));
         if (o.tone === "error") toast.error(o.message);
         else if (o.tone === "info") toast(o.message);
+        // specs/sugerencia-resultado (Maga): an accepted suggestion says where its outcome is marked later.
+        else if (item.kind === "suggestion" && choice.verdict === "yes")
+          toast.success(o.message, { description: OUTCOME_HINT });
         else toast.success(o.message);
         if (o.tone === "error") giveBack(key);
         if (item.kind === "suggestion" && choice.verdict === "yes") invalidateSetup(qc);
