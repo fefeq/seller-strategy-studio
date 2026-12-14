@@ -6,17 +6,22 @@ import { useCurrency, useMe } from "@/hooks/use-me";
 import { useSetup } from "@/hooks/use-setup";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
-import { leadsQuery } from "@/hooks/use-leads";
 import { useStaleSettings } from "@/components/stale-settings";
 import { AskNokko } from "@/components/home/ask-nokko";
 import { HomeCards, HomeCardsSkeleton } from "@/components/home/home-cards";
 import { TodayInbox } from "@/components/home/today-inbox";
-import { useHomeReplies, useTodayTasks } from "@/hooks/use-home-today";
+import {
+  useHomeReplies,
+  useLeadsToQualify,
+  useNextMeeting,
+  useTodayTasks,
+} from "@/hooks/use-home-today";
 import { Empty } from "@/components/page";
 import { queueCount } from "@/lib/decision-queue";
 import { homeCards, homeRole, homeUpToDate } from "@/lib/home-cards";
 import { homeHeadline } from "@/lib/headlines";
-import { homeScope } from "@/lib/today-inbox";
+import { homeScope, localDay } from "@/lib/today-inbox";
+import { aiResumeLine } from "@/lib/budget-copy";
 import { orchestratorStatus } from "@/lib/orchestrator.functions";
 import { homeQuery, settle } from "@/hooks/screen-queries";
 import { storageGet, storageSet } from "@/lib/safe-storage";
@@ -38,8 +43,11 @@ export const Route = createFileRoute("/_authenticated/home")({
   component: HomePage,
 });
 
-/** The AI cap paused the AI (same status as Conexiones). Unknown or unreadable = not paused: it never blocks by guess. */
-function useAiPaused(enabled: boolean): boolean {
+/**
+ * The AI cap paused the AI (same status as Conexiones). Unknown or unreadable = not paused by the cap: Inicio never
+ * says «se alcanzó el tope» by guess (specs/ui-amigable D15, V8). `resumes` only when the monthly cap exists.
+ */
+function useAiPause(enabled: boolean): { paused: boolean; resumes: string | null } {
   const read = useServerFn(orchestratorStatus);
   const { data } = useQuery({
     queryKey: ["orchestrator-status"],
@@ -48,7 +56,11 @@ function useAiPaused(enabled: boolean): boolean {
     staleTime: 60_000,
     retry: false,
   });
-  return data?.ai?.paused === true;
+  const ai = data?.ai;
+  return {
+    paused: ai?.paused === true && !ai.readFailed,
+    resumes: aiResumeLine(ai, new Date()),
+  };
 }
 
 /**
@@ -72,11 +84,9 @@ function HomePage() {
   const staleQ = useStaleSettings();
   const tasksQ = useTodayTasks();
   const repliesQ = useHomeReplies();
-  const leadsQ = useQuery({
-    ...leadsQuery(orgId ?? ""),
-    enabled: !!orgId && role === "sdr",
-  });
-  const paused = useAiPaused(!!orgId);
+  const meetingQ = useNextMeeting(role === "ae");
+  const leadsQ = useLeadsToQualify(role === "sdr");
+  const ai = useAiPause(!!orgId);
   const [budget, setBudget] = useState<TimeBudget>(parseBudget(null));
   const [excluded, setExcluded] = useState<number | null>(null);
   // Browser storage is read after hydration so server and client render the same first frame.
@@ -98,23 +108,33 @@ function HomePage() {
     hasOrg: !!me?.currentOrg,
     queue: queueQ.isError ? undefined : queueQ.data,
     home: homeQ.isError ? undefined : data,
-    stale: staleQ.isError ? undefined : staleQ.data,
+    // R6: without the segments the threshold would be a default, not the real cycle: no stale number at all.
+    stale: staleQ.isError || staleQ.data?.segmentsFailed ? undefined : staleQ.data,
     onboarding:
       leader && setup && !setupError && !onboardingError && onboarding !== undefined
         ? { session: onboarding, setupPct: setup.status.pct }
         : undefined,
     replies: repliesQ.isError ? undefined : repliesQ.data,
-    leads: leadsQ.isError ? undefined : leadsQ.data?.leads,
+    leads: leadsQ.isError ? undefined : leadsQ.data,
     tasks: tasksQ.isError ? undefined : tasksQ.data,
+    nextMeeting: meetingQ.isError ? undefined : meetingQ.data,
     now: new Date(),
   };
   const cards = homeCards(input);
   const upToDate = homeUpToDate(input);
-  // The cards wait for the person and the main reads, so they never pop in one by one with a guessed order.
-  const loading = !me || (input.hasOrg && (homeQ.isPending || queueQ.isPending));
+  // R6: the cards wait for every source of this role, so they never pop in one by one with a guessed order.
+  // isLoading (not isPending): a read that is off for this role does not keep the skeleton forever.
+  const roleSources =
+    role === "leader"
+      ? [setup === undefined && !setupError, onboarding === undefined && !onboardingError]
+      : role === "ae"
+        ? [staleQ.isLoading, tasksQ.isLoading, repliesQ.isLoading, meetingQ.isLoading]
+        : [leadsQ.isLoading, tasksQ.isLoading, repliesQ.isLoading];
+  const loading =
+    !me || (input.hasOrg && (homeQ.isPending || queueQ.isPending || roleSources.some(Boolean)));
 
   const scope = homeScope(data?.deals ?? [], { leader, userId });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay(new Date());
   const meetings = data?.meetings ?? [];
   const firstName = me?.profile?.full_name?.split(" ")[0] ?? "";
   const hello = firstName ? `Hola, ${firstName}` : "Hola";
@@ -122,7 +142,9 @@ function HomePage() {
     ...scope,
     decisions: queueCount(queueQ.data?.items ?? []),
     partial: !!queueQ.data?.failed.length,
-    meetingsToday: meetings.filter((m) => m.scheduled_at?.slice(0, 10) === today).length,
+    meetingsToday: meetings.filter(
+      (m) => !!m.scheduled_at && localDay(new Date(m.scheduled_at)) === today,
+    ).length,
     money: fmt,
     fallback: "",
   });
@@ -132,7 +154,12 @@ function HomePage() {
       <header>
         <p className="lede">{hello}</p>
         <h1 className="display mt-1 text-balance">¿Qué movemos hoy?</h1>
-        <AskNokko paused={paused} owner={roles.includes("owner")} excluded={excluded} />
+        <AskNokko
+          paused={ai.paused}
+          resumes={ai.resumes}
+          owner={roles.includes("owner")}
+          excluded={excluded}
+        />
       </header>
       {loading ? (
         <HomeCardsSkeleton />

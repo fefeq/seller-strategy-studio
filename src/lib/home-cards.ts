@@ -6,12 +6,10 @@
 import type { IllustrationName } from "@/components/illustrations/catalog";
 import { incompleteAccount } from "@/lib/account-filters";
 import { queueCount, type QueueItem } from "@/lib/decision-queue";
-import { isOpenLeadStage } from "@/lib/lead-funnel";
-import { readQualification } from "@/lib/lead-qualification";
 import { onboardingProgress } from "@/lib/onboarding";
 import type { SegLike } from "@/lib/segment-coverage";
 import { staleDeals } from "@/lib/stale";
-import { homeScope, taskPriority } from "@/lib/today-inbox";
+import { homeScope, localDay, taskPriority } from "@/lib/today-inbox";
 
 export const HOME_CARD_MAX = 4;
 /** PostgREST answers at most this many rows to a bare select: a list that long may be cut, so it is not counted. */
@@ -45,7 +43,7 @@ type HomeAccount = {
   country: string | null;
   owner_id: string | null;
 };
-type HomeMeeting = {
+export type HomeMeeting = {
   id: string;
   title: string;
   scheduled_at: string | null;
@@ -54,7 +52,6 @@ type HomeMeeting = {
   created_by: string | null;
 };
 type HomeTask = { id: string; title: string; due_date: string | null; account_id: string | null };
-type HomeLead = { owner_id: string | null; stage: string; qualification: unknown };
 
 /** Every source is `undefined` while it is unknown (loading or failed). */
 export type HomeCardsInput = {
@@ -64,7 +61,7 @@ export type HomeCardsInput = {
   queue:
     | { items: Pick<QueueItem, "key" | "kind" | "priority">[]; failed: readonly unknown[] }
     | undefined;
-  home: { deals: HomeDeal[]; accounts: HomeAccount[]; meetings: HomeMeeting[] } | undefined;
+  home: { deals: HomeDeal[]; accounts: HomeAccount[] } | undefined;
   stale: { segments: SegLike[]; staleDays: number | null } | undefined;
   /** session null = this person never started the onboarding. */
   onboarding:
@@ -72,8 +69,11 @@ export type HomeCardsInput = {
     | undefined;
   /** New replies of the last 7 days; null = no mailbox linked (then there is no card at all). */
   replies: number | null | undefined;
-  leads: HomeLead[] | undefined;
+  /** The SDR's own open leads without a qualification (a head count, R4/R5). */
+  leads: number | undefined;
   tasks: HomeTask[] | undefined;
+  /** The person's next meeting (created by them or on their deal), read already filtered (R3); null = none. */
+  nextMeeting: HomeMeeting | null | undefined;
   now: Date;
 };
 
@@ -120,6 +120,11 @@ export type HomeCard = {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const time = (iso: string) =>
   new Date(iso).toLocaleString("es-ES", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+/** The company's deals, only when the read was not cut at the cap: a cut list never gives a number (R2). */
+function dealsRead(i: HomeCardsInput) {
+  return i.home && i.home.deals.length < READ_CAP ? i.home.deals : undefined;
+}
 
 /** The queue only counts when every source was read: a partial count would be a number nobody can trust. */
 function queueItems(i: HomeCardsInput) {
@@ -169,12 +174,13 @@ function suggestions(i: HomeCardsInput): HomeCard | null {
 }
 
 function risk(i: HomeCardsInput): HomeCard | null {
-  if (!i.home) return null;
-  const open = i.home.deals.filter((d) => d.stage !== "won" && d.stage !== "lost");
+  const deals = dealsRead(i);
+  if (!deals) return null;
+  const open = deals.filter((d) => d.stage !== "won" && d.stage !== "lost");
   const scoped = i.role === "leader" ? open : open.filter((d) => d.owner_id === i.userId);
   const red = scoped.filter((d) => d.health === "red");
   // The same count as the headline (homeScope), so Inicio says one number.
-  const n = homeScope(i.home.deals, { leader: i.role === "leader", userId: i.userId }).riskDeals;
+  const n = homeScope(deals, { leader: i.role === "leader", userId: i.userId }).riskDeals;
   if (!n) return null;
   return {
     id: "risk",
@@ -187,9 +193,12 @@ function risk(i: HomeCardsInput): HomeCard | null {
 }
 
 function stale(i: HomeCardsInput): HomeCard | null {
-  if (!i.home || !i.stale || !i.userId) return null;
-  const mine = i.home.deals.filter((d) => d.owner_id === i.userId);
-  const cold = staleDeals(mine, i.stale.segments, i.stale.staleDays, i.now).filter((r) => r.stale);
+  const deals = dealsRead(i);
+  if (!deals || !i.stale || !i.userId) return null;
+  // R1: the cycle of each segment is learnt from the whole company, as in Pipeline; only then their own deals.
+  const cold = staleDeals(deals, i.stale.segments, i.stale.staleDays, i.now).filter(
+    (r) => r.stale && r.deal.owner_id === i.userId,
+  );
   const n = cold.length;
   if (!n) return null;
   return {
@@ -243,13 +252,9 @@ function strategy(i: HomeCardsInput): HomeCard | null {
 }
 
 function next(i: HomeCardsInput): HomeCard | null {
-  if (!i.home || !i.userId) return null;
-  const myDeals = new Set(i.home.deals.filter((d) => d.owner_id === i.userId).map((d) => d.id));
-  const meeting = i.home.meetings
-    .filter((m) => m.created_by === i.userId || (!!m.deal_id && myDeals.has(m.deal_id)))
-    .filter((m) => !!m.scheduled_at && new Date(m.scheduled_at) >= i.now)
-    .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
-  if (meeting)
+  if (i.nextMeeting === undefined) return null;
+  const meeting = i.nextMeeting;
+  if (meeting?.scheduled_at)
     return {
       id: "next",
       count: 1,
@@ -290,13 +295,7 @@ function replies(i: HomeCardsInput): HomeCard | null {
 }
 
 function leads(i: HomeCardsInput): HomeCard | null {
-  if (!i.leads || !i.userId) return null;
-  const n = i.leads.filter(
-    (l) =>
-      isOpenLeadStage(l.stage) &&
-      (l.owner_id === i.userId || l.owner_id === null) &&
-      readQualification(l.qualification) === null,
-  ).length;
+  const n = i.leads;
   if (!n) return null;
   return {
     id: "leads",
@@ -310,7 +309,7 @@ function leads(i: HomeCardsInput): HomeCard | null {
 
 function tasks(i: HomeCardsInput): HomeCard | null {
   if (!i.tasks) return null;
-  const today = i.now.toISOString().slice(0, 10);
+  const today = localDay(i.now);
   const n = i.tasks.filter((t) => taskPriority(t.due_date, today) === 1).length;
   if (!n) return null;
   return {
@@ -365,6 +364,13 @@ export function homeUpToDate(i: HomeCardsInput): boolean {
   if (!i.hasOrg || !i.queue || i.queue.failed.length > 0 || !i.home) return false;
   if (homeCards(i).length > 0) return false;
   if (i.role === "leader") return !!i.onboarding && i.home.accounts.length < READ_CAP;
-  if (i.role === "ae") return !!i.stale && !!i.tasks && i.replies !== undefined;
-  return !!i.leads && !!i.tasks && i.replies !== undefined;
+  if (i.role === "ae")
+    return (
+      !!i.stale &&
+      !!i.tasks &&
+      i.replies !== undefined &&
+      i.nextMeeting !== undefined &&
+      i.home.deals.length < READ_CAP
+    );
+  return i.leads !== undefined && !!i.tasks && i.replies !== undefined;
 }

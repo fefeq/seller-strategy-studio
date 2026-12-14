@@ -11,12 +11,12 @@ const buttonVariants = cva(
       variant: {
         // La acción principal de la vista (una sola): píldora índigo (DESIGN §7, dirección B).
         default:
-          "bg-accent-brand text-accent-brand-foreground shadow-soft hover:brightness-95 disabled:bg-paper-sunk disabled:shadow-none",
+          "bg-accent-brand text-accent-brand-foreground shadow-soft hover:brightness-95 disabled:bg-paper-sunk disabled:shadow-none dark:disabled:bg-paper-edge",
         // Solo destructivas con confirmación.
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:bg-paper-sunk",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:bg-paper-sunk dark:disabled:bg-paper-edge",
         outline:
-          "border border-hairline bg-card text-ink shadow-soft hover:bg-paper-edge disabled:border-hairline disabled:bg-paper-sunk disabled:shadow-none",
+          "border border-hairline bg-card text-ink shadow-soft hover:bg-paper-edge disabled:border-hairline disabled:bg-paper-sunk disabled:shadow-none dark:disabled:bg-paper-edge",
         // Secundaria suave (dirección B: nunca tinta llena como segunda primaria, X5).
         secondary: "bg-paper-sunk text-ink hover:bg-paper-edge disabled:text-ink-faint",
         ghost: "text-ink hover:bg-paper-edge",

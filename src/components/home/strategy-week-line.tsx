@@ -21,14 +21,15 @@ export function StrategyWeekLine() {
   const { data: me } = useMe();
   const may = canUseAdvisor(me?.roles ?? []);
   const read = useServerFn(strategyWeekLine);
-  const { data, isPending, isError } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["strategy-week-line", me?.currentOrg?.org_id],
     enabled: may && !!me?.currentOrg?.org_id,
     queryFn: () => read(),
     staleTime: 60_000,
   });
   if (!may || isError) return null;
-  if (isPending)
+  // D15 (V6): isLoading, not isPending: a read that is off (no org yet) must not keep the skeleton forever.
+  if (isLoading)
     return (
       <div role="status" aria-label="Cargando la revisión de estrategia" className={QUIET}>
         <Skeleton className="h-8 flex-1" />

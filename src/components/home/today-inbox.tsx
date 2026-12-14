@@ -14,8 +14,15 @@ import { errorText } from "@/lib/errors";
 import { AGENT_ICON, NAV_ICONS } from "@/lib/nav";
 import { supabase } from "@/integrations/supabase/client";
 import { useHomeReplies, useTodayTasks } from "@/hooks/use-home-today";
+import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { QueueSummary } from "@/components/home/queue-summary";
-import { KIND_LABEL, mergeInbox, type InboxItem, type InboxKind } from "@/lib/today-inbox";
+import {
+  KIND_LABEL,
+  localDay,
+  mergeInbox,
+  type InboxItem,
+  type InboxKind,
+} from "@/lib/today-inbox";
 import { BudgetPauseLine } from "@/components/home/budget-pause-line";
 import { StrategyWeekLine } from "@/components/home/strategy-week-line";
 import { pausedNote, splitByBudget, type TimeBudget } from "@/lib/daily-queue";
@@ -50,12 +57,22 @@ export function TodayInbox({
 }) {
   const { data: tasks } = useTodayTasks();
   const { data: replies } = useHomeReplies();
-  const today = new Date().toISOString().slice(0, 10);
+  const queue = useDecisionQueue();
+  const today = localDay(new Date());
   const items = mergeInbox({ tasks: tasks ?? [], meetings, replies: replies ?? undefined }, today);
   const { shown, paused } = budget
     ? splitByBudget(items, budget)
     : { shown: items.slice(0, MAX_ROWS), paused: 0 };
   const note = pausedNote(paused);
+  // D15 (V5): nothing to attend and nothing to decide (every source read) is one quiet line, without the time chips
+  // that would have nothing to cut.
+  const quiet =
+    items.length === 0 &&
+    !queue.isPending &&
+    !queue.isError &&
+    !!queue.data &&
+    queue.data.failed.length === 0 &&
+    queue.data.items.length === 0;
   return (
     <section id="hoy" aria-labelledby="today-title" className="scroll-mt-6">
       <div
@@ -65,12 +82,18 @@ export function TodayInbox({
         <h2 id="today-title" className="section-title">
           Hoy
         </h2>
-        {controls}
+        {!quiet && controls}
       </div>
       <StrategyWeekLine />
       <BudgetPauseLine />
-      <QueueSummary />
-      {shown.length === 0 ? (
+      {quiet ? (
+        <p className="py-2 text-meta text-ink-mid">
+          Nada espera tu decisión. Sin reuniones, tareas ni respuestas para hoy.
+        </p>
+      ) : (
+        <QueueSummary />
+      )}
+      {quiet ? null : shown.length === 0 ? (
         <p className="py-4 text-meta text-ink-mid">Sin reuniones, tareas ni respuestas para hoy.</p>
       ) : (
         <ul className="mt-2 space-y-2">

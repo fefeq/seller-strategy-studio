@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetch-all";
 import { meQuery } from "@/hooks/use-me";
 import { leadsQuery } from "@/hooks/use-leads";
+import { READ_CAP } from "@/lib/home-cards";
 
 export const homeQuery = queryOptions({
   queryKey: ["home"],
@@ -18,7 +19,9 @@ export const homeQuery = queryOptions({
         .from("deals")
         .select(
           "id,name,stage,amount,probability,health,close_date,owner_id,segment_id,closed_at,created_at,updated_at",
-        ),
+        )
+        // D15 (R2): read up to the cap, like accounts; a list that reaches it may be cut and Inicio gives no number.
+        .limit(READ_CAP),
       supabase
         .from("meetings")
         .select("id,title,scheduled_at,account_id,created_by,deal_id")
@@ -26,7 +29,10 @@ export const homeQuery = queryOptions({
         .order("scheduled_at")
         .limit(6),
       supabase.from("people").select("id,tier,crm_stage"),
-      supabase.from("accounts").select("id,name,health,industry,size,country,owner_id"),
+      supabase
+        .from("accounts")
+        .select("id,name,health,industry,size,country,owner_id")
+        .limit(READ_CAP),
     ]);
     // ui-amigable capa 3: a failed read is an error, never an empty list (the cards would say «al día» or «empresa
     // nueva» from nothing). The screen keeps the field and «Hoy»; the query retries.

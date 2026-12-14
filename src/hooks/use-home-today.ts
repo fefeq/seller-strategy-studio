@@ -2,6 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
+import type { HomeMeeting } from "@/lib/home-cards";
+import { OPEN_LEAD_STAGES } from "@/lib/lead-funnel";
 
 /** The person's open tasks (also «Tareas de hoy» and «Tu próxima tarea» of the cards). */
 export function useTodayTasks() {
@@ -41,6 +43,77 @@ export function useHomeReplies() {
         .from("inbox_replies")
         .select("id", { count: "exact", head: true })
         .gte("received_at", since);
+      return count ?? 0;
+    },
+  });
+}
+
+const MEETING_COLS = "id,title,scheduled_at,account_id,deal_id,created_by";
+
+/**
+ * The person's next meeting (specs/ui-amigable D15, R3): created by them or on a deal they own, each read filtered in
+ * the database, so other people's meetings never crowd theirs out of a short list. null = none ahead.
+ */
+export function useNextMeeting(enabled: boolean) {
+  const { data: me } = useMe();
+  const userId = me?.user.id;
+  const orgId = me?.currentOrg?.org_id;
+  return useQuery({
+    queryKey: ["home-next-meeting", orgId, userId],
+    enabled: enabled && !!userId && !!orgId,
+    queryFn: async (): Promise<HomeMeeting | null> => {
+      const from = new Date().toISOString();
+      const [byMe, onMyDeal] = await Promise.all([
+        supabase
+          .from("meetings")
+          .select(MEETING_COLS)
+          .eq("created_by", userId!)
+          .gte("scheduled_at", from)
+          .order("scheduled_at")
+          .limit(1),
+        supabase
+          .from("meetings")
+          .select(`${MEETING_COLS},deals!inner(owner_id)`)
+          .eq("deals.owner_id", userId!)
+          .gte("scheduled_at", from)
+          .order("scheduled_at")
+          .limit(1),
+      ]);
+      if (byMe.error) throw byMe.error;
+      if (onMyDeal.error) throw onMyDeal.error;
+      const found = [...(byMe.data ?? []), ...(onMyDeal.data ?? [])].map((m): HomeMeeting => ({
+        id: m.id,
+        title: m.title,
+        scheduled_at: m.scheduled_at,
+        account_id: m.account_id,
+        deal_id: m.deal_id,
+        created_by: m.created_by,
+      }));
+      found.sort((a, b) => (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""));
+      return found[0] ?? null;
+    },
+  });
+}
+
+/**
+ * How many of the SDR's own open leads have no qualification yet (D15, R4/R5): a head count, never the leads list.
+ * Leads without an owner are not «tuyos».
+ */
+export function useLeadsToQualify(enabled: boolean) {
+  const { data: me } = useMe();
+  const userId = me?.user.id;
+  const orgId = me?.currentOrg?.org_id;
+  return useQuery({
+    queryKey: ["home-leads-to-qualify", orgId, userId],
+    enabled: enabled && !!userId && !!orgId,
+    queryFn: async (): Promise<number> => {
+      const { count, error } = await supabase
+        .from("leads")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_id", userId!)
+        .in("stage", [...OPEN_LEAD_STAGES])
+        .is("qualification", null);
+      if (error) throw error;
       return count ?? 0;
     },
   });

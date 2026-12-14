@@ -131,8 +131,13 @@ El grupo no lleva icono propio (título `eyebrow`, P7): pone el **color** del c�
 `home/queue-summary.tsx`; salen `home/guide-card.tsx` y `onboarding/home-card.tsx` de Inicio (pasan a ser tarjeta).
 - Saludo `lede` · h1 `display` · AskNokko (radio 16, `shadow-soft`, Enviar primaria, «Nada sale sin tu permiso»).
 - Tarjetas: radio 20, ilustración `banda` 88 px arriba sobre el `-soft` del grupo de destino, verbo en 600 + una
-  línea `ink-mid`. 4 columnas desde md; **en celular, lista vertical** (ilustración 88×88 a la izquierda, texto a
-  la derecha) para que las 4 se vean sin carrusel.
+  línea `ink-mid`. 2 columnas desde md; **desde lg, tantas columnas como tarjetas (1–4)**; **con una sola, desde md
+  horizontal a todo el ancho** con el cuadro 88×88 a la izquierda (D15 V4). Filete `border-hairline` bajo la banda
+  y texto arriba (V1, V3). **En celular, lista vertical** (ilustración 88×88 a la izquierda, texto a la derecha)
+  para que las 4 se vean sin carrusel.
+- «Hoy» sin nada (ni filas ni decisiones, todo leído): una sola línea quieta `text-meta` «Nada espera tu decisión.
+  Sin reuniones, tareas ni respuestas para hoy.» y sin chips 15/30/1 h (V5). La fila de la cola no repite la cifra
+  (V10). IA en pausa: «Se reanuda el 1 de <mes>» sólo si el tope mensual existe (V8).
 - «Mientras tanto» `head` + línea P1 en `lede` + «Hoy» en filas `paper-edge` radio 16 con círculo de área de 36 px.
 - **Captura:** Owner con datos (4 tarjetas), AE (otras 4), empresa nueva (1 tarjeta), 0 tarjetas (vacío pieza 1),
   IA en pausa (campo apagado + FL-84); cada una a 375 y 1440.
@@ -157,9 +162,9 @@ El grupo no lleva icono propio (título `eyebrow`, P7): pone el **color** del c�
 1. `dia` · Inicio sin tarjetas, tarjetas hacia Tu día · fondo `area-1-soft`. Semicírculo `area-1` apoyado en la
    base a la izquierda, círculo blanco grande detrás y arriba, la curva de la llave en `area-3` a la derecha
    (abierta hacia la izquierda, «te rodea»), punto coral arriba a la derecha. Idea: el día está contenido.
-2. `al-dia` · Sugerencias vacía, tarjeta «Decide lo urgente» · `area-1-soft`. Tres rectángulos redondeados blancos
-   escalonados hacia atrás (un mazo), el de adelante con un círculo `area-1` en su esquina superior; punto coral a
-   la izquierda. Idea: el mazo está decidido.
+2. `al-dia` · Sugerencias vacía, tarjeta «Decide lo urgente» · `area-1-soft`. Dos cartas iguales en diagonal (D15
+   V2): la de atrás `area-1`, arriba a la derecha; la de adelante blanca, apoyada en la base, con un círculo `area-1`;
+   punto coral a la izquierda. Idea: el mazo está decidido.
 3. `cuentas` · Cuentas vacía, tarjeta «Completa N cuentas» · `area-2-soft`. Tres rectángulos redondeados apoyados
    en la base, de alturas 40/54/30: blanco, `area-2`, `area-1`; punto coral arriba a la izquierda. Idea: empresas
    de distinto tamaño, una en foco.

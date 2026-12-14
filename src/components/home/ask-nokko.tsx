@@ -13,8 +13,11 @@ export function AskNokko({
   paused,
   owner,
   excluded,
+  resumes,
 }: {
   paused: boolean;
+  /** V8: «Se reanuda el 1 de <mes>.», only when the cap is monthly and exists (aiResumeLine); otherwise nothing. */
+  resumes?: string | null;
   /** Only the Owner changes the cap (FL-84); everyone else is told whom to ask (FL-85). */
   owner: boolean;
   /** V2 trust line: excluded domains, only when a real list is behind the number (the demo today). */
@@ -82,7 +85,9 @@ export function AskNokko({
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="flex items-center gap-2">
               <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-state-watch" />
-              <span>La IA está en pausa: se alcanzó el tope del mes.</span>
+              <span>
+                La IA está en pausa: se alcanzó el tope del mes.{resumes ? ` ${resumes}` : ""}
+              </span>
             </span>
             {owner ? (
               <Link
@@ -97,12 +102,10 @@ export function AskNokko({
             )}
           </p>
         ) : (
-          <p className="flex items-center gap-2">
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-state-ok" />
-            <span className="min-w-0 break-words">
-              Nada sale sin tu permiso
-              {excluded ? ` · ${excluded} dominios excluidos (clientes e inversores)` : ""}
-            </span>
+          // V7: a plain line, no status dot (nothing is «ok» or «watch» about a promise).
+          <p className="min-w-0 break-words">
+            Nada sale sin tu permiso
+            {excluded ? ` · ${excluded} dominios excluidos (clientes e inversores)` : ""}
           </p>
         )}
       </div>
