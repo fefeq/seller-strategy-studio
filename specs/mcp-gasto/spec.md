@@ -3,12 +3,14 @@
 Revisado: 2026-12-14 · Carril: MEDIANO (toca gasto) · Sin migración · Hallazgos: O-028, F-025, O-029 · Fuente: auditoría de Oli 2026-12-14
 
 ## Problema
+
 Por MCP (asistentes externos), `draft_proposal`, `draft_followup` y `drive_read_file` están marcadas «read» pero llaman
 a la IA: se ejecutan sin confirmación, sin límite por usuario y saltean el tope mensual (lo manual pasa siempre en
 `assertAiAllowed`, `src/lib/ai-budget.ts:163-168`). Además el listado muestra ~139 herramientas a cualquier rol
 (F-025) y los errores de proveedores vuelven crudos al cliente (O-029, CLAUDE.md §7).
 
 ## Decisiones
+
 - **D1** (Marcelo, 2026-12-14): límite de llamadas por usuario, no confirmación. Las herramientas siguen respondiendo al
   instante.
 - **D2** (Marcelo, 2026-12-14): por MCP, las herramientas que gastan IA respetan el tope mensual de la empresa aunque
@@ -27,6 +29,7 @@ a la IA: se ejecutan sin confirmación, sin límite por usuario y saltean el top
   queda al de la plataforma (O-003 sigue parcial).
 
 ## Criterios de aceptación
+
 - **CA1** Usuario que supera 30/h o 200/día recibe por MCP un mensaje claro en español neutro con «tú» («Llegaste al
   límite de N pedidos con IA por hora. Prueba de nuevo en unos minutos.») y no se llama a la IA. Test.
 - **CA2** Con el tope mensual alcanzado, esas herramientas por MCP no llaman a la IA y lo dicen (mismo texto que FL-84/85
@@ -38,6 +41,7 @@ a la IA: se ejecutan sin confirmación, sin límite por usuario y saltean el top
 - **CA6** lint, tsc, test, build en verde; sin dependencias nuevas, sin migración, sin tocar archivos NUNCA.
 
 ## Fuera de alcance
+
 Límite de body en `/mcp` (D7) · `bun audit` y actualización del SDK (dependencia: PREGUNTÁ PRIMERO) · cambiar D7 del
 tope en la app.
 
@@ -62,6 +66,7 @@ revise.»; gasto ilegible también frena). App y Telegram no pasan `gate`: sin c
 **CA6.** lint (0 errores), tsc, 8383 tests y build en verde. Sin dependencias, sin migración, sin archivos NUNCA.
 
 **Interpretaciones y límites conocidos**
+
 - `drive_read_file` sobre un Doc, hoja o texto no llama a la IA: no se limita ni se frena por tope (sólo los PDF).
 - El límite es por persona en todas sus empresas y con ventanas móviles (última hora, últimas 24 h).
 - Las llamadas simultáneas se cuentan en memoria, por instancia del servidor: con varias instancias, una ráfaga puede
@@ -74,6 +79,7 @@ revise.»; gasto ilegible también frena). App y Telegram no pasan `gate`: sin c
   rama esté en `main`; acá no se duplican.
 
 **Queda manual (después de publicar; gasta IA)**
+
 1. Conectar un asistente a `https://nokko.ai/mcp` con un AE: en la lista no aparecen `set_currency`,
    `set_play_enabled` ni las métricas de finanzas; con el Owner sí.
 2. Pedir un `draft_followup`: responde el borrador y queda una fila en `integration_usage` con `tool` y `user_id`.
