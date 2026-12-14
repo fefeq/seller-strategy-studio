@@ -28,6 +28,7 @@ afterEach(() => {
   prefill.mockReset();
   window.matchMedia = realMatchMedia;
   vi.useRealTimers();
+  window.history.replaceState(null, "", "/");
 });
 
 const answered: Basics = {
@@ -37,9 +38,17 @@ const answered: Basics = {
   how: "Demo por videollamada",
 };
 
-function show(initial: Basics, opts: { website?: string; ai?: boolean } = {}) {
+function show(
+  initial: Basics,
+  opts: {
+    website?: string;
+    ai?: boolean;
+    onSave?: (b: Basics) => Promise<boolean>;
+    onSaveWebsite?: (url: string) => Promise<boolean>;
+  } = {},
+) {
   const onNext = vi.fn();
-  const onSave = vi.fn(async (_b: Basics) => true);
+  const onSave = vi.fn(opts.onSave ?? (async (_b: Basics) => true));
   const onDocsFirst = vi.fn();
   render(
     <BasicsStep
@@ -47,6 +56,7 @@ function show(initial: Basics, opts: { website?: string; ai?: boolean } = {}) {
       website={opts.website ?? ""}
       ai={{ ok: opts.ai ?? true, reason: opts.ai === false ? "Sin clave de IA." : null }}
       onSave={onSave}
+      onSaveWebsite={opts.onSaveWebsite}
       onNext={onNext}
       onDocsFirst={onDocsFirst}
     />,
@@ -89,7 +99,10 @@ describe("BasicsStep (onboarding-v3, answered one at a time)", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Intuyo/ }));
     expect(heading("¿Está bien así?")).toBeInTheDocument();
     expect(screen.getByText("Agencias")).toBeInTheDocument();
-    expect(screen.getByText(/Las leímos de tu web/)).toBeInTheDocument();
+    // V5: the summary names the real source of the answers.
+    expect(
+      screen.getByText("Las leímos de acme-demo.example. Cambia lo que no esté bien."),
+    ).toBeInTheDocument();
   });
 
   it("CA3: «Empiezo» explains each question; «Documentado» is offered its material first and «Subir mis archivos»", () => {
@@ -269,8 +282,8 @@ describe("«Leer mi web» and «¿Está bien así?» (E-5.3, E-5.4, E9, S8)", ()
     expect(prefill).toHaveBeenCalledTimes(2);
   });
 
-  it("without a web there is no reading card; with the AI off the card says why and does not read", () => {
-    show({ ...EMPTY_BASICS, maturity: "sensing" });
+  it("without a web and without AI there is no reading card; with the AI off the card says why and does not read", () => {
+    show({ ...EMPTY_BASICS, maturity: "sensing" }, { ai: false });
     expect(screen.queryByRole("region", { name: "Leer mi web" })).toBeNull();
     cleanup();
     show({ ...EMPTY_BASICS, maturity: "sensing" }, { website: "acme-demo.example", ai: false });
@@ -284,6 +297,192 @@ describe("«Leer mi web» and «¿Está bien así?» (E-5.3, E-5.4, E9, S8)", ()
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText("Pymes de servicios")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Atrás" })).toBeInTheDocument();
+  });
+});
+
+describe("capa 5 fixes · saving (R1, R4)", () => {
+  it("R1: what is written saves itself 800 ms after the last keystroke, without leaving the field", () => {
+    vi.useFakeTimers();
+    const { onSave } = show({ ...EMPTY_BASICS, maturity: "sensing" });
+    type("Software");
+    type("Software de nómina");
+    act(() => vi.advanceTimersByTime(799));
+    expect(onSave).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ sells: "Software de nómina" }));
+  });
+
+  it("R1: leaving the page with a keystroke pending saves it at once", () => {
+    vi.useFakeTimers();
+    const { onSave } = show({ ...EMPTY_BASICS, maturity: "sensing" });
+    type("Software de nómina");
+    cleanup();
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ sells: "Software de nómina" }));
+  });
+
+  it("R4: saves never overlap and the last one wins: a newer answer waits and older queued ones are dropped", async () => {
+    const pending: (() => void)[] = [];
+    const { onSave } = show(
+      { ...EMPTY_BASICS, maturity: "sensing" },
+      { onSave: () => new Promise<boolean>((ok) => pending.push(() => ok(true))) },
+    );
+    type("Sof");
+    fireEvent.blur(field());
+    type("Softw");
+    fireEvent.blur(field());
+    type("Software de nómina");
+    fireEvent.blur(field());
+    expect(onSave).toHaveBeenCalledTimes(1);
+    await act(async () => pending.shift()!());
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ sells: "Software de nómina" }));
+    await act(async () => pending.shift()!());
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("capa 5 fixes · the automatic reading and the maturity timer (R2, R3)", () => {
+  it("R2: the reading on entering runs once per company, even if «Lo básico» is mounted again", async () => {
+    prefill.mockResolvedValue({ sells: "", buyer: "", how: "" });
+    const { onSave } = show(EMPTY_BASICS, { website: "acme-demo.example" });
+    await waitFor(() => expect(prefill).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    const stored = onSave.mock.calls.at(-1)![0];
+    expect(stored.autoRead).toBe(true);
+    cleanup();
+    show(stored, { website: "acme-demo.example" });
+    await act(async () => {});
+    expect(prefill).toHaveBeenCalledTimes(1);
+  });
+
+  it("R2: a failed reading on entering is not silent: it says why and offers Reintentar", async () => {
+    prefill.mockRejectedValueOnce(new Error("No pudimos leer tu web ahora."));
+    show({ ...EMPTY_BASICS, maturity: "sensing" }, { website: "acme-demo.example" });
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos leer tu web ahora.");
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeEnabled();
+  });
+
+  it("R3: a second tap replaces the first timer, and the destination is decided when it fires", async () => {
+    reduceMotion(false);
+    vi.useFakeTimers();
+    let answer: (v: { sells: string; buyer: string; how: string }) => void = () => {};
+    prefill.mockReturnValue(new Promise((ok) => (answer = ok)));
+    const { onSave } = show(EMPTY_BASICS, { website: "acme-demo.example" });
+    fireEvent.click(screen.getByRole("button", { name: /^Empiezo/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Intuyo/ }));
+    expect(vi.getTimerCount()).toBe(1);
+    // The reading lands between the tap and the move: the destination sees it.
+    await act(async () => answer({ sells: "Software", buyer: "Pymes", how: "Demo" }));
+    act(() => vi.advanceTimersByTime(150));
+    expect(heading("¿Está bien así?")).toBeInTheDocument();
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ maturity: "sensing" }));
+  });
+});
+
+describe("capa 5 fixes · the reading card (R5, V4, V5, V6, D18)", () => {
+  it("V4: field, then Continuar/Atrás, then the reading card, then the ✓ lines", () => {
+    show(
+      { ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" },
+      { website: "acme-demo.example" },
+    );
+    const continuar = screen.getByRole("button", { name: "Continuar" });
+    const card = screen.getByRole("region", { name: "Leer mi web" });
+    const lines = screen.getByRole("list", { name: "Lo que ya respondiste" });
+    const after = (a: Node, b: Node) =>
+      !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(field(), continuar)).toBe(true);
+    expect(after(continuar, card)).toBe(true);
+    expect(after(card, lines)).toBe(true);
+  });
+
+  it("R5: with the three answers complete, «Cambiar» opens the question without the reading card", () => {
+    show(answered, { website: "acme-demo.example" });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar ¿Qué vendes?" }));
+    expect(heading("¿Qué vendes?")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Leer mi web" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Leer mi web" })).toBeNull();
+  });
+
+  it("V6: Continuar and «Sí, seguir» carry no icon; Atrás keeps its arrow", () => {
+    show({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" });
+    expect(screen.getByRole("button", { name: "Continuar" }).querySelector("svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "Atrás" }).querySelector("svg")).not.toBeNull();
+    cleanup();
+    show(answered);
+    expect(screen.getByRole("button", { name: "Sí, seguir" }).querySelector("svg")).toBeNull();
+  });
+
+  it("V5: a reading of pasted material says «de tu material»", async () => {
+    prefill.mockResolvedValueOnce({ sells: "Software", buyer: "Pymes", how: "Demo" });
+    show({ ...EMPTY_BASICS, maturity: "documented" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Tu material" }), {
+      target: { value: "Pitch de prueba: software de nómina para pymes." },
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Leer mi material" })));
+    expect(heading("¿Está bien así?")).toBeInTheDocument();
+    expect(
+      screen.getByText("Las leímos de tu material. Cambia lo que no esté bien."),
+    ).toBeInTheDocument();
+  });
+
+  it("D18: without a company web the card asks for one; an owner's web is saved to the company and read", async () => {
+    const onSaveWebsite = vi.fn(async (_url: string) => true);
+    prefill.mockResolvedValueOnce({ sells: "Software", buyer: "Pymes", how: "Demo" });
+    show({ ...EMPTY_BASICS, maturity: "sensing" }, { onSaveWebsite });
+    const card = screen.getByRole("region", { name: "Leer mi web" });
+    expect(card).toHaveTextContent("¿Prefieres que Nokko lo lea?");
+    const read = screen.getByRole("button", { name: "Leer mi web" });
+    expect(read).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Web de tu empresa (opcional)" }), {
+      target: { value: "https://demo-web.example/" },
+    });
+    await act(async () => fireEvent.click(read));
+    expect(onSaveWebsite).toHaveBeenCalledWith("https://demo-web.example/");
+    expect(prefill).toHaveBeenCalledWith({ data: { url: "https://demo-web.example/", text: "" } });
+    expect(heading("¿Está bien así?")).toBeInTheDocument();
+    expect(screen.getByText("Las leímos de demo-web.example. Cambia lo que no esté bien.")).toBeTruthy();
+    expect(prefill).toHaveBeenCalledTimes(1);
+  });
+
+  it("D18: without permission to change the company, the web written is only used for the reading", async () => {
+    prefill.mockResolvedValueOnce({ sells: "Software", buyer: "Pymes", how: "Demo" });
+    show({ ...EMPTY_BASICS, maturity: "sensing" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Web de tu empresa (opcional)" }), {
+      target: { value: "demo-web.example" },
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Leer mi web" })));
+    expect(prefill).toHaveBeenCalledWith({ data: { url: "demo-web.example", text: "" } });
+  });
+});
+
+describe("capa 5 fixes · the question in the URL (R6)", () => {
+  it("each question is a history entry: browser back and forward move between questions", async () => {
+    show({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" });
+    expect(heading("¿A quién se lo vendes?")).toBeInTheDocument();
+    type("Pymes de servicios");
+    go();
+    expect(heading("¿Cómo lo vendes hoy?")).toBeInTheDocument();
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("how");
+    await act(async () => window.history.back());
+    await waitFor(() => expect(heading("¿A quién se lo vendes?")).toBeInTheDocument());
+    await act(async () => window.history.forward());
+    await waitFor(() => expect(heading("¿Cómo lo vendes hoy?")).toBeInTheDocument());
+  });
+
+  it("a reload keeps a valid question from the URL, and falls back to the first unanswered one otherwise", () => {
+    window.history.replaceState(null, "", "/onboarding?q=sells");
+    show({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" });
+    expect(heading("¿Qué vendes?")).toBeInTheDocument();
+    cleanup();
+    window.history.replaceState(null, "", "/onboarding?q=summary");
+    show({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" });
+    expect(heading("¿A quién se lo vendes?")).toBeInTheDocument();
+    cleanup();
+    window.history.replaceState(null, "", "/onboarding?q=nada");
+    show(EMPTY_BASICS);
+    expect(heading("¿Dónde estás hoy?")).toBeInTheDocument();
   });
 });
 

@@ -94,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.matchMedia = realMatchMedia;
+  window.history.replaceState(null, "", "/");
 });
 
 describe("the frame (P20, E-5.6)", () => {
@@ -151,6 +152,63 @@ describe("the frame (P20, E-5.6)", () => {
       document.querySelector("[data-onboarding-piece] svg[aria-hidden='true']"),
     ).not.toBeNull();
     expect(screen.getByRole("link", { name: "Seguir después" })).toHaveAttribute("href", "/home");
+  });
+});
+
+describe("capa 5 fixes · Varo and the frame (V1, V2, V3, V7, R7)", () => {
+  it("V1: other ways live at the foot, never above the question: «Prefiero otra forma» next to «Seguir después»", () => {
+    state.session = session({ step: "basics", basics: { ...basics, buyer: "", how: "" } });
+    render(<Onboarding />);
+    expect(screen.queryByRole("navigation", { name: "Vistas de la puesta en marcha" })).toBeNull();
+    const other = screen.getByRole("link", { name: "Prefiero otra forma" });
+    expect(other).toHaveAttribute("href", "/onboarding/completar");
+    const later = screen.getByRole("link", { name: "Seguir después" });
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(other.parentElement).toBe(later.parentElement);
+  });
+
+  it("V2: steps 2–7 share the 640 px centred column of «Lo básico» (no side jump)", () => {
+    state.session = session({ step: "basics", basics: { ...basics, buyer: "", how: "" } });
+    render(<Onboarding />);
+    const column = () =>
+      screen.getByRole("navigation", { name: "Pasos de la puesta en marcha" }).closest("[data-onboarding-column]");
+    expect(column()).toHaveClass("mx-auto", "max-w-[640px]");
+    cleanup();
+    state.session = session({ step: "depth", basics });
+    render(<Onboarding />);
+    expect(column()).toHaveClass("mx-auto", "max-w-[640px]");
+    expect(
+      screen.getByRole("heading", { level: 1 }).closest("[data-onboarding-column]"),
+    ).toHaveClass("mx-auto", "max-w-[640px]");
+  });
+
+  it("V3: a pending segment of the bar is hairline-firm in dark mode", () => {
+    state.session = session({ step: "depth", basics });
+    render(<Onboarding />);
+    const bar = screen.getByRole("navigation", { name: "Pasos de la puesta en marcha" });
+    const pills = within(bar)
+      .getAllByRole("button")
+      .map((b) => b.querySelector("[aria-hidden='true']")!);
+    expect(pills[1]).toHaveClass("bg-accent-brand");
+    expect(pills[4]).toHaveClass("bg-paper-sunk", "dark:bg-hairline-firm");
+  });
+
+  it("V7: steps 2–7 have their h1 and a lede right under it, as in «Lo básico»", () => {
+    state.session = session({ step: "depth", basics });
+    render(<Onboarding />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Tu estrategia GTM, a tu ritmo" });
+    const lede = h1.nextElementSibling;
+    expect(lede).toHaveClass("lede", "mt-2");
+  });
+
+  it("R7: moving to another step puts the focus on its h1; entering the page does not steal it", () => {
+    state.session = session({ step: "depth", basics });
+    const { rerender } = render(<Onboarding />);
+    expect(document.activeElement).toBe(document.body);
+    state.session = session({ step: "sources", basics });
+    rerender(<Onboarding />);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 });
 

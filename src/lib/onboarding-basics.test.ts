@@ -15,6 +15,10 @@ import {
   parseBasics,
   parsePrefill,
   proposalFromBasics,
+  isBasicsView,
+  summaryLede,
+  viewAllowed,
+  webDomain,
   type Basics,
 } from "./onboarding-basics";
 
@@ -141,5 +145,39 @@ describe("firstUnanswered and the P20 order (specs/ui-amigable CA5)", () => {
     const b = { ...postin };
     firstUnanswered(b);
     expect(b).toEqual(postin);
+  });
+});
+
+describe("capa 5 fixes: URL screen, one automatic reading, the real source (R2, R6, V5)", () => {
+  it("R6: only the five screens are valid in the URL, and none past the first unanswered one", () => {
+    expect(isBasicsView("buyer")).toBe(true);
+    expect(isBasicsView("depth")).toBe(false);
+    expect(isBasicsView(undefined)).toBe(false);
+    const half: Basics = { ...postin, buyer: "", how: "" };
+    expect(viewAllowed("sells", half)).toBe(true);
+    expect(viewAllowed("buyer", half)).toBe(true);
+    expect(viewAllowed("how", half)).toBe(false);
+    expect(viewAllowed("summary", half)).toBe(false);
+    expect(viewAllowed("summary", postin)).toBe(true);
+    expect(viewAllowed("sells", { ...EMPTY_BASICS })).toBe(false);
+  });
+
+  it("R2: the automatic-reading mark and the prefill source survive a round trip; junk is dropped", () => {
+    const saved = parseBasics({ ...postin, autoRead: true, prefilled: true, prefilledFrom: "demo-web.example" });
+    expect(saved.autoRead).toBe(true);
+    expect(saved.prefilledFrom).toBe("demo-web.example");
+    const junk = parseBasics({ ...postin, autoRead: "yes", prefilledFrom: 42 });
+    expect(junk).not.toHaveProperty("autoRead");
+    expect(junk).not.toHaveProperty("prefilledFrom");
+  });
+
+  it("V5: the summary names the domain read or «tu material»; without a prefill it asks to review", () => {
+    const empty = { ...EMPTY_BASICS, maturity: "sensing" as const };
+    const fromWeb = mergePrefill(empty, { sells: "Software", buyer: "Pymes", how: "Demo" }, "demo-web.example");
+    expect(summaryLede(fromWeb)).toBe("Las leímos de demo-web.example. Cambia lo que no esté bien.");
+    const fromText = mergePrefill(empty, { sells: "Software", buyer: "Pymes", how: "Demo" }, "material");
+    expect(summaryLede(fromText)).toBe("Las leímos de tu material. Cambia lo que no esté bien.");
+    expect(summaryLede(postin)).toBe("Revisa tus respuestas. Puedes cambiar cualquiera.");
+    expect(webDomain(" https://demo-web.example/ ")).toBe("demo-web.example");
   });
 });

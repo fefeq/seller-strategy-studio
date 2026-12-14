@@ -165,7 +165,7 @@ describe("the /onboarding route without a proposal (NK-0009 CA-4)", () => {
     expect(state.start).not.toHaveBeenCalled();
   });
 
-  it("CA1: without the three answers a session on «Tus fuentes» shows the core questions first", () => {
+  it("CA1: without the three answers a session on «Tus fuentes» opens «Lo básico» on its first question, the maturity", () => {
     state.session = {
       step: "sources",
       depth: "express",
