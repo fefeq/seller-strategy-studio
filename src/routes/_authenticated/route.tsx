@@ -157,7 +157,7 @@ function Shell() {
       mode={mode}
       path={path}
       state={menuState}
-      onRetry={() => void refetchMe()}
+      onRetry={refetchMe}
       leader={leader}
       advanced={advanced}
       openGroups={openGroups}

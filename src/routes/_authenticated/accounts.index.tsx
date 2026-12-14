@@ -325,10 +325,7 @@ function Accounts() {
         <ScreenState
           isPending={accountsQ.isPending || (!me && !meError)}
           error={accountsQ.error ?? (me ? null : meError)}
-          refetch={() => {
-            void accountsQ.refetch();
-            if (!me) void refetchMe();
-          }}
+          refetch={() => Promise.all([accountsQ.refetch(), me ? null : refetchMe()])}
         >
           {null}
         </ScreenState>

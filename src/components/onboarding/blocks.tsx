@@ -317,7 +317,7 @@ export function BlocksStep({
   if (failed && !snapshot)
     return frame(
       "Tu revisión",
-      <ScreenState isPending={false} error={failed} refetch={() => void qc.invalidateQueries()}>
+      <ScreenState isPending={false} error={failed} refetch={() => qc.invalidateQueries()}>
         {null}
       </ScreenState>,
     );

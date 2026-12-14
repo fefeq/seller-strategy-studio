@@ -301,7 +301,7 @@ export function PipelineStep({
     return frame(
       "El pipeline que necesitas",
       q.error ? (
-        <ScreenState isPending={false} error={q.error} refetch={() => void q.refetch()}>
+        <ScreenState isPending={false} error={q.error} refetch={() => q.refetch()}>
           {null}
         </ScreenState>
       ) : (
