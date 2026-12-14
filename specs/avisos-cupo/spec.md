@@ -110,5 +110,19 @@ claro y oscuro; 08 sólo 375). Recorrido descartado.
 **Queda manual:** la «Prueba antes del merge» de `escenarios.md` en la preview (pasos 1–7), incluido el rechazo por API
 de un AE (T2); revisión de capturas por Varo/Maga; revisión independiente; sí de Marcelo para mergear y publicar.
 
-**Observación de texto** (no cambiada, la fija T6): con cupo «casi» agotado el aviso dice «el próximo envío la vuelve a
-pausar», pero un envío que todavía quepa en lo que resta del día entra sin pausarla.
+### Arreglos tras la revisión (D8, 2026-12-14, mismo PR #259)
+Tests primero (21 en rojo); un commit de arreglos y uno de capturas.
+- **R1 / V1:** el campo viene con `limitForFullSend` (`lib/intake-pause.ts`), la primaria está viva y se apaga sólo por
+  debajo de ese mínimo (o sobre el máximo), con el motivo debajo del campo. Borde `hairline-firm` en oscuro al botón
+  apagado (DESIGN §7 y §12).
+- **R2, R4, R5, V3:** «Llegó a su límite» sólo cuando hoy no queda ninguna fila; si no (envío que no entraba, día nuevo o
+  límite ya subido), «Se pausó por su límite diario, que hoy es de M filas». El aviso dice qué envío la vuelve a pausar.
+- **Desvío de la letra de R2:** con 0 filas libres dice «cualquier envío la vuelve a pausar», no «más de 0 filas».
+- **R3:** las escrituras de `lead_sources` piden `.select("id")`; sin filas, toast `NOT_UPDATED` (aviso y fila).
+- **R6:** `MAX_DAILY_LIMIT` en `lib/intake-pause.ts`.
+- **R7:** línea de Leads y fin de importación dicen «Hay N leads sin calificar en tu empresa».
+- **V2, V4–V7:** aviso bajo el h1; línea de uso a todo el ancho y cortando sólo en «·»; «Ir a Leads» alineado; campo
+  `type="text" inputMode="numeric"`; línea de 25 alineada al inicio de las acciones.
+- **V8:** capturas rehechas (01 y 05 cuentan la misma historia) y sumadas 09 (E3, con margen), 10 (fila en pausa),
+  11 (E2, AE sin tarjeta) y 12 (E8, error).
+- **Fuera:** V9 (cabecera de Leads, P12).
