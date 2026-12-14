@@ -30,7 +30,7 @@ vi.mock("@/lib/google-drive", async (orig) => ({
 }));
 
 import { agentMcpTools } from "@/lib/mcp/tools/agent-tools";
-import { MCP_AI_PER_DAY, MCP_AI_PER_HOUR } from "@/lib/mcp/ai-limit";
+import { MCP_AI_PER_DAY, MCP_AI_PER_HOUR, mcpAiGate } from "@/lib/mcp/ai-limit";
 import { executeTool, type ToolCtx } from "@/lib/agent/tools";
 import { ASK_OWNER } from "@/components/home/strategy-week-line";
 
@@ -201,12 +201,75 @@ describe("the row of a call cannot be lost to skip the limit (CA1)", () => {
     },
   );
 
-  it("if not even that works, the answer is not given", async () => {
-    const fake = setup();
+  it("if not even that works, the person still gets the paid answer, and the call still counts", async () => {
+    const logged: unknown[][] = [];
+    vi.spyOn(console, "error").mockImplementation((...a: unknown[]) => void logged.push(a));
+    const fake = setup(used(MCP_AI_PER_HOUR - 1, 60_000, { user_id: "lost-row" }), ["ae"]);
+    h.ctx = { ...(h.ctx as object), userId: "lost-row" };
     h.admin = refusing(fake.db);
-    await expect(call("draft_followup", { lead_id: LEAD })).rejects.toThrow(
-      "No se pudo registrar el coste de IA.",
-    );
+    await expect(call("draft_followup", { lead_id: LEAD })).resolves.toBeDefined();
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(logged)).toContain("integration_usage insert failed");
+    await expect(call("draft_followup", { lead_id: LEAD })).rejects.toThrow(perHour);
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["orgId", "userId"])("a gate without %s cannot be built", (key) => {
+    const who = { orgId: ORG, userId: USER, roles: ["ae"], [key]: "" };
+    expect(() => mcpAiGate(who, "draft_followup")).toThrow();
+  });
+});
+
+describe("calls in flight and their rows (D8)", () => {
+  const person = (userId: string) => ({ orgId: ORG, userId, roles: ["ae"] });
+
+  it("a call is never counted twice: its own hold, and a row already written", async () => {
+    setup(used(MCP_AI_PER_HOUR - 2, 60_000, { user_id: "two-asks" }));
+    const fake = h.admin as {
+      from: (t: string) => { insert: (r: unknown) => PromiseLike<unknown> };
+    };
+    const row = () =>
+      fake.from("integration_usage").insert({
+        user_id: "two-asks",
+        tool: "drive_read_file",
+        created_at: new Date().toISOString(),
+      });
+    const gate = mcpAiGate(person("two-asks"), "drive_read_file");
+    // Two model calls inside one tool call, with room for exactly two.
+    await gate.check();
+    await row();
+    gate.recorded(true);
+    await gate.check();
+    await row();
+    gate.recorded(true);
+    gate.release();
+    await expect(mcpAiGate(person("two-asks"), "drive_read_file").check()).rejects.toThrow(perHour);
+  });
+
+  it("its own hold does not count against itself before the row is written", async () => {
+    setup(used(MCP_AI_PER_HOUR - 2, 60_000, { user_id: "no-row-yet" }));
+    const gate = mcpAiGate(person("no-row-yet"), "drive_read_file");
+    await gate.check();
+    await expect(gate.check()).resolves.toBeUndefined();
+    gate.release();
+  });
+
+  it("another call sees a written row once, even while the first has not ended", async () => {
+    setup(used(MCP_AI_PER_HOUR - 2, 60_000, { user_id: "still-running" }));
+    const first = mcpAiGate(person("still-running"), "draft_followup");
+    await first.check();
+    await (h.admin as { from: (t: string) => { insert: (r: unknown) => PromiseLike<unknown> } })
+      .from("integration_usage")
+      .insert({
+        user_id: "still-running",
+        tool: "draft_followup",
+        created_at: new Date().toISOString(),
+      });
+    first.recorded(true);
+    const second = mcpAiGate(person("still-running"), "draft_followup");
+    await expect(second.check()).resolves.toBeUndefined();
+    first.release();
+    second.release();
   });
 });
 

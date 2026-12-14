@@ -1,7 +1,7 @@
 // specs/mcp-gasto: the brake of the MCP tools that call the AI (an external assistant can call them in a loop).
 // The check runs inside ask(), so it only counts and stops when a model is really going to be paid.
 import { aiPaused, type AiPauseReason } from "@/lib/ai-budget";
-import type { AiGate } from "@/lib/ai-usage";
+import { ledgerId, type AiGate } from "@/lib/ai-usage";
 import { safeErrorLog } from "@/lib/agent/safe-error-log";
 import type { Db } from "@/lib/org-data";
 
@@ -34,6 +34,16 @@ function capText(reason: AiPauseReason, roles: string[]) {
 
 /** Calls already let through whose row is not written yet. Per server instance. */
 const inFlight = new Map<string, number>();
+/** When the calls whose row could not be written were paid: they keep counting. Per server instance. */
+const unwritten = new Map<string, number[]>();
+
+function lostSince(userId: string, since: number) {
+  const day = Date.now() - 24 * HOUR;
+  const kept = (unwritten.get(userId) ?? []).filter((t) => t >= day);
+  if (kept.length) unwritten.set(userId, kept);
+  else unwritten.delete(userId);
+  return kept.filter((t) => t >= since).length;
+}
 
 // The privileged client: the count is the person's, in every company they belong to (RLS only shows the active one),
 // and the row of each call is written with it, so switching company mid-call cannot make RLS drop it.
@@ -54,27 +64,38 @@ async function recentCalls(userId: string) {
   if (error) throw new Error(error.message);
   const hourAgo = new Date(Date.now() - HOUR).toISOString();
   const rows = data ?? [];
-  return { day: rows.length, hour: rows.filter((r) => r.created_at >= hourAgo).length };
+  return {
+    day: rows.length + lostSince(userId, 0),
+    hour:
+      rows.filter((r) => r.created_at >= hourAgo).length + lostSince(userId, Date.parse(hourAgo)),
+  };
 }
 
 /** One per tool call. `release` goes in a finally: by then the row of the call is written. */
 export function mcpAiGate(who: { userId: string; orgId: string; roles: string[] }, tool: string) {
+  const orgId = ledgerId(who.orgId);
+  const userId = ledgerId(who.userId);
   let held = 0;
-  const release = () => {
-    if (!held) return;
-    const left = (inFlight.get(who.userId) ?? 0) - held;
-    if (left > 0) inFlight.set(who.userId, left);
-    else inFlight.delete(who.userId);
-    held = 0;
+  const release = (n = held) => {
+    if (!n || !held) return;
+    const left = (inFlight.get(userId) ?? 0) - n;
+    if (left > 0) inFlight.set(userId, left);
+    else inFlight.delete(userId);
+    held -= n;
+  };
+  // From here on the call is counted by its row (or as unwritten), no longer as in flight.
+  const recorded = (saved: boolean) => {
+    if (!saved) unwritten.set(userId, [...(unwritten.get(userId) ?? []), Date.now()]);
+    release(Math.min(held, 1));
   };
   const check = async () => {
     // Taken before reading, so requests that arrive together do not all see the same count.
-    const others = inFlight.get(who.userId) ?? 0;
-    inFlight.set(who.userId, others + 1);
+    const others = inFlight.get(userId) ?? 0;
+    inFlight.set(userId, others + 1);
     held++;
     let used;
     try {
-      used = await recentCalls(who.userId);
+      used = await recentCalls(userId);
     } catch (e) {
       console.error("MCP AI limit read failed", safeErrorLog(e));
       release();
@@ -86,12 +107,15 @@ export function mcpAiGate(who: { userId: string; orgId: string; roles: string[] 
         : used.day + others >= MCP_AI_PER_DAY
           ? `Llegaste al límite de ${MCP_AI_PER_DAY} pedidos con IA por día. Prueba de nuevo más tarde.`
           : null;
-    const paused = over ? null : await aiPaused({ db: await admin(), orgId: who.orgId });
+    const paused = over ? null : await aiPaused({ db: await admin(), orgId: orgId });
     const stop = over ?? (paused ? capText(paused, who.roles) : null);
     if (stop) {
       release();
       throw new Error(stop);
     }
   };
-  return { tool, check, release, ledger: admin } satisfies AiGate & { release: () => void };
+  const ledger = async () => ({ db: await admin(), orgId, userId });
+  return { tool, check, ledger, recorded, release: () => release() } satisfies AiGate & {
+    release: () => void;
+  };
 }
