@@ -61,7 +61,7 @@ function renderButton() {
     </QueryClientProvider>,
   );
 }
-const open = () => fireEvent.click(screen.getByRole("button", { name: "+ Nuevo deal" }));
+const open = () => fireEvent.click(screen.getByRole("button", { name: "Nuevo deal" }));
 const source = () => screen.getByRole("combobox", { name: "Fuente" }) as HTMLSelectElement;
 const create = async (name: string) => {
   fireEvent.change(screen.getByRole("textbox", { name: "Nombre del deal" }), {

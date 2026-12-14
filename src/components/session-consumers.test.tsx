@@ -144,7 +144,7 @@ describe("DealsTab.add", () => {
   it("inserts the deal owned by the validated user", async () => {
     h.validated = { id: "user-ana" };
     wrap(<DealsTab accountId="acc-1" list={[]} onChange={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "+ Nuevo deal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo deal" }));
     await waitFor(() => expect(h.writes).toHaveLength(1));
     expect(h.writes[0]).toMatchObject({
       table: "deals",
@@ -156,7 +156,7 @@ describe("DealsTab.add", () => {
 
   it("without a validated user shows the message and inserts nothing", async () => {
     wrap(<DealsTab accountId="acc-1" list={[]} onChange={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "+ Nuevo deal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo deal" }));
     await waitFor(() => expect(h.toastError).toEqual([NO_SESSION]));
     expect(h.writes).toEqual([]);
   });

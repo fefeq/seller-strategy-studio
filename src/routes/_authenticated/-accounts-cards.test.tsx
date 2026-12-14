@@ -11,6 +11,28 @@ vi.mock("@/integrations/supabase/client", async () => ({
   supabase: (await import("@/test/table-db")).tableDb(results),
 }));
 const me = vi.hoisted(() => ({ data: undefined as unknown, error: null, refetch: vi.fn() }));
+// R4: «unresolved» is the first commit, before the width is known; R1: a list cut at the ceiling.
+const h = vi.hoisted(() => ({ unresolved: false, truncated: false }));
+vi.mock("@/hooks/use-mobile", async (orig) => {
+  const real = await orig<typeof import("@/hooks/use-mobile")>();
+  return {
+    useIsMobile: () => (h.unresolved ? false : real.useIsMobile()),
+    useMobileState: () => {
+      const state = real.useMobileState?.();
+      return h.unresolved ? undefined : state;
+    },
+  };
+});
+vi.mock("@/lib/fetch-all", async (orig) => {
+  const real = await orig<typeof import("@/lib/fetch-all")>();
+  return {
+    ...real,
+    fetchAll: async (...args: Parameters<typeof real.fetchAll>) => {
+      const out = await real.fetchAll(...args);
+      return { rows: out.rows, truncated: h.truncated || out.truncated };
+    },
+  };
+});
 vi.mock("@/hooks/use-me", () => ({
   meQuery: { queryKey: ["me"], queryFn: async () => null },
   useMe: () => me,
@@ -48,7 +70,15 @@ vi.mock("@tanstack/react-start", async (orig) => ({
 }));
 vi.mock("@/components/flow-strip", () => ({ FlowStrip: () => null }));
 vi.mock("@/components/orchestrator", () => ({
-  IcpCompaniesButton: ({ label }: { label?: string }) => <button>{label}</button>,
+  IcpCompaniesButton: ({
+    label,
+    open,
+    hideTrigger,
+  }: {
+    label?: string;
+    open?: boolean;
+    hideTrigger?: boolean;
+  }) => (hideTrigger ? open ? <p>Dialogo ICP</p> : null : <button>{label}</button>),
 }));
 vi.mock("@/components/parallel", () => ({
   EnrichTableButton: ({ open }: { open?: boolean }) => (open ? <p>Dialogo completar</p> : null),
@@ -111,6 +141,8 @@ beforeEach(() => {
   for (const k of Object.keys(results)) delete results[k];
   results.accounts = { data: ACCOUNTS, error: null };
   localStorage.clear();
+  h.unresolved = false;
+  h.truncated = false;
   width(1440);
 });
 afterEach(() => {
@@ -311,5 +343,90 @@ describe("vacíos (E-4.6)", () => {
     fireEvent.change(screen.getByPlaceholderText("Buscar cuenta…"), { target: { value: "zzz" } });
     expect(screen.getByText(/Ninguna cuenta coincide con «zzz»/)).toBeInTheDocument();
     expect(document.querySelector("[data-illustration]")).toBeNull();
+  });
+});
+
+describe("revisión de capa 4 (D17)", () => {
+  it("R1: a list cut at the ceiling says so instead of presenting totals as complete", async () => {
+    h.truncated = true;
+    show();
+    await ready();
+    expect(screen.getByText(/Mostramos las primeras 20\.000 cuentas/)).toBeInTheDocument();
+    expect(screen.queryByText("1 cuenta en riesgo de 3")).toBeNull();
+  });
+  it("R1: a complete list has no warning", async () => {
+    show();
+    await ready();
+    expect(screen.queryByText(/Mostramos las primeras/)).toBeNull();
+  });
+  it("R2: while the person loads, the list is a skeleton and never «Todas» first", async () => {
+    me.data = undefined;
+    show();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Filtrar cuentas" })).toBeNull();
+    expect(names()).toEqual([]);
+  });
+  it("R3: a search with no result under another pill offers «Buscar en Todas»", async () => {
+    search.value = { filtro: "mias" };
+    show();
+    await ready();
+    fireEvent.change(screen.getByPlaceholderText("Buscar cuenta…"), { target: { value: "delta" } });
+    expect(screen.getByText(/el filtro «Mías» puede estar ocultándola/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Buscar en Todas" }));
+    expect(search.value).toEqual({ filtro: "todas" });
+    expect(names()).toEqual(["Delta SRL"]);
+  });
+  it("R3: under «Todas» there is no such offer", async () => {
+    show();
+    await ready();
+    fireEvent.change(screen.getByPlaceholderText("Buscar cuenta…"), { target: { value: "zzz" } });
+    expect(screen.queryByRole("button", { name: "Buscar en Todas" })).toBeNull();
+  });
+  it("R4: the stored table is not drawn until the width is known", async () => {
+    localStorage.setItem("nokko-view:accounts:u1", "table");
+    h.unresolved = true;
+    show();
+    await ready();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Tabla" })).toBeNull();
+  });
+  it("V1: on a phone «Buscar empresas de tu ICP» lives in the menu, one row of primary and menu", async () => {
+    width(375);
+    show();
+    await ready();
+    expect(screen.queryByRole("button", { name: "Buscar empresas de tu ICP" })).toBeNull();
+    const primary = screen.getByRole("button", { name: "Nueva cuenta" });
+    const more = screen.getByRole("button", { name: "Más acciones" });
+    expect(primary.parentElement).toBe(more.parentElement);
+    expect(primary.parentElement!.className).toContain("justify-between");
+    expect(primary.className).toContain("order-first");
+    fireEvent.keyDown(more, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Buscar empresas de tu ICP" }));
+    expect(screen.getByText("Dialogo ICP")).toBeInTheDocument();
+  });
+  it("V1: from md up it stays a button and is not repeated in the menu", async () => {
+    show();
+    await ready();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Más acciones" }), { key: "Enter" });
+    await screen.findByRole("menuitem", { name: "Importar CSV" });
+    expect(screen.queryByRole("menuitem", { name: "Buscar empresas de tu ICP" })).toBeNull();
+  });
+  it("V3: in the table the score is a plain tabular figure, or «sin dato»", async () => {
+    show();
+    await ready();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabla" }));
+    const cell = screen.getByRole("row", { name: /Delta SRL/ }).querySelectorAll("td")[2]!;
+    expect(cell.textContent).toBe("sin dato");
+    expect(cell.querySelector(".font-mono")).toBeNull();
+    expect(cell.className).toContain("tabular-nums");
+  });
+  it("V7: «Mías» with nothing says to choose «Todas», without a loose rule", async () => {
+    signIn(["owner"], "u7");
+    search.value = { filtro: "mias" };
+    show();
+    await ready();
+    const line = screen.getByText(/Elige «Todas» para ver las de la empresa\./);
+    expect(line.className).not.toContain("border-t");
   });
 });

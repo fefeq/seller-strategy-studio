@@ -45,7 +45,7 @@ import { NewLead } from "./lead-dialogs";
 
 function open() {
   render(<NewLead segments={[]} />);
-  fireEvent.click(screen.getByRole("button", { name: "+ Nuevo lead" }));
+  fireEvent.click(screen.getByRole("button", { name: "Nuevo lead" }));
   fireEvent.change(screen.getByLabelText("Empresa"), { target: { value: "Acme" } });
   return screen.getByRole("button", { name: /Crear lead|Creando/ });
 }

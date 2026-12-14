@@ -83,6 +83,10 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   si el tope es mensual y hay dato; V9 Button deshabilitado en oscuro `paper-edge` + `ink-faint`; V10 el conteo de
   decisiones aparece una vez como cifra.
 
+- **D17 — Arreglos de capa 4 (revisión independiente y Varo)** (Marcelo, 2026-12-14). Sin borrado en lote nuevo en
+  Cuentas (FL-111 no existe hoy; si se quiere, es una feature aparte y sólo del Owner). En celular «Buscar empresas de tu
+  ICP» va dentro de «Más acciones» (en md+ sigue visible).
+
 ## Criterios de aceptación
 
 Detalle de cada estado en `specs/ui-amigable/diseno.md` (E1–E10) y `DESIGN.md` (B, 2026-12-13).

@@ -180,8 +180,12 @@ function LeadsPage() {
 
   return (
     <Page
-      eyebrow="Leads"
-      title={view ? leadsHeadline({ open: view.open.length, late: view.late.length }) : "Leads"}
+      title="Tus leads"
+      lede={
+        view?.open.length
+          ? leadsHeadline({ open: view.open.length, late: view.late.length })
+          : undefined
+      }
       actions={
         <>
           {view && <QualifyPending pending={view.pending} />}
@@ -226,8 +230,7 @@ function LeadsPage() {
           title="Aún no hay leads"
           action={<UploadLeadsButton variant="default" />}
         >
-          Sube un CSV con tus leads, créalos con «+ Nuevo lead» o conecta tus formularios y tu CRM
-          en{" "}
+          Sube un CSV, créalos a mano o conéctalos en{" "}
           <Link to="/leads/entrada" className="underline">
             Entrada de leads
           </Link>

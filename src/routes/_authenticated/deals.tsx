@@ -231,14 +231,18 @@ function Deals() {
 
   return (
     <Page
-      eyebrow="Pipeline"
-      title={pipelineHeadline({
-        openDeals: open.length,
-        openAmount: open.reduce((s, d) => s + Number(d.amount ?? 0), 0),
-        overdue: open.filter((d) => isOverdue(d.close_date)).length,
-        cold: coldCount,
-        money: eur,
-      })}
+      title="Tu pipeline"
+      lede={
+        open.length
+          ? pipelineHeadline({
+              openDeals: open.length,
+              openAmount: open.reduce((s, d) => s + Number(d.amount ?? 0), 0),
+              overdue: open.filter((d) => isOverdue(d.close_date)).length,
+              cold: coldCount,
+              money: eur,
+            })
+          : undefined
+      }
       actions={
         <>
           {me?.currentOrg?.org_id && (

@@ -49,19 +49,18 @@ export const homeQuery = queryOptions({
 
 export const accountsQuery = queryOptions({
   queryKey: ["accounts"],
-  queryFn: async () =>
-    (
-      await fetchAll((a, b) =>
-        supabase
-          .from("accounts")
-          .select(
-            "*, deals(amount,stage,updated_at), stakeholders(id), account_touches(occurred_at), meetings(scheduled_at), calls(occurred_at)",
-          )
-          .order("name")
-          .order("id")
-          .range(a, b),
-      )
-    ).rows,
+  // { rows, truncated }: a list cut at the ceiling must say so (specs/ui-amigable D17 R1).
+  queryFn: () =>
+    fetchAll((a, b) =>
+      supabase
+        .from("accounts")
+        .select(
+          "*, deals(amount,stage,updated_at), stakeholders(id), account_touches(occurred_at), meetings(scheduled_at), calls(occurred_at)",
+        )
+        .order("name")
+        .order("id")
+        .range(a, b),
+    ),
 });
 
 export const accountsScoreContextQuery = queryOptions({

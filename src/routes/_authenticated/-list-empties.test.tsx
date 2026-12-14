@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 const h = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>[]>,
+  queue: { items: [] as { priority: number; kind: string }[], failed: [] as string[] },
 }));
 vi.mock("@/integrations/supabase/client", () => {
   const chain = (table: string, single = false): object =>
@@ -106,6 +107,17 @@ vi.mock("@/components/deal-lines", () => ({
   useDealLines: () => ({ lines: [] }),
 }));
 
+vi.mock("@/hooks/use-decision-queue", () => ({
+  useDecisionQueue: () => ({ data: h.queue, isError: false }),
+}));
+vi.mock("@/components/queue/queue-view", () => ({
+  PartialErrorStrip: () => null,
+  QueueView: () => null,
+}));
+vi.mock("@/components/strategy-execute", () => ({ AppliedChanges: () => null }));
+vi.mock("@/components/suggestion-board", () => ({ SuggestionBoard: () => null }));
+
+import { Route as Inbox } from "./inbox";
 import { Route as Leads } from "./leads.index";
 import { Route as Deals } from "./deals";
 
@@ -120,7 +132,11 @@ function show(route: { options: unknown }) {
 }
 beforeEach(() => {
   for (const k of Object.keys(h.tables)) delete h.tables[k];
+  h.queue = { items: [], failed: [] };
 });
+const heading = () => screen.getByRole("heading", { level: 1 });
+const noEyebrow = (text: string) =>
+  expect(screen.queryByText(text, { selector: "p.eyebrow" })).toBeNull();
 afterEach(cleanup);
 
 describe("Leads without leads", () => {
@@ -132,6 +148,16 @@ describe("Leads without leads", () => {
     expect(screen.queryByText("Retrasados")).toBeNull();
     expect(screen.queryByText(/Conversión por origen/)).toBeNull();
     expect(screen.getAllByRole("link", { name: /Subir CSV/ })).toHaveLength(1);
+    // V5
+    expect(
+      screen.getByText(/Sube un CSV, créalos a mano o conéctalos en/, { exact: false }),
+    ).toHaveTextContent("Sube un CSV, créalos a mano o conéctalos en Entrada de leads.");
+  });
+  it("V4: «Tus leads» with no eyebrow over it", async () => {
+    show(Leads);
+    await screen.findByText("Aún no hay leads");
+    expect(heading()).toHaveTextContent("Tus leads");
+    noEyebrow("Leads");
   });
 });
 
@@ -144,10 +170,33 @@ describe("Pipeline without deals", () => {
     expect(screen.queryByText("Pipeline abierto")).toBeNull();
     expect(document.querySelector("[data-board]")).toBeNull();
   });
+  it("V4: «Tu pipeline» with no eyebrow, and the conclusion as lede when there is data", async () => {
+    h.tables.deals = [{ id: "d1", name: "Norte · Piloto", stage: "discovery", amount: 10 }];
+    show(Deals);
+    await screen.findByText("Norte · Piloto");
+    expect(heading()).toHaveTextContent("Tu pipeline");
+    expect(screen.getByText(/abiertos en 1 deal/)).toBeInTheDocument();
+    noEyebrow("Pipeline");
+  });
   it("with a deal there is no illustration", async () => {
     h.tables.deals = [{ id: "d1", name: "Norte · Piloto", stage: "discovery", amount: 10 }];
     show(Deals);
     expect(await screen.findByText("Norte · Piloto")).toBeInTheDocument();
     expect(document.querySelector("[data-illustration]")).toBeNull();
+  });
+});
+
+describe("V2: Sugerencias", () => {
+  it("is «Tus sugerencias» with no eyebrow, and never says «Estás al día» in the header", () => {
+    show(Inbox);
+    expect(heading()).toHaveTextContent("Tus sugerencias");
+    noEyebrow("Sugerencias");
+    expect(screen.queryByText("Estás al día")).toBeNull();
+  });
+  it("with something waiting the conclusion goes below the h1", () => {
+    h.queue = { items: [{ priority: 1, kind: "approval" }], failed: [] };
+    show(Inbox);
+    expect(heading()).toHaveTextContent("Tus sugerencias");
+    expect(screen.getByText("1 espera tu decisión, 1 urgente")).toBeInTheDocument();
   });
 });

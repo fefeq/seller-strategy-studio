@@ -1,3 +1,5 @@
+import { IconText } from "@/components/icon-text";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useLeadTouched } from "@/components/background";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,7 +92,9 @@ export function NewLead({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant={variant}>+ Nuevo lead</Button>
+        <Button variant={variant}>
+          <IconText icon={Plus}>Nuevo lead</IconText>
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

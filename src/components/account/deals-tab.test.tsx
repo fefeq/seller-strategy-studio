@@ -25,7 +25,7 @@ import { DealsTab } from "@/components/account/calls-deals-tabs";
 const onChange = vi.fn();
 const source = () => screen.getByRole("combobox", { name: "Fuente" }) as HTMLSelectElement;
 const add = async () => {
-  fireEvent.click(screen.getByRole("button", { name: "+ Nuevo deal" }));
+  fireEvent.click(screen.getByRole("button", { name: "Nuevo deal" }));
   await waitFor(() => expect(hoisted.insert).toHaveBeenCalledTimes(1));
   return hoisted.insert.mock.calls[0]![0] as Record<string, unknown>;
 };

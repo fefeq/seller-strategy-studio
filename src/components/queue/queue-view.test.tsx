@@ -411,6 +411,10 @@ describe("the book (md and up)", () => {
     expect(screen.getByText("Estás al día")).toBeInTheDocument();
     // specs/ui-amigable capa 4 (E-4.6): the «al día» empty carries its piece.
     expect(document.querySelectorAll('[data-illustration="al-dia"]')).toHaveLength(1);
+    // V6: the empty's buttons are the default size, not «sm» (the link's classes are covered in list-copy.test.ts).
+    expect(screen.getByRole("button", { name: "Buscar sugerencias ahora" }).className).toContain(
+      "md:h-10",
+    );
     fireEvent.click(within(block).getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("region", { name: "Resultado" })).toBeNull();
   });

@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useMobileState } from "@/hooks/use-mobile";
 import { useScreenView, type ScreenView } from "@/hooks/use-screen-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { errorText } from "@/lib/errors";
 import { accountsHeadline } from "@/lib/headlines";
 import { byScore, latestOf, scoreAccount, type Score } from "@/lib/scoring";
-import { ScoreBadge } from "@/components/score";
 import { Switch } from "@/components/ui/switch";
 import { AccountImport } from "@/components/account-import";
 import { IcpCompaniesButton } from "@/components/orchestrator";
@@ -34,7 +33,7 @@ import { duplicateOf } from "@/lib/match";
 import { cleanDomain } from "@/lib/leads";
 import { useOnce } from "@/hooks/use-once";
 import { EnrichTableButton } from "@/components/parallel";
-import { fetchAll } from "@/lib/fetch-all";
+import { FETCH_ALL_MAX } from "@/lib/fetch-all";
 import { askConfirm } from "@/components/confirm-dialog";
 import { foldText } from "@/lib/text-search";
 import {
@@ -69,6 +68,7 @@ export const Route = createFileRoute("/_authenticated/accounts/")({
   component: Accounts,
 });
 
+const ICP_LABEL = "Buscar empresas de tu ICP";
 const PILL_LABEL: Record<AccountFilter, string> = {
   todas: "Todas",
   mias: "Mías",
@@ -78,7 +78,7 @@ const PILL_LABEL: Record<AccountFilter, string> = {
 /** The quiet line of a pill with nothing in it (P3: a filter never gets an illustration). */
 const EMPTY_FILTER: Record<AccountFilter, string> = {
   todas: "No hay cuentas.",
-  mias: "No tienes cuentas a tu nombre. Toca «Todas» para ver las de la empresa.",
+  mias: "No tienes cuentas a tu nombre. Elige «Todas» para ver las de la empresa.",
   atencion: "Ninguna cuenta necesita atención ahora.",
   "sin-completar": "Todas las cuentas tienen sector, tamaño y país.",
 };
@@ -101,7 +101,7 @@ function Accounts() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const qc = useQueryClient();
-  const { data: me } = useMe();
+  const { data: me, error: meError, refetch: refetchMe } = useMe();
   const { data: team = [] } = useTeam();
   const ownerName = (id: string | null) =>
     id ? (team.find((m) => m.user_id === id)?.name ?? "Ex-miembro") : null;
@@ -111,8 +111,10 @@ function Accounts() {
   const [newOpen, setNewOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [enrichOpen, setEnrichOpen] = useState(false);
+  const [icpOpen, setIcpOpen] = useState(false);
   const accountsQ = useQuery(accountsQuery);
-  const data = useMemo(() => accountsQ.data ?? [], [accountsQ.data]);
+  const data = useMemo(() => accountsQ.data?.rows ?? [], [accountsQ.data]);
+  const truncated = !!accountsQ.data?.truncated;
   const { data: ctx } = useQuery(accountsScoreContextQuery);
   const scores = useMemo(() => {
     const now = new Date();
@@ -186,10 +188,12 @@ function Accounts() {
     searched.filter((a) => matchesAccountFilter(a, filter, userId)),
     byName ? () => 0 : byScoreOf,
   );
-  const mobile = useIsMobile();
+  const mobileState = useMobileState();
+  const mobile = mobileState === true;
   const [view, setView] = useScreenView("accounts", userId);
-  // P19 (D8): below md always cards, with no batch selection; the stored choice comes back on a desktop.
-  const table = view === "table" && !mobile;
+  // P19 (D8): below md always cards, with no batch selection; the stored choice comes back on a desktop. It waits for
+  // the width to be known, so a phone never paints the table, not even for a frame (D17 R4).
+  const table = view === "table" && mobileState === false;
   const pick = useSelection(table ? list.map((a) => a.id) : []);
   const unowned = data.filter((a) => !a.owner_id).length;
   // The illustrated empty (P3) is only for a company with no account at all; it then holds the one primary.
@@ -199,20 +203,30 @@ function Accounts() {
     <Page
       title="Tus cuentas"
       lede={
-        data.length
-          ? accountsHeadline({
-              total: data.length,
-              atRisk: data.filter((a) => a.health === "red").length,
-            })
-          : undefined
+        truncated
+          ? `Mostramos las primeras ${FETCH_ALL_MAX.toLocaleString("es-ES")} cuentas: los totales y los filtros solo cuentan esas.`
+          : data.length
+            ? accountsHeadline({
+                total: data.length,
+                atRisk: data.filter((a) => a.health === "red").length,
+              })
+            : undefined
       }
+      actionsClassName="max-md:w-full"
       actions={
-        <>
+        <div className="flex w-full items-center justify-between gap-2 md:contents">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost">Más acciones</Button>
+              <Button variant="ghost" className="ml-auto md:ml-0">
+                Más acciones
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {mobile && (
+                <DropdownMenuItem className="min-h-11" onSelect={() => setIcpOpen(true)}>
+                  {ICP_LABEL}
+                </DropdownMenuItem>
+              )}
               {leader && (
                 <DropdownMenuItem asChild className="min-h-11 md:min-h-0">
                   <Link to="/accounts/assignment">
@@ -234,11 +248,16 @@ function Accounts() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <IcpCompaniesButton label="Buscar empresas de tu ICP" />
-          {!none && newButton}
-        </>
+          {!mobile && <IcpCompaniesButton label={ICP_LABEL} className="max-md:hidden" />}
+          {!none && (
+            <Button className="order-first md:order-none" onClick={() => setNewOpen(true)}>
+              Nueva cuenta
+            </Button>
+          )}
+        </div>
       }
     >
+      {mobile && <IcpCompaniesButton hideTrigger open={icpOpen} onOpenChange={setIcpOpen} />}
       <EnrichTableButton open={enrichOpen} onOpenChange={setEnrichOpen} />
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
         <DialogContent>
@@ -301,11 +320,15 @@ function Accounts() {
           </form>
         </DialogContent>
       </Dialog>
-      {!accountsQ.data ? (
+      {!accountsQ.data || !me ? (
+        // Also waits for the person: the default pill depends on the role, so the list never jumps (D17 R2).
         <ScreenState
-          isPending={accountsQ.isPending}
-          error={accountsQ.error}
-          refetch={accountsQ.refetch}
+          isPending={accountsQ.isPending || (!me && !meError)}
+          error={accountsQ.error ?? (me ? null : meError)}
+          refetch={() => {
+            void accountsQ.refetch();
+            if (!me) void refetchMe();
+          }}
         >
           {null}
         </ScreenState>
@@ -349,7 +372,7 @@ function Accounts() {
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            {!mobile && (
+            {mobileState === false && (
               <ToggleGroup
                 type="single"
                 variant="outline"
@@ -364,11 +387,28 @@ function Accounts() {
             )}
           </div>
           {list.length === 0 ? (
-            <Empty>
-              {fq
-                ? `Ninguna cuenta coincide con «${q.trim()}». Prueba con otro nombre o con su web.`
-                : EMPTY_FILTER[filter]}
-            </Empty>
+            // Quiet line with no rule over it (D17 V7); a search hidden by the pill offers to look everywhere (R3).
+            <div className="py-6 text-sm text-ink-mid">
+              {!fq ? (
+                <p>{EMPTY_FILTER[filter]}</p>
+              ) : filter === "todas" ? (
+                <p>{`Ninguna cuenta coincide con «${q.trim()}». Prueba con otro nombre o con su web.`}</p>
+              ) : (
+                <>
+                  <p>{`Ninguna cuenta coincide con «${q.trim()}»; el filtro «${PILL_LABEL[filter]}» puede estar ocultándola.`}</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() =>
+                      navigate({ to: "/accounts", search: (p) => ({ ...p, filtro: "todas" }) })
+                    }
+                  >
+                    Buscar en Todas
+                  </Button>
+                </>
+              )}
+            </div>
           ) : !table ? (
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-3">
               {list.map((a) => {
@@ -482,8 +522,10 @@ function Accounts() {
                             {a.domain}
                           </span>
                         </td>
-                        <td className="px-4">
-                          <ScoreBadge score={scores.get(a.id)!} />
+                        <td className="px-4 tabular-nums">
+                          {scores.get(a.id)!.total ?? (
+                            <span className="text-ink-faint">sin dato</span>
+                          )}
                         </td>
                         <td className="px-4">
                           {ownerName(a.owner_id) ?? (
