@@ -2,9 +2,11 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorText } from "@/lib/errors";
 import { supabaseForUser } from "../supabase";
-import { json, text } from "../context";
+import { json, markListing, text, type McpAppContext } from "../context";
 
-export const listCompanies = defineTool({
+// Must stay the first tool of the server: `enabled` marks a `tools/list` request (context.ts, markListing).
+export const listCompanies = defineTool.withAppContext<McpAppContext>()({
+  enabled: markListing,
   name: "list_companies",
   title: "Listar empresas",
   description: "Lista las empresas a las que pertenece el usuario, su rol y cuál está activa.",

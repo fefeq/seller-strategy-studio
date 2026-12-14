@@ -7,7 +7,7 @@ import { costByChannel } from "@/lib/cac";
 import { quarterlyBudget, quartersOfYear } from "@/lib/segment-budget";
 import { isLeader } from "@/lib/agent/tool-kit";
 import { WIN_RATE_WINDOWS } from "@/lib/unit-economics";
-import { mcpCtx, json, type McpAppContext } from "../context";
+import { listedFor, mcpCtx, json, type McpAppContext } from "../context";
 
 const round = (n: number | null | undefined) => (n == null ? null : Math.round(n * 10) / 10);
 
@@ -20,7 +20,7 @@ function requireFinanceRole(c: { roles: string[] }) {
 }
 
 /** Listed only for who may run it (specs/mcp-gasto D5). */
-const forLeaders = ({ appContext }: { appContext: McpAppContext }) => isLeader(appContext.roles);
+const forLeaders = listedFor(isLeader);
 
 export const realMetrics = defineTool.withAppContext<McpAppContext>()({
   enabled: forLeaders,

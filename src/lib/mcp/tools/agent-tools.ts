@@ -4,7 +4,8 @@ import { defineTool, ToolError, type AuthContext } from "@lovable.dev/mcp-js";
 import type { z } from "zod";
 import { TOOLS, canUseTool, executeTool, summarizeAction } from "@/lib/agent/tools";
 import { saveToolTrace, traced, type ToolTraceRow } from "@/lib/agent/tool-trace";
-import { mcpCtx, json, text, type McpAppContext } from "../context";
+import { listedFor, mcpCtx, json, text, type McpAppContext } from "../context";
+import { canDo } from "@/lib/field-actions";
 import { MCP_AI_TOOLS, mcpAiGate } from "../ai-limit";
 import { errorText } from "@/lib/errors";
 
@@ -155,7 +156,16 @@ export const TITLES: Record<string, string> = {
   upsert_product: "Añadir producto al catálogo",
 };
 
+/** Tools without `roles` whose whole use is checked inside (specs/mcp-gasto D8): only the Owner deletes. */
+const CHECKED_INSIDE: Record<string, (roles: string[]) => boolean> = {
+  delete_segment: (roles) => canDo("segment", "delete", roles).allowed,
+  delete_icp: (roles) => canDo("icp", "delete", roles).allowed,
+  delete_pillar: (roles) => canDo("pillar", "delete", roles).allowed,
+};
+
 export const agentMcpTools = TOOLS.map((t) => {
+  const inside = CHECKED_INSIDE[t.name];
+  const mayUse = (roles: string[]) => canUseTool(t, roles) && (inside?.(roles) ?? true);
   const def = {
     name: t.name,
     title: TITLES[t.name] ?? t.name.replace(/_/g, " "),
@@ -181,7 +191,7 @@ export const agentMcpTools = TOOLS.map((t) => {
       const trace: ToolTraceRow[] = [];
       try {
         return await traced(trace, t, async () => {
-          if (!canUseTool(t, c.roles))
+          if (!mayUse(c.roles))
             throw new ToolError("Tu rol en esta empresa no permite esta acción");
           if (t.kind === "read") {
             const gate = MCP_AI_TOOLS.includes(t.name) ? mcpAiGate(c, t.name) : null;
@@ -222,9 +232,6 @@ export const agentMcpTools = TOOLS.map((t) => {
     },
   };
   // D5: a tool limited to some roles is only listed for them. The handler checks again when it runs.
-  if (!t.roles) return defineTool(def);
-  return defineTool.withAppContext<McpAppContext>()({
-    ...def,
-    enabled: ({ appContext }) => canUseTool(t, appContext.roles),
-  });
+  if (!t.roles && !inside) return defineTool(def);
+  return defineTool.withAppContext<McpAppContext>()({ ...def, enabled: listedFor(mayUse) });
 });
