@@ -54,7 +54,7 @@ sin `Kbd`. «Ver cuáles» abre debajo (`ui/collapsible.tsx`) filas de 40 px: `u
 registro en `text-meta`; alto máx. 240 px con el desvanecido de §5. Al desmarcar cambian a la vez la cifra y los botones;
 con 0 marcadas los botones van deshabilitados (§7) y la frase dice «Ninguna marcada». «{K} quedan fuera: …» en
 `text-meta` al pie del bloque, siempre visible (no dentro de «Ver cuáles»): explica por qué el número no es el total.
-**Aviso único (P5).** El mismo toast de la cola (borde izquierdo índigo 3 px, id `queue:group:{detector}`): título
+**Aviso único (P5).** El mismo toast de la cola (borde izquierdo `primary` = tinta, 3 px, id `queue:group:{detector}`): título
 «Descartadas 6», descripción «Se aplica en 5 s», acción «Deshacer»; Z lo deshace entero. Al cerrar: `toast.success`
 «Descartaste 6 sugerencias.»; parcial: `toast` neutro (no error: lo hecho, hecho) con «Descartaste 4 de 6. 2 no se
 pudieron: …» y las 2 vuelven a su lugar en la lista (P4). Nunca seis avisos apilados.
@@ -81,3 +81,37 @@ con `aria-expanded`; el cambio de cifra al desmarcar se anuncia en `aria-live="p
 **Capturas que cierran la revisión** (1440 y 375, claro y oscuro salvo que se diga): libro con Señal en fila y detalle ·
 bloque cerrado · «Ver cuáles» abierto con 1 desmarcada · aviso de grupo con Deshacer · resultado parcial · Decididas con
 una estratégica elegida · Decididas vacía · carga · error · móvil con la hoja de casillas (sólo claro).
+
+## Revisión de capturas
+Varo · 2026-12-14 · PR #264 · 26 capturas en `docs/design/capturas/sugerencias-contexto/` · estado: abierto
+**Bloquea el merge**
+- V1 · detalle · 1440 · con «Ver cuáles» abierto el panel corta la lista: la 6.ª fila queda por la mitad, se pierde
+  «1 queda fuera» y no hay desvanecido · brief: lista de 240 px como máx. con el desvanecido de §5 y «K quedan fuera»
+  siempre visible · alta · `ver-cuales-1440-light.png`. Para cerrarlo: el panel de detalle crece o scrollea con la
+  lista adentro, la lista lleva la máscara de §5 y la recaptura muestra la línea de excluidas.
+**Menores (no bloquean)**
+- V2 · tarjeta · 375 · el aviso de resultado («Descartaste 4 de 6…», 2 líneas) sale abajo y tapa la barra de
+  decisión; el de cuenta regresiva sí sube · CA8: en < md el aviso va arriba · media · `parcial-375-light.png`.
+  Mismo `position` que el de cuenta regresiva para los avisos de resultado del grupo.
+- V3 · Decididas · 375 y 1440 · carga = 8 barras redondeadas a todo el ancho (no la geometría del libro: cabecera,
+  filas de 52 y panel) y error = línea suelta, ambos hechos a mano en `decided-view.tsx` · brief + P2: ScreenState
+  con esqueleto del libro · media · `decididas-carga-*`, `decididas-error-*`.
+- V4 · tarjeta · 375 · «5 de 8» arriba con «Por decidir 4» en la píldora; tras el grupo el contador salta de 1 a 7.
+  Dos cifras que no coinciden en la misma vista · D3 y duda nueva fuera del flujo de Maga · media ·
+  `parcial-375-light.png`, `aviso-375-light.png`. Lo decide Maga (contador de avance o de pendientes).
+- V5 · bloque de grupo · 375 · no verificable: las capturas son de página completa y dibujan lo fijo (barra de
+  decisión, hoja, aviso) a mitad de página; la barra tapa «Ver cuáles» · brief: «Ver cuáles» a todo el ancho a 44 px
+  · media · `grupo-375-*`. Recapturar a 375×812 con el bloque a la vista.
+- V6 · aviso · 1440 oscuro · el toast sigue claro (fondo blanco, Deshacer negro) sobre la página oscura · §claro/
+  oscuro: sólo tokens · baja, viene de antes (Toaster sin tema) · `aviso-1440-dark.png`.
+- V7 · «Ver cuáles» · 1440 · abierto, el `ChevronDown` no gira; nada visual dice que se puede cerrar · brief:
+  `aria-expanded` (está) + estado visible · baja · `ver-cuales-1440-light.png`.
+- V8 · casillas · 1440 y 375 · la segunda línea repite «Pipeline» en las 6 filas: no distingue nada · brief:
+  registro en `text-meta` · baja · `ver-cuales-1440-light.png`, `hoja-casillas-375-light.png`. Sin dato propio,
+  se quita la línea.
+- V9 · Decididas · fila estratégica · «Motivo: Sin motivo escrito» en la fila · brief: «Sin motivo escrito» sólo en
+  el `dl` del detalle; en la fila sin motivo queda «Decidió Leo Demo» · baja · `decididas-1440-light.png`.
+**No verificado (falta captura):** detector desconocido («Sugerencia», sin grupo) · sin `canViewStrategy` · sin
+permiso de precios (sin columna Gasta) · 0 marcadas («Ninguna marcada», botones apagados) · Decididas vacía 375
+oscuro (las vacías y carga/error sólo están en claro).
+**Corregido en el brief:** el borde del aviso es `primary` (tinta), como el resto de la cola; el código ya estaba bien.
