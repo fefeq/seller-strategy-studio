@@ -6066,6 +6066,58 @@ export type Database = {
           },
         ]
       }
+      suggestion_outcomes: {
+        Row: {
+          draft_edited: boolean
+          id: string
+          org_id: string
+          outcome: string | null
+          recorded_at: string
+          recorded_by: string
+          suggestion_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          draft_edited?: boolean
+          id?: string
+          org_id: string
+          outcome?: string | null
+          recorded_at?: string
+          recorded_by: string
+          suggestion_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          draft_edited?: boolean
+          id?: string
+          org_id?: string
+          outcome?: string | null
+          recorded_at?: string
+          recorded_by?: string
+          suggestion_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suggestion_outcomes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suggestion_outcomes_suggestion_id_fkey"
+            columns: ["suggestion_id"]
+            isOneToOne: true
+            referencedRelation: "suggestions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suggestions: {
         Row: {
           action: Json | null
@@ -6651,6 +6703,26 @@ export type Database = {
         Returns: boolean
       }
       play_enable_allowed: { Args: { _play_id: string }; Returns: boolean }
+      record_suggestion_outcome: {
+        Args: { p_edited: boolean; p_outcome: string; p_suggestion: string }
+        Returns: {
+          draft_edited: boolean
+          id: string
+          org_id: string
+          outcome: string | null
+          recorded_at: string
+          recorded_by: string
+          suggestion_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "suggestion_outcomes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       remove_business_line: { Args: { _line: string }; Returns: string }
       remove_stripe_key: {
         Args: Record<PropertyKey, never>
@@ -6681,6 +6753,14 @@ export type Database = {
       shares_org: { Args: { _user: string }; Returns: boolean }
       strategy_meta_valid: { Args: { m: Json }; Returns: boolean }
       stripe_key_for: { Args: { _org: string }; Returns: string }
+      suggestion_outcome_counts: {
+        Args: { p_from: string; p_org: string; p_to: string }
+        Returns: {
+          accepted: boolean
+          n: number
+          outcome: string
+        }[]
+      }
       undo_field_edit: { Args: { _log: string }; Returns: undefined }
     }
     Enums: {
