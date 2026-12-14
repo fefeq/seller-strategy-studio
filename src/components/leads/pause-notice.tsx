@@ -37,8 +37,9 @@ const SHOWN = 3;
 const BUTTON =
   "h-11 w-full md:h-10 md:w-auto dark:disabled:border dark:disabled:border-hairline-firm";
 
+// A figure («N de M») never breaks across lines.
 const Num = ({ children }: { children: React.ReactNode }) => (
-  <span className="font-semibold tabular-nums text-ink">{children}</span>
+  <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{children}</span>
 );
 
 export function PauseNotice({
@@ -160,7 +161,8 @@ function PausedRow({
         <p className="measure-body text-body text-ink-mid [overflow-wrap:anywhere]">
           {several ? (
             <>
-              <span className="font-semibold text-ink">{s.name}</span> · Hoy: {today}
+              <span className="font-semibold text-ink">{s.name}</span> ·{" "}
+              <span className="whitespace-nowrap">Hoy: {today}</span>
             </>
           ) : (
             <>
@@ -175,7 +177,12 @@ function PausedRow({
                 </>
               )}{" "}
               Los envíos se rechazan hasta que {canManage ? "la reactives" : "se reactive"}.
-              {!warns && <> Hoy: {today}.</>}
+              {!warns && (
+                <>
+                  {" "}
+                  <span className="whitespace-nowrap">Hoy: {today}.</span>
+                </>
+              )}
             </>
           )}
         </p>

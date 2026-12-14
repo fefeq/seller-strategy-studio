@@ -126,3 +126,16 @@ Tests primero (21 en rojo); un commit de arreglos y uno de capturas.
 - **V8:** capturas rehechas (01 y 05 cuentan la misma historia) y sumadas 09 (E3, con margen), 10 (fila en pausa),
   11 (E2, AE sin tarjeta) y 12 (E8, error).
 - **Fuera:** V9 (cabecera de Leads, P12).
+
+### Re-revisión de Varo (2026-12-14, aprobado con arreglos)
+- **V11:** «N de M» y «Hoy: N de M» no se cortan en el aviso.
+- **V13:** la fila dice «Límite diario», como el aviso (la ayuda contextual del campo pasó a ese nombre).
+- **V14:** los campos de la fila se alinean por arriba y la ayuda cuelga debajo; los botones, abajo.
+- **Tarjeta de Inicio:** decía «llegó a su límite diario», que con margen (día nuevo o límite ya subido) contradecía al
+  aviso. Ahora dice «se pausó por su límite diario», cierto en todos los casos (ajusta el texto de `diseno.md`).
+- **V8:** 10 a 1440 sin scroll; 13 = valor bajo el mínimo; hojas de contacto `hoja-375.png` y `hoja-1440.png`.
+
+**Pendientes (fuera de este PR)**
+- **V12:** el `Toaster` global (`__root.tsx`, archivo NUNCA) — requiere autorización de Marcelo.
+- **V15:** «Tablero» en índigo en Leads convive con la acción primaria.
+- **V9:** cabecera de Leads (P12).

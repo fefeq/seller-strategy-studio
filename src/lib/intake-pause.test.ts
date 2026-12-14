@@ -10,6 +10,7 @@ import {
   usedToday,
 } from "./intake-pause";
 import { LEAD_LIMITS, MAX_ACCOUNTS_PER_SEND } from "./leads";
+import { FIELD_HELP } from "./field-help-data";
 
 const source = (o: Partial<Parameters<typeof quotaTight>[0]> = {}) => ({
   kind: "leads",
@@ -94,4 +95,12 @@ describe("R6 · the largest daily limit is written once", () => {
       expect(src).not.toContain("20000");
     },
   );
+});
+
+describe("V13 · the field keeps its help under its one name", () => {
+  it("«Límite diario», in the row and in the notice", () => {
+    const labels = FIELD_HELP.flatMap((e) => e.labels);
+    expect(labels).toContain("Límite diario");
+    expect(labels).not.toContain("Al día");
+  });
 });

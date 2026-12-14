@@ -479,7 +479,7 @@ describe("paused connection card", () => {
     expect(cards[0]).toMatchObject({
       id: "paused",
       title: "Reactiva tu conexión",
-      line: "Webhook Demo A llegó a su límite diario y rechaza los envíos",
+      line: "Webhook Demo A se pausó por su límite diario y rechaza los envíos",
       target: { to: "/leads/entrada" },
     });
     expect(cards.length).toBeLessThanOrEqual(HOME_CARD_MAX);
@@ -489,7 +489,7 @@ describe("paused connection card", () => {
     const card = homeCards(base({ paused: two }))[0]!;
     expect(card.title).toBe("Reactiva 2 conexiones");
     expect(card.line).toBe(
-      "Webhook Demo A y 1 más llegaron a su límite diario y rechazan los envíos",
+      "Webhook Demo A y 1 más se pausaron por su límite diario y rechazan los envíos",
     );
     expect(card.count).toBe(2);
   });

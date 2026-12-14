@@ -438,7 +438,7 @@ describe("paused connection card (CA3)", () => {
       expect(links.length).toBeLessThanOrEqual(4);
       expect(links[0]).toHaveTextContent("Reactiva tu conexión");
       expect(links[0]).toHaveTextContent(
-        "Webhook Demo A llegó a su límite diario y rechaza los envíos",
+        "Webhook Demo A se pausó por su límite diario y rechaza los envíos",
       );
       expect(links[0]).toHaveAttribute("href", "/leads/entrada");
       expect(h.pausedEnabled.at(-1)).toBe(true);

@@ -225,8 +225,9 @@ function Sources({
         </Empty>
       ) : (
         <div className="divide-y rounded-md border">
+          {/* Rows align by the top: a field's help text hangs under it without pushing its neighbours. */}
           {sources.map((s) => (
-            <div key={s.id} className="flex flex-wrap items-end gap-3 p-3 text-sm">
+            <div key={s.id} className="flex flex-wrap items-start gap-3 p-3 text-sm">
               <div className="w-full min-w-0">
                 <p className="font-medium">
                   {s.name}{" "}
@@ -287,8 +288,8 @@ function Sources({
                   onSave={(v) => upd(s.id, { max_per_request: v })}
                 />
               </div>
-              <div className="w-24">
-                <Field label="Al día">
+              <div className="w-28">
+                <Field label="Límite diario">
                   {canManage ? (
                     <Input
                       key={s.daily_limit}
@@ -311,6 +312,7 @@ function Sources({
                 <Button
                   variant={s.active ? "ghost" : "outline"}
                   size="sm"
+                  className="self-end"
                   disabled={busy === s.id}
                   onClick={() =>
                     isLimitPaused(s) && quotaTight(s) ? onDecide(s.id) : setActive(s.id, !s.active)
@@ -320,7 +322,7 @@ function Sources({
                 </Button>
               )}
               {isOwner && (
-                <Button variant="ghost" size="sm" onClick={() => remove(s.id)}>
+                <Button variant="ghost" size="sm" className="self-end" onClick={() => remove(s.id)}>
                   <IconText icon={Trash2}>Borrar</IconText>
                 </Button>
               )}

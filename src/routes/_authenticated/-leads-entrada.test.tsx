@@ -406,11 +406,11 @@ describe("paused by the daily limit (CA2)", () => {
     expect((await inNotice()).getByRole("button", { name: "Reactivar" })).toBeTruthy();
   });
 
-  it("raising the limit in «Al día» while paused: the notice follows without contradiction (R5)", async () => {
+  it("raising the limit in the row while paused: the notice follows without contradiction (R5)", async () => {
     h.sources = [source()];
     show();
     await notice();
-    const daily = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Al día" });
+    const daily = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Límite diario" });
     expect(daily.max).toBe(String(MAX_DAILY_LIMIT));
     fireEvent.change(daily, { target: { value: "400" } });
     fireEvent.blur(daily);
@@ -579,5 +579,58 @@ describe("CSV import finished (CA4)", () => {
     await act(async () => h.pending[0]!.fail());
     await screen.findByRole("alert");
     expect(screen.queryByText(/^Entraron \d+ leads/)).toBeNull();
+  });
+});
+
+// specs/avisos-cupo, Varo's re-review (V11, V13, V14).
+describe("figures and row fields", () => {
+  const source = (o: Record<string, unknown> = {}) => ({
+    id: "s1",
+    name: "Webhook Demo A",
+    kind: "leads",
+    mode: "review",
+    active: false,
+    paused_reason: "Límite diario",
+    default_stage: "new",
+    token_hint: "abcd",
+    received_count: 0,
+    daily_limit: 200,
+    max_per_request: 50,
+    day_count: 200,
+    day_date: new Date().toISOString().slice(0, 10),
+    ...o,
+  });
+  /** The nearest element that keeps this text on one line, or null. */
+  const unbroken = (root: HTMLElement, text: string) =>
+    [...root.querySelectorAll(".whitespace-nowrap")].find((e) => e.textContent?.includes(text)) ??
+    null;
+
+  it.each([
+    ["ae", [source()], ["Hoy: 200 de 200"]],
+    ["owner", [source()], ["200 de 200"]],
+    ["ae", [source(), source({ id: "s2", day_count: 40 })], ["Hoy: 200 de 200", "Hoy: 40 de 200"]],
+  ])("%s: «N de M» never breaks (V11)", async (role, sources, texts) => {
+    h.roles = [role as string];
+    h.sources = sources as Record<string, unknown>[];
+    show();
+    const notice = await screen.findByRole("status");
+    for (const t of texts as string[]) expect(unbroken(notice, t), t).not.toBeNull();
+  });
+
+  it("the row and the notice call the field the same (V13)", async () => {
+    h.sources = [source({ paused_reason: null })];
+    show();
+    expect(await screen.findByRole("spinbutton", { name: "Límite diario" })).toBeTruthy();
+    expect(screen.queryByText("Al día")).toBeNull();
+  });
+
+  it("the row's fields align by the top, the help hanging under them (V14)", async () => {
+    h.sources = [source({ paused_reason: null })];
+    show();
+    const field = await screen.findByRole("spinbutton", { name: "Por envío" });
+    const row = field.closest("div.flex-wrap")!;
+    expect(row.className).toContain("items-start");
+    expect(row.className).not.toContain("items-end");
+    expect(screen.getByRole("button", { name: "Reactivar" }).className).toContain("self-end");
   });
 });

@@ -341,8 +341,9 @@ function paused(i: HomeCardsInput): HomeCard | null {
     title: n === 1 ? "Reactiva tu conexión" : `Reactiva ${n} conexiones`,
     line:
       n === 1
-        ? `${name} llegó a su límite diario y rechaza los envíos`
-        : `${name} y ${n - 1} más llegaron a su límite diario y rechazan los envíos`,
+        ? // True with room left too (a new day, a raised limit), as the notice says.
+          `${name} se pausó por su límite diario y rechaza los envíos`
+        : `${name} y ${n - 1} más se pausaron por su límite diario y rechazan los envíos`,
     illustration: "leads",
     target: { to: "/leads/entrada" },
   };
