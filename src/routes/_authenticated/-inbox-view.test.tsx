@@ -26,6 +26,11 @@ vi.mock("@/components/queue/queue-view", () => ({
 }));
 vi.mock("@/components/strategy-execute", () => ({ AppliedChanges: () => null }));
 vi.mock("@/components/suggestion-board", () => ({ SuggestionBoard: () => null }));
+// specs/sugerencia-resultado: «¿Cómo salió?» and the local migration have their own tests.
+vi.mock("@/components/outcomes/how-did-it-go", () => ({ HowDidItGo: () => null }));
+vi.mock("@/components/outcomes/use-local-outcome-migration", () => ({
+  useLocalOutcomeMigration: () => undefined,
+}));
 
 import { Route } from "./inbox";
 

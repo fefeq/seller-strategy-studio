@@ -508,6 +508,20 @@ describe("a suggestion keeps what it did", () => {
     ]);
   });
 
+  it("accepting a suggestion says where its outcome is marked; dismissing does not (specs/sugerencia-resultado)", async () => {
+    rows({ suggestions: [sug("a", 1), sug("b", 2)] });
+    await open();
+    await press("e");
+    await press("Enter");
+    await tick(5100);
+    const calls = vi.mocked(toast.success).mock.calls;
+    expect(calls).toContainEqual([
+      "ok",
+      { description: "Cuando sepas cómo salió, márcalo en «¿Cómo salió?»." },
+    ]);
+    expect(calls.filter((c) => c[1] !== undefined)).toHaveLength(1);
+  });
+
   it("an experiment opens its form first: no window, no decision", async () => {
     rows({ suggestions: [strategic("x", "experiment")] });
     await open();
@@ -551,7 +565,7 @@ describe("a suggestion keeps what it did", () => {
     expect(h.decide).not.toHaveBeenCalled();
   });
 
-  it("shows the causal chain, the editable draft and the 1-click outcome", async () => {
+  it("shows the causal chain and the editable draft, without outcome chips", async () => {
     rows({
       suggestions: [
         sug("a", 1, {
@@ -578,9 +592,10 @@ describe("a suggestion keeps what it did", () => {
     expect(
       d.getByText("Editado · aprendiendo tu estilo y registrando variante"),
     ).toBeInTheDocument();
-    const chip = d.getByRole("button", { name: "Reunión agendada" });
-    fireEvent.click(chip);
-    expect(chip).toHaveAttribute("aria-pressed", "true");
+    // specs/sugerencia-resultado (U3, T18): the outcome is marked after accepting, in «¿Cómo salió?», never here.
+    expect(d.queryByRole("button", { name: "Reunión agendada" })).toBeNull();
+    expect(d.queryByRole("radio", { name: "Reunión agendada" })).toBeNull();
+    expect(detail().textContent).not.toContain("Capturar resultado");
     await tick(5100);
     expect(h.decide).not.toHaveBeenCalled();
   });

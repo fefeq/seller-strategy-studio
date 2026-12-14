@@ -65,3 +65,50 @@ después) y recién después publicar el código. Vuelta atrás: revertir el PR;
 - D11: la migración local corre al abrir /inbox; toast único «N migrados · M fuera» por dispositivo y org+usuario, con marca de fecha (entradas posteriores migran después).
 - D12: `draft_edited` se conserva cuando otra persona o dispositivo corrige el resultado (p_edited NULL = conservar; nunca pasa de true a false).
 - D13: «últimos 30 días» y «Hecha hace N d» cuentan desde la aprobación; si no existe fecha de aprobación, se usa la mejor fecha disponible (decisión del build, documentada).
+
+## Construcción — parte visible (2026-12-14, `feat/f024-resultado-ui`)
+- Escritura sólo por `record_suggestion_outcome` (deshacer = outcome NULL; `p_edited` NULL = conservar, `true` sólo si
+  este dispositivo tiene un borrador editado). La migración local usa `upsert(..., { onConflict: 'suggestion_id',
+  ignoreDuplicates: true })` de a una fila, con sólo las columnas con grant (O11). Lógica pura en
+  `src/lib/suggestion-outcomes.ts`, lecturas y escrituras en `src/lib/suggestion-outcomes-data.ts` (ambos con test).
+- UI en `src/components/outcomes/`: `OutcomeChips` (P24, radiogroup de Radix, 44 px; `sm` 36 px sólo en la tabla de
+  Equipo md+), `useMarkOutcome` (optimista, toast «Guardado: X · Deshacer» 5 s; un «Deshacer» viejo no se aplica si el
+  valor guardado cambió, T15), `HowDidItGo`, `OutcomeCountsPanel` y `useLocalOutcomeMigration` (montado en /inbox, en
+  cualquier vista y ancho).
+- D13 (decisión del build): `suggestions` no guarda fecha de aprobación; se usa `updated_at` (último cambio de estado;
+  una reasignación o edición posterior también lo mueve) y, sin él, `created_at`.
+- Textos de la migración local: los de Maga (U6), no «N migrados · M fuera». Las ya registradas por el equipo no
+  cuentan como fuera. Con una falla, la marca no avanza.
+- Equipo: chips si `canActOnSuggestion` (D6: sin asignar, cualquiera; asignada, dueño, Owner y Sales Leader); si no,
+  texto quieto «Respondió · marcó Ana» o «Sin marcar».
+- Al aceptar en la cola, el aviso suma «Cuando sepas cómo salió, márcalo en «¿Cómo salió?».» (`OUTCOME_HINT`).
+- Métricas: período del trimestre elegido como [inicio, inicio del siguiente) (`p_to` exclusivo en la función).
+- Capturas (datos inventados, harness sin commitear): `docs/design/capturas/sugerencia-resultado/` a 375×812 y 1440,
+  claro y oscuro: «¿Cómo salió?» (con y sin marca), Equipo con Resultado, Métricas con datos y vacío. Medido en el
+  harness: chips 2×2 de 44 px a 375, una fila de 44 px a 1440, sin desborde horizontal ni errores de consola.
+  Pendiente: revisión visual de Varo/Maga sobre esas capturas.
+- Chequeos: lint (0 errores), `tsc`, `vitest` (618 archivos) y `build` en verde.
+
+## Revisión del PR #266 (independiente + Varo) — 2026-12-14
+- **C1** La marca de la migración local guarda `{ at, pending }`: las sugerencias todavía sin decidir (pending,
+  snoozed) no cuentan como «fuera» ni se mencionan en el aviso; se reintentan en cada apertura hasta que se decidan
+  (al aprobarse suben, y ON CONFLICT evita duplicar). La marca vieja (sólo fecha) se sigue leyendo.
+- **C2** El error tiene su propio aviso (`outcome-error:<id>`) y se cierra el «Guardado» anterior: nunca hereda su
+  «Deshacer».
+- **C3 (límite aceptado, sin cambio de SQL):** al deshacer (outcome NULL) la fila queda con `updated_by`/`updated_at`
+  de quien deshace; `recorded_by`/`recorded_at` conservan los de la última marca (el trigger no los toca con NULL).
+  Si la persona vuelve a marcar, pasa a ser la autora.
+- **C4** «Deshacer» sólo aplica si la fila guardada es la misma marca que hizo: mismo resultado, `recorded_by` y
+  `recorded_at` (`sameMark`).
+- **C5** Si el borrador vuelve al original, se borra su variante local (`clearVariant`): no viaja «editado» de más.
+- **V1** tarjetas de Equipo en celular con `px-5`. **V2** el chip queda encendido hasta que una lectura traiga otro
+  valor guardado (el optimista recuerda sobre qué valor se eligió); el contador «sin marcar» se mueve al instante.
+  **V3** chips a `px-3` y `gap-1.5` bajo md; una etiqueta larga puede ir en dos líneas en lugar de desbordar.
+  **V4** desde md el Check reserva su lugar apagado: los chips quedan alineados entre filas (medido: mismas x).
+  **V6** los nombres llegan: `profiles read` permite leer a quien comparte empresa (`shares_org`, 0002).
+  **V7** la cuenta no se repite si ya está en el título. **V8** «Hecha hace 6 d» con espacios sin corte.
+  **V9** el panel usa el mismo valor que el selector de trimestre (`2026-Q4`). **V10** «Ir a Sugerencias» en
+  `text-accent-text` y esqueleto de chips mientras carga la columna de Equipo. **V5** capturas con el `Toaster` del
+  producto (`ui/sonner`).
+- Recapturas en `docs/design/capturas/sugerencia-resultado/` (375×812 y 1440, claro y oscuro; 1.er intento del
+  harness): sin desborde de chips, sin scroll horizontal, chip encendido tras guardar, sin errores de consola.
