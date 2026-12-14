@@ -30,6 +30,15 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
 - **D7 — Sin cambios de datos, rutas, permisos ni auth.** La vista Tarjetas/Tabla se recuerda en el dispositivo
   (preferencia local), sin migración. Ningún archivo protegido del CLAUDE.md se toca.
 
+- **D8 — Plan técnico aprobado** (Marcelo, 2026-12-14: «a, a, aprobado»). En celular, Cuentas siempre en tarjetas y
+  la selección en lote queda sólo en Tabla (escritorio). «Te faltan N» cuenta los 7 pasos de la Puesta en marcha.
+  Se aceptan las recomendadas de Varo: color de tarjeta según grupo de destino, lista vertical en celular, tema oscuro
+  provisorio. Empieza después de `specs/tanda-feedback-fede/`.
+- **D9 — Suma del feedback de Fede (2026-12-14, Varo/Maga):** capa 1 agrega estado «lento» en `ScreenState` (a los
+  8 s: «Está tardando más de lo normal» + Reintentar; Productos pasa a `ScreenState`), `native-select.tsx` (radio 16)
+  y `ui/progress.tsx` con tokens B; capa 2, barra con esqueleto mientras carga y error con Reintentar. Patrones nuevos
+  a escribir en §8: «Tarea larga» y «Cupo y pausa». Cierra F-020.
+
 ## Criterios de aceptación
 
 Detalle de cada estado en `specs/ui-amigable/diseno.md` (E1–E10) y `DESIGN.md` (B, 2026-12-13).
