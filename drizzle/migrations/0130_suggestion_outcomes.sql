@@ -30,8 +30,11 @@ CREATE INDEX IF NOT EXISTS suggestion_outcomes_org_recorded_idx
 -- The database owns org_id, recorded_by, recorded_at (on insert from a session), updated_by and updated_at.
 -- SECURITY INVOKER: the suggestion is read with the RLS of whoever writes, so a suggestion they cannot see does not exist
 -- (O1). With a session (auth.uid() not NULL): recorded_by is that person and recorded_at stays between the suggestion's
--- created_at and now() (O6); on UPDATE, marking (outcome not NULL) makes them the author again even when the outcome is the
--- same (O9); undo (outcome NULL) keeps the previous author. Without a session (service_role, SQL editor) what is given stays.
+-- created_at and now() (O6). On UPDATE the row never moves to another suggestion and keeps its company (review 2, O4);
+-- with a session, a new outcome makes that person the author with the current time. The same outcome marked again makes
+-- them the author only through record_suggestion_outcome (D6/O9), which flags its own UPDATE with the transaction-local
+-- setting nokko.outcome_record; a direct UPDATE that changes nothing keeps author and date (review 2, O1). Undo (outcome
+-- NULL) keeps the previous author. Without a session (service_role, SQL editor) what is given stays.
 CREATE OR REPLACE FUNCTION public.suggestion_outcomes_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 DECLARE
@@ -54,9 +57,15 @@ BEGIN
     NEW.updated_at := now();
     RETURN NEW;
   END IF;
+  IF NEW.suggestion_id IS DISTINCT FROM OLD.suggestion_id THEN
+    RAISE EXCEPTION 'Un resultado no cambia de sugerencia.' USING ERRCODE = '42501';
+  END IF;
+  NEW.org_id := OLD.org_id;
   NEW.updated_by := coalesce(uid, NEW.updated_by);
   NEW.updated_at := now();
-  IF uid IS NOT NULL AND NEW.outcome IS NOT NULL THEN
+  IF uid IS NOT NULL AND NEW.outcome IS NOT NULL
+     AND (NEW.outcome IS DISTINCT FROM OLD.outcome
+          OR coalesce(current_setting('nokko.outcome_record', true), '') = 'on') THEN
     NEW.recorded_by := uid;
     NEW.recorded_at := now();
   END IF;
@@ -145,11 +154,13 @@ BEGIN
       VALUES (p_suggestion, p_outcome, coalesce(p_edited, false))
       ON CONFLICT (suggestion_id) DO NOTHING;
   END IF;
+  PERFORM set_config('nokko.outcome_record', 'on', true); -- transaction-local; read by suggestion_outcomes_guard
   UPDATE public.suggestion_outcomes o
      SET outcome = p_outcome, draft_edited = coalesce(p_edited, o.draft_edited)
    WHERE o.suggestion_id = p_suggestion
   RETURNING o.* INTO r;
-  IF NOT FOUND THEN
+  PERFORM set_config('nokko.outcome_record', 'off', true); -- only that one UPDATE is flagged
+  IF r.id IS NULL THEN
     RAISE EXCEPTION 'No puedes registrar el resultado de esta sugerencia.' USING ERRCODE = '42501';
   END IF;
   RETURN r;
@@ -159,8 +170,8 @@ GRANT EXECUTE ON FUNCTION public.record_suggestion_outcome(uuid, text, boolean) 
 
 -- Team Métricas (D4, D6): counts only, never rows, so nobody reads outcomes of suggestions they cannot see.
 -- SECURITY DEFINER, so membership of p_org is required (else 42501). Both sides are pinned to p_org (O1); «accepted»
--- uses the same rule as the policies (O2); undone outcomes (NULL) are not counted. Period: p_from <= recorded_at < p_to,
--- an open end when NULL.
+-- uses the same rule as the policies (O2); undone outcomes (NULL) are not counted. Period in whole days (review 2, O3):
+-- date_trunc('day', p_from) <= recorded_at < date_trunc('day', p_to), in the database time zone; an open end when NULL.
 CREATE OR REPLACE FUNCTION public.suggestion_outcome_counts(p_org uuid, p_from timestamptz, p_to timestamptz)
 RETURNS TABLE (outcome text, accepted boolean, n integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -174,8 +185,8 @@ BEGIN
       JOIN public.suggestions s ON s.id = o.suggestion_id
      WHERE o.org_id = p_org AND s.org_id = p_org
        AND o.outcome IS NOT NULL
-       AND (p_from IS NULL OR o.recorded_at >= p_from)
-       AND (p_to IS NULL OR o.recorded_at < p_to)
+       AND (p_from IS NULL OR o.recorded_at >= date_trunc('day', p_from))
+       AND (p_to IS NULL OR o.recorded_at < date_trunc('day', p_to))
      GROUP BY o.outcome, (s.status IN ('approved', 'resolved'));
 END $$;
 REVOKE ALL ON FUNCTION public.suggestion_outcome_counts(uuid, timestamptz, timestamptz) FROM PUBLIC, anon;
