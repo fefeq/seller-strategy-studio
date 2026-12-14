@@ -1,10 +1,10 @@
 // Exposes the agent's single tool registry over MCP. Reads run now; writes become
 // pending actions the user confirms in the app (Sugerencias), exactly like the in-app agent.
-import { defineTool, ToolError } from "@lovable.dev/mcp-js";
+import { defineTool, ToolError, type AuthContext } from "@lovable.dev/mcp-js";
 import type { z } from "zod";
 import { TOOLS, canUseTool, executeTool, summarizeAction } from "@/lib/agent/tools";
 import { saveToolTrace, traced, type ToolTraceRow } from "@/lib/agent/tool-trace";
-import { mcpCtx, json, text } from "../context";
+import { mcpCtx, json, text, type McpAppContext } from "../context";
 import { MCP_AI_TOOLS, mcpAiGate } from "../ai-limit";
 import { errorText } from "@/lib/errors";
 
@@ -155,8 +155,8 @@ export const TITLES: Record<string, string> = {
   upsert_product: "Añadir producto al catálogo",
 };
 
-export const agentMcpTools = TOOLS.map((t) =>
-  defineTool({
+export const agentMcpTools = TOOLS.map((t) => {
+  const def = {
     name: t.name,
     title: TITLES[t.name] ?? t.name.replace(/_/g, " "),
     description:
@@ -175,7 +175,7 @@ export const agentMcpTools = TOOLS.map((t) =>
             openWorldHint: EXTERNAL.test(t.name),
           }
         : { readOnlyHint: false, destructiveHint: false, openWorldHint: EXTERNAL.test(t.name) },
-    handler: async (args, ctx) => {
+    handler: async (args: Record<string, unknown>, ctx: AuthContext) => {
       const c = await mcpCtx(ctx);
       // Tool trace (0108): name, outcome and duration only. Stored after the call and never fails it.
       const trace: ToolTraceRow[] = [];
@@ -220,5 +220,11 @@ export const agentMcpTools = TOOLS.map((t) =>
         await saveToolTrace(c, { source: "mcp" }, trace);
       }
     },
-  }),
-);
+  };
+  // D5: a tool limited to some roles is only listed for them. The handler checks again when it runs.
+  if (!t.roles) return defineTool(def);
+  return defineTool.withAppContext<McpAppContext>()({
+    ...def,
+    enabled: ({ appContext }) => canUseTool(t, appContext.roles),
+  });
+});

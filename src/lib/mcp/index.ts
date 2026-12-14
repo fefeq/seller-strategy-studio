@@ -3,11 +3,12 @@ import { agentMcpTools } from "./tools/agent-tools";
 import { listCompanies, switchCompany } from "./tools/companies";
 import { realMetrics, segmentCoverageTool } from "./tools/metrics";
 import { RULES_MCP_INSTRUCTION, teamRules } from "./tools/rules";
+import { mcpAppContext, type McpAppContext } from "./context";
 
 // Vite inlines the stable ref; the published SUPABASE_URL may be a proxy.
 const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-unset";
 
-export default defineMcp({
+export default defineMcp<McpAppContext>({
   name: "nokko",
   title: "Nokko",
   version: "0.1.0",
@@ -20,6 +21,7 @@ export default defineMcp({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
   }),
+  createAppContext: ({ auth }) => mcpAppContext(auth),
   tools: [
     listCompanies,
     switchCompany,

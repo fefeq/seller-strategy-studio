@@ -1,6 +1,6 @@
 // Supabase client for MCP tools: always acts as the verified OAuth caller, so RLS applies.
 import { createClient } from "@supabase/supabase-js";
-import type { ToolContext } from "@lovable.dev/mcp-js";
+import type { AuthContext } from "@lovable.dev/mcp-js";
 import type { Database } from "@/integrations/supabase/types";
 
 type RuntimeGlobals = typeof globalThis & {
@@ -22,7 +22,7 @@ function publishableKey() {
   return key;
 }
 
-export function supabaseForUser(ctx: ToolContext) {
+export function supabaseForUser(ctx: AuthContext) {
   const token = ctx.getToken();
   if (!token) throw new Error("supabaseForUser requires a verified OAuth token");
   return createClient<Database>(projectUrl(), publishableKey(), {

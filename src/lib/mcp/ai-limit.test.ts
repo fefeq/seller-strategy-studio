@@ -2,7 +2,6 @@
 // specs/mcp-gasto CA1: the MCP tools that call the AI are limited per person. The whole handler runs, with the real
 // tool registry and ai-gateway; the database, Drive and the provider's `fetch` are fakes. Fictional data.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ToolContext } from "@lovable.dev/mcp-js";
 import { fakeDb } from "@/test/fake-db";
 
 const h = vi.hoisted(() => ({ ctx: null as unknown, admin: null as unknown }));
@@ -88,8 +87,11 @@ function setup(usage: Record<string, unknown>[] = [], roles = ["ae"]) {
   return fake;
 }
 
-const call = (name: string, args: unknown) =>
-  agentMcpTools.find((t) => t.name === name)!.handler(args as never, {} as ToolContext<never>);
+const call = (name: string, args: unknown) => {
+  const tool = agentMcpTools.find((t) => t.name === name)!;
+  // The registry mixes tools with and without app context: their handlers only share this shape.
+  return (tool.handler as unknown as (a: unknown, c: unknown) => Promise<unknown>)(args, {});
+};
 
 beforeEach(() => {
   provider.mockClear();

@@ -76,7 +76,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "get_segment_coverage",
@@ -99,7 +100,8 @@
           },
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "get_team_rules",
@@ -1015,7 +1017,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "update_positioning",
@@ -1045,7 +1048,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_segments",
@@ -1181,7 +1185,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "create_icp",
@@ -1300,7 +1305,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "create_pillar",
@@ -1334,7 +1340,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "set_currency",
@@ -1359,7 +1366,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "set_quota",
@@ -1393,7 +1401,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "update_icp",
@@ -3261,7 +3270,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_approvals",
@@ -3321,7 +3331,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "request_approval",
@@ -4249,7 +4260,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "start_account_report",
@@ -4635,7 +4647,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_custom_plays",
@@ -4679,7 +4692,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "pause_custom_play",
@@ -4706,7 +4720,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "propose_custom_play",
@@ -4853,7 +4868,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "get_onboarding_status",
@@ -4984,7 +5000,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "add_default_rules",
@@ -5001,7 +5018,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_business_lines",
@@ -5245,7 +5263,8 @@
           "properties": {},
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "list_my_pending_actions",
@@ -5291,7 +5310,8 @@
           ],
           "additionalProperties": false
         },
-        "outputSchema": null
+        "outputSchema": null,
+        "conditional": true
       },
       {
         "name": "autopilot_prepare_meeting",
