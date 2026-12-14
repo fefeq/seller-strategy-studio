@@ -648,6 +648,34 @@ describe("O6: the database owns who and when", () => {
   });
 });
 
+describe("D12: draft_edited never goes from true back to false", () => {
+  it("record_suggestion_outcome with p_edited false or NULL keeps true; false becomes true", async () => {
+    const id = await suggestion();
+    expect((await record(AE1, id, "replied", false)).draft_edited).toBe(false);
+    expect((await record(AE2, id, "meeting", true)).draft_edited).toBe(true);
+    expect((await record(AE1, id, "objection", false)).draft_edited).toBe(true);
+    expect((await record(AE1, id, "objection", null)).draft_edited).toBe(true);
+    expect((await record(AE1, id, null, false)).draft_edited).toBe(true);
+  });
+
+  it("a direct UPDATE to false keeps true, also for service_role", async () => {
+    const id = await suggestion();
+    await record(AE1, id, "replied", true);
+    await asUser(
+      AE2,
+      "update suggestion_outcomes set draft_edited = false where suggestion_id = $1",
+      [id],
+    );
+    expect((await stored(id)).draft_edited).toBe(true);
+    await asUser(
+      null,
+      "update suggestion_outcomes set draft_edited = false where suggestion_id = $1",
+      [id],
+    );
+    expect((await stored(id)).draft_edited).toBe(true);
+  });
+});
+
 describe("O11: the local migration's INSERT … ON CONFLICT (suggestion_id) DO NOTHING works as authenticated", () => {
   it("inserts once and the second time changes nothing, without error", async () => {
     const id = await suggestion();
