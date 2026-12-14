@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   writeError: null as { message: string } | null,
   sources: [] as Record<string, unknown>[],
   updates: [] as Record<string, unknown>[],
+  /** Open leads without a qualification, as the count after an import answers. */
+  unqualified: 0 as number | null,
   calls: [] as number[],
   /** Each import call waits here: resolve it, or reject it to cut the upload. */
   pending: [] as { ok: () => void; fail: () => void }[],
@@ -18,7 +20,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "order", "limit", "delete", "not"]) q[m] = () => q;
+    for (const m of ["select", "order", "limit", "delete", "not", "in", "is"]) q[m] = () => q;
     let patch: Record<string, unknown> | null = null;
     q.update = (v: Record<string, unknown>) => {
       h.updates.push(v);
@@ -35,6 +37,7 @@ vi.mock("@/integrations/supabase/client", () => {
       Promise.resolve({
         data: table === "lead_sources" ? h.sources : [],
         error: patch ? h.writeError : null,
+        count: table === "leads" ? h.unqualified : null,
       }).then(r);
     return q;
   };
@@ -69,6 +72,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "sonner";
 import { LEAD_LIMITS } from "@/lib/leads";
+import { MAX } from "@/lib/lead-qualify";
 import { Route } from "./leads.entrada";
 
 const Screen = Route.options.component!;
@@ -84,6 +88,7 @@ beforeEach(() => {
   h.sources = [];
   h.roles = ["owner"];
   h.writeError = null;
+  h.unqualified = 0;
   h.updates.length = 0;
   h.calls.length = 0;
   h.pending.length = 0;
@@ -420,5 +425,43 @@ describe("paused by the daily limit (CA2)", () => {
       .getAllByRole("button")
       .filter((b) => b.className.includes("bg-accent-brand "));
     expect(primaries).toHaveLength(1);
+  });
+});
+
+// specs/avisos-cupo CA4 (E11, D6, D7; escenario T10): what the screen says when an import ends well.
+describe("CSV import finished (CA4)", () => {
+  const finish = async () => {
+    const view = show();
+    await startImport(view.container);
+    await act(async () => h.pending[0]!.ok());
+    await waitFor(() => expect(h.pending).toHaveLength(2));
+    await act(async () => h.pending[1]!.ok());
+    return view;
+  };
+
+  it("says how many got in and, with more than MAX unqualified, that they go MAX at a time", async () => {
+    h.unqualified = MAX + 1;
+    await finish();
+    expect(
+      await screen.findByText(
+        `Entraron ${TOTAL} leads. La IA los califica de a ${MAX}: toca «Calificar con IA» en Leads.`,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Ir a Leads")).toBeTruthy();
+  });
+
+  it.each([MAX, 0, null])("with %s unqualified it only says how many got in", async (n) => {
+    h.unqualified = n;
+    await finish();
+    expect(await screen.findByText(`Entraron ${TOTAL} leads.`)).toBeTruthy();
+    expect(screen.queryByText(/La IA los califica/)).toBeNull();
+  });
+
+  it("a cut import says nothing of this", async () => {
+    const { container } = show();
+    await startImport(container);
+    await act(async () => h.pending[0]!.fail());
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/^Entraron \d+ leads/)).toBeNull();
   });
 });

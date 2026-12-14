@@ -351,7 +351,8 @@ async function runKind(
       const { errorText } = await import("@/lib/errors");
       const qual = await import("@/lib/lead-qualification");
       const { qualifyNotice } = await import("@/lib/jobs");
-      let ids: string[] = Array.isArray(input.ids) ? input.ids.map(String).slice(0, 25) : [];
+      const { MAX } = await import("@/lib/lead-qualify");
+      let ids: string[] = Array.isArray(input.ids) ? input.ids.map(String).slice(0, MAX) : [];
       if (!ids.length) {
         const { data: rows } = await db
           .from("leads")
@@ -360,7 +361,7 @@ async function runKind(
           .is("qualified_at", null)
           .in("stage", ["new", "contacted", "mql", "sql"])
           .order("created_at", { ascending: false })
-          .limit(25);
+          .limit(MAX);
         ids = (rows ?? []).map((r) => r.id);
       }
       const { data: st } = await db

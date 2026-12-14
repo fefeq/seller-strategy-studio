@@ -41,6 +41,8 @@ import {
 import { useStages } from "@/components/stage-settings";
 import { importLeads } from "@/lib/leads.functions";
 import { errorText } from "@/lib/errors";
+import { MAX } from "@/lib/lead-qualify";
+import { OPEN_LEAD_STAGES } from "@/lib/lead-funnel";
 import {
   canManageSources,
   ENTRY_SOURCE_COLUMNS,
@@ -621,6 +623,10 @@ function CsvImport() {
   const [progress, setProgress] = useState<number | null>(null);
   // What got in when an upload was cut short (specs/tanda-feedback-fede CA4).
   const [cut, setCut] = useState<string | null>(null);
+  // What got in when an upload ended well, and how many open leads have no qualification (null = could not tell).
+  const [finished, setFinished] = useState<{ got: number; unqualified: number | null } | null>(
+    null,
+  );
   const running = progress != null;
   // The batches are sent from this tab: leaving it would stop the upload, so the browser asks first.
   useEffect(() => {
@@ -636,6 +642,7 @@ function CsvImport() {
     const parsed = parseCsv(await readCsvText(file));
     if (!parsed.length) return toast.error("El archivo no tiene filas.");
     setCut(null);
+    setFinished(null);
     setRows(parsed);
     setMapping(columnMapping(Object.keys(parsed[0] ?? {})));
   }
@@ -666,6 +673,12 @@ function CsvImport() {
         done = Math.min(rows.length, i + LEAD_LIMITS.maxLeads);
         setProgress(done);
       }
+      const { count } = await supabase
+        .from("leads")
+        .select("id", { count: "exact", head: true })
+        .in("stage", [...OPEN_LEAD_STAGES])
+        .is("qualified_at", null);
+      setFinished({ got: total.created + total.updated, unqualified: count ?? null });
       toast.success(
         `${total.created} leads nuevos · ${total.updated} actualizados${total.errors ? ` · ${total.errors} con errores (mira «Últimos leads»)` : ""}`,
       );
@@ -702,6 +715,7 @@ function CsvImport() {
           accept=".csv,text/csv"
           onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
         />
+        {finished && !rows && <ImportFinished {...finished} />}
         {rows && (
           <div className="rounded-md bg-muted/50 p-3 text-sm">
             <p>
@@ -765,6 +779,23 @@ function CsvImport() {
         )}
       </div>
     </section>
+  );
+}
+
+/** P21: the end of an import stays on screen, not only in a toast (specs/avisos-cupo CA4, D7). */
+function ImportFinished({ got, unqualified }: { got: number; unqualified: number | null }) {
+  return (
+    <div role="status" className="space-y-1">
+      <p className="text-body text-ink">
+        {got === 1 ? "Entró 1 lead." : `Entraron ${got} leads.`}
+        {unqualified != null && unqualified > MAX
+          ? ` La IA los califica de a ${MAX}: toca «Calificar con IA» en Leads.`
+          : ""}
+      </p>
+      <Button variant="link" asChild>
+        <Link to="/leads">Ir a Leads</Link>
+      </Button>
+    </div>
   );
 }
 
