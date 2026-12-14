@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency, useMe } from "@/hooks/use-me";
 import { Page } from "@/components/page";
-import { Field, Pick } from "@/components/fields";
+import { Field, Pick, SavedPick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -134,18 +134,17 @@ function Products() {
       Record<"name" | "price" | "cost" | "billing" | "active" | "business_line_id", unknown>
     >,
   ) {
-    if (
-      !(await save(() =>
-        confirmed(
-          supabase
-            .from("products")
-            .update(patch as never)
-            .eq("id", p.id)
-            .select("id"),
-        ),
-      ))
-    )
-      setRev((r) => r + 1);
+    const ok = await save(() =>
+      confirmed(
+        supabase
+          .from("products")
+          .update(patch as never)
+          .eq("id", p.id)
+          .select("id"),
+      ),
+    );
+    if (!ok) setRev((r) => r + 1);
+    return ok;
   }
   function numField(p: Product, field: "price" | "cost", input: HTMLInputElement) {
     const cur = p[field] == null ? null : Number(p[field]);
@@ -290,14 +289,11 @@ function Products() {
               {lineLinks && lineLinks.lines.length > 0 && (
                 <span className="sm:col-span-full">
                   {canEdit ? (
-                    <Pick
+                    <SavedPick
                       aria-label={`Línea de negocio de ${p.name}`}
                       value={lineLinks.byProduct.get(p.id) ?? ""}
                       options={lineOptions(lineLinks.lines)}
-                      onChange={async (v) => {
-                        await update(p, { business_line_id: v === "" ? null : v });
-                        await qc.invalidateQueries({ queryKey: ["products", "lines"] });
-                      }}
+                      onSave={(v) => update(p, { business_line_id: v === "" ? null : v })}
                     />
                   ) : (
                     <span className="text-xs text-muted-foreground">
