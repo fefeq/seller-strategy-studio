@@ -62,6 +62,12 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   contenido a 20 px. V8 esqueleto con filas de 40 + 2; en error «Pregúntale a Nokko» **no** se queda, porque el
   agente lee la empresa actual de `useMe` y sin esa lectura no puede abrir una conversación. V9 banda de 64 px y
   `Milestone` en tinta. Fuera: V10 isotipo del riel (X10 sigue abierto).
+- **D13 — Respuestas a Elisa** (orquestador, 2026-12-14): (1) «te faltan N de 7» cuenta sólo pasos cerrados (una
+  pregunta a medias no cierra el paso); (2) AE/SDR abren Cuentas en «Mías» sólo si tienen ≥ 1 cuenta propia; si no,
+  en «Todas» (un AE nuevo nunca arranca en una lista vacía por filtro); (3) acciones en lote: mismos permisos que hoy
+  (D7), sólo cambia dónde viven (Tabla).
+- **D14 — Seguir con el resto** (Marcelo, 2026-12-14: «seguí con B … después seguí implementando el resto, tenés mi
+  ok»). El merge y la publicación de cada capa siguen con su sí (CA6); migraciones y gasto de API, PREGUNTÁ PRIMERO.
 
 ## Criterios de aceptación
 
@@ -164,6 +170,9 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
     `goTo`, `backToSourcesNeedsConfirm` y `openStep` (F-007) no cambian y sus tests siguen verdes sin tocarlos.
   - S9 · Antes de las tareas, la spec suma «Fuera de alcance» (FL-89, filtro en Pipeline, barra móvil) y «Riesgos y
     vuelta atrás» (revertir el PR de la capa; sin datos que deshacer).
+- Elisa: `escenarios.md` · 25 escenarios (ALTA 18) · 2026-12-14
+- Varo: revisión capa 1 · 10 hallazgos (aprobada con arreglos, D10) · 2026-12-14
+- Varo: revisión capa 2 · 10 hallazgos (aprobada con arreglos, D12) · 2026-12-14
 
 ## Build capa 1 (2026-12-14, `feat/ui-b-capa1`)
 
