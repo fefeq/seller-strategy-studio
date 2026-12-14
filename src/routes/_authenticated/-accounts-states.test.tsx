@@ -81,6 +81,8 @@ import { Route as Detail } from "./accounts.$id";
 const BOOM: TableResult = { data: null, error: { message: "Failed to fetch" } };
 
 function show(route: { options: { component?: unknown } }) {
+  // specs/ui-amigable capa 4: Cuentas reads `?filtro=`; outside a router it reads none.
+  vi.spyOn(List, "useSearch").mockReturnValue({} as never);
   const C = route.options.component as () => React.JSX.Element;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -189,7 +191,7 @@ describe("P-013: «Nueva cuenta»", () => {
     results.accounts = { data: [{ id: "a1", name: "Acme", domain: "acme.test" }], error: null };
     show(List);
     await screen.findAllByText("Acme");
-    fireEvent.click(screen.getByRole("button", { name: "+ Nueva cuenta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nueva cuenta" }));
     return {
       name: screen.getByLabelText("Nombre"),
       domain: screen.getByLabelText("Dominio"),

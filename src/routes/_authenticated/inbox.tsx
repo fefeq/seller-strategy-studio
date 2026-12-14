@@ -47,15 +47,16 @@ function Inbox() {
   const canReport = (me?.roles ?? []).some((r) => r === "owner" || r === "sales_leader");
   return (
     <Page
-      eyebrow="Sugerencias"
-      title={
-        !data
-          ? "Sugerencias"
-          : suggestionsHeadline({
+      title="Tus sugerencias"
+      // P1: the conclusion goes below. With nothing pending the empty state says «Estás al día» (D17 V2).
+      lede={
+        data && queueCount(data.items) > 0
+          ? suggestionsHeadline({
               pending: queueCount(data.items),
               urgent: data.items.filter((i) => i.priority === 1).length,
               partial: isError || data.failed.length > 0,
             })
+          : undefined
       }
       actions={
         canReport ? (

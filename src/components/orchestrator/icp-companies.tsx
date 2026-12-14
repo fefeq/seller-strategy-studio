@@ -46,13 +46,22 @@ export type CompaniesJob = {
 export function IcpCompaniesButton({
   label = "Buscar empresas por ICP",
   className,
+  open: controlled,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   label?: string;
   className?: string;
+  /** With `open`, `onOpenChange` and `hideTrigger` the caller opens it from a menu. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
   const search = useSearch({ strict: false }) as { icp?: string | number };
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const [deepOpen, setDeepOpen] = useState(false);
   useEffect(() => {
     if (search.icp) {
@@ -67,11 +76,13 @@ export function IcpCompaniesButton({
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button variant="outline" className={className}>
-            {label}
-          </Button>
-        </DialogTrigger>
+        {!hideTrigger && (
+          <DialogTrigger asChild>
+            <Button variant="outline" className={className}>
+              {label}
+            </Button>
+          </DialogTrigger>
+        )}
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Buscar empresas por ICP</DialogTitle>

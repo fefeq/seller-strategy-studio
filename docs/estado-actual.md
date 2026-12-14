@@ -236,3 +236,9 @@ impide. La mirada visual a 375, 768 y 1440 no se hizo en el build. La lista de p
 
 - Chequeos: `npx tsc --noEmit` · `bun run test` · `bun run build` · `bun run lint`.
 - La spec vigente es `specs/onboarding-v3/spec.md` (D1–D14, CA1–CA15, entrega en §6b).
+
+## Rediseño B, capa 4 (2026-12-14)
+
+Listas (Cuentas en tarjetas/tabla, píldoras, vacíos ilustrados) en el PR #256 (`feat/ui-b-capa4`), con los arreglos de
+la revisión independiente y de Varo ya aplicados; falta el sí de Marcelo para mergear y publicar
+(`specs/ui-amigable/spec.md`, «Build capa 4»). Borrado en lote de cuentas: descartado por D17 (sería feature aparte).

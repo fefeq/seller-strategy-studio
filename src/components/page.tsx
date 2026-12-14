@@ -6,18 +6,24 @@ import { IconText } from "@/components/icon-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorText } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 
 export function Page({
   eyebrow,
   title,
   titleAside,
+  lede,
   actions,
+  actionsClassName,
   children,
 }: {
   eyebrow?: string;
   title: string;
   titleAside?: ReactNode;
+  /** P1 revisado: the conclusion, right under an h1 that only names the place. No data, no lede. */
+  lede?: ReactNode;
   actions?: ReactNode;
+  actionsClassName?: string;
   children: ReactNode;
 }) {
   return (
@@ -36,8 +42,9 @@ export function Page({
               title
             )}
           </h1>
+          {lede != null && <p className="lede mt-1 text-ink-mid">{lede}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">{actions}</div>
+        <div className={cn("flex flex-wrap gap-2", actionsClassName)}>{actions}</div>
       </div>
       {children}
     </div>

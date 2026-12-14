@@ -83,6 +83,9 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   si el tope es mensual y hay dato; V9 Button deshabilitado en oscuro `paper-edge` + `ink-faint`; V10 el conteo de
   decisiones aparece una vez como cifra.
 
+- **D17 — Arreglos de capa 4 (revisión independiente y Varo)** (Marcelo, 2026-12-14). Sin borrado en lote nuevo en
+  Cuentas (FL-111 no existe hoy; si se quiere, es una feature aparte y sólo del Owner). En celular «Buscar empresas de tu
+  ICP» va dentro de «Más acciones» (en md+ sigue visible).
 - **D18 — Vuelve el campo de web en «Lo básico»** (Marcelo, 2026-12-14). Sin web de empresa cargada, la tarjeta de
   lectura pide «Web de tu empresa (opcional)» y «Leer mi web» la lee. La web escrita ahí se guarda como web de la
   empresa con el mismo guardado que la pantalla Empresa (`organizations.website`); como la RLS «orgs update» sólo deja
@@ -408,6 +411,62 @@ Sin migración, sin dependencias nuevas, sin rutas ni server functions nuevas y 
   suma una decisión en espera para seguir viendo los chips (V5). Suite: 585 archivos, 8416 tests en verde.
 - **Capturas** recapturadas las 20 (`docs/design/capturas/ui-b-capa3/`, mismo arnés temporal no commiteado). En las de
   pausa no aparece «Se reanuda…» porque en modo demo no hay dato del tope (correcto según V8).
+
+## Build capa 4 (2026-12-14, `feat/ui-b-capa4`)
+
+Cumple CA4 (E6, E7) y D13; CA6 queda pendiente de la revisión visual (Varo/Maga), la independiente y el sí de Marcelo.
+Sin migración, sin dependencias, rutas ni server functions nuevas y sin tocar archivos NUNCA, `route.tsx` ni onboarding.
+
+- **Cuentas (`accounts.index.tsx`):** h1 «Tus cuentas» + la conclusión en `lede` (`Page` suma la prop `lede`), sin eyebrow.
+  Cabecera P12: «Más acciones» (ghost: Reparto para leaders, Completar cuentas, Importar CSV) · «Buscar empresas de tu
+  ICP» (outline) · «Nueva cuenta» (primaria, sin «+»). `EnrichTableButton` acepta `open`/`onOpenChange`.
+- **Píldoras** Todas · Mías · Necesitan atención · Sin completar con conteo sobre todas las cuentas (`radiogroup`), en
+  `?filtro=`; reglas puras en `src/lib/account-filters.ts`. Sin `?filtro=`, AE y SDR con ≥ 1 cuenta propia abren en
+  «Mías» y el resto en «Todas»; por eso la URL admite además `todas` (elegirla por encima del rol). Valor desconocido =
+  Todas. Orden: salud roja primero y después puntuación (el interruptor «Por puntuación» sigue: apagado, por nombre).
+- **Tarjetas | Tabla (P19):** `src/hooks/use-screen-view.ts`, clave `nokko-view:accounts:<userId>` vía `safe-storage`,
+  leída en un efecto; desconocido = tarjetas. En < md siempre tarjetas, sin control de vista ni selección. La selección
+  (y su barra con Exportar CSV) vive sólo en Tabla y se limpia al salir.
+- **Lote y permisos (D13):** hoy no existe borrado en lote en Cuentas (la barra sólo exporta CSV), aunque FL-111 y E-4.5
+  lo nombran. No se agregó ninguno: cambiaría permisos y borraría datos (D7).
+- **Vacíos:** pieza `cuentas`, `leads`, `pipeline` y `al-dia`, con `data-illustration` en `IllustrationBox`. Cuentas,
+  Leads y Pipeline vacíos muestran sólo el vacío (sin cifras en cero) y la única primaria está en él; en Leads «+ Nuevo
+  lead» de la cabecera pasa a outline. Filtro o búsqueda sin resultados = línea quieta. Pipeline no dice «no hay deals»
+  con la lectura pendiente o fallida.
+- **Copy:** «ACCIONES» y «MOVER A…» → «Más acciones» (`quick-actions.tsx`, `move-menu.tsx`, que también usan Leads y
+  Personas); el menú de Pipeline sigue titulado «Mover a…».
+- **Métricas:** la cifra «comprometido vs real» va en `metric-s` y sólo puede cortar entre los dos importes.
+- **Tests (primero en rojo: 37 fallos en 7 archivos):** `account-filters.test.ts`, `-accounts-cards.test.tsx`,
+  `-list-empties.test.tsx`, `list-copy.test.ts`, `metrics/forecast-figure.test.tsx`; sumas en `queue-view.test.tsx` y
+  `board-move.test.tsx`. `-accounts-states.test.tsx` cambia dos cosas sin aflojar: el nombre del botón (sin «+») y un
+  stub de `useSearch`. Suite: 595 archivos, 8525 tests en verde; lint 0 errores; tsc y build verdes.
+- **Capturas** (`docs/design/capturas/ui-b-capa4/`, 26, claro y oscuro; modo demo local con datos inventados y arnés
+  temporal no commiteado; pedidos fuera de localhost bloqueados, banner demo oculto, alto de ventana): Cuentas en
+  Tarjetas a 1440 y 375, Tabla a 1440 y tras recargar, «Mías» con 0, y los 4 vacíos a 375 y 1440.
+- **Queda a mano:** E-4.5 como AE en la preview; la cifra de Métricas con importes reales; el diálogo «Completar
+  cuentas» abierto desde «Más acciones» (no se ejecutó: gasta crédito).
+
+### Arreglos de capa 4 (D17, 2026-12-14; revisión independiente + Varo)
+
+- **R1:** `accountsQuery` devuelve `{ rows, truncated }`; con la lista cortada en `FETCH_ALL_MAX` (20.000) la conclusión
+  dice «Mostramos las primeras 20.000 cuentas: los totales y los filtros solo cuentan esas.»
+- **R2:** esqueleto hasta tener cuentas y `me` (sin saltar de «Todas» a «Mías»).
+- **R3:** búsqueda sin resultados con píldora ≠ Todas: avisa que el filtro puede estar ocultándola y ofrece «Buscar en
+  Todas».
+- **R4:** `useMobileState()` (boolean o sin resolver): la tabla y el control de vista sólo se pintan con «no es celular»
+  resuelto.
+- **R7:** «Más acciones» de cada fila lleva `aria-label` con el nombre (cuenta, lead o persona).
+- **V1:** en < md, «Nueva cuenta» a la izquierda y «Más acciones» a la derecha en un renglón, con «Buscar empresas de tu
+  ICP» dentro del menú (`IcpCompaniesButton` acepta `open`/`onOpenChange`/`hideTrigger`). Regla en DESIGN P12.
+- **V2, V4:** «Tus sugerencias», «Tus leads» y «Tu pipeline» sin rótulo encima; «Estás al día» sólo en el vacío.
+- **V3:** la puntuación en Tabla es cifra tabular sin etiqueta (`ScoreBadge` sigue en el resto de la app).
+- **V5–V7:** «Nuevo deal»/«Nuevo lead» con icono `Plus` en lugar del «+» de texto, texto nuevo del vacío de Leads,
+  botones del vacío de Sugerencias en tamaño por defecto y «Elige «Todas»» sin filete.
+- **Tests (primero en rojo: 25 fallos):** se suma `quick-actions.test.tsx`; los que nombraban «+ Nuevo deal/lead» sólo
+  cambian el nombre del botón. Suite: 596 archivos, 8542 tests en verde; lint 0 errores; tsc y build verdes.
+- **Capturas:** 28 (se agrega «Mías» con 0 a 375), mismas condiciones; ninguna con scroll lateral.
+- **Fuera (después de B):** P12 en Pipeline/Leads, pestañas de Sugerencias, tira de flujo en celular y R5 (límite de 300
+  en «Completar cuentas»).
 
 ## Build capa 5 (2026-12-14, `feat/ui-b-capa5`)
 

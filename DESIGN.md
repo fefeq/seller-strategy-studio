@@ -191,7 +191,9 @@ Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
 `P10 · Estado = punto de color + palabra; rojo/ámbar/verde sólo estado; color de área nunca estado · HealthDot`
 `P11 · Dinero en la moneda de la empresa (useCurrency), cifras tabulares; cambiar moneda reetiqueta, no convierte`
 `P12 · Cabecera [revisado B]: como máximo 1 primaria píldora (al final) + 1 outline; el resto en «Más acciones»
-  (ghost píldora, DropdownMenu radio 16). El agente sale de la cabecera (vive en la barra, P7) · D8 + Maga 2026-12-13`
+  (ghost píldora, DropdownMenu radio 16). El agente sale de la cabecera (vive en la barra, P7). < md: una primaria +
+  «Más acciones» en un renglón (primaria a la izquierda, el menú a la derecha); la outline entra al menú · D8 + Maga
+  2026-12-13 + D17 2026-12-14`
 `P13 · Origen visible de la IA: «Del agente»; «Nada sale sin tu permiso» debajo del campo de Nokko · todo lo del agente`
 `P14 · Formulario sobre un registro: mergeServerEdits conserva lo no guardado; nombres con EntityCombobox · AGENTS.md`
 `P15 · Recorrido guiado (coachmark): Popover anclado con flecha (máx. 320 px; a 375 px ancho 100 % − 32 px), velo

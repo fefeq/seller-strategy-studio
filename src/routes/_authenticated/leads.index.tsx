@@ -175,15 +175,21 @@ function LeadsPage() {
   const shown = (l: Lead) => !search.late || view?.delays.get(l.id)?.late;
   const segName = (id: string | null) => data?.segments.find((s) => s.id === id)?.name;
   const byDate = search.orden === "fecha";
+  // P3: with no lead at all the screen is the illustrated empty only, never next to zero figures.
+  const noLeads = !!data && data.leads.length === 0;
 
   return (
     <Page
-      eyebrow="Leads"
-      title={view ? leadsHeadline({ open: view.open.length, late: view.late.length }) : "Leads"}
+      title="Tus leads"
+      lede={
+        view?.open.length
+          ? leadsHeadline({ open: view.open.length, late: view.late.length })
+          : undefined
+      }
       actions={
         <>
           {view && <QualifyPending pending={view.pending} />}
-          <UploadLeadsButton />
+          {!noLeads && <UploadLeadsButton />}
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline">Ajustes de leads</Button>
@@ -210,7 +216,7 @@ function LeadsPage() {
               )}
             </PopoverContent>
           </Popover>
-          {data && <NewLead segments={data.segments} />}
+          {data && <NewLead segments={data.segments} variant={noLeads ? "outline" : "default"} />}
         </>
       }
     >
@@ -218,6 +224,18 @@ function LeadsPage() {
         <ScreenState isPending={isPending} error={error} refetch={refetch} skeleton="cards">
           {null}
         </ScreenState>
+      ) : noLeads ? (
+        <Empty
+          illustration="leads"
+          title="Aún no hay leads"
+          action={<UploadLeadsButton variant="default" />}
+        >
+          Sube un CSV, créalos a mano o conéctalos en{" "}
+          <Link to="/leads/entrada" className="underline">
+            Entrada de leads
+          </Link>
+          .
+        </Empty>
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
@@ -296,16 +314,7 @@ function LeadsPage() {
                 </label>
               </div>
             </div>
-            {data.leads.length === 0 ? (
-              <Empty title="Aún no hay leads" action={<UploadLeadsButton variant="default" />}>
-                Sube un CSV con tus leads, créalos con «+ Nuevo lead» o conecta tus formularios y tu
-                CRM en{" "}
-                <Link to="/leads/entrada" className="underline">
-                  Entrada de leads
-                </Link>
-                .
-              </Empty>
-            ) : search.vista === "lista" ? (
+            {search.vista === "lista" ? (
               (() => {
                 const rows = data.leads.filter(shown);
                 const sorted = byDate

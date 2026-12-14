@@ -6,7 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency, useMe } from "@/hooks/use-me";
-import { Page, HealthDot, Kpi } from "@/components/page";
+import { Page, HealthDot, Kpi, Empty } from "@/components/page";
 import { Field, Pick } from "@/components/fields";
 import { DealSourceField } from "@/components/deal-source-field";
 import { Button } from "@/components/ui/button";
@@ -86,7 +86,10 @@ function Deals() {
   // With the agent docked beside it («Resolver»), the deal panel must not block the agent.
   const { docked: agentDocked } = useAgent();
   const qc = useQueryClient();
-  const { data: deals = [] } = useQuery(dealsQuery);
+  const dealsQ = useQuery(dealsQuery);
+  const deals = dealsQ.data ?? [];
+  // P3: only a read that answered with no deal at all; a slow or failed read is never «no hay deals».
+  const noDeals = !!dealsQ.data && deals.length === 0;
   const open = deals.filter((d) => d.stage !== "won" && d.stage !== "lost");
   const selected = deals.find((d) => d.id === search.deal);
   const { data: me } = useMe();
@@ -228,14 +231,18 @@ function Deals() {
 
   return (
     <Page
-      eyebrow="Pipeline"
-      title={pipelineHeadline({
-        openDeals: open.length,
-        openAmount: open.reduce((s, d) => s + Number(d.amount ?? 0), 0),
-        overdue: open.filter((d) => isOverdue(d.close_date)).length,
-        cold: coldCount,
-        money: eur,
-      })}
+      title="Tu pipeline"
+      lede={
+        open.length
+          ? pipelineHeadline({
+              openDeals: open.length,
+              openAmount: open.reduce((s, d) => s + Number(d.amount ?? 0), 0),
+              overdue: open.filter((d) => isOverdue(d.close_date)).length,
+              cold: coldCount,
+              money: eur,
+            })
+          : undefined
+      }
       actions={
         <>
           {me?.currentOrg?.org_id && (
@@ -250,123 +257,134 @@ function Deals() {
             <Link to="/leads/entrada">Conectar leads reales</Link>
           </Button>
           <StageSettings canEdit={canEditStale} />
-          <NewDealButton />
+          {!noDeals && <NewDealButton />}
         </>
       }
     >
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
-        <Kpi
-          size="hero"
-          label="Pipeline abierto"
-          value={eur(open.reduce((s, d) => s + Number(d.amount ?? 0), 0))}
-        />
-        <Kpi
-          size="hero"
-          label="Forecast ponderado"
-          value={eur(
-            open.reduce((s, d) => s + (Number(d.amount ?? 0) * (d.probability ?? 0)) / 100, 0),
-          )}
-        />
-        <Kpi
-          size="hero"
-          label="Ganado"
-          value={eur(
-            deals.filter((d) => d.stage === "won").reduce((s, d) => s + Number(d.amount ?? 0), 0),
-          )}
-        />
-      </div>
-      <p className="mb-4 text-xs text-muted-foreground">
-        Un deal se da por enfriado a los {companyThreshold.days} días sin actividad (
-        {companyThreshold.source === "empresa"
-          ? "fijado por la empresa"
-          : companyThreshold.source === "ciclo"
-            ? `un cuarto del ciclo real de ${companyThreshold.cycleDays} días`
-            : "por defecto, aún sin ciclo real"}
-        ); cada segmento usa su propio ciclo cuando lo tiene.
-      </p>
-      <p className="mb-2 text-xs text-muted-foreground md:hidden">
-        Desliza para ver todas las etapas. Usa «Mover a…» en cada tarjeta para cambiar su etapa.
-      </p>
-      <BoardDnd
-        cardLabel={(id) => deals.find((d) => d.id === id)?.name ?? ""}
-        columnLabel={(key) => stageLabel(key, stages)}
-        onMove={(id, key) => void move(id, key)}
-      >
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 md:snap-none">
-          {stages.map((st) => {
-            const col = deals.filter((d) => d.stage === st.key);
-            return (
-              <DropColumn
-                key={st.key}
-                id={st.key}
-                className="w-[80vw] max-w-72 shrink-0 snap-start rounded-2xl bg-muted/60 p-2 md:w-64 md:max-w-none"
-              >
-                <div className="flex justify-between gap-3 px-2 py-2">
-                  <span className="eyebrow">{st.label}</span>
-                  <span className="shrink-0 font-mono text-xs">
-                    {eur(col.reduce((s, d) => s + Number(d.amount ?? 0), 0))}
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {col.map((d) => (
-                    <DragCard key={d.id} id={d.id} column={st.key}>
-                      {({ dragging, ...drag }) => (
-                        <div className="relative">
-                          <button
-                            {...drag}
-                            onClick={() => navigate({ search: { deal: d.id } })}
-                            className={`block w-full rounded-2xl border bg-card p-3 pb-10 text-left shadow-soft text-sm hover:border-signal ${dragging ? "opacity-40" : ""} ${cold.get(d.id)?.stale ? "border-signal/60" : ""}`}
-                          >
-                            <span className="break-words font-medium">
-                              <CompanyLogo
-                                domain={d.accounts?.domain}
-                                size={16}
-                                className="mr-1.5 -mt-0.5"
-                              />
-                              {d.name}
-                            </span>
-                            {d.accounts?.name &&
-                              d.accounts.name.trim().toLowerCase() !==
-                                d.name.trim().toLowerCase() && (
-                                <span className="block text-xs text-muted-foreground">
-                                  {d.accounts.name}
+      {noDeals ? (
+        <Empty illustration="pipeline" title="Aún no hay deals" action={<NewDealButton />}>
+          Crea tu primer deal y verás tu pipeline por etapas, con lo que hay que mover primero.
+        </Empty>
+      ) : (
+        <>
+          <div className="mb-6 grid gap-4 md:grid-cols-3">
+            <Kpi
+              size="hero"
+              label="Pipeline abierto"
+              value={eur(open.reduce((s, d) => s + Number(d.amount ?? 0), 0))}
+            />
+            <Kpi
+              size="hero"
+              label="Forecast ponderado"
+              value={eur(
+                open.reduce((s, d) => s + (Number(d.amount ?? 0) * (d.probability ?? 0)) / 100, 0),
+              )}
+            />
+            <Kpi
+              size="hero"
+              label="Ganado"
+              value={eur(
+                deals
+                  .filter((d) => d.stage === "won")
+                  .reduce((s, d) => s + Number(d.amount ?? 0), 0),
+              )}
+            />
+          </div>
+          <p className="mb-4 text-xs text-muted-foreground">
+            Un deal se da por enfriado a los {companyThreshold.days} días sin actividad (
+            {companyThreshold.source === "empresa"
+              ? "fijado por la empresa"
+              : companyThreshold.source === "ciclo"
+                ? `un cuarto del ciclo real de ${companyThreshold.cycleDays} días`
+                : "por defecto, aún sin ciclo real"}
+            ); cada segmento usa su propio ciclo cuando lo tiene.
+          </p>
+          <p className="mb-2 text-xs text-muted-foreground md:hidden">
+            Desliza para ver todas las etapas. Usa «Más acciones» en cada tarjeta para cambiar su
+            etapa.
+          </p>
+          <BoardDnd
+            cardLabel={(id) => deals.find((d) => d.id === id)?.name ?? ""}
+            columnLabel={(key) => stageLabel(key, stages)}
+            onMove={(id, key) => void move(id, key)}
+          >
+            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 md:snap-none">
+              {stages.map((st) => {
+                const col = deals.filter((d) => d.stage === st.key);
+                return (
+                  <DropColumn
+                    key={st.key}
+                    id={st.key}
+                    className="w-[80vw] max-w-72 shrink-0 snap-start rounded-2xl bg-muted/60 p-2 md:w-64 md:max-w-none"
+                  >
+                    <div className="flex justify-between gap-3 px-2 py-2">
+                      <span className="eyebrow">{st.label}</span>
+                      <span className="shrink-0 font-mono text-xs">
+                        {eur(col.reduce((s, d) => s + Number(d.amount ?? 0), 0))}
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {col.map((d) => (
+                        <DragCard key={d.id} id={d.id} column={st.key}>
+                          {({ dragging, ...drag }) => (
+                            <div className="relative">
+                              <button
+                                {...drag}
+                                onClick={() => navigate({ search: { deal: d.id } })}
+                                className={`block w-full rounded-2xl border bg-card p-3 pb-10 text-left shadow-soft text-sm hover:border-signal ${dragging ? "opacity-40" : ""} ${cold.get(d.id)?.stale ? "border-signal/60" : ""}`}
+                              >
+                                <span className="break-words font-medium">
+                                  <CompanyLogo
+                                    domain={d.accounts?.domain}
+                                    size={16}
+                                    className="mr-1.5 -mt-0.5"
+                                  />
+                                  {d.name}
                                 </span>
-                              )}
-                            {pendingWon.has(d.id) && (
-                              <span className="mt-1 block text-xs font-medium text-signal">
-                                {WON_COPY.mark}
+                                {d.accounts?.name &&
+                                  d.accounts.name.trim().toLowerCase() !==
+                                    d.name.trim().toLowerCase() && (
+                                    <span className="block text-xs text-muted-foreground">
+                                      {d.accounts.name}
+                                    </span>
+                                  )}
+                                {pendingWon.has(d.id) && (
+                                  <span className="mt-1 block text-xs font-medium text-signal">
+                                    {WON_COPY.mark}
+                                  </span>
+                                )}
+                                {cold.get(d.id)?.stale && (
+                                  <span className="mt-1 block text-xs text-signal">
+                                    Enfriado: {cold.get(d.id)!.idleDays} días sin actividad (umbral{" "}
+                                    {cold.get(d.id)!.threshold.days})
+                                  </span>
+                                )}
+                                <span className="mt-2 flex items-center justify-between">
+                                  <span className="font-mono text-xs">
+                                    {eur(Number(d.amount ?? 0))}
+                                  </span>
+                                  <HealthDot value={d.health} />
+                                </span>
+                              </button>
+                              <span className="absolute bottom-1 right-2">
+                                <MoveMenu
+                                  itemLabel={d.name}
+                                  options={dealMoveOptions(stages, d.stage)}
+                                  onMove={(key) => void move(d.id, key)}
+                                />
                               </span>
-                            )}
-                            {cold.get(d.id)?.stale && (
-                              <span className="mt-1 block text-xs text-signal">
-                                Enfriado: {cold.get(d.id)!.idleDays} días sin actividad (umbral{" "}
-                                {cold.get(d.id)!.threshold.days})
-                              </span>
-                            )}
-                            <span className="mt-2 flex items-center justify-between">
-                              <span className="font-mono text-xs">
-                                {eur(Number(d.amount ?? 0))}
-                              </span>
-                              <HealthDot value={d.health} />
-                            </span>
-                          </button>
-                          <span className="absolute bottom-1 right-2">
-                            <MoveMenu
-                              itemLabel={d.name}
-                              options={dealMoveOptions(stages, d.stage)}
-                              onMove={(key) => void move(d.id, key)}
-                            />
-                          </span>
-                        </div>
-                      )}
-                    </DragCard>
-                  ))}
-                </div>
-              </DropColumn>
-            );
-          })}
-        </div>
-      </BoardDnd>
+                            </div>
+                          )}
+                        </DragCard>
+                      ))}
+                    </div>
+                  </DropColumn>
+                );
+              })}
+            </div>
+          </BoardDnd>
+        </>
+      )}
       <LossDialog
         deal={losingDeal}
         onCancel={() => setLosing(null)}

@@ -70,7 +70,13 @@ export function ResumenKpis({
       <Kpi
         size="normal"
         label="Forecast comprometido vs real"
-        value={`${money(actual)} / ${money(commit)}`}
+        value={
+          // Each amount stays whole: it wraps between the two, never inside one (specs/ui-amigable capa 4).
+          <span className="metric-s inline-flex flex-wrap gap-x-1">
+            <span className="whitespace-nowrap">{`${money(actual)} /`}</span>{" "}
+            <span className="whitespace-nowrap">{money(commit)}</span>
+          </span>
+        }
         hint={
           commit
             ? `${acc.diff >= 0 ? "+" : ""}${pct(acc.diff)} · ${acc.accurate ? "dentro del 10%" : "fuera del 10%"}`
