@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   basicsComplete,
   basicsNotes,
+  basicsMeta,
   CORE_QUESTIONS,
+  firstUnanswered,
+  previousView,
   EMPTY_BASICS,
   lineNameFromBasics,
   maturityView,
@@ -12,6 +15,10 @@ import {
   parseBasics,
   parsePrefill,
   proposalFromBasics,
+  isBasicsView,
+  summaryLede,
+  viewAllowed,
+  webDomain,
   type Basics,
 } from "./onboarding-basics";
 
@@ -100,5 +107,92 @@ describe("AI prefill (CA2)", () => {
     const r = mergePrefill(mine, { sells: "Software", buyer: "Pymes", how: "" });
     expect(r).toEqual({ ...mine, sells: "Software", prefilled: true });
     expect(mergePrefill(postin, { sells: "x", buyer: "y", how: "z" })).toEqual(postin);
+  });
+});
+
+// specs/ui-amigable capa 5 (P20, CA5, E-5.5): one question at a time; the screen to open is derived from `basics`.
+describe("firstUnanswered and the P20 order (specs/ui-amigable CA5)", () => {
+  it("starts with the maturity, then the first core answer missing, then the summary", () => {
+    expect(firstUnanswered(EMPTY_BASICS)).toBe("maturity");
+    expect(firstUnanswered({ ...EMPTY_BASICS, sells: "Software de agenda" })).toBe("maturity");
+    expect(firstUnanswered({ ...EMPTY_BASICS, maturity: "sensing" })).toBe("sells");
+    expect(
+      firstUnanswered({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" }),
+    ).toBe("buyer");
+    expect(
+      firstUnanswered({ ...EMPTY_BASICS, maturity: "starting", sells: "Nómina", how: "Demo" }),
+    ).toBe("buyer");
+    expect(firstUnanswered(postin)).toBe("summary");
+  });
+  it("an answer shorter than three letters is not answered (same rule as basicsComplete)", () => {
+    expect(firstUnanswered({ ...postin, buyer: "  ab " })).toBe("buyer");
+  });
+  it("Atrás goes to the screen before; the maturity is the first and has none", () => {
+    expect(previousView("maturity")).toBeNull();
+    expect(previousView("sells")).toBe("maturity");
+    expect(previousView("buyer")).toBe("sells");
+    expect(previousView("how")).toBe("buyer");
+    expect(previousView("summary")).toBe("how");
+  });
+  it("the meta line counts the three core questions: «Lo básico · pregunta N de 3»", () => {
+    expect(basicsMeta("maturity")).toBe("Lo básico · para empezar");
+    expect(basicsMeta("sells")).toBe("Lo básico · pregunta 1 de 3");
+    expect(basicsMeta("buyer")).toBe("Lo básico · pregunta 2 de 3");
+    expect(basicsMeta("how")).toBe("Lo básico · pregunta 3 de 3");
+    expect(basicsMeta("summary")).toBe("Lo básico · tus respuestas");
+  });
+  it("is pure: it never changes the answers it reads", () => {
+    const b = { ...postin };
+    firstUnanswered(b);
+    expect(b).toEqual(postin);
+  });
+});
+
+describe("capa 5 fixes: URL screen, one automatic reading, the real source (R2, R6, V5)", () => {
+  it("R6: only the five screens are valid in the URL, and none past the first unanswered one", () => {
+    expect(isBasicsView("buyer")).toBe(true);
+    expect(isBasicsView("depth")).toBe(false);
+    expect(isBasicsView(undefined)).toBe(false);
+    const half: Basics = { ...postin, buyer: "", how: "" };
+    expect(viewAllowed("sells", half)).toBe(true);
+    expect(viewAllowed("buyer", half)).toBe(true);
+    expect(viewAllowed("how", half)).toBe(false);
+    expect(viewAllowed("summary", half)).toBe(false);
+    expect(viewAllowed("summary", postin)).toBe(true);
+    expect(viewAllowed("sells", { ...EMPTY_BASICS })).toBe(false);
+  });
+
+  it("R2: the automatic-reading mark and the prefill source survive a round trip; junk is dropped", () => {
+    const saved = parseBasics({
+      ...postin,
+      autoRead: true,
+      prefilled: true,
+      prefilledFrom: "demo-web.example",
+    });
+    expect(saved.autoRead).toBe(true);
+    expect(saved.prefilledFrom).toBe("demo-web.example");
+    const junk = parseBasics({ ...postin, autoRead: "yes", prefilledFrom: 42 });
+    expect(junk).not.toHaveProperty("autoRead");
+    expect(junk).not.toHaveProperty("prefilledFrom");
+  });
+
+  it("V5: the summary names the domain read or «tu material»; without a prefill it asks to review", () => {
+    const empty = { ...EMPTY_BASICS, maturity: "sensing" as const };
+    const fromWeb = mergePrefill(
+      empty,
+      { sells: "Software", buyer: "Pymes", how: "Demo" },
+      "demo-web.example",
+    );
+    expect(summaryLede(fromWeb)).toBe(
+      "Las leímos de demo-web.example. Cambia lo que no esté bien.",
+    );
+    const fromText = mergePrefill(
+      empty,
+      { sells: "Software", buyer: "Pymes", how: "Demo" },
+      "material",
+    );
+    expect(summaryLede(fromText)).toBe("Las leímos de tu material. Cambia lo que no esté bien.");
+    expect(summaryLede(postin)).toBe("Revisa tus respuestas. Puedes cambiar cualquiera.");
+    expect(webDomain(" https://demo-web.example/ ")).toBe("demo-web.example");
   });
 });

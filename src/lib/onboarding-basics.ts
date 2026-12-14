@@ -15,6 +15,10 @@ export type Basics = {
   how: string;
   /** The three answers came from the AI reading the web or the pasted material, and the person has not touched them yet. */
   prefilled?: boolean;
+  /** Where the prefill read from: the web's domain, or "material" for pasted text (V5: the summary names it). */
+  prefilledFrom?: string;
+  /** The automatic reading on entering with a web was already tried for this company (R2: once, even after a remount). */
+  autoRead?: boolean;
 };
 
 export const EMPTY_BASICS: Basics = { maturity: null, sells: "", buyer: "", how: "" };
@@ -86,6 +90,10 @@ export function parseBasics(raw: Json | null | undefined): Basics {
     buyer: clip(o.buyer),
     how: clip(o.how),
     ...(o.prefilled === true ? { prefilled: true } : {}),
+    ...(typeof o.prefilledFrom === "string" && o.prefilledFrom.trim()
+      ? { prefilledFrom: o.prefilledFrom.trim().slice(0, 200) }
+      : {}),
+    ...(o.autoRead === true ? { autoRead: true } : {}),
   };
 }
 
@@ -97,6 +105,70 @@ export function basicsComplete(b: Basics): boolean {
 /** What is still missing, in the order of the questions. */
 export function missingAnswers(b: Basics): CoreKey[] {
   return CORE_QUESTIONS.filter((q) => b[q.key].trim().length < 3).map((q) => q.key);
+}
+
+// ---------- One question at a time (specs/ui-amigable capa 5, DESIGN P20) ----------
+
+/** The screens of «Lo básico»: the maturity, the three core questions and «¿Está bien así?». */
+export type BasicsView = "maturity" | CoreKey | "summary";
+export const BASICS_VIEWS: readonly BasicsView[] = ["maturity", "sells", "buyer", "how", "summary"];
+
+/** P1 of P20: the maturity, asked as where the person is today. */
+export const MATURITY_TITLE = "¿Dónde estás hoy?";
+
+/**
+ * The screen a person lands on (E-5.5): the maturity if it is not chosen, then the first core question without an answer
+ * (fewer than three letters, as `basicsComplete`), and the summary once all are there. Derived from `basics` alone: taking
+ * it up again needs no new datum.
+ */
+export function firstUnanswered(b: Basics): BasicsView {
+  if (!b.maturity) return "maturity";
+  return missingAnswers(b)[0] ?? "summary";
+}
+
+export function isBasicsView(v: unknown): v is BasicsView {
+  return typeof v === "string" && (BASICS_VIEWS as readonly string[]).includes(v);
+}
+
+/**
+ * R6: a screen named in the URL opens only if it is not past the first unanswered one (back and «Cambiar» go to answered
+ * screens; nothing skips ahead). Otherwise the page falls back to `firstUnanswered`.
+ */
+export function viewAllowed(v: BasicsView, b: Basics): boolean {
+  return BASICS_VIEWS.indexOf(v) <= BASICS_VIEWS.indexOf(firstUnanswered(b));
+}
+
+/** A web address as the person reads it: without the protocol nor the trailing slash. */
+export function webDomain(url: string): string {
+  return url
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/$/, "");
+}
+
+/** V5: the summary's lede names the real source of a prefill: the web's domain or «tu material». */
+export function summaryLede(b: Basics): string {
+  if (!b.prefilled) return "Revisa tus respuestas. Puedes cambiar cualquiera.";
+  const from =
+    b.prefilledFrom === "material"
+      ? "tu material"
+      : b.prefilledFrom
+        ? b.prefilledFrom
+        : "tu web o tu material";
+  return `Las leímos de ${from}. Cambia lo que no esté bien.`;
+}
+
+/** Where Atrás goes: the screen before; the maturity is the first and has no Atrás. */
+export function previousView(v: BasicsView): BasicsView | null {
+  const n = BASICS_VIEWS.indexOf(v);
+  return n > 0 ? BASICS_VIEWS[n - 1]! : null;
+}
+
+/** The `text-meta` line under the step bar: only the three core questions are counted. */
+export function basicsMeta(v: BasicsView): string {
+  if (v === "maturity") return "Lo básico · para empezar";
+  if (v === "summary") return "Lo básico · tus respuestas";
+  return `Lo básico · pregunta ${CORE_QUESTIONS.findIndex((q) => q.key === v) + 1} de ${CORE_QUESTIONS.length}`;
 }
 
 const ANSWERS_HEADER = "--- Tus respuestas ---";
@@ -214,8 +286,8 @@ export function parsePrefill(raw: string): Pick<Basics, CoreKey> {
   return { sells: clip(r.sells), buyer: clip(r.buyer), how: clip(r.how) };
 }
 
-/** Prefilled answers never overwrite what the person already wrote. */
-export function mergePrefill(b: Basics, p: Pick<Basics, CoreKey>): Basics {
+/** Prefilled answers never overwrite what the person already wrote; `from` is the domain read or "material". */
+export function mergePrefill(b: Basics, p: Pick<Basics, CoreKey>, from?: string): Basics {
   const out: Basics = { ...b };
   let any = false;
   for (const q of CORE_QUESTIONS)
@@ -223,5 +295,5 @@ export function mergePrefill(b: Basics, p: Pick<Basics, CoreKey>): Basics {
       out[q.key] = p[q.key];
       any = true;
     }
-  return any ? { ...out, prefilled: true } : out;
+  return any ? { ...out, prefilled: true, ...(from ? { prefilledFrom: from } : {}) } : out;
 }
