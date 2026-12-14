@@ -324,7 +324,7 @@ export function SourcesStep({
               <div
                 role="progressbar"
                 aria-label={`Subiendo ${it.name}`}
-                className="col-span-3 h-1.5 overflow-hidden rounded-sm bg-paper-sunk"
+                className="col-span-2 h-1.5 overflow-hidden rounded-sm bg-paper-sunk"
               >
                 <div className="h-full w-1/2 bg-primary motion-safe:animate-pulse" />
               </div>
@@ -370,7 +370,7 @@ export function SourcesStep({
   );
 }
 
-/** One row of «Tus fuentes»: name, state and action in the same columns on every row (D19, V9). */
+/** One row of «Tus fuentes»: the name over its state, and the action at the right edge of every row (D19, V9). */
 function SourceRow({
   name,
   state,
@@ -385,9 +385,11 @@ function SourceRow({
   children?: ReactNode;
 }) {
   return (
-    <li className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto_4.5rem] items-center gap-x-2 md:min-h-9">
-      <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
-      <span className={failed ? "text-destructive" : "text-ink-faint"}>{state}</span>
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-1">
+      <div className="min-w-0">
+        <p className="[overflow-wrap:anywhere]">{name}</p>
+        <p className={`text-xs ${failed ? "text-destructive" : "text-ink-faint"}`}>{state}</p>
+      </div>
       <div className="flex justify-end">{action}</div>
       {children}
     </li>

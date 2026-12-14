@@ -95,7 +95,7 @@ describe("SourcesStep: own file control in Spanish", () => {
     expect(document.body.textContent).not.toMatch(/coste/i);
   });
 
-  it("every row of the aside keeps name, state and «Quitar» in the same three columns", async () => {
+  it("every row of the aside has the same two columns: name over state, «Quitar» at the right edge", async () => {
     render(<SourcesStep depth="express" notes="Vendo software" onStarted={() => {}} />);
     fireEvent.change(screen.getByLabelText("O pega lo que tengas"), { target: { value: "hola" } });
     add(pdf("plan.pdf"));
@@ -103,9 +103,11 @@ describe("SourcesStep: own file control in Spanish", () => {
     const rows = within(aside()).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     for (const row of rows) {
-      expect(row.className).toContain("grid-cols-[minmax(0,1fr)_auto_4.5rem]");
+      // Two columns only: the aside is 188 px wide at 1440, a third one crushed the name letter by letter.
+      expect(row.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
       expect(row.className).toContain("items-center");
-      expect(row.children).toHaveLength(3);
+      expect(row.children).toHaveLength(2);
+      expect(row.firstElementChild!.children).toHaveLength(2);
     }
   });
 });
