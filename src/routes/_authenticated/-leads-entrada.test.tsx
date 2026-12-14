@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
     }) => Promise<boolean>;
   },
   confirm: vi.fn(async () => false),
+  existing: 0,
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -53,7 +54,14 @@ vi.mock("@/lib/leads.functions", () => ({
     h.calls.push(data.rows.length);
     return new Promise((done, reject) =>
       h.pending.push({
-        ok: () => done({ created: data.rows.length, updated: 0, errors: [] }),
+        // Some rows are leads that were already there: they are sent, not created.
+        ok: () =>
+          done({
+            created: data.rows.length,
+            leadsCreated: data.rows.length - h.existing,
+            updated: h.existing,
+            errors: [],
+          }),
         fail: () => reject(new Error("Failed to fetch")),
       }),
     );
@@ -84,6 +92,7 @@ beforeEach(() => {
   h.calls.length = 0;
   h.pending.length = 0;
   h.blocker = null;
+  h.existing = 0;
   h.confirm.mockClear();
   vi.mocked(toast.error).mockClear();
 });
@@ -168,6 +177,18 @@ describe("CSV import progress (F-016)", () => {
     await waitFor(() => expect(h.pending).toHaveLength(2));
     await act(async () => h.pending[1]!.ok());
     await waitFor(() => expect(warnsOnLeave()).toBe(false));
+  });
+
+  it("«Entraron N» counts the leads created, not the rows sent (tanda-detalles CA4)", async () => {
+    h.existing = 30;
+    const { container } = show();
+    await startImport(container);
+    await act(async () => h.pending[0]!.ok());
+    await waitFor(() => expect(h.pending).toHaveLength(2));
+    await act(async () => h.pending[1]!.fail());
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      `Entraron ${LEAD_LIMITS.maxLeads - 30} de ${TOTAL}. Otros 30 ya estaban y se actualizaron.`,
+    );
   });
 
   it("when a batch fails it says how many got in and that uploading again does not duplicate", async () => {

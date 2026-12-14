@@ -610,7 +610,6 @@ function CsvImport() {
     // The importer reads the columns as the person mapped them, not by guessing again.
     const mapped = applyColumnMapping(rows, mapping);
     const total = { created: 0, updated: 0, errors: 0 };
-    let done = 0;
     setCut(null);
     setProgress(0);
     // The batches are sent from this tab: closing it stops the upload, so the browser asks first. Tied to the
@@ -621,18 +620,19 @@ function CsvImport() {
         const r = await run({
           data: { rows: mapped.slice(i, i + LEAD_LIMITS.maxLeads), defaultStage: stage },
         });
-        total.created += r.created;
+        total.created += r.leadsCreated;
         total.updated += r.updated;
         total.errors += r.errors.length;
-        done = Math.min(rows.length, i + LEAD_LIMITS.maxLeads);
-        setProgress(done);
+        setProgress(Math.min(rows.length, i + LEAD_LIMITS.maxLeads));
       }
       toast.success(
         `${total.created} leads nuevos · ${total.updated} actualizados${total.errors ? ` · ${total.errors} con errores (mira «Últimos leads»)` : ""}`,
       );
       setRows(null);
     } catch (e) {
-      const message = `Entraron ${done} de ${rows.length}. Vuelve a subir el mismo archivo: no duplica.`;
+      // «Entraron» counts leads created; the rows sent are what the bar shows (tanda-detalles CA4).
+      const known = total.updated ? ` Otros ${total.updated} ya estaban y se actualizaron.` : "";
+      const message = `Entraron ${total.created} de ${rows.length}.${known} Vuelve a subir el mismo archivo: no duplica.`;
       setCut(`${message} ${errorText(e)}`);
       toast.error(message);
     } finally {
