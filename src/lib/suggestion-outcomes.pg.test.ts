@@ -107,14 +107,173 @@ beforeAll(async () => {
     create policy "org read" on public.suggestions for select to authenticated using (org_id = public.current_org() and public.is_org_member(org_id) and (user_id is null or user_id = auth.uid()));
     create policy "org insert" on public.suggestions for insert to authenticated with check (public.is_org_member(org_id));
     create policy "org update" on public.suggestions for update to authenticated using (org_id = public.current_org() and public.is_org_member(org_id) and (user_id is null or user_id = auth.uid())) with check (public.is_org_member(org_id));
+    create table public.play_states (org_id uuid, play_id text, enabled boolean);
+    alter table public.play_states enable row level security;
+    set time zone 'UTC';
   `);
   await migrate(db, [
     "0013_suggestions_team_visibility.sql",
+    "0087_price_suggestions_and_blocked_plays_guard.sql", // RESTRICTIVE: price suggestions only for price roles
     "0118_suggestions_action_column_grants.sql",
+    "0126_strategy_proposals_visibility.sql", // RESTRICTIVE: strategy proposals only for who may accept them
     FILE,
   ]);
   await migrate(db, [FILE, "0131_suggestion_outcomes_comment.sql"]); // re-runnable
 }, 60_000);
+
+const EX = "00000000-0000-4000-8000-0000000000a6";
+const DEAL_DESK = "00000000-0000-4000-8000-0000000000a7";
+const CHANGE = JSON.stringify({
+  action_type: "strategy_change",
+  element: "icp",
+  change: { table: "icp_profiles" },
+});
+
+describe("review 2 of Oli", () => {
+  it("O1: a direct UPDATE that changes nothing keeps author and date", async () => {
+    const id = await suggestion();
+    await record(AE1, id, "meeting");
+    await db.query(
+      "update suggestion_outcomes set recorded_at = recorded_at - interval '1 hour' where suggestion_id = $1",
+      [id],
+    );
+    const before = await stored(id);
+    await asUser(
+      AE2,
+      "update suggestion_outcomes set outcome = outcome, draft_edited = draft_edited where suggestion_id = $1",
+      [id],
+    );
+    await asUser(
+      AE2,
+      "update suggestion_outcomes set outcome = 'meeting' where suggestion_id = $1",
+      [id],
+    );
+    expect(await stored(id)).toMatchObject({ recorded_by: AE1, recorded_at: before.recorded_at });
+    // a direct UPDATE that changes the outcome does make them the author
+    await asUser(
+      AE2,
+      "update suggestion_outcomes set outcome = 'replied' where suggestion_id = $1",
+      [id],
+    );
+    expect((await stored(id)).recorded_by).toBe(AE2);
+    // the same outcome through record_suggestion_outcome also does (D6/O9)
+    expect((await record(AE1, id, "replied")).recorded_by).toBe(AE1);
+    // and the exemption does not leak to a later statement of the same session
+    await asUser(
+      AE2,
+      "update suggestion_outcomes set outcome = 'replied' where suggestion_id = $1",
+      [id],
+    );
+    expect((await stored(id)).recorded_by).toBe(AE1);
+  });
+
+  it("O4: suggestion_id never changes and org_id stays, even for service_role", async () => {
+    const id = await suggestion();
+    const other = await suggestion();
+    await record(AE1, id, "meeting");
+    await expect(
+      asUser(null, "update suggestion_outcomes set suggestion_id = $2 where suggestion_id = $1", [
+        id,
+        other,
+      ]),
+    ).rejects.toThrow(/42501|no cambia de sugerencia/);
+    await asUser(null, "update suggestion_outcomes set org_id = $2 where suggestion_id = $1", [
+      id,
+      B,
+    ]);
+    expect((await stored(id)).org_id).toBe(A);
+  });
+
+  it("O2: an AE neither writes nor reads outcomes of price suggestions or strategy proposals", async () => {
+    await db.exec(`insert into org_members (org_id, user_id, role) values ('${A}','${DEAL_DESK}','deal_desk') on conflict do nothing;
+      insert into profiles (id, current_org_id) values ('${DEAL_DESK}','${A}') on conflict do nothing;`);
+    const price = (
+      await one(
+        `insert into suggestions (org_id, detector, dedupe_key, title, status)
+         values ($1,'strategy_product_price','strategy_product_price:price:' || gen_random_uuid(),'t','approved') returning id`,
+        [A],
+      )
+    ).id as string;
+    const proposal = (
+      await one(
+        `insert into suggestions (org_id, detector, dedupe_key, title, status, strategy)
+         values ($1,'strategy_icp','p' || gen_random_uuid(),'t','approved',$2::jsonb) returning id`,
+        [A, CHANGE],
+      )
+    ).id as string;
+    for (const id of [price, proposal]) {
+      await expect(record(AE1, id, "replied")).rejects.toThrow(CANNOT);
+      await record(U.ownerA, id, "meeting");
+      expect(
+        await asUser(AE1, "select 1 from suggestion_outcomes where suggestion_id = $1", [id]),
+      ).toEqual([]);
+      expect(
+        await asUser(
+          AE1,
+          "update suggestion_outcomes set outcome = 'replied' where suggestion_id = $1 returning *",
+          [id],
+        ),
+      ).toEqual([]);
+      await expect(record(AE1, id, null, null)).rejects.toThrow(CANNOT);
+    }
+    // Deal Desk sees price suggestions, not an ICP strategy proposal
+    expect((await record(DEAL_DESK, price, "objection")).outcome).toBe("objection");
+    await expect(record(DEAL_DESK, proposal, "objection")).rejects.toThrow(CANNOT);
+  });
+
+  it("O2: a former member whose current_org still points at A neither reads nor writes", async () => {
+    await db.exec(`insert into org_members (org_id, user_id, role) values ('${A}','${EX}','ae');
+      insert into profiles (id, current_org_id) values ('${EX}','${A}');`);
+    const id = await suggestion();
+    await record(EX, id, "replied");
+    await db.query("delete from org_members where user_id = $1", [EX]);
+    expect(await asUser(EX, "select * from suggestion_outcomes")).toEqual([]);
+    expect(
+      await asUser(
+        EX,
+        "update suggestion_outcomes set outcome = 'meeting' where suggestion_id = $1 returning *",
+        [id],
+      ),
+    ).toEqual([]);
+    await expect(record(EX, id, "meeting")).rejects.toThrow(CANNOT);
+    await expect(record(EX, await suggestion(), "meeting")).rejects.toThrow(CANNOT);
+    await expect(counts(EX, A)).rejects.toThrow(/No perteneces/);
+  });
+
+  it("O2: undo without a previous row is refused with 42501", async () => {
+    const id = await suggestion();
+    await expect(record(AE1, id, null, null)).rejects.toThrow(/No puedes registrar/);
+    expect(await rows("select 1 from suggestion_outcomes where suggestion_id = $1", [id])).toEqual(
+      [],
+    );
+  });
+
+  it("O3: the period of the count is rounded to whole days", async () => {
+    const org = await one("insert into organizations (name) values ('Empresa E') returning id");
+    const E = org.id as string;
+    const OWNER_E = "00000000-0000-4000-8000-0000000000e1";
+    await db.exec(`insert into org_members (org_id, user_id, role) values ('${E}','${OWNER_E}','owner');
+      insert into profiles (id, current_org_id) values ('${OWNER_E}','${E}');`);
+    const id = await suggestion("approved", null, E, "'2026-01-01 00:00+00'");
+    await record(OWNER_E, id, "meeting");
+    await asUser(
+      null,
+      "update suggestion_outcomes set recorded_at = '2026-01-10 08:00+00' where suggestion_id = $1",
+      [id],
+    );
+    const between = (from: string, to: string) =>
+      asUser(OWNER_E, "select outcome, n from public.suggestion_outcome_counts($1, $2, $3)", [
+        E,
+        from,
+        to,
+      ]);
+    expect(await between("2026-01-10 15:00+00", "2026-01-11 09:00+00")).toEqual([
+      { outcome: "meeting", n: 1 },
+    ]);
+    expect(await between("2026-01-11 00:00+00", "2026-01-12 00:00+00")).toEqual([]);
+    expect(await between("2026-01-09 00:00+00", "2026-01-10 23:00+00")).toEqual([]);
+  });
+});
 
 describe("0130 applies twice and leaves the expected privileges (S12 photo)", () => {
   it("records its application and keeps one trigger, three policies and one unique key", async () => {
