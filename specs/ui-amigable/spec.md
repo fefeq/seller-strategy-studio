@@ -440,3 +440,25 @@ Sin migración, sin dependencias, rutas ni server functions nuevas y sin tocar a
   Tarjetas a 1440 y 375, Tabla a 1440 y tras recargar, «Mías» con 0, y los 4 vacíos a 375 y 1440.
 - **Queda a mano:** E-4.5 como AE en la preview; la cifra de Métricas con importes reales; el diálogo «Completar
   cuentas» abierto desde «Más acciones» (no se ejecutó: gasta crédito).
+
+### Arreglos de capa 4 (D17, 2026-12-14; revisión independiente + Varo)
+
+- **R1:** `accountsQuery` devuelve `{ rows, truncated }`; con la lista cortada en `FETCH_ALL_MAX` (20.000) la conclusión
+  dice «Mostramos las primeras 20.000 cuentas: los totales y los filtros solo cuentan esas.»
+- **R2:** esqueleto hasta tener cuentas y `me` (sin saltar de «Todas» a «Mías»).
+- **R3:** búsqueda sin resultados con píldora ≠ Todas: avisa que el filtro puede estar ocultándola y ofrece «Buscar en
+  Todas».
+- **R4:** `useMobileState()` (boolean o sin resolver): la tabla y el control de vista sólo se pintan con «no es celular»
+  resuelto.
+- **R7:** «Más acciones» de cada fila lleva `aria-label` con el nombre (cuenta, lead o persona).
+- **V1:** en < md, «Nueva cuenta» a la izquierda y «Más acciones» a la derecha en un renglón, con «Buscar empresas de tu
+  ICP» dentro del menú (`IcpCompaniesButton` acepta `open`/`onOpenChange`/`hideTrigger`). Regla en DESIGN P12.
+- **V2, V4:** «Tus sugerencias», «Tus leads» y «Tu pipeline» sin rótulo encima; «Estás al día» sólo en el vacío.
+- **V3:** la puntuación en Tabla es cifra tabular sin etiqueta (`ScoreBadge` sigue en el resto de la app).
+- **V5–V7:** «Nuevo deal»/«Nuevo lead» con icono `Plus` en lugar del «+» de texto, texto nuevo del vacío de Leads,
+  botones del vacío de Sugerencias en tamaño por defecto y «Elige «Todas»» sin filete.
+- **Tests (primero en rojo: 25 fallos):** se suma `quick-actions.test.tsx`; los que nombraban «+ Nuevo deal/lead» sólo
+  cambian el nombre del botón. Suite: 596 archivos, 8542 tests en verde; lint 0 errores; tsc y build verdes.
+- **Capturas:** 28 (se agrega «Mías» con 0 a 375), mismas condiciones; ninguna con scroll lateral.
+- **Fuera (después de B):** P12 en Pipeline/Leads, pestañas de Sugerencias, tira de flujo en celular y R5 (límite de 300
+  en «Completar cuentas»).

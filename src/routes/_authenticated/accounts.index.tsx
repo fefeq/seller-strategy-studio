@@ -217,7 +217,7 @@ function Accounts() {
         <div className="flex w-full items-center justify-between gap-2 md:contents">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="ml-auto md:ml-0">
+              <Button variant="ghost" className="ml-auto max-md:pr-0 md:ml-0">
                 Más acciones
               </Button>
             </DropdownMenuTrigger>

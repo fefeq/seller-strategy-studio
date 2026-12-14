@@ -230,6 +230,6 @@ impide. La mirada visual a 375, 768 y 1440 no se hizo en el build. La lista de p
 
 ## Rediseño B, capa 4 (2026-12-14)
 
-Listas (Cuentas en tarjetas/tabla, píldoras, vacíos ilustrados) en PR desde `feat/ui-b-capa4`; falta revisión visual,
-independiente y el sí de Marcelo para mergear y publicar (`specs/ui-amigable/spec.md`, «Build capa 4»). Abierto: E-4.5
-nombra un borrado en lote de cuentas que no existe.
+Listas (Cuentas en tarjetas/tabla, píldoras, vacíos ilustrados) en el PR #256 (`feat/ui-b-capa4`), con los arreglos de
+la revisión independiente y de Varo ya aplicados; falta el sí de Marcelo para mergear y publicar
+(`specs/ui-amigable/spec.md`, «Build capa 4»). Borrado en lote de cuentas: descartado por D17 (sería feature aparte).
