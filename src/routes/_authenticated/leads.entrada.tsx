@@ -12,7 +12,6 @@ import { Page, Empty } from "@/components/page";
 import { Field, Pick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
@@ -42,6 +41,20 @@ import {
 import { useStages } from "@/components/stage-settings";
 import { importLeads } from "@/lib/leads.functions";
 import { errorText } from "@/lib/errors";
+import { MAX } from "@/lib/lead-qualify";
+import { OPEN_LEAD_STAGES } from "@/lib/lead-funnel";
+import {
+  canManageSources,
+  ENTRY_SOURCE_COLUMNS,
+  type EntrySource,
+  isLimitPaused,
+  MAX_DAILY_LIMIT,
+  NOT_UPDATED,
+  perSendLimit,
+  quotaTight,
+  usedToday,
+} from "@/lib/intake-pause";
+import { PauseNotice } from "@/components/leads/pause-notice";
 import { ImportReview } from "@/components/import-review";
 import { askConfirm } from "@/components/confirm-dialog";
 
@@ -85,9 +98,15 @@ function publicBase() {
 
 function Leads() {
   const { data: me } = useMe();
-  const canManage = !!me?.roles.some(
-    (r) => r === "owner" || r === "sales_leader" || r === "marketing",
-  );
+  const canManage = canManageSources(me?.roles ?? []);
+  const { data: sources = [] } = useQuery({
+    queryKey: ["lead-sources"],
+    queryFn: async () =>
+      (await supabase.from("lead_sources").select(ENTRY_SOURCE_COLUMNS).order("created_at")).data ??
+      [],
+  });
+  // A row that needs the limit raised hands the decision to the notice above (one place for one decision).
+  const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
   return (
     <Page
       eyebrow="Leads reales"
@@ -98,7 +117,10 @@ function Leads() {
         </Button>
       }
     >
-      <p className="-mt-4 mb-8 max-w-3xl text-sm text-muted-foreground">
+      <PauseNotice sources={sources} canManage={canManage} focus={focus} />
+      <p
+        className={`mb-6 max-w-3xl text-sm text-muted-foreground ${sources.some(isLimitPaused) ? "" : "-mt-4"}`}
+      >
         Cada lead entra en <strong>Leads</strong> con su cuenta, su contacto, su etapa (Nuevo,
         Contactado, MQL o SQL) y su fecha. Si ya trae una etapa de venta (Propuesta, Negociación… o
         una de las etapas de tu pipeline), entra directamente como <strong>oportunidad</strong> en
@@ -107,6 +129,8 @@ function Leads() {
       </p>
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Sources
+          sources={sources}
+          onDecide={(id) => setFocus({ id, n: (focus?.n ?? 0) + 1 })}
           canManage={canManage}
           isLeader={!!me?.roles.some((r) => r === "owner" || r === "sales_leader")}
           isOwner={!!me?.roles.includes("owner")}
@@ -128,21 +152,27 @@ const intakeUrl = (kind: string, key = "TU_CLAVE") =>
   `${publicBase()}/api/public/${kind === "accounts" ? "accounts" : "leads"}?key=${key}`;
 
 function Sources({
+  sources,
+  onDecide,
   canManage,
   isLeader,
   isOwner,
 }: {
+  sources: EntrySource[];
+  onDecide: (id: string) => void;
   canManage: boolean;
   isLeader: boolean;
   isOwner: boolean;
 }) {
   const STAGE_OPTS = intakeStageOptions(useStages().stages);
   const qc = useQueryClient();
-  const { data: sources = [] } = useQuery({
-    queryKey: ["lead-sources"],
-    queryFn: async () =>
-      (await supabase.from("lead_sources").select("*").order("created_at")).data ?? [],
-  });
+  // One write at a time per connection: a second click never writes twice.
+  const [busy, setBusy] = useState<string | null>(null);
+  async function setActive(id: string, active: boolean) {
+    setBusy(id);
+    await upd(id, { active, paused_reason: null });
+    setBusy(null);
+  }
   async function upd(
     id: string,
     patch: {
@@ -154,9 +184,14 @@ function Sources({
       paused_reason?: string | null;
     },
   ) {
-    const { error } = await supabase.from("lead_sources").update(patch).eq("id", id);
+    const { data, error } = await supabase
+      .from("lead_sources")
+      .update(patch)
+      .eq("id", id)
+      .select("id");
     if (error) toast.error(errorText(error));
-    qc.invalidateQueries({ queryKey: ["lead-sources"] });
+    else if (!data?.length) toast.error(NOT_UPDATED);
+    await qc.invalidateQueries({ queryKey: ["lead-sources"] });
   }
   async function remove(id: string) {
     if (
@@ -175,7 +210,7 @@ function Sources({
     <section className="rounded-2xl border bg-card p-6 shadow-soft">
       <div className="mb-1 flex items-center justify-between gap-3">
         <h2 className="text-3xl">Conexiones de entrada</h2>
-        {canManage && <NewSource isLeader={isLeader} />}
+        {canManage && <NewSource isLeader={isLeader} quiet={sources.some(isLimitPaused)} />}
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
         Un enlace seguro por origen (formulario, Zapier, Make, n8n, tu CRM o una lista de Sales
@@ -190,9 +225,10 @@ function Sources({
         </Empty>
       ) : (
         <div className="divide-y rounded-md border">
+          {/* Rows align by the top: a field's help text hangs under it without pushing its neighbours. */}
           {sources.map((s) => (
-            <div key={s.id} className="flex flex-wrap items-end gap-3 p-3 text-sm">
-              <div className="min-w-40 flex-1">
+            <div key={s.id} className="flex flex-wrap items-start gap-3 p-3 text-sm">
+              <div className="w-full min-w-0">
                 <p className="font-medium">
                   {s.name}{" "}
                   <span className="font-mono text-xs uppercase text-muted-foreground">
@@ -205,9 +241,16 @@ function Sources({
                     ? ` · último ${new Date(s.last_received_at).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}`
                     : " · aún sin envíos"}
                 </p>
-                {!s.active && s.paused_reason && (
-                  <p className="text-xs text-destructive">Pausada: {s.paused_reason}</p>
-                )}
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                  <SourceState active={s.active} />
+                  <span className="text-meta tabular-nums text-ink-mid">
+                    <span className="whitespace-nowrap">
+                      Hoy: {usedToday(s)} de {s.daily_limit} filas
+                    </span>
+                    {" · "}
+                    <span className="whitespace-nowrap">máximo {perSendLimit(s)} por envío</span>
+                  </span>
+                </p>
               </div>
               <div className="w-48">
                 <Field label="Modo">
@@ -245,17 +288,18 @@ function Sources({
                   onSave={(v) => upd(s.id, { max_per_request: v })}
                 />
               </div>
-              <div className="w-24">
-                <Field label="Al día">
+              <div className="w-28">
+                <Field label="Límite diario">
                   {canManage ? (
                     <Input
+                      key={s.daily_limit}
                       type="number"
                       min={1}
-                      max={20000}
+                      max={MAX_DAILY_LIMIT}
                       defaultValue={s.daily_limit}
                       onBlur={(e) => {
                         const v = Math.round(Number(e.target.value));
-                        if (v >= 1 && v <= 20000 && v !== s.daily_limit)
+                        if (v >= 1 && v <= MAX_DAILY_LIMIT && v !== s.daily_limit)
                           upd(s.id, { daily_limit: v });
                       }}
                     />
@@ -264,18 +308,21 @@ function Sources({
                   )}
                 </Field>
               </div>
-              <label className="flex items-center gap-2 pb-2 text-xs">
-                <Switch
-                  checked={s.active}
-                  disabled={!canManage}
-                  onCheckedChange={(v) =>
-                    upd(s.id, { active: v, ...(v ? { paused_reason: null } : {}) })
+              {canManage && (
+                <Button
+                  variant={s.active ? "ghost" : "outline"}
+                  size="sm"
+                  className="self-end"
+                  disabled={busy === s.id}
+                  onClick={() =>
+                    isLimitPaused(s) && quotaTight(s) ? onDecide(s.id) : setActive(s.id, !s.active)
                   }
-                />
-                {s.active ? "Activo" : "Pausado"}
-              </label>
+                >
+                  {s.active ? "Pausar" : "Reactivar"}
+                </Button>
+              )}
               {isOwner && (
-                <Button variant="ghost" size="sm" onClick={() => remove(s.id)}>
+                <Button variant="ghost" size="sm" className="self-end" onClick={() => remove(s.id)}>
                   <IconText icon={Trash2}>Borrar</IconText>
                 </Button>
               )}
@@ -285,6 +332,21 @@ function Sources({
       )}
       <HowTo />
     </section>
+  );
+}
+
+/** P10: a dot of the state colour and the word. */
+function SourceState({ active }: { active: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 text-xs font-medium ${active ? "text-ink-mid" : "text-state-watch"}`}
+    >
+      <span
+        aria-hidden
+        className={`size-2 shrink-0 rounded-full ${active ? "bg-state-ok" : "bg-state-watch"}`}
+      />
+      {active ? "Activa" : "En pausa"}
+    </span>
   );
 }
 
@@ -327,7 +389,8 @@ function PerSend({
   );
 }
 
-function NewSource({ isLeader }: { isLeader: boolean }) {
+/** `quiet`: the pause notice holds the one primary of the view. */
+function NewSource({ isLeader, quiet }: { isLeader: boolean; quiet: boolean }) {
   const STAGE_OPTS = intakeStageOptions(useStages().stages);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -364,7 +427,9 @@ function NewSource({ isLeader }: { isLeader: boolean }) {
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogTrigger asChild>
-        <Button size="sm">+ Nueva conexión</Button>
+        <Button size="sm" variant={quiet ? "outline" : "default"}>
+          + Nueva conexión
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -572,6 +637,10 @@ function CsvImport() {
   const [progress, setProgress] = useState<number | null>(null);
   // What got in when an upload was cut short (specs/tanda-feedback-fede CA4).
   const [cut, setCut] = useState<string | null>(null);
+  // What got in when an upload ended well, and how many open leads have no qualification (null = could not tell).
+  const [finished, setFinished] = useState<{ got: number; unqualified: number | null } | null>(
+    null,
+  );
   const running = progress != null;
   // The batches are sent from this tab: leaving it would stop the upload, so the browser asks first.
   useEffect(() => {
@@ -587,6 +656,7 @@ function CsvImport() {
     const parsed = parseCsv(await readCsvText(file));
     if (!parsed.length) return toast.error("El archivo no tiene filas.");
     setCut(null);
+    setFinished(null);
     setRows(parsed);
     setMapping(columnMapping(Object.keys(parsed[0] ?? {})));
   }
@@ -617,6 +687,12 @@ function CsvImport() {
         done = Math.min(rows.length, i + LEAD_LIMITS.maxLeads);
         setProgress(done);
       }
+      const { count } = await supabase
+        .from("leads")
+        .select("id", { count: "exact", head: true })
+        .in("stage", [...OPEN_LEAD_STAGES])
+        .is("qualified_at", null);
+      setFinished({ got: total.created + total.updated, unqualified: count ?? null });
       toast.success(
         `${total.created} leads nuevos · ${total.updated} actualizados${total.errors ? ` · ${total.errors} con errores (mira «Últimos leads»)` : ""}`,
       );
@@ -653,6 +729,7 @@ function CsvImport() {
           accept=".csv,text/csv"
           onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
         />
+        {finished && !rows && <ImportFinished {...finished} />}
         {rows && (
           <div className="rounded-md bg-muted/50 p-3 text-sm">
             <p>
@@ -716,6 +793,23 @@ function CsvImport() {
         )}
       </div>
     </section>
+  );
+}
+
+/** P21: the end of an import stays on screen, not only in a toast (specs/avisos-cupo CA4, D7). */
+function ImportFinished({ got, unqualified }: { got: number; unqualified: number | null }) {
+  return (
+    <div role="status" className="space-y-1">
+      <p className="text-body text-ink">
+        {got === 1 ? "Entró 1 lead." : `Entraron ${got} leads.`}
+        {unqualified != null && unqualified > MAX
+          ? ` Hay ${unqualified} leads sin calificar en tu empresa. La IA califica hasta ${MAX} por vez: toca «Calificar con IA» en Leads.`
+          : ""}
+      </p>
+      <Button variant="link" className="h-auto px-0 md:h-auto" asChild>
+        <Link to="/leads">Ir a Leads</Link>
+      </Button>
+    </div>
   );
 }
 

@@ -141,7 +141,8 @@ el papel oscuro) [B·capa 5, V3].
 | FlowStrip, SwipeDeck, IconText, EntityCombobox, askConfirm/askText, SessionUnverified, CommandPalette | como hoy | | |
 | Brace / Lockup / Isotipo | `brand.tsx` | llave ≥ 32 px, lockup ≥ 140 px, isotipo < 32 px | no redibujar; «Nokko», nunca en mayúsculas; el riel usa la llave (`Brace`, sin placa) |
 
-Estados: foco `:focus-visible` índigo 2 px + 2 px; deshabilitado `paper-sunk` + `ink-faint` sin sombra (en oscuro
+Estados: foco `:focus-visible` índigo 2 px + 2 px; deshabilitado `paper-sunk` + `ink-faint` sin sombra (sobre `paper-edge`, como en el aviso P22, el deshabilitado en
+oscuro lleva además borde `hairline-firm`; en oscuro
 `paper-edge` + `ink-faint`, 5,15:1; `paper-sunk` en oscuro es más hundido que la página y el botón desaparecía,
 D15 V9 de specs/ui-amigable); carga =
 Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
@@ -331,3 +332,8 @@ la aprueba Marcelo.
   tarjetas desde lg, una sola horizontal desde md; filete bajo la banda; `al-dia` de dos cartas (atrás `area-1`);
   deshabilitado en oscuro `paper-edge` + `ink-faint` (§7); «Nada sale sin tu permiso» sin punto de estado; la cifra
   de decisiones se dice una vez (tarjeta y línea-conclusión, no en la fila de «Hoy»).
+- 2026-12-14 · Aviso P22: `paper-edge` + `border-hairline`, sin sombra, `role="status"`; si trae acción, es la única
+  índigo de la vista y la de la cabecera baja a `outline`; el estado de una fila nunca lleva barra de uso · Varo,
+  specs/avisos-cupo.
+- 2026-12-14 · Aviso P22: un botón deshabilitado sobre `paper-edge` lleva en oscuro `border-hairline-firm` (§7); el
+  campo del límite llega cargado con el mínimo y la primaria viva · Varo, specs/avisos-cupo (D8).

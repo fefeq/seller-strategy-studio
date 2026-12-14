@@ -74,6 +74,11 @@ export type HomeCardsInput = {
   tasks: HomeTask[] | undefined;
   /** The person's next meeting (created by them or on their deal), read already filtered (R3); null = none. */
   nextMeeting: HomeMeeting | null | undefined;
+  /**
+   * Connections paused by the daily limit (specs/avisos-cupo S4); null = this person does not manage connections,
+   * so they are not read and there is no card.
+   */
+  paused: { name: string }[] | null | undefined;
   now: Date;
 };
 
@@ -86,6 +91,7 @@ export type HomeTarget =
   | { to: "/onboarding" }
   | { to: "/replies" }
   | { to: "/leads" }
+  | { to: "/leads/entrada" }
   /** The «Hoy» list of «Mientras tanto», where the task is. */
   | { to: "#hoy" }
   | { to: "create-org" };
@@ -103,7 +109,8 @@ export type HomeCardId =
   | "next"
   | "replies"
   | "leads"
-  | "tasks";
+  | "tasks"
+  | "paused";
 
 export type HomeCard = {
   id: HomeCardId;
@@ -322,11 +329,31 @@ function tasks(i: HomeCardsInput): HomeCard | null {
   };
 }
 
+/** specs/avisos-cupo CA3, D5: while it lasts, sends are rejected, so it goes first for everyone who can fix it. */
+function paused(i: HomeCardsInput): HomeCard | null {
+  const list = i.paused;
+  if (!list?.length) return null;
+  const n = list.length;
+  const name = list[0]!.name;
+  return {
+    id: "paused",
+    count: n,
+    title: n === 1 ? "Reactiva tu conexión" : `Reactiva ${n} conexiones`,
+    line:
+      n === 1
+        ? // True with room left too (a new day, a raised limit), as the notice says.
+          `${name} se pausó por su límite diario y rechaza los envíos`
+        : `${name} y ${n - 1} más se pausaron por su límite diario y rechazan los envíos`,
+    illustration: "leads",
+    target: { to: "/leads/entrada" },
+  };
+}
+
 /** Each role's cards, most urgent first (specs/ui-amigable/diseno.md §2). */
 const ORDER: Record<HomeRole, ((i: HomeCardsInput) => HomeCard | null)[]> = {
-  leader: [urgent, risk, accounts, strategy, approvals],
-  ae: [next, stale, replies, suggestions],
-  sdr: [leads, replies, tasks, suggestions],
+  leader: [paused, urgent, risk, accounts, strategy, approvals],
+  ae: [paused, next, stale, replies, suggestions],
+  sdr: [paused, leads, replies, tasks, suggestions],
 };
 
 export function homeCards(i: HomeCardsInput): HomeCard[] {
@@ -349,7 +376,7 @@ export function homeCards(i: HomeCardsInput): HomeCard[] {
     i.home.deals.length === 0 &&
     i.home.accounts.length === 0
   )
-    return [START];
+    return [paused(i), START].filter((c): c is HomeCard => !!c);
   return ORDER[i.role]
     .map((card) => card(i))
     .filter((c): c is HomeCard => !!c && (c.count === null || c.count > 0))
@@ -362,7 +389,7 @@ export function homeCards(i: HomeCardsInput): HomeCard[] {
  */
 export function homeUpToDate(i: HomeCardsInput): boolean {
   if (!i.hasOrg || !i.queue || i.queue.failed.length > 0 || !i.home) return false;
-  if (homeCards(i).length > 0) return false;
+  if (i.paused === undefined || homeCards(i).length > 0) return false;
   if (i.role === "leader") return !!i.onboarding && i.home.accounts.length < READ_CAP;
   if (i.role === "ae")
     return (

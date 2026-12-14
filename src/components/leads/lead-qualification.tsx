@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,6 +24,7 @@ import {
 } from "@/lib/lead-qualification";
 import { leadStageLabel } from "@/lib/lead-funnel";
 import { errorText } from "@/lib/errors";
+import { MAX } from "@/lib/lead-qualify";
 import type { Json } from "@/integrations/supabase/types";
 
 /** The stored Jev answers read with the company's weights; null when the lead was never qualified. */
@@ -47,7 +48,7 @@ export function QualTag({ view }: { view: QualView | null }) {
   );
 }
 
-/** Jev qualification runs in the background (up to 25 leads per run); the notice says what it proposes. */
+/** Jev qualification runs in the background (up to MAX leads per run); the notice says what it proposes. */
 function useQualify() {
   const qc = useQueryClient();
   const { job, running, start } = useJob("qualify_leads", {
@@ -57,16 +58,54 @@ function useQualify() {
   return { go, busy: running, job };
 }
 
-/** Qualifies the open leads that have no qualification yet (up to 25 per run). */
+/**
+ * Qualifies the open leads that have no qualification yet, MAX per run. Under the header's actions it says so while
+ * some stay out of one run and, after this person's run, how many are left (specs/avisos-cupo CA4).
+ */
 export function QualifyPending({ pending }: { pending: number }) {
-  const { go, busy } = useQualify();
+  const { go, busy, job } = useQualify();
+  const qc = useQueryClient();
+  // The latest run before the click: only a later one is «what you just qualified». Undefined = no click here yet.
+  const [before, setBefore] = useState<string | null>();
+  const mine =
+    before !== undefined &&
+    job?.status === "done" &&
+    job.id !== before &&
+    // A single lead qualified from its panel is not a run over the pending ones.
+    !(job.input as { ids?: string[] } | null)?.ids?.length;
+  const done = mine ? ((job.result as { done?: number } | null)?.done ?? 0) : 0;
+  // A run can finish before it is ever seen running: read the leads again so what is left is true.
+  useEffect(() => {
+    if (done) qc.invalidateQueries({ queryKey: ["leads"] });
+  }, [done, job?.id, qc]);
   if (!pending && !busy) return null;
+  const left = `${pending === 1 ? "Queda" : "Quedan"} ${pending}`;
+  const line = !pending
+    ? null
+    : done
+      ? `Calificaste ${done}. ${left}: vuelve a tocar «Calificar con IA».`
+      : pending > MAX
+        ? `Hay ${pending} leads sin calificar en tu empresa. La IA califica hasta ${MAX} por vez: para el resto, vuelve a tocar «Calificar con IA».`
+        : null;
   return (
-    <Button variant="outline" disabled={busy} onClick={() => go()}>
-      {busy
-        ? "Calificando en segundo plano…"
-        : `Calificar con IA (${pending > 25 ? "25 de " : ""}${pending})`}
-    </Button>
+    <>
+      <Button
+        variant="outline"
+        disabled={busy}
+        onClick={() => {
+          setBefore(job?.id ?? null);
+          go();
+        }}
+      >
+        {busy
+          ? "Calificando en segundo plano…"
+          : `Calificar con IA (${pending > MAX ? `${MAX} de ` : ""}${pending})`}
+      </Button>
+      {line && (
+        // Its own row under the actions, without widening them.
+        <p className="order-last w-0 min-w-full text-meta tabular-nums text-ink-mid">{line}</p>
+      )}
+    </>
   );
 }
 

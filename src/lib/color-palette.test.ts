@@ -304,6 +304,14 @@ describe("CA-6 / CA-7 hand-written colors", () => {
   });
 });
 
+// specs/avisos-cupo: the pause notice writes «En pausa» in state-watch over paper-edge, in both themes.
+describe("avisos-cupo: the pause notice", () => {
+  for (const [name, theme] of Object.entries(THEMES))
+    it(`${name}: state-watch sobre paper-edge ≥ 4,5:1`, () => {
+      expect(contrast(theme["state-watch"], theme["paper-edge"])).toBeGreaterThanOrEqual(4.5);
+    });
+});
+
 // specs/ui-amigable CA1 · DESIGN §3, §6: one radius per role and one depth recipe, without the global card rule.
 describe("CA-9 the stylesheet of direction B", () => {
   it("the global `.rounded-lg.border.bg-card` rule is gone (cards carry their own recipe)", () => {
