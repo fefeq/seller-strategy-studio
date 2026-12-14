@@ -70,15 +70,15 @@ export function readingProgress(plan: PlannedStep[], step: string | null): Readi
   return { current: i + 1, total: plan.length, leftMinS, leftMaxS };
 }
 
-/** «Paso 2 de 4 · faltan 2–5 min» (or «esperando turno · …»). */
+/** «Parte 2 de 4 · faltan 2–5 min» (or «esperando turno · …»). «Paso» is only the step of the onboarding (N1). */
 export function progressText(p: ReadingProgress): string {
   const lo = Math.max(1, Math.round(p.leftMinS / 60));
   const hi = Math.max(lo, Math.ceil(p.leftMaxS / 60));
   const left =
     hi <= 1 ? "falta menos de 1 min" : lo === hi ? `faltan ~${hi} min` : `faltan ${lo}–${hi} min`;
   return p.current
-    ? `Paso ${p.current} de ${p.total} · ${left}`
-    : `Esperando turno · ${p.total} ${p.total === 1 ? "paso" : "pasos"} · ${left}`;
+    ? `Parte ${p.current} de ${p.total} · ${left}`
+    : `Esperando turno · ${p.total} ${p.total === 1 ? "parte" : "partes"} · ${left}`;
 }
 
 /** Upper bound, in whole minutes, of the machine reading of a depth with the company web (no documents). */

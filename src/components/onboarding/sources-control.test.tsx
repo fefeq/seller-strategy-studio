@@ -114,6 +114,8 @@ describe("SourcesStep: own file control in Spanish", () => {
       expect(row.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
       expect(row.className).toContain("items-center");
       expect(row.children).toHaveLength(2);
+      // «Quitar» ends where the aside ends: no padding of the button on that side (N6).
+      expect(row.children[1]!.className).toContain("[&_button]:pr-0");
       expect(row.firstElementChild!.children).toHaveLength(2);
       // The name takes the whole width; «Quitar» shares the line of the state.
       expect(row.firstElementChild!.firstElementChild!.className).toContain("col-span-2");

@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { invalidateSetup } from "@/hooks/setup-invalidation";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -465,6 +466,45 @@ type Acc = {
 /** How many accounts «Completar cuentas» draws at most. */
 const LIST_MAX = 200;
 
+/** N3: the shape of the summary line and of three rows (box, name over domain, missing fields), so nothing jumps. */
+function EnrichSkeleton() {
+  const bar = (className: string) => <Skeleton className={`rounded-sm ${className}`} />;
+  return (
+    <div className="space-y-4">
+      <div data-skeleton-summary className="flex h-5 items-center">
+        {bar("h-3.5 w-64 max-w-full")}
+      </div>
+      <div className="divide-y border-t">
+        {[0, 1, 2].map((i) => (
+          <div key={i} data-skeleton-row className="flex items-center gap-2 py-1.5">
+            <Skeleton data-skeleton-box className="size-4 shrink-0 rounded-sm" />
+            <span className="min-w-0 flex-1">
+              <span data-skeleton-line className="flex h-5 items-center">
+                {bar("h-3.5 w-32")}
+              </span>
+              <span data-skeleton-line className="flex h-4 items-center">
+                {bar("h-3 w-40")}
+              </span>
+            </span>
+            <Skeleton data-skeleton-tag className="h-3 w-20 shrink-0 rounded-sm" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The dialog opens on the first choice, not on its close button. When the list arrives late it only takes the focus from
+ * that button: whatever else the person moved to keeps it (N7).
+ */
+function focusFirstChoice(box: HTMLButtonElement | null) {
+  if (!box) return;
+  const at = document.activeElement;
+  const inside = box.closest('[role="dialog"]')?.contains(at);
+  if (!inside || at?.hasAttribute("data-dialog-close")) box.focus();
+}
+
 function FadedList({ children }: { children: ReactNode }) {
   const fade = useListFade<HTMLUListElement>();
   return (
@@ -581,6 +621,7 @@ export function EnrichTableButton({
               isPending={accsQ.isPending}
               error={accsQ.error}
               refetch={() => void accsQ.refetch()}
+              pending={<EnrichSkeleton />}
             >
               {accsQ.data?.truncated && (
                 <p role="status" className="text-sm text-state-watch">
@@ -597,8 +638,7 @@ export function EnrichTableButton({
                 {listed.map((a, i) => (
                   <li key={a.id} className="flex items-center gap-2 py-1.5 text-sm">
                     <Checkbox
-                      // The dialog opens on the first choice, not on its close button (also when the list arrives late).
-                      autoFocus={i === 0}
+                      ref={i === 0 ? focusFirstChoice : undefined}
                       checked={!!sel[a.id]}
                       onCheckedChange={(c) => setSel({ ...sel, [a.id]: !!c })}
                     />

@@ -29,6 +29,7 @@ import { errorText } from "@/lib/errors";
 import { accountsHeadline } from "@/lib/headlines";
 import { byScore, latestOf, scoreAccount, type Score } from "@/lib/scoring";
 import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AccountImport } from "@/components/account-import";
 import { IcpCompaniesButton } from "@/components/orchestrator";
 import { duplicateOf } from "@/lib/match";
@@ -97,6 +98,29 @@ const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
+
+/** The pills while the list loads: their names, no counts (a «0» would be a figure nobody read yet) and not usable. */
+function LoadingPills() {
+  return (
+    <>
+      <Skeleton className="mb-3 h-11 w-full max-w-xs rounded-full" />
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        role="group"
+        aria-label="Filtros (cargando)"
+        disabled
+        className="mb-4 flex-wrap justify-start"
+      >
+        {ACCOUNT_FILTERS.map((f) => (
+          <ToggleGroupItem key={f} value={f}>
+            {PILL_LABEL[f]}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </>
+  );
+}
 
 function Accounts() {
   const { money: eur } = useCurrency();
@@ -326,16 +350,19 @@ function Accounts() {
       </Dialog>
       {!accountsQ.data || !me ? (
         // Also waits for the person: the default pill depends on the role, so the list never jumps (D17 R2).
-        <ScreenState
-          isPending={accountsQ.isPending || (!me && !meError)}
-          error={accountsQ.error ?? (me ? null : meError)}
-          refetch={() => {
-            void accountsQ.refetch();
-            if (!me) void refetchMe();
-          }}
-        >
-          {null}
-        </ScreenState>
+        <>
+          {!accountsQ.error && !meError && <LoadingPills />}
+          <ScreenState
+            isPending={accountsQ.isPending || (!me && !meError)}
+            error={accountsQ.error ?? (me ? null : meError)}
+            refetch={() => {
+              void accountsQ.refetch();
+              if (!me) void refetchMe();
+            }}
+          >
+            {null}
+          </ScreenState>
+        </>
       ) : none ? (
         <Empty illustration="cuentas" title="Aún no hay cuentas" action={newButton}>
           Crea la primera para empezar su plan de cuenta.

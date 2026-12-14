@@ -145,6 +145,7 @@ export function ScreenState({
   error,
   refetch,
   skeleton = "list",
+  pending,
   forbidden,
   children,
 }: {
@@ -154,6 +155,8 @@ export function ScreenState({
   error: unknown;
   refetch: () => unknown;
   skeleton?: keyof typeof SKELETON_ROWS;
+  /** A skeleton with the shape of the block itself, when the plain rows would make it jump. */
+  pending?: ReactNode;
   children: ReactNode;
 }) {
   const slow = useSlow(isPending && !error && !forbidden);
@@ -180,7 +183,7 @@ export function ScreenState({
     return (
       <>
         {/* Outside the busy region and polite, so assistive tech announces it (D10). */}
-        <div aria-live="polite">
+        <div aria-live="polite" className={pending ? "empty:absolute" : undefined}>
           {slow && (
             <div className="flex flex-wrap items-center gap-3 pt-4 text-sm text-ink-mid">
               <p>Está tardando más de lo normal</p>
@@ -190,11 +193,17 @@ export function ScreenState({
             </div>
           )}
         </div>
-        <div role="status" aria-busy="true" data-skeleton={skeleton} className="space-y-3 py-4">
+        <div
+          role="status"
+          aria-busy="true"
+          data-skeleton={skeleton}
+          className={pending ? undefined : "space-y-3 py-4"}
+        >
           <span className="sr-only">Cargando…</span>
-          {Array.from({ length: rows }, (_, i) => (
-            <Skeleton key={i} data-skeleton-row className={SKELETON_ROW[skeleton]} />
-          ))}
+          {pending ??
+            Array.from({ length: rows }, (_, i) => (
+              <Skeleton key={i} data-skeleton-row className={SKELETON_ROW[skeleton]} />
+            ))}
         </div>
       </>
     );

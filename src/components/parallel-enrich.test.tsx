@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   error: null as null | { message: string },
   truncated: false,
+  // Holds every read until the test opens it: the loading state.
+  gate: null as null | Promise<void>,
 }));
 vi.mock("@/integrations/supabase/client", () => {
   const chain = (): object => {
@@ -25,12 +27,14 @@ vi.mock("@/integrations/supabase/client", () => {
             };
           if (k === "then")
             return (f: (v: unknown) => unknown, r?: (e: unknown) => unknown) =>
-              Promise.resolve(
-                h.error
-                  ? { data: null, error: h.error }
-                  : // The server answers at most 1000 rows per request.
-                    { data: h.rows.slice(from, Math.min(to + 1, from + 1000)), error: null },
-              ).then(f, r);
+              (h.gate ?? Promise.resolve())
+                .then(() =>
+                  h.error
+                    ? { data: null, error: h.error }
+                    : // The server answers at most 1000 rows per request.
+                      { data: h.rows.slice(from, Math.min(to + 1, from + 1000)), error: null },
+                )
+                .then(f, r);
           return () => p;
         },
       },
@@ -84,6 +88,7 @@ beforeEach(() => {
   h.rows = [];
   h.error = null;
   h.truncated = false;
+  h.gate = null;
 });
 afterEach(cleanup);
 
@@ -134,6 +139,37 @@ describe("Completar cuentas lists what the pill «Sin completar» counts", () =>
     const list = item!.parentElement!;
     expect(list.getAttribute("data-scroll-fade")).toBe("false");
     expect(list.className).toContain("data-[scroll-fade=true]:[mask-image:");
+  });
+
+  it("while it loads, the skeleton has the shape of the summary line and of the rows (N3)", () => {
+    h.gate = new Promise(() => {});
+    show();
+    const status = screen.getByRole("status");
+    expect(status.querySelector("[data-skeleton-summary]")).toBeTruthy();
+    const rows = status.querySelectorAll("[data-skeleton-row]");
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.querySelector("[data-skeleton-box]")).toBeTruthy();
+      expect(row.querySelectorAll("[data-skeleton-line]")).toHaveLength(2);
+      expect(row.querySelector("[data-skeleton-tag]")).toBeTruthy();
+    }
+    for (const bar of status.querySelectorAll(".animate-pulse"))
+      expect(bar.className).toContain("rounded-sm");
+  });
+
+  it("moves the focus to the first box only if it is still on the close button (N7)", async () => {
+    let open!: () => void;
+    h.gate = new Promise<void>((r) => (open = r));
+    h.rows = [account(1, false)];
+    show();
+    const dialogEl = screen.getByRole("dialog");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cerrar" })),
+    );
+    dialogEl.focus();
+    open();
+    await screen.findByRole("checkbox");
+    expect(document.activeElement).toBe(dialogEl);
   });
 
   it("forgets the selection on close: reopening preselects again", async () => {

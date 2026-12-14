@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
 import { startBackgroundJob } from "@/lib/background.functions";
 import { readingCost, type Depth } from "@/lib/onboarding";
+import { webLabel } from "@/lib/onboarding-source-states";
 import { providerCost } from "@/lib/money";
 import { errorText } from "@/lib/errors";
 import { FieldActions } from "@/components/field-actions";
@@ -307,10 +308,7 @@ export function SourcesStep({
         {url.trim() && (
           <SourceRow
             icon={Globe}
-            name={url
-              .trim()
-              .replace(/^https?:\/\//i, "")
-              .replace(/\/$/, "")}
+            name={webLabel(url)}
             state="pendiente"
             action={quit(() => setUrl(""))}
           />
@@ -424,7 +422,7 @@ function SourceRow({
           {state}
         </p>
       </div>
-      <div className="flex justify-end">{action}</div>
+      <div className="flex justify-end [&_button]:pr-0">{action}</div>
       {children}
     </li>
   );

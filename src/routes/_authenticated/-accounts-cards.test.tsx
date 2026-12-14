@@ -163,6 +163,7 @@ describe("cabecera (P12, P1)", () => {
     await ready();
     expect(screen.getByRole("button", { name: "Nueva cuenta" })).toBeInTheDocument();
     expect(screen.queryByText(/\+ Nueva/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Nueva cuenta" }).querySelector("svg")).toBeNull();
     expect(screen.getByRole("button", { name: "Buscar empresas de tu ICP" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Importar CSV" })).toBeNull();
     expect(screen.queryByText("Completar cuentas")).toBeNull();
@@ -184,6 +185,19 @@ describe("cabecera (P12, P1)", () => {
 });
 
 describe("píldoras (E-4.2)", () => {
+  it("while the accounts load the pills show their names, without any count (N5)", async () => {
+    results.accounts = new Promise(() => {}) as never;
+    show();
+    const group = await screen.findByRole("group", { name: "Filtros (cargando)" });
+    expect(Array.from(group.querySelectorAll("button"), (b) => b.textContent)).toEqual([
+      "Todas",
+      "Mías",
+      "Necesitan atención",
+      "Sin completar",
+    ]);
+    for (const b of group.querySelectorAll("button")) expect(b.disabled).toBe(true);
+    expect(screen.queryByRole("radiogroup", { name: "Filtrar cuentas" })).toBeNull();
+  });
   it("are one radiogroup with a count each and only one active", async () => {
     show();
     await ready();

@@ -59,7 +59,7 @@ describe("ReadingStep", () => {
     await screen.findByRole("progressbar");
     expect(screen.getByRole("heading", { name: "Estoy leyendo tus fuentes" })).toBeTruthy();
     expect(screen.getAllByRole("listitem").map((x) => x.textContent)).toEqual([
-      "Web · https://ficticia.exampleleyendo",
+      "ficticia.exampleleyendo",
       "plan.pdfleyendo",
     ]);
     expect(screen.queryByRole("button")).toBeNull();
@@ -115,5 +115,15 @@ describe("ReadingStep: the column and the bar (D19, V1, V2)", () => {
       expect(dot.getAttribute("aria-hidden")).toBe("true");
       expect(dot.className).toContain("bg-accent-brand");
     }
+  });
+});
+
+describe("ReadingStep: the web row (D19, N2)", () => {
+  it("shows the domain with a globe, as the aside of step 3 does", async () => {
+    show("running");
+    const [web, file] = await screen.findAllByRole("listitem");
+    expect(web!.querySelector("svg.lucide-globe")).toBeTruthy();
+    expect(web!.textContent).not.toMatch(/Web ·|https/);
+    expect(file!.querySelector("svg")).toBeNull();
   });
 });

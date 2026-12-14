@@ -8,9 +8,13 @@ import { Button } from "@/components/ui/button";
 import { StateDot } from "@/components/state-dot";
 import type { Finding } from "@/lib/onboarding";
 import type { SourceStatus } from "@/lib/onboarding-source-refs";
-import { SOURCE_STATE_LABEL, sourceStates } from "@/lib/onboarding-source-states";
+import { SOURCE_STATE_LABEL, sourceStates, webLabel } from "@/lib/onboarding-source-states";
+import { Globe } from "lucide-react";
+import { IconText } from "@/components/icon-text";
 import { progressText, readingPlan, readingProgress } from "@/lib/reading-progress";
 
+/** How «Tus fuentes» names the web in the list it sends (sources.tsx); the row shows only the domain (N2). */
+const WEB_PREFIX = "Web · ";
 const STATE_DOT = { reading: "bg-accent-brand", read: "bg-state-ok", failed: "bg-state-alarm" };
 
 /**
@@ -137,7 +141,13 @@ export function ReadingStep({
       <ul aria-label="Tus fuentes" className="mt-6 divide-y divide-hairline text-sm">
         {states.map((s) => (
           <li key={s.name} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{s.name}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {s.name.startsWith(WEB_PREFIX) ? (
+                <IconText icon={Globe}>{webLabel(s.name.slice(WEB_PREFIX.length))}</IconText>
+              ) : (
+                s.name
+              )}
+            </span>
             <span
               className={`inline-flex items-center gap-1.5 ${s.state === "failed" ? "text-state-alarm" : "text-ink-mid"}`}
             >
