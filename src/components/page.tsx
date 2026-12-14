@@ -28,7 +28,7 @@ export function Page({
 }) {
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-5 md:px-10 md:py-10">
-      <FlowStrip />
+      <FlowStrip className="mb-5 max-md:hidden" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4 md:mb-8">
         <div className="min-w-0">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
@@ -47,6 +47,8 @@ export function Page({
         <div className={cn("flex flex-wrap gap-2", actionsClassName)}>{actions}</div>
       </div>
       {children}
+      {/* specs/ui-amigable D19: on a phone the screen opens on its title and data; the strip goes underneath. */}
+      <FlowStrip className="mt-8 border-t border-hairline pt-4 md:hidden" />
     </div>
   );
 }
