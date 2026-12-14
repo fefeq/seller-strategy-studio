@@ -92,6 +92,17 @@ describe("a failed read of profiles alone (tanda-detalles CA1)", () => {
     h.currentOrg = { data: null, error: { message: "Failed to fetch" } };
     expect((await load())?.currentOrg?.org_id).toBe("o1");
   });
+  it("with several companies and an empty answer about the current one, is an error too", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    failProfiles();
+    await expect(load()).rejects.toBeTruthy();
+  });
+  it("with one company and an empty answer, opens on it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    failProfiles();
+    h.members = [member("o1")];
+    expect((await load())?.currentOrg?.org_id).toBe("o1");
+  });
   it("with several companies and no answer about the current one, is still an error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     failProfiles();

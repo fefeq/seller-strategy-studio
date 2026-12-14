@@ -90,9 +90,12 @@ export const meQuery = queryOptions({
     if (profileError) {
       console.error("profile read failed", safeErrorLog(profileError));
       const { data, error } = await supabase.rpc("current_org");
-      if (!error) currentOrgId = data ?? null;
-      else if (memberships.length <= 1) currentOrgId = memberships[0]?.org_id ?? null;
-      else throw profileError;
+      // An empty answer says no more than a failed one: with several companies, neither names the current one.
+      currentOrgId = (!error && data) || null;
+      if (!currentOrgId) {
+        if (memberships.length > 1) throw profileError;
+        currentOrgId = memberships[0]?.org_id ?? null;
+      }
     }
     const goTo = async (orgId: string) => {
       const { error } = await supabase
