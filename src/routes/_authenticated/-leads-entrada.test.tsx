@@ -296,12 +296,21 @@ describe("paused by the daily limit (CA2)", () => {
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   });
 
+  it("without a pause «Nueva conexión» is the primary", async () => {
+    h.sources = [source({ active: true, paused_reason: null })];
+    show();
+    await screen.findByText("Activa");
+    expect(screen.getByRole("button", { name: "+ Nueva conexión" }).className).toContain(
+      "bg-accent-brand ",
+    );
+  });
+
   it("«Nueva conexión» steps down to outline while the notice holds the primary", async () => {
     h.sources = [source()];
     show();
     await notice();
     expect(screen.getByRole("button", { name: "+ Nueva conexión" }).className).not.toContain(
-      "bg-primary",
+      "bg-accent-brand ",
     );
   });
 
@@ -409,7 +418,7 @@ describe("paused by the daily limit (CA2)", () => {
     // One primary action in the view: the other rows' buttons step down.
     const primaries = (await inNotice())
       .getAllByRole("button")
-      .filter((b) => b.className.includes("bg-primary"));
+      .filter((b) => b.className.includes("bg-accent-brand "));
     expect(primaries).toHaveLength(1);
   });
 });
