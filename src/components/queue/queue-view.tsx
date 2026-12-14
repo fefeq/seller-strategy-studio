@@ -169,6 +169,7 @@ export function QueueView({ initialKey }: { initialKey?: string } = {}) {
         </p>
       ) : complete ? (
         <Empty
+          illustration="al-dia"
           title="Estás al día"
           action={
             <Button size="sm" onClick={recheck} data-tour="inbox-empty">

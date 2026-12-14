@@ -1,4 +1,4 @@
-// «Mover a…» on every Pipeline card: move a deal to any stage with a tap or the keyboard, no dragging (SDD-20261031-ux-move-without-drag).
+// «Más acciones» → «Mover a…» on every Pipeline card: move a deal to any stage with a tap or the keyboard, no dragging (SDD-20261031-ux-move-without-drag).
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,11 +20,11 @@ export function MoveMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Mover ${itemLabel} a otra etapa`}
+        aria-label={`Más acciones: mover ${itemLabel} a otra etapa`}
         onClick={(e) => e.stopPropagation()}
-        className="flex min-h-11 min-w-11 items-center justify-end font-mono text-xs uppercase tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:min-h-0 md:min-w-0"
+        className="flex min-h-11 min-w-11 items-center justify-end rounded-full px-2 text-xs font-medium text-ink-mid hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0 md:min-w-0"
       >
-        {MOVE_COPY.menu}
+        Más acciones
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         <DropdownMenuLabel>{MOVE_COPY.menu}</DropdownMenuLabel>

@@ -11,12 +11,15 @@ export function Page({
   eyebrow,
   title,
   titleAside,
+  lede,
   actions,
   children,
 }: {
   eyebrow?: string;
   title: string;
   titleAside?: ReactNode;
+  /** P1 revisado: the conclusion, right under an h1 that only names the place. No data, no lede. */
+  lede?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -36,6 +39,7 @@ export function Page({
               title
             )}
           </h1>
+          {lede != null && <p className="lede mt-1 text-ink-mid">{lede}</p>}
         </div>
         <div className="flex flex-wrap gap-2">{actions}</div>
       </div>

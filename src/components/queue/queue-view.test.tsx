@@ -409,6 +409,8 @@ describe("the book (md and up)", () => {
     const block = screen.getByRole("region", { name: "Resultado" });
     expect(block.textContent).toContain("Resultado largo pagado");
     expect(screen.getByText("Estás al día")).toBeInTheDocument();
+    // specs/ui-amigable capa 4 (E-4.6): the «al día» empty carries its piece.
+    expect(document.querySelectorAll('[data-illustration="al-dia"]')).toHaveLength(1);
     fireEvent.click(within(block).getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("region", { name: "Resultado" })).toBeNull();
   });

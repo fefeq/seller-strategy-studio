@@ -25,7 +25,14 @@ const NEW_STAGES = Object.fromEntries(
 );
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-export function NewLead({ segments }: { segments: { id: string; name: string }[] }) {
+export function NewLead({
+  segments,
+  variant = "default",
+}: {
+  segments: { id: string; name: string }[];
+  /** «outline» while the illustrated empty of Leads holds the one primary. */
+  variant?: "default" | "outline";
+}) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const empty = {
@@ -83,7 +90,7 @@ export function NewLead({ segments }: { segments: { id: string; name: string }[]
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>+ Nuevo lead</Button>
+        <Button variant={variant}>+ Nuevo lead</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

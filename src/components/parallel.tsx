@@ -460,10 +460,16 @@ type Acc = {
 };
 
 /** Cuentas: complete up to 25 accounts at once; only empty fields are filled, funding and tools go to notes. */
-export function EnrichTableButton() {
+/** With `open` and `onOpenChange` the caller opens it (from «Más acciones») and no button of its own is drawn. */
+export function EnrichTableButton({
+  open: controlled,
+  onOpenChange,
+}: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
   const run = useServerFn(enrichTableFn);
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<(EnrichRow & { name: string })[] | null>(null);
@@ -534,9 +540,11 @@ export function EnrichTableButton() {
   }
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        Completar cuentas
-      </Button>
+      {!onOpenChange && (
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          Completar cuentas
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader className="text-left">

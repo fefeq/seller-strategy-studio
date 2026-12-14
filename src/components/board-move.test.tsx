@@ -13,7 +13,12 @@ describe("CA-4 «Mover a…» menu", () => {
     const onMove = vi.fn();
     const opts = dealMoveOptions(DEFAULT_STAGES, "qualified");
     render(<MoveMenu itemLabel="Deal Demo" options={opts} onMove={onMove} />);
-    const trigger = screen.getByRole("button", { name: "Mover Deal Demo a otra etapa" });
+    // specs/ui-amigable capa 4: the trigger reads «Más acciones» (no capitals) and still names what it does.
+    const trigger = screen.getByRole("button", {
+      name: "Más acciones: mover Deal Demo a otra etapa",
+    });
+    expect(trigger).toHaveTextContent("Más acciones");
+    expect(trigger.className).not.toContain("uppercase");
     trigger.focus();
     fireEvent.keyDown(trigger, { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");

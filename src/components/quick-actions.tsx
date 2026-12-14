@@ -51,9 +51,9 @@ function Trigger({ label }: { label: string }) {
     <DropdownMenuTrigger
       aria-label={label}
       onClick={(e) => e.stopPropagation()}
-      className="font-mono text-xs uppercase tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-ink-mid hover:bg-paper-edge hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
     >
-      Acciones
+      Más acciones
     </DropdownMenuTrigger>
   );
 }

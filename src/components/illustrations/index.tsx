@@ -88,7 +88,10 @@ export function IllustrationBox({
   className?: string;
 }) {
   return (
-    <div className={cn("overflow-hidden rounded-2xl", ILLUSTRATION_BG[name], className)}>
+    <div
+      data-illustration={name}
+      className={cn("overflow-hidden rounded-2xl", ILLUSTRATION_BG[name], className)}
+    >
       <Illustration
         name={name}
         format={format}
