@@ -12,7 +12,6 @@ import { Page, Empty } from "@/components/page";
 import { Field, Pick } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
@@ -42,6 +41,7 @@ import {
 import { useStages } from "@/components/stage-settings";
 import { importLeads } from "@/lib/leads.functions";
 import { errorText } from "@/lib/errors";
+import { ENTRY_SOURCE_COLUMNS, perSendLimit, usedToday } from "@/lib/intake-pause";
 import { ImportReview } from "@/components/import-review";
 import { askConfirm } from "@/components/confirm-dialog";
 
@@ -141,8 +141,16 @@ function Sources({
   const { data: sources = [] } = useQuery({
     queryKey: ["lead-sources"],
     queryFn: async () =>
-      (await supabase.from("lead_sources").select("*").order("created_at")).data ?? [],
+      (await supabase.from("lead_sources").select(ENTRY_SOURCE_COLUMNS).order("created_at")).data ??
+      [],
   });
+  // One write at a time per connection: a second click never writes twice.
+  const [busy, setBusy] = useState<string | null>(null);
+  async function setActive(id: string, active: boolean) {
+    setBusy(id);
+    await upd(id, { active, paused_reason: null });
+    setBusy(null);
+  }
   async function upd(
     id: string,
     patch: {
@@ -205,9 +213,13 @@ function Sources({
                     ? ` · último ${new Date(s.last_received_at).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}`
                     : " · aún sin envíos"}
                 </p>
-                {!s.active && s.paused_reason && (
-                  <p className="text-xs text-destructive">Pausada: {s.paused_reason}</p>
-                )}
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                  <SourceState active={s.active} />
+                  <span className="text-meta tabular-nums text-ink-mid">
+                    Hoy: {usedToday(s)} de {s.daily_limit} filas · máximo {perSendLimit(s)} por
+                    envío
+                  </span>
+                </p>
               </div>
               <div className="w-48">
                 <Field label="Modo">
@@ -264,16 +276,16 @@ function Sources({
                   )}
                 </Field>
               </div>
-              <label className="flex items-center gap-2 pb-2 text-xs">
-                <Switch
-                  checked={s.active}
-                  disabled={!canManage}
-                  onCheckedChange={(v) =>
-                    upd(s.id, { active: v, ...(v ? { paused_reason: null } : {}) })
-                  }
-                />
-                {s.active ? "Activo" : "Pausado"}
-              </label>
+              {canManage && (
+                <Button
+                  variant={s.active ? "ghost" : "outline"}
+                  size="sm"
+                  disabled={busy === s.id}
+                  onClick={() => setActive(s.id, !s.active)}
+                >
+                  {s.active ? "Pausar" : "Reactivar"}
+                </Button>
+              )}
               {isOwner && (
                 <Button variant="ghost" size="sm" onClick={() => remove(s.id)}>
                   <IconText icon={Trash2}>Borrar</IconText>
@@ -285,6 +297,21 @@ function Sources({
       )}
       <HowTo />
     </section>
+  );
+}
+
+/** P10: a dot of the state colour and the word. */
+function SourceState({ active }: { active: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 text-xs font-medium ${active ? "text-ink-mid" : "text-state-watch"}`}
+    >
+      <span
+        aria-hidden
+        className={`size-2 shrink-0 rounded-full ${active ? "bg-state-ok" : "bg-state-watch"}`}
+      />
+      {active ? "Activa" : "En pausa"}
+    </span>
   );
 }
 

@@ -179,3 +179,52 @@ describe("«Por envío» (F-017)", () => {
     expect(h.updates).toEqual([{ max_per_request: 400 }]);
   });
 });
+
+// specs/avisos-cupo CA1 (E9, escenarios T1/T7): each connection says how much of today's quota it used.
+describe("«Hoy: N de M filas» (CA1)", () => {
+  const source = (o: Record<string, unknown> = {}) => ({
+    id: "s1",
+    name: "Webhook Demo A",
+    kind: "leads",
+    mode: "review",
+    active: true,
+    paused_reason: null,
+    default_stage: "new",
+    token_hint: "abcd",
+    received_count: 0,
+    daily_limit: 200,
+    max_per_request: 50,
+    day_count: 120,
+    day_date: new Date().toISOString().slice(0, 10),
+    ...o,
+  });
+
+  it("shows today's use, the daily limit and the rows per send", async () => {
+    h.sources = [source()];
+    show();
+    expect(await screen.findByText("Hoy: 120 de 200 filas · máximo 50 por envío")).toBeTruthy();
+    expect(screen.getByText("Activa")).toBeTruthy();
+  });
+
+  it("a count from another day is 0", async () => {
+    h.sources = [source({ day_date: "2026-01-01" })];
+    show();
+    expect(await screen.findByText("Hoy: 0 de 200 filas · máximo 50 por envío")).toBeTruthy();
+  });
+
+  it("«Pausar» pauses without asking and leaves no reason", async () => {
+    h.sources = [source()];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Pausar" }));
+    await waitFor(() => expect(h.updates).toEqual([{ active: false, paused_reason: null }]));
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("paused by hand: «En pausa» and «Reactivar» in the row", async () => {
+    h.sources = [source({ active: false })];
+    show();
+    expect(await screen.findByText("En pausa")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reactivar" }));
+    await waitFor(() => expect(h.updates).toEqual([{ active: true, paused_reason: null }]));
+  });
+});
