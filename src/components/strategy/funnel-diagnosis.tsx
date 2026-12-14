@@ -85,7 +85,7 @@ export function FunnelDiagnosisPanel() {
   });
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 rounded-lg border bg-card p-6 md:grid-cols-[1fr_2fr]">
+      <div className="grid gap-4 rounded-2xl border bg-card p-6 md:grid-cols-[1fr_2fr] shadow-soft">
         <div>
           <p className="eyebrow">Diagnóstico AARRR</p>
           <Field label="Trimestre">
@@ -110,7 +110,10 @@ export function FunnelDiagnosisPanel() {
         </p>
       )}
       {data?.segments.map((s) => (
-        <section key={s.segment_id} className="space-y-3 rounded-lg border bg-card p-6">
+        <section
+          key={s.segment_id}
+          className="space-y-3 rounded-2xl border bg-card p-6 shadow-soft"
+        >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-display text-2xl">{s.name}</h3>
             <span className="text-sm text-muted-foreground">
@@ -131,7 +134,7 @@ export function FunnelDiagnosisPanel() {
         </section>
       ))}
       {data && (
-        <section className="space-y-3 rounded-lg border bg-card p-6">
+        <section className="space-y-3 rounded-2xl border bg-card p-6 shadow-soft">
           <h3 className="font-display text-2xl">Retention de la empresa</h3>
           <p className="text-xs text-muted-foreground">
             Stripe no separa a los clientes por segmento, así que el churn solo se puede ver para

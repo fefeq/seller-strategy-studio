@@ -122,7 +122,7 @@ function Advisor() {
       <div className="grid gap-6 lg:grid-cols-[1fr_1.7fr]">
         {/* Phones: form → result → history (the left column is `contents` below lg). */}
         <div className="contents lg:block lg:space-y-4">
-          <div className="order-1 space-y-3 rounded-lg border bg-card p-5 lg:order-none">
+          <div className="order-1 space-y-3 rounded-2xl border bg-card p-5 lg:order-none shadow-soft">
             <Field label="Objetivo o problema comercial">
               <Textarea
                 rows={6}
@@ -209,7 +209,7 @@ function AdviceView({ goal, result }: { goal: string; result: AdvisorResult }) {
   const recs = sortRecommendations(result.recommendations ?? []);
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border bg-card p-5">
+      <div className="rounded-2xl border bg-card p-5 shadow-soft">
         <p className="eyebrow">Objetivo</p>
         <p className="mt-1 break-words text-sm">{goal}</p>
         <p className="eyebrow mt-4">Resumen</p>
@@ -220,7 +220,7 @@ function AdviceView({ goal, result }: { goal: string; result: AdvisorResult }) {
           <p className="eyebrow mb-2">Diagnóstico</p>
           <div className="grid gap-3 md:grid-cols-2">
             {result.diagnosis.map((d, i) => (
-              <div key={i} className="rounded-lg border bg-card p-4 text-sm">
+              <div key={i} className="rounded-2xl border bg-card p-4 text-sm shadow-soft">
                 <p className="font-medium">{d.finding}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{d.evidence}</p>
               </div>
@@ -261,7 +261,7 @@ function RecCard({ rec, index }: { rec: AdvisorRecommendation; index: number }) 
     toast.success("Añadido a Theory U → Prototipos.");
   }
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div className="rounded-2xl border bg-card p-5 shadow-soft">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="font-display text-3xl leading-none text-signal">
@@ -313,7 +313,7 @@ function RecCard({ rec, index }: { rec: AdvisorRecommendation; index: number }) 
 function ListBox({ title, items }: { title: string; items: string[] }) {
   if (!items?.length) return null;
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-2xl border bg-card p-4 shadow-soft">
       <p className="eyebrow mb-2">{title}</p>
       <ul className="space-y-1.5 text-sm">
         {items.map((x, i) => (

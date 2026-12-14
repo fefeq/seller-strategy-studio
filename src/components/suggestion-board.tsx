@@ -293,7 +293,7 @@ export function SuggestionBoard() {
               setOwner(ow);
               setPrio(label === "Urgentes" ? "1" : "all");
             }}
-            className="min-w-0 rounded-lg border bg-card p-4 text-left hover:border-signal"
+            className="min-w-0 rounded-2xl border bg-card p-4 text-left hover:border-signal shadow-soft"
           >
             <p className="eyebrow break-words">{label}</p>
             <p
@@ -403,7 +403,7 @@ export function SuggestionBoard() {
                 setStatus("open");
                 setPrio("all");
               }}
-              className="rounded-lg border bg-card p-4 text-left hover:border-signal"
+              className="rounded-2xl border bg-card p-4 text-left hover:border-signal shadow-soft"
             >
               <p className="font-medium">{name(g.owner)}</p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -417,7 +417,7 @@ export function SuggestionBoard() {
       )}
 
       {/* Phones: one card per suggestion; the table from md. */}
-      <div className="rounded-lg border bg-card md:hidden">
+      <div className="rounded-2xl border bg-card md:hidden shadow-soft">
         {rows.length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">
             No hay sugerencias con estos filtros.
@@ -458,7 +458,7 @@ export function SuggestionBoard() {
         </div>
       </div>
 
-      <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+      <div className="hidden overflow-x-auto rounded-2xl border bg-card md:block shadow-soft">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/50 text-left">
             <tr>

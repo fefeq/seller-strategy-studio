@@ -45,7 +45,7 @@ export function ChatActions({
         return (
           <div
             key={a.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-soft"
           >
             <span className="min-w-0 break-words text-sm">{readable(a.summary)}</span>
             {a.status === "pending" && !elsewhere ? (

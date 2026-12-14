@@ -168,7 +168,7 @@ export function QuarterKpisPanel({ quarter }: { quarter: string }) {
 
   if (data && data.segments.length === 0) {
     return (
-      <section className="rounded-lg border bg-card p-5">
+      <section className="rounded-2xl border bg-card p-5 shadow-soft">
         <h3 className="text-2xl">KPIs trimestrales</h3>
         <p className="mt-2 text-sm text-muted-foreground">
           Crea tus segmentos en{" "}
@@ -182,7 +182,7 @@ export function QuarterKpisPanel({ quarter }: { quarter: string }) {
   }
 
   return (
-    <section className="rounded-lg border bg-card p-5">
+    <section className="rounded-2xl border bg-card p-5 shadow-soft">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-2xl">
           <h3 className="text-2xl">KPIs trimestrales</h3>

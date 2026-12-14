@@ -41,21 +41,33 @@ const dist = (a: string, b: string) =>
 const THEMES = { claro: light, oscuro: dark } as const;
 const BGS = ["paper", "paper-raised", "paper-sunk"] as const;
 
-describe("CA-1 values of the palette", () => {
+describe("CA-1 values of the palette (DESIGN §4, dirección B 2026-12-13)", () => {
   const expected = {
     claro: {
-      paper: "#f6f6f4",
+      paper: "#faf8f4",
       "paper-raised": "#ffffff",
-      "paper-sunk": "#ebebe7",
+      "paper-sunk": "#f1eee8",
+      "paper-edge": "#f5f3ee",
       ink: "#14161a",
       "ink-mid": "#4b5058",
       "ink-faint": "#646a74",
-      hairline: "#dddcd6",
+      hairline: "#e7e3db",
+      "hairline-firm": "#d3cec3",
       lime: "#3b45d6",
       "lime-foreground": "#ffffff",
       "lime-soft": "#e8eaff",
       blue: "#3b45d6",
       focus: "#3b45d6",
+      "area-1": "#3b45d6",
+      "area-1-soft": "#eceaff",
+      "area-2": "#0e7490",
+      "area-2-soft": "#e2f0f7",
+      "area-3": "#8a3a8f",
+      "area-3-soft": "#f3e6f3",
+      "area-4": "#475569",
+      "area-4-soft": "#f1eee8",
+      "guide-soft": "#fbe9dc",
+      coral: "#d9895f",
       "state-ok": "#0f7a46",
       "state-watch": "#8f5200",
       "state-alarm": "#c4261b",
@@ -69,15 +81,27 @@ describe("CA-1 values of the palette", () => {
       paper: "#101216",
       "paper-raised": "#171a20",
       "paper-sunk": "#0b0c0f",
+      "paper-edge": "#1d2027",
       ink: "#eef0f3",
       "ink-mid": "#aab0bb",
       "ink-faint": "#8b919c",
       hairline: "#272b33",
+      "hairline-firm": "#3b404b",
       lime: "#8e97ff",
       "lime-foreground": "#101216",
       "lime-soft": "#232852",
       blue: "#8e97ff",
       focus: "#8e97ff",
+      "area-1": "#8e97ff",
+      "area-1-soft": "#1f2449",
+      "area-2": "#22d3ee",
+      "area-2-soft": "#0e2a33",
+      "area-3": "#e3a6e6",
+      "area-3-soft": "#36203a",
+      "area-4": "#a3b1c6",
+      "area-4-soft": "#1d2027",
+      "guide-soft": "#301f14",
+      coral: "#d9895f",
       "state-ok": "#4ade80",
       "state-watch": "#fbbf24",
       "state-alarm": "#f87171",
@@ -96,18 +120,28 @@ describe("CA-1 values of the palette", () => {
   }
 });
 
+// Every surface text can sit on (DESIGN §4): the three papers, the soft row, the area pastels and the guide.
+const TEXT_BGS = [
+  ...BGS,
+  "paper-edge",
+  "area-1-soft",
+  "area-2-soft",
+  "area-3-soft",
+  "area-4-soft",
+  "guide-soft",
+] as const;
+
 describe("CA-2 text contrast ≥ 4,5:1", () => {
   for (const [name, theme] of Object.entries(THEMES)) {
-    for (const bg of BGS) {
-      for (const fg of [
-        "ink",
-        "ink-mid",
-        "ink-faint",
-        "blue",
-        "state-ok",
-        "state-watch",
-        "state-alarm",
-      ]) {
+    for (const bg of TEXT_BGS) {
+      for (const fg of ["ink", "ink-mid", "ink-faint"]) {
+        it(`${name}: ${fg} sobre ${bg}`, () => {
+          expect(contrast(theme[fg], theme[bg])).toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    }
+    for (const bg of [...BGS, "paper-edge"] as const) {
+      for (const fg of ["blue", "state-ok", "state-watch", "state-alarm"]) {
         it(`${name}: ${fg} sobre ${bg}`, () => {
           expect(contrast(theme[fg], theme[bg])).toBeGreaterThanOrEqual(4.5);
         });
@@ -116,8 +150,12 @@ describe("CA-2 text contrast ≥ 4,5:1", () => {
     it(`${name}: texto del botón sobre el acento`, () => {
       expect(contrast(theme["lime-foreground"], theme.lime)).toBeGreaterThanOrEqual(4.5);
     });
-    it(`${name}: tinta sobre el fondo suave del acento`, () => {
+    it(`${name}: tinta y acento sobre el fondo suave del acento`, () => {
       expect(contrast(theme.ink, theme["lime-soft"])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.blue, theme["lime-soft"])).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`${name}: alarma sobre su papel de alarma`, () => {
+      expect(contrast(theme["state-alarm"], theme["paper-alarm"])).toBeGreaterThanOrEqual(4.5);
     });
   }
   it("texto del botón destructivo sobre el estado «en riesgo», en claro y oscuro", () => {
@@ -128,6 +166,41 @@ describe("CA-2 text contrast ≥ 4,5:1", () => {
       .match(/--destructive-foreground:\s*(#[0-9a-fA-F]{6})/);
     const fgDark = (m?.[1] ?? "#ffffff").toLowerCase();
     expect(contrast(fgDark, dark["state-alarm"])).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("CA-8 area colors (B): legible on their pastel, never state, coral only decorative", () => {
+  for (const [name, theme] of Object.entries(THEMES)) {
+    for (const n of [1, 2, 3, 4]) {
+      it(`${name}: area-${n} sobre area-${n}-soft ≥ 4,5:1 (icono con significado)`, () => {
+        expect(contrast(theme[`area-${n}`], theme[`area-${n}-soft`])).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+    it(`${name}: area-1 es el índigo de la marca (el agente y Tu día)`, () => {
+      expect(theme["area-1"]).toBe(theme.lime);
+    });
+  }
+  it("claro: icono blanco sobre area-2 lleno (ítem activo de la barra) ≥ 4,5:1", () => {
+    expect(contrast(light["paper-raised"], light["area-2"])).toBeGreaterThanOrEqual(4.5);
+  });
+  it("ningún color de área es rojo, ámbar o verde de estado", () => {
+    for (const theme of Object.values(THEMES))
+      for (const n of [1, 2, 3, 4])
+        for (const st of ["state-ok", "state-watch", "state-alarm"])
+          expect(dist(theme[`area-${n}`], theme[st]), `area-${n} vs ${st}`).toBeGreaterThanOrEqual(
+            60,
+          );
+  });
+  it("coral no llega a 3:1: por eso nunca es texto, icono, borde ni chip", () => {
+    expect(contrast(light.coral, light.paper)).toBeLessThan(3);
+    const offenders = files
+      .filter((f) => !f.endsWith("styles.css"))
+      .filter((f) =>
+        /\b(?:text|border|ring|outline|stroke|bg|fill|from|to|via)-coral\b/.test(
+          readFileSync(join(ROOT, f), "utf8"),
+        ),
+      );
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -228,5 +301,97 @@ describe("CA-6 / CA-7 hand-written colors", () => {
     expect(read("src/routes/__root.tsx")).toContain('"#101216"');
     expect(read("public/manifest.webmanifest")).toContain("#f6f6f4");
     expect(read("public/favicon.svg")).toContain('stroke="#8e97ff"');
+  });
+});
+
+// specs/ui-amigable CA1 · DESIGN §3, §6: one radius per role and one depth recipe, without the global card rule.
+describe("CA-9 the stylesheet of direction B", () => {
+  it("the global `.rounded-lg.border.bg-card` rule is gone (cards carry their own recipe)", () => {
+    expect(css).not.toMatch(/\.rounded-(?:lg|xl)\.border\.bg-card/);
+  });
+  it("only the four weights in use are loaded: Space Grotesk 600, DM Sans 400/500/600", () => {
+    const fonts = [...css.matchAll(/@import "@fontsource\/([a-z-]+)\/(\d+)\.css"/g)].map(
+      (m) => `${m[1]} ${m[2]}`,
+    );
+    expect(fonts.sort()).toEqual(
+      ["dm-sans 400", "dm-sans 500", "dm-sans 600", "space-grotesk 600"].sort(),
+    );
+  });
+  it("the «Edición» utilities without a role are gone and the B ones exist", () => {
+    for (const gone of [
+      "lede-xl",
+      "lede-l",
+      "lede-m",
+      "figure",
+      "figure-s",
+      "smallcaps",
+      "kicker",
+      "note",
+      "evidence",
+    ])
+      expect(css, gone).not.toMatch(new RegExp(`@utility ${gone} \\{`));
+    for (const role of ["display", "lede", "metric-s", "metric", "page-title", "eyebrow"])
+      expect(css, role).toMatch(new RegExp(`@utility ${role} \\{`));
+  });
+  it("display is 32/38 and 44/48 from md; lede is 16/24 ink-mid; metric-s is 20/26", () => {
+    const util = (n: string) =>
+      css.slice(css.indexOf(`@utility ${n} {`), css.indexOf("\n}", css.indexOf(`@utility ${n} {`)));
+    expect(util("display")).toMatch(/font-size: 32px;\s*line-height: 38px;/);
+    expect(util("display")).toMatch(/font-size: 44px;\s*line-height: 48px;/);
+    expect(util("display")).toContain("letter-spacing: -0.025em");
+    expect(util("lede")).toMatch(/font-size: 16px;\s*line-height: 24px;/);
+    expect(util("lede")).toContain("var(--color-ink-mid)");
+    expect(util("metric-s")).toMatch(/font-size: 20px;\s*line-height: 26px;/);
+  });
+  it("no screen still uses a removed utility (in a class string)", () => {
+    const GONE = /^(?:lede-xl|lede-l|lede-m|figure|figure-s|smallcaps|kicker|note|evidence)$/;
+    const offenders = files
+      .filter((f) => f.endsWith(".tsx"))
+      .flatMap((f) =>
+        readFileSync(join(ROOT, f), "utf8")
+          .split("\n")
+          .filter((l) => /className|cn\(|cva\(/.test(l))
+          .flatMap(
+            (l) => l.replace(/\b(?:role|aria-[a-z]+)="[^"]*"/g, "").match(/"[^"]*"|`[^`]*`/g) ?? [],
+          )
+          .filter((str) =>
+            str
+              .slice(1, -1)
+              .split(/\s+/)
+              .some((t) => GONE.test(t.replace(/^[a-z0-9-]+:/, ""))),
+          )
+          .map((str) => `${f}: ${str}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+  it("the guard catches a removed utility", () => {
+    const l = '<p className="kicker mt-1">x</p>';
+    expect((l.match(/"[^"]*"/g) ?? []).some((x) => x.includes("kicker"))).toBe(true);
+  });
+  it("--shadow-soft has a light and a dark value, and the utility reads the variable", () => {
+    const lightBlock = block("/* Tema claro */", "/* Tema oscuro */");
+    const darkBlock = block("/* Tema oscuro */", "@layer base");
+    expect(lightBlock).toContain(
+      "--shadow-soft: 0 1px 2px rgb(20 22 26 / 0.05), 0 8px 24px rgb(20 22 26 / 0.06);",
+    );
+    expect(darkBlock).toContain(
+      "--shadow-soft: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.4);",
+    );
+    expect(css).toMatch(/@utility shadow-soft \{\s*box-shadow: var\(--shadow-soft\);/);
+  });
+  it("area, guide and coral tokens reach Tailwind as colors", () => {
+    for (const t of [
+      "area-1",
+      "area-1-soft",
+      "area-2",
+      "area-2-soft",
+      "area-3",
+      "area-3-soft",
+      "area-4",
+      "area-4-soft",
+      "guide-soft",
+      "coral",
+    ])
+      expect(css, t).toContain(`--color-${t}: var(--${t});`);
   });
 });

@@ -45,7 +45,7 @@ export function DepthStep({ value, onPick }: { value: Depth | null; onPick: (d: 
           onClick={() => onPick(d.id)}
           className={`border-t-2 pt-4 text-left ${value === d.id ? "border-ink" : "border-hairline"} hover:border-ink`}
         >
-          <span className="smallcaps text-ink-mid">{d.time}</span>
+          <span className="text-xs font-medium text-ink-mid">{d.time}</span>
           <span className="mt-1 block font-display text-3xl">{d.label}</span>
           <span className="mt-2 block text-sm text-ink-mid">{d.what}</span>
         </button>
@@ -67,7 +67,7 @@ function Choice<T extends string>({
 }) {
   return (
     <div>
-      <p className="smallcaps text-ink-mid">{label}</p>
+      <p className="text-xs font-medium text-ink-mid">{label}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map(([k, l]) => (
           <Button
@@ -108,7 +108,7 @@ export function DiagnosisStep({
           onChange={(model) => setI({ ...i, model })}
         />
         <div>
-          <p className="smallcaps text-ink-mid">Ticket anual por cliente ({symbol})</p>
+          <p className="text-xs font-medium text-ink-mid">Ticket anual por cliente ({symbol})</p>
           <Input
             className="mt-2 max-w-48 tabular-nums"
             inputMode="numeric"
@@ -137,17 +137,19 @@ export function DiagnosisStep({
         />
       </div>
       <div className="border-t-2 border-hairline-firm pt-4">
-        <p className="smallcaps text-signal">Tu diagnóstico GTM · arquetipo {d.archetype}</p>
+        <p className="text-xs font-medium text-signal">
+          Tu diagnóstico GTM · arquetipo {d.archetype}
+        </p>
         <h2 className="mt-1 font-display text-4xl">{d.name}</h2>
         <p className="mt-3 text-sm">
-          <span className="smallcaps text-ink-mid">Se activa</span>{" "}
+          <span className="text-xs font-medium text-ink-mid">Se activa</span>{" "}
           {[...d.forced, ...d.active].join(" · ")}
         </p>
         <p className="mt-2 text-sm">
-          <span className="smallcaps text-ink-mid">Entregable estrella</span> {d.star}
+          <span className="text-xs font-medium text-ink-mid">Entregable estrella</span> {d.star}
         </p>
         <p className="mt-2 text-sm">
-          <span className="smallcaps text-ink-mid">Siguiente paso</span> {d.nextStep}
+          <span className="text-xs font-medium text-ink-mid">Siguiente paso</span> {d.nextStep}
         </p>
         {d.discarded.length > 0 && (
           <ul className="mt-4 space-y-2 border-t border-hairline pt-3 text-sm">

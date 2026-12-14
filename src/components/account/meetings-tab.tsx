@@ -207,7 +207,10 @@ export function MeetingsTab({
         ))}
       </div>
       {sel ? (
-        <div ref={detailRef} className="scroll-mt-20 space-y-4 rounded-lg border bg-card p-5">
+        <div
+          ref={detailRef}
+          className="scroll-mt-20 space-y-4 rounded-2xl border bg-card p-5 shadow-soft"
+        >
           <div className="grid gap-3 md:grid-cols-3">
             <Field label="Título">
               <Input

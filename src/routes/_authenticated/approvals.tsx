@@ -79,7 +79,7 @@ function Approvals() {
             </Link>
           )}
           {pending.map((a) => (
-            <div key={a.id} className="rounded-lg border bg-card p-4">
+            <div key={a.id} className="rounded-2xl border bg-card p-4 shadow-soft">
               <p className="eyebrow">{KIND[a.kind] ?? a.kind}</p>
               <p className="mt-1 break-words font-medium">{a.title}</p>
               {a.evidence && (
@@ -102,7 +102,7 @@ function Approvals() {
             </div>
           ))}
         </div>
-        <div className="space-y-3 rounded-lg border bg-card p-5">
+        <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-soft">
           <h3 className="text-2xl">Proponer cambio</h3>
           <Input
             placeholder="Qué quieres cambiar"

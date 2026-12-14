@@ -93,7 +93,7 @@ export function PipelineBoardPanel({ quarter }: { quarter: string }) {
   // The panel's own read decides loading and error; the leads read (shared with Leads) keeps it in loading until it answers and shows its error with its own retry.
   if (!view) {
     return (
-      <section className="rounded-lg border bg-card p-5">
+      <section className="rounded-2xl border bg-card p-5 shadow-soft">
         <h3 className="mb-4 text-2xl">Pipeline · {quarter}</h3>
         <ScreenState
           isPending={isPending || !!leads.isPending}
@@ -118,7 +118,7 @@ export function PipelineBoardPanel({ quarter }: { quarter: string }) {
   const months = (n: number) => `${fmt1(n)} m`;
 
   return (
-    <section className="rounded-lg border bg-card p-5">
+    <section className="rounded-2xl border bg-card p-5 shadow-soft">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-2xl">
           <h3 className="text-2xl">Pipeline · {quarter}</h3>

@@ -257,7 +257,7 @@ function Accounts() {
             <SelectBox checked={pick.all} onChange={pick.flipAll} label="Seleccionar todas" />
             <span className="text-xs text-muted-foreground">Seleccionar todas</span>
           </div>
-          <ul className="divide-y rounded-lg border bg-card md:hidden">
+          <ul className="divide-y rounded-2xl border bg-card md:hidden shadow-soft">
             {list.map((a) => (
               <li key={a.id} className="flex min-w-0 items-start gap-3 p-3">
                 <span className="pt-1">
@@ -293,7 +293,7 @@ function Accounts() {
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+          <div className="hidden overflow-x-auto rounded-2xl border bg-card md:block shadow-soft">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/50 text-left">
                 <tr>

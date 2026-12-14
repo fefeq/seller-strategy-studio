@@ -163,13 +163,14 @@ function CyclePage() {
           return (
             <div
               key={ph.id}
-              className={`rounded-lg border bg-card p-4 ${i === phaseIdx ? "ring-2 ring-signal" : ""}`}
+              className={`rounded-2xl border bg-card p-4 ${i === phaseIdx ? "ring-2 ring-signal" : ""} shadow-soft`}
             >
               <p className="eyebrow">
                 {i + 1}. {ph.bmad}
               </p>
               <h3 className="mt-1 flex items-center gap-2 text-2xl">
-                {ph.label} {i < phaseIdx && <span className="smallcaps text-success">Hecha</span>}
+                {ph.label}{" "}
+                {i < phaseIdx && <span className="text-xs font-medium text-success">Hecha</span>}
               </h3>
               <p className="mt-1 text-xs text-muted-foreground">{ph.description}</p>
               {ph.id === "execution" && (

@@ -45,7 +45,7 @@ export function MailboxCard({ orgId }: { orgId: string }) {
   const saved = data?.row;
   const row = saved && saved.status !== "disconnected" ? saved : null;
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-xs">
+    <section className="rounded-2xl border bg-card p-5 shadow-soft">
       <p className="eyebrow">Bandeja de respuestas · Gmail</p>
       <p className="mt-2 text-sm">
         {row

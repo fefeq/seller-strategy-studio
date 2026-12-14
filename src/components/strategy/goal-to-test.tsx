@@ -16,7 +16,7 @@ export function GoalToTest({
   const short = result.testsPerWeekNeeded != null && !result.onPace;
 
   return (
-    <section aria-labelledby="goal-title" className="rounded-lg border bg-card p-4">
+    <section aria-labelledby="goal-title" className="rounded-2xl border bg-card p-4 shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h3 id="goal-title" className="section-title">

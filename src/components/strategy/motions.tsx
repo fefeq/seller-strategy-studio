@@ -308,7 +308,7 @@ export function Motions() {
   return (
     <div className="space-y-8">
       {lines.length > 0 && segs.length > 0 && (
-        <section className="rounded-lg border bg-card p-6">
+        <section className="rounded-2xl border bg-card p-6 shadow-soft">
           <p className="eyebrow">Segmentos por línea de negocio</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Un segmento sin línea se ve como «Sin línea»: para los cálculos usa la principal
@@ -339,7 +339,7 @@ export function Motions() {
           </ul>
         </section>
       )}
-      <div className="grid gap-6 rounded-lg border bg-card p-6 md:grid-cols-[1fr_2fr]">
+      <div className="grid gap-6 rounded-2xl border bg-card p-6 md:grid-cols-[1fr_2fr] shadow-soft">
         <div className="space-y-4">
           <p className="eyebrow">Calculadora de estrategia GTM</p>
           <Field label="Moneda de la empresa">
@@ -699,7 +699,7 @@ export function Motions() {
         {SEG_GROUPS.map(([title, keys, showReal]) => (
           <div key={title} className="mb-4 hidden md:block">
             <p className="eyebrow mb-1">{title}</p>
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <div className="overflow-x-auto rounded-2xl border bg-card shadow-soft">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/50 text-left">
                   <tr>

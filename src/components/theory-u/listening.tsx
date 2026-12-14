@@ -84,7 +84,7 @@ export function Listening() {
       <ScreenState isPending={isPending} error={error} refetch={refetch} skeleton="cards">
         <div className="grid gap-3 md:grid-cols-4">
           {LEVELS.map((l) => (
-            <div key={l} className="rounded-lg border bg-card p-4">
+            <div key={l} className="rounded-2xl border bg-card p-4 shadow-soft">
               <p className="font-mono text-xs text-muted-foreground">Nivel {l}</p>
               <p className="font-display text-2xl">{LISTENING_LEVELS[l].label}</p>
               <p className="text-xs font-medium">{LISTENING_LEVELS[l].short}</p>
@@ -103,7 +103,7 @@ export function Listening() {
             </div>
           ))}
         </div>
-        <div className="flex flex-wrap gap-6 rounded-lg border bg-card p-5">
+        <div className="flex flex-wrap gap-6 rounded-2xl border bg-card p-5 shadow-soft">
           <div>
             <p className="eyebrow">Conversaciones valoradas</p>
             <p className="font-display text-4xl">{stats.count}</p>
@@ -133,7 +133,7 @@ export function Listening() {
           {meetings.map((m) => (
             <div
               key={m.id}
-              className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3 text-sm"
+              className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-3 text-sm shadow-soft"
             >
               <div className="min-w-0 break-words">
                 <p className="font-medium">{m.title}</p>

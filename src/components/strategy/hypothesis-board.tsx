@@ -34,7 +34,7 @@ export function HypothesisBoard({
             <li
               key={h.id}
               aria-label={`Hipótesis ${h.label}`}
-              className="flex min-w-0 flex-col rounded-lg border bg-card p-4"
+              className="flex min-w-0 flex-col rounded-2xl border bg-card p-4 shadow-soft"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold">Hipótesis {h.label}</span>

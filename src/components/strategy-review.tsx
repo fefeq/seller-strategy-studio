@@ -80,7 +80,7 @@ export function StrategyReviewPanel() {
   const items = readSuggestions(last?.suggestions);
   return (
     <div className="space-y-4">
-      <div className="space-y-3 rounded-lg border bg-card p-5">
+      <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-soft">
         <p className="text-sm">
           Una sola llamada a la IA lee tu ICP, segmentos, posicionamiento, mensajes, productos,
           pipeline, leads, llamadas, señales y experimentos, y devuelve como máximo 7 sugerencias
@@ -138,7 +138,7 @@ export function StrategyReviewPanel() {
               return (
                 <div
                   key={s.dedupe_key}
-                  className="min-w-0 break-words rounded-lg border bg-card p-4 text-sm"
+                  className="min-w-0 break-words rounded-2xl border bg-card p-4 text-sm shadow-soft"
                 >
                   <p className="eyebrow">{ELEMENT_LABEL[m.element]}</p>
                   <p className="mt-1 font-medium">{s.title}</p>

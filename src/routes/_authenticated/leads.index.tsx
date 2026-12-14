@@ -609,7 +609,7 @@ function LeadsPage() {
             </p>
           </section>
 
-          <section className="rounded-lg border bg-card p-5">
+          <section className="rounded-2xl border bg-card p-5 shadow-soft">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-2xl">Conversión de los leads de {view.quarter}</h2>
               <Link to="/metrics" className="text-sm underline-offset-2 hover:underline">

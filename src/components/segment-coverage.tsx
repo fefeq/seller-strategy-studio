@@ -113,7 +113,7 @@ export function SegmentCoverage({ quarter }: { quarter: string }) {
   }
 
   return (
-    <section className="rounded-lg border bg-card p-5">
+    <section className="rounded-2xl border bg-card p-5 shadow-soft">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="text-2xl">Cobertura por segmento · {quarter}</h3>

@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   /** Releases the pending update; the argument is the error the server answers, if any. */
   release: [] as ((error?: { message: string }) => void)[],
   hold: false,
+  /** The catalogue read fails (specs/ui-amigable D9: Productos goes through ScreenState). */
+  failProducts: false,
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -25,6 +27,8 @@ vi.mock("@/integrations/supabase/client", () => {
           ],
           error: null,
         });
+      if (!patch && h.failProducts)
+        return Promise.resolve({ data: null, error: { message: "Failed to fetch" } });
       if (!patch) return Promise.resolve({ data: [{ ...h.product }], error: null });
       h.updates.push(patch);
       const p = patch;
@@ -86,6 +90,7 @@ beforeEach(() => {
   h.updates.length = 0;
   h.release.length = 0;
   h.hold = false;
+  h.failProducts = false;
   vi.mocked(toast.error).mockClear();
 });
 
@@ -144,5 +149,33 @@ describe("Productos: editing a row", () => {
     h.release[0]!({ message: "permission denied" });
     await waitFor(() => expect(line().value).toBe(""));
     expect(vi.mocked(toast.error).mock.calls[0]![0]).toMatch(/rol/);
+  });
+});
+
+// specs/ui-amigable D9: the catalogue loads through ScreenState, so a failed read says what happened and offers
+// «Reintentar» instead of an empty catalogue.
+describe("Productos: loading states", () => {
+  it("while the catalogue loads there is a busy region, not the empty text", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Products />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText(/Aún no hay productos/)).toBeNull();
+  });
+
+  it("a failed read shows the error with «Reintentar», never «Aún no hay productos»", async () => {
+    h.failProducts = true;
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <Products />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+    expect(screen.queryByText(/Aún no hay productos/)).toBeNull();
   });
 });

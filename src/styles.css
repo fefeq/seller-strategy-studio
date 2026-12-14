@@ -4,14 +4,16 @@
 @import "@fontsource/dm-sans/400.css";
 @import "@fontsource/dm-sans/500.css";
 @import "@fontsource/dm-sans/600.css";
-@import "@fontsource/space-grotesk/500.css";
 @import "@fontsource/space-grotesk/600.css";
-@import "@fontsource/space-grotesk/700.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Nokko — herramienta comercial (26 nov 2026, Ronda 1): densidad tipo Attio / Linear.
+ * Nokko te acompaña (dirección B, 13 dic 2026 · specs/ui-amigable, DESIGN.md): papel cálido, un panel blanco por
+ * tarjeta con radio 20 y sombra suave, campos con radio 16, botones y chips en píldora. Color de área por grupo de la
+ * barra (area-1…4), sólo detrás de iconos e ilustraciones; coral sólo como chispa decorativa de una ilustración.
+ *
+ * Antes: Nokko — herramienta comercial (26 nov 2026, Ronda 1): densidad tipo Attio / Linear.
  * Color con significado: índigo (accent-brand) solo para acción principal y selección;
  * rojo / ámbar / verde (state-*) solo para estado, salud y riesgo.
  * Space Grotesk solo en títulos de página y cifras; DM Sans en todo lo demás.
@@ -25,7 +27,7 @@
   --shadow-xs: 0 1px 2px rgb(15 17 21 / 0.05);
   --shadow-sm: 0 1px 3px rgb(15 17 21 / 0.07), 0 1px 2px rgb(15 17 21 / 0.04);
   --shadow: 0 2px 6px rgb(15 17 21 / 0.07);
-  --shadow-md: 0 6px 16px -4px rgb(15 17 21 / 0.10);
+  --shadow-md: 0 6px 16px -4px rgb(15 17 21 / 0.1);
   --shadow-lg: 0 16px 32px -8px rgb(15 17 21 / 0.14);
   --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.875rem;
@@ -119,23 +121,35 @@
   --color-series-4: var(--series-4);
   --color-series-5: var(--series-5);
   --color-series-rest: var(--series-rest);
+
+  /* Dirección B (DESIGN §4): color de área por grupo de la barra, la guía y la chispa de las ilustraciones. */
+  --color-area-1: var(--area-1);
+  --color-area-1-soft: var(--area-1-soft);
+  --color-area-2: var(--area-2);
+  --color-area-2-soft: var(--area-2-soft);
+  --color-area-3: var(--area-3);
+  --color-area-3-soft: var(--area-3-soft);
+  --color-area-4: var(--area-4);
+  --color-area-4-soft: var(--area-4-soft);
+  --color-guide-soft: var(--guide-soft);
+  --color-coral: var(--coral);
 }
 
 /* Tema claro */
 :root {
   --radius: 10px;
 
-  --paper: #f6f6f4;
+  --paper: #faf8f4;
   --paper-raised: #ffffff;
-  --paper-sunk: #ebebe7;
-  --paper-edge: #f1f1ee;
+  --paper-sunk: #f1eee8;
+  --paper-edge: #f5f3ee;
   --paper-alarm: #fdecec;
   --ink: #14161a;
   --ink-mid: #4b5058;
   --ink-faint: #646a74;
   --ink-reverse: #ffffff;
-  --hairline: #dddcd6;
-  --hairline-firm: #c9cac3;
+  --hairline: #e7e3db;
+  --hairline-firm: #d3cec3;
   --lime: #3b45d6;
   --lime-foreground: #ffffff;
   --lime-soft: #e8eaff;
@@ -155,6 +169,20 @@
   --series-4: #c2410c;
   --series-5: #7a7f89;
   --series-rest: #c9cac3;
+  /* Dirección B: color de área (Tu día · Vender · Tu estrategia · Ajustes), guía y chispa. Nunca estado. */
+  --area-1: #3b45d6;
+  --area-1-soft: #eceaff;
+  --area-2: #0e7490;
+  --area-2-soft: #e2f0f7;
+  --area-3: #8a3a8f;
+  --area-3-soft: #f3e6f3;
+  --area-4: #475569;
+  --area-4-soft: #f1eee8;
+  --guide-soft: #fbe9dc;
+  /* 2,57:1 sobre papel: decorativo, nunca texto, icono, borde ni chip. */
+  --coral: #d9895f;
+  /* La única profundidad (DESIGN §6): tarjeta, campo, panel e ítem activo. */
+  --shadow-soft: 0 1px 2px rgb(20 22 26 / 0.05), 0 8px 24px rgb(20 22 26 / 0.06);
 
   /* Semánticos. lime / blue / red quedan como alias de compatibilidad del mismo índigo. */
   --accent-brand: var(--lime);
@@ -234,6 +262,18 @@
   --series-4: #fb923c;
   --series-5: #8b919c;
   --series-rest: #3b404b;
+  --area-1: #8e97ff;
+  --area-1-soft: #1f2449;
+  --area-2: #22d3ee;
+  --area-2-soft: #0e2a33;
+  --area-3: #e3a6e6;
+  --area-3-soft: #36203a;
+  --area-4: #a3b1c6;
+  --area-4-soft: #1d2027;
+  --guide-soft: #301f14;
+  --coral: #d9895f;
+  /* En oscuro la sombra casi no se ve: por eso la tarjeta conserva el borde. */
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.4);
   --sidebar: #12151a;
   --primary: var(--ink);
   --primary-foreground: var(--ink-reverse);
@@ -241,10 +281,16 @@
 
 @layer base {
   /* Grid and flex children may shrink below their content, so long text never widens the page. */
-  .grid { grid-template-columns: minmax(0, 1fr); }
-  .grid > * { min-width: 0; }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid > * {
+    min-width: 0;
+  }
   /* Contain absolutely positioned helpers (e.g. screen-reader labels) inside horizontal scrollers. */
-  .overflow-x-auto { position: relative; }
+  .overflow-x-auto {
+    position: relative;
+  }
   * {
     border-color: var(--color-border);
   }
@@ -269,12 +315,14 @@
     font-weight: 600;
     letter-spacing: -0.02em;
   }
-  h2, h3 {
+  h2,
+  h3 {
     font-family: var(--font-sans);
     font-weight: 600;
     letter-spacing: -0.01em;
   }
-  em, i {
+  em,
+  i {
     font-style: italic;
   }
   ::selection {
@@ -295,23 +343,8 @@
 }
 
 /* —— Tipografía de la edición —— */
-/* Rótulos: texto normal (sin versalitas), 12/16, gris discreto. */
-@utility smallcaps {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
+/* Rótulo: 12/16, gris discreto (título de grupo, dato secundario). */
 @utility eyebrow {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--color-ink-faint);
-}
-@utility kicker {
   font-family: var(--font-sans);
   font-size: 12px;
   line-height: 16px;
@@ -355,26 +388,38 @@
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-@utility lede-xl {
+/* Pregunta de firma (DESIGN §3): sólo el h1 de Inicio y de cada pregunta de la Puesta en marcha. */
+@utility display {
   font-family: var(--font-display);
-  font-size: 84px;
-  line-height: 96px;
+  font-size: 32px;
+  line-height: 38px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  @media (width >= 48rem) {
+    font-size: 44px;
+    line-height: 48px;
+  }
 }
-@utility lede-l {
-  font-family: var(--font-display);
-  font-size: 54px;
-  line-height: 63px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+/* Línea-conclusión y saludo, debajo del h1 (P1). */
+@utility lede {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--color-ink-mid);
 }
-@utility lede-m {
+/* Cifra chica de tarjeta (Pipeline, Puntuación). */
+@utility metric-s {
   font-family: var(--font-display);
-  font-size: 38px;
-  line-height: 46px;
+  font-size: 20px;
+  line-height: 26px;
   font-weight: 600;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+/* La sombra suave de dos capas; lee la variable para que el tema oscuro la cambie. */
+@utility shadow-soft {
+  box-shadow: var(--shadow-soft);
 }
 @utility head {
   font-family: var(--font-sans);
@@ -383,20 +428,6 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-@utility figure {
-  font-family: var(--font-display);
-  font-size: 62px;
-  line-height: 62px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-@utility figure-s {
-  font-family: var(--font-display);
-  font-size: 34px;
-  line-height: 38px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
 @utility data {
   font-family: var(--font-sans);
   font-size: 14px;
@@ -404,28 +435,12 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-@utility note {
-  font-family: var(--font-tipo);
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--color-ink-mid);
-}
-@utility evidence {
-  font-family: var(--font-tipo);
-  font-size: 13px;
-  line-height: 20px;
-  background: var(--color-paper-sunk);
-  border-radius: var(--radius-sm);
-}
 @utility measure-lede {
   max-width: 20ch;
   text-wrap: balance;
 }
 @utility measure-body {
   max-width: 64ch;
-}
-@utility measure-note {
-  max-width: 30ch;
 }
 /* Filetes: arriba del bloque, nunca cajas. */
 @utility rule-section {
@@ -436,13 +451,6 @@
 }
 
 /* —— Reglas globales (sin capa: ganan a las utilidades) —— */
-
-/* Los bloques de contenido son tarjetas: fondo blanco, borde suave, esquina 12 px y sombra ligera. */
-.rounded-lg.border.bg-card,
-.rounded-xl.border.bg-card {
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs);
-}
 
 /* Enlaces: azul, subrayado al pasar. */
 a.text-signal,

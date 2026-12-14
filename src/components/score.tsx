@@ -23,7 +23,7 @@ export function ScoreBadge({ score, className = "" }: { score: Score; className?
 /** The score with its reasons, for detail views. */
 export function ScoreDetail({ score }: { score: Score }) {
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-2xl border bg-card p-4 shadow-soft">
       <div className="flex items-baseline justify-between gap-3">
         <p className="eyebrow">Puntuación</p>
         <p className="font-display text-3xl">

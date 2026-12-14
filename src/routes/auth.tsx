@@ -173,11 +173,11 @@ function AuthPage() {
         </Link>
         <div>
           <div className="rule-major mb-6 w-24" />
-          <p className="lede-l measure-lede">
+          <p className="display measure-lede">
             Primero el sistema, luego el equipo, luego los agentes.
           </p>
         </div>
-        <p className="kicker">Una sola fuente de verdad</p>
+        <p className="eyebrow">Una sola fuente de verdad</p>
       </div>
       <div className="flex items-center justify-center p-6">
         {pendingEmail ? (
@@ -194,7 +194,7 @@ function AuthPage() {
             <Link to="/" aria-label="Nokko" className="mb-8 inline-block md:hidden">
               <Lockup />
             </Link>
-            <h1 className="lede-m">{mode === "in" ? "Entrar" : "Crear cuenta"}</h1>
+            <h1 className="page-title">{mode === "in" ? "Entrar" : "Crear cuenta"}</h1>
             {mode === "up" && (
               <div className="space-y-1.5">
                 <Label>Nombre</Label>
@@ -262,7 +262,7 @@ function AuthPage() {
             >
               {mode === "in" ? "¿No tienes cuenta? Créala" : "¿Ya tienes cuenta? Entra"}
             </button>
-            <p className="note">
+            <p className="text-xs text-ink-mid">
               Al entrar podrás crear tu empresa o unirte a las que te hayan invitado.
             </p>
             {/* Ronda 3B: only on the dev server (import.meta.env.DEV); never in a production build. */}

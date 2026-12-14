@@ -394,7 +394,7 @@ export function Pillars() {
             />
           );
           return (
-            <div key={p.id} className="space-y-2 rounded-lg border bg-card p-4">
+            <div key={p.id} className="space-y-2 rounded-2xl border bg-card p-4 shadow-soft">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs text-signal">0{i + 1}</span>
                 <Input

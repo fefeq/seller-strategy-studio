@@ -166,7 +166,7 @@ function Integrations() {
               key={w.name}
               to={w.to}
               hash={w.hash}
-              className="block rounded-lg border bg-card p-4 hover:border-signal"
+              className="block rounded-2xl border bg-card p-4 hover:border-signal shadow-soft"
             >
               <span className="font-medium">{w.name}</span>
               <span className="mt-1 block text-sm text-muted-foreground">{w.what}</span>
@@ -198,7 +198,7 @@ function Integrations() {
                 {data
                   .filter((i) => i.category === c)
                   .map((i) => (
-                    <div key={i.id} className="rounded-lg border bg-card p-4">
+                    <div key={i.id} className="rounded-2xl border bg-card p-4 shadow-soft">
                       <div className="flex items-center justify-between gap-3">
                         <span className="min-w-0 break-words font-medium">
                           {i.name}

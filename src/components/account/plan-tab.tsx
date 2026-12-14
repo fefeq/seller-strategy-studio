@@ -77,7 +77,7 @@ export function PlanTab({
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-2">
         {PLAN_FIELDS.map(([k, label, hint]) => (
-          <div key={k} className="space-y-1.5 rounded-lg border bg-card p-4">
+          <div key={k} className="space-y-1.5 rounded-2xl border bg-card p-4 shadow-soft">
             <Label className="font-display text-[22px] font-medium normal-case leading-7 tracking-normal text-ink">
               {label}
             </Label>
@@ -110,7 +110,7 @@ export function PlanTab({
       <AccountResearch accountId={accountId} hasDomain={hasDomain} onApply={applyResearch} />
       {proposal && (
         <>
-          <pre className="whitespace-pre-wrap break-words rounded-lg border bg-card p-6 font-sans text-sm">
+          <pre className="whitespace-pre-wrap break-words rounded-2xl border bg-card p-6 font-sans text-sm shadow-soft">
             {proposal}
           </pre>
           <SaveToDriveButton

@@ -13,7 +13,7 @@ export function NextSteps() {
   const phase = PHASES.find((p) => p.id === data.phase)!;
   const idx = PHASES.findIndex((p) => p.id === data.phase);
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div className="rounded-2xl border bg-card p-5 shadow-soft">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="eyebrow flex items-center gap-1.5">¿Qué hago ahora?</p>

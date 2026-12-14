@@ -156,7 +156,10 @@ export function StakeholdersTab({
         )}
       </div>
       {sel ? (
-        <div ref={detailRef} className="scroll-mt-20 space-y-3 rounded-lg border bg-card p-5">
+        <div
+          ref={detailRef}
+          className="scroll-mt-20 space-y-3 rounded-2xl border bg-card p-5 shadow-soft"
+        >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Nombre">
               <Input

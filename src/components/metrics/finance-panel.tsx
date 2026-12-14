@@ -183,7 +183,7 @@ export function FinancePanel({ quarter }: { quarter: string }) {
         />
       </div>
 
-      <section className="rounded-lg border bg-card p-5">
+      <section className="rounded-2xl border bg-card p-5 shadow-soft">
         <h3 className="text-2xl">Últimos 4 trimestres</h3>
         <p className="mt-1 text-xs text-muted-foreground">
           Gasto real = captación (de CAC y presupuesto) + costes operativos mensuales. Desvíos en
@@ -379,7 +379,7 @@ function CostLines({
   }
 
   return (
-    <section className="min-w-0 rounded-lg border bg-card p-5">
+    <section className="min-w-0 rounded-2xl border bg-card p-5 shadow-soft">
       <h3 className="text-2xl">Costes operativos</h3>
       <p className="mt-1 text-xs text-muted-foreground">
         Gastos que se repiten cada mes (equipo, software, oficina…). La captación de clientes va en
@@ -530,7 +530,7 @@ function Invoices({
   const shown = showAll ? invoices : invoices.slice(0, 10);
 
   return (
-    <section className="min-w-0 rounded-lg border bg-card p-5">
+    <section className="min-w-0 rounded-2xl border bg-card p-5 shadow-soft">
       <h3 className="text-2xl">Facturas emitidas</h3>
       <p className="mt-1 text-xs text-muted-foreground">
         Son la fuente más fiable de ingresos: cuentan en el trimestre en que se emiten. Márcalas

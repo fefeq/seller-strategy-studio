@@ -197,7 +197,7 @@ export function SourcesStep({
       <div className="space-y-6">
         {hint && <p className="text-sm text-ink-mid">{hint}</p>}
         <div>
-          <label htmlFor="ob-url" className="smallcaps text-ink-mid">
+          <label htmlFor="ob-url" className="text-xs font-medium text-ink-mid">
             Web, blog o LinkedIn de la empresa
           </label>
           <Input
@@ -209,7 +209,7 @@ export function SourcesStep({
           />
         </div>
         <div>
-          <label htmlFor="ob-files" className="smallcaps text-ink-mid">
+          <label htmlFor="ob-files" className="text-xs font-medium text-ink-mid">
             Documentos: business plan, P&L, decks, battlecards, ICP
           </label>
           <p className="mt-1 text-xs text-ink-mid">
@@ -240,7 +240,7 @@ export function SourcesStep({
           </div>
         </div>
         <div>
-          <label htmlFor="ob-text" className="smallcaps text-ink-mid">
+          <label htmlFor="ob-text" className="text-xs font-medium text-ink-mid">
             O pega lo que tengas
           </label>
           <Textarea
@@ -269,7 +269,7 @@ export function SourcesStep({
         </p>
       </div>
       <div className="border-t-2 border-hairline-firm pt-4">
-        <p className="smallcaps">Tus fuentes</p>
+        <p className="text-xs font-medium">Tus fuentes</p>
         <ul className="mt-2 space-y-1 text-sm">
           {url.trim() && (
             <li className="flex flex-wrap items-center gap-2">
@@ -322,7 +322,7 @@ export function SourcesStep({
           </p>
         )}
         <p className="mt-4 text-sm">
-          <span className="smallcaps text-ink-mid">Coste aproximado</span>{" "}
+          <span className="text-xs font-medium text-ink-mid">Coste aproximado</span>{" "}
           {cost > 0 ? `${providerCost(cost)} en fuentes de pago` : "sin coste en fuentes de pago"}
           {depth === "deep" ? ", más el debate de los C-Levels" : ""}.
         </p>

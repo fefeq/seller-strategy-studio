@@ -103,7 +103,7 @@ export function PaybackQuarters() {
           No hay segmentos todavía. Créalos en la pestaña «Modelos de venta por segmento».
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-2xl border bg-card shadow-soft">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">

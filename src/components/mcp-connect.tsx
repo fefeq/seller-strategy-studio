@@ -9,7 +9,7 @@ export function McpConnect() {
   const [url, setUrl] = useState("");
   useEffect(() => setUrl(new URL("/mcp", window.location.origin).toString()), []);
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div className="rounded-2xl border bg-card p-5 shadow-soft">
       <p className="eyebrow mb-1">Conectar con asistentes de IA</p>
       <p className="text-sm text-muted-foreground">
         Usa Nokko desde Claude, ChatGPT, Claude Code o Cursor. Al conectar, inicias sesión y

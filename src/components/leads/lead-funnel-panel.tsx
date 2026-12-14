@@ -73,7 +73,7 @@ export function LeadFunnelPanel({ quarter }: { quarter: string }) {
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-          <div className="rounded-lg border bg-card p-5">
+          <div className="rounded-2xl border bg-card p-5 shadow-soft">
             {f.steps.map((s) => (
               <div key={s.id} className="py-1.5">
                 <div className="mb-1 flex flex-wrap justify-between gap-x-2 text-sm">
@@ -113,7 +113,7 @@ export function LeadFunnelPanel({ quarter }: { quarter: string }) {
                 ["Hasta ganado", f.medianDays.won],
               ] as const
             ).map(([label, v]) => (
-              <div key={label} className="min-w-0 rounded-lg border bg-card p-4">
+              <div key={label} className="min-w-0 rounded-2xl border bg-card p-4 shadow-soft">
                 <p className="eyebrow">{label}</p>
                 <p className="mt-1 font-display text-3xl">{dd(v)}</p>
                 <p className="text-xs text-muted-foreground">mediana desde que entra</p>
@@ -124,7 +124,7 @@ export function LeadFunnelPanel({ quarter }: { quarter: string }) {
       )}
 
       {f.total > 0 && (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-2xl border bg-card shadow-soft">
           <div className="flex items-center gap-2 border-b p-3 text-sm">
             <span className="eyebrow mr-2">Comparar por</span>
             {(["segment", "source"] as const).map((k) => (

@@ -121,7 +121,7 @@ describe("Ronda 2A: shell navigation touch targets below md", () => {
   });
 });
 
-describe("CA-9 from md up the sizes stay", () => {
+describe("CA-9 from md up the sizes of DESIGN §7", () => {
   it("Button default and sm, TabsList and TabsTrigger keep their md heights", () => {
     render(
       <>
@@ -134,10 +134,12 @@ describe("CA-9 from md up the sizes stay", () => {
         </Tabs>
       </>,
     );
-    expect(cls(screen.getByRole("button", { name: "Pequeño" }))).toContain("md:h-7");
+    // specs/ui-amigable CA1 · DESIGN §7: pill buttons 44 on the phone, 40 from md, `sm` 36 from md.
+    expect(cls(screen.getByRole("button", { name: "Pequeño" }))).toContain("md:h-9");
     const normal = cls(screen.getByRole("button", { name: "Normal" }));
-    expect(normal).toContain("h-10");
-    expect(normal).toContain("md:h-9");
+    expect(normal).toContain("h-11");
+    expect(normal).toContain("md:h-10");
+    expect(normal).toContain("rounded-full");
     expect(cls(screen.getByRole("tab", { name: "Uno" }))).toContain("md:h-8");
     expect(cls(screen.getByRole("tablist"))).toContain("md:h-10");
   });

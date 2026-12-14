@@ -24,7 +24,7 @@ export function PrimaryLineNote({ className = "" }: { className?: string }) {
     ) : null;
   return (
     <p className={`text-sm text-ink-mid ${className}`}>
-      <span className="smallcaps">Línea principal</span> {primary.label} · arquetipo{" "}
+      <span className="text-xs font-medium">Línea principal</span> {primary.label} · arquetipo{" "}
       {primary.result.archetype}
       {!sameText(primary.label, primary.result.name) && <>, {primary.result.name}</>}
       {primary.extra > 0 && (

@@ -14,11 +14,11 @@ export function GuestOnboarding({ onDone }: { onDone: () => void }) {
   return (
     <div className="space-y-10">
       <section className="border-t-2 border-hairline-firm pt-4">
-        <p className="smallcaps text-ink-mid">Tu rol en {me?.currentOrg?.name}</p>
+        <p className="text-xs font-medium text-ink-mid">Tu rol en {me?.currentOrg?.name}</p>
         <h2 className="mt-1 font-display text-3xl">{ROLES[role]?.label ?? role}</h2>
       </section>
       <section className="border-t-2 border-hairline-firm pt-4">
-        <p className="smallcaps text-ink-mid">La estrategia aprobada</p>
+        <p className="text-xs font-medium text-ink-mid">La estrategia aprobada</p>
         {d?.positioning?.one_liner ? (
           <p className="mt-2 text-lg">{d.positioning.one_liner}</p>
         ) : (
@@ -26,13 +26,13 @@ export function GuestOnboarding({ onDone }: { onDone: () => void }) {
         )}
         {!!d?.segments.length && (
           <p className="mt-2 text-sm">
-            <span className="smallcaps text-ink-mid">Segmentos</span>{" "}
+            <span className="text-xs font-medium text-ink-mid">Segmentos</span>{" "}
             {d.segments.map((s) => s.name).join(" · ")}
           </p>
         )}
         {!!d?.pillars.length && (
           <p className="mt-1 text-sm">
-            <span className="smallcaps text-ink-mid">Mensajes</span>{" "}
+            <span className="text-xs font-medium text-ink-mid">Mensajes</span>{" "}
             {d.pillars.map((p) => p.title).join(" · ")}
           </p>
         )}
@@ -41,7 +41,7 @@ export function GuestOnboarding({ onDone }: { onDone: () => void }) {
         </Link>
       </section>
       <section className="border-t-2 border-hairline-firm pt-4">
-        <p className="smallcaps text-ink-mid">Tus preferencias</p>
+        <p className="text-xs font-medium text-ink-mid">Tus preferencias</p>
         <div className="mt-3">
           <NoticePrefsCard />
         </div>

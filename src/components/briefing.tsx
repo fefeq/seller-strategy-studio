@@ -147,7 +147,7 @@ export function Briefing() {
 
   return (
     <section className="mb-8 grid items-start gap-5 lg:grid-cols-2">
-      <div className="min-w-0 rounded-xl border bg-card p-5 shadow-xs">
+      <div className="min-w-0 rounded-2xl border bg-card p-5 shadow-soft">
         <Block
           title="Hoy"
           sub={new Date().toLocaleDateString("es-ES", {
@@ -167,7 +167,7 @@ export function Briefing() {
         )}
       </div>
       <details
-        className="group min-w-0 rounded-xl border bg-card p-5 shadow-xs lg:open:row-span-1"
+        className="group min-w-0 rounded-2xl border bg-card p-5 lg:open:row-span-1 shadow-soft"
         open={false}
       >
         <summary className="cursor-pointer list-none">

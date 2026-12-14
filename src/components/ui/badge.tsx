@@ -8,10 +8,10 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-lime-soft text-ink",
+        default: "bg-accent-brand-soft text-ink",
         secondary: "bg-paper-sunk text-ink-mid",
         destructive: "bg-paper-alarm text-state-alarm",
-        outline: "border border-hairline text-ink",
+        outline: "border border-hairline-firm text-ink",
       },
     },
     defaultVariants: {

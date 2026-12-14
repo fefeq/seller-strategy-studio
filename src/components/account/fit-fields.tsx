@@ -173,7 +173,7 @@ export function FitFields({
     );
   };
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-4">
+    <div className="space-y-3 rounded-2xl border bg-card p-4 shadow-soft">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="eyebrow">Datos para el encaje</p>
         {summary.total > 0 && (

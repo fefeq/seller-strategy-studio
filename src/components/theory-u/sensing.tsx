@@ -83,7 +83,7 @@ export function Sensing() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-      <div className="space-y-3 rounded-lg border bg-card p-5">
+      <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-soft">
         <h3 className="text-2xl">Nueva nota de sensing</h3>
         <p className="text-sm text-muted-foreground">
           Suspende el juicio. Anota lo que oyes tal cual, no lo que ya sabías.
@@ -162,7 +162,7 @@ export function Sensing() {
             <span className="font-mono text-xs text-muted-foreground">{notes.length} notas</span>
           </div>
           {patterns && (
-            <div className="rounded-lg border bg-card p-5">
+            <div className="rounded-2xl border bg-card p-5 shadow-soft">
               <p className="eyebrow mb-2">Patrones emergentes</p>
               <pre className="whitespace-pre-wrap font-sans text-sm">{patterns}</pre>
             </div>
@@ -171,7 +171,10 @@ export function Sensing() {
             <Empty>Sin notas todavía. Habla con clientes, observa y anota.</Empty>
           )}
           {notes.map((n) => (
-            <div key={n.id} className="space-y-2 rounded-lg border bg-card p-4 text-sm">
+            <div
+              key={n.id}
+              className="space-y-2 rounded-2xl border bg-card p-4 text-sm shadow-soft"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="min-w-0 break-words font-medium">
                   {n.interviewee || "Sin nombre"}

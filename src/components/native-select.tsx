@@ -16,7 +16,7 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, Props>(
     <select
       ref={ref}
       className={cn(
-        "rounded-md border bg-background px-2 disabled:opacity-60",
+        "rounded-xl border border-hairline-firm bg-card px-3 shadow-soft disabled:bg-paper-sunk disabled:text-ink-faint",
         density === "compact"
           ? "h-10 text-sm md:h-8 md:text-xs"
           : "h-10 text-base md:h-9 md:text-sm",

@@ -191,7 +191,7 @@ export function GtmGantt({
         )}
       </ul>
 
-      <div className="min-w-0 overflow-x-auto rounded-lg border bg-card">
+      <div className="min-w-0 overflow-x-auto rounded-2xl border bg-card shadow-soft">
         <div className="min-w-[880px]" role="table" aria-label="Plan GTM por áreas">
           <div role="row" className="grid grid-cols-[280px_minmax(0,1fr)] border-b border-hairline">
             <div
