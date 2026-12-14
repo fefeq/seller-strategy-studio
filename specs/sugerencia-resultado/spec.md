@@ -52,3 +52,16 @@ después) y recién después publicar el código. Vuelta atrás: revertir el PR;
   - S11 Políticas con `org_id = current_org() AND is_org_member(org_id)`; lectura según D6.
   - S12 Los tests PGlite del plan (O1, O2, O3/D6, O5, O6, CA4) existen y pasan; la foto de permisos incluye las 3 funciones.
   - S13 La migración local corre en las dos superficies que montan `OutcomeCapture` y su marca guarda fecha.
+- Maga: flujo propuesto · 2 pasos (antes 3, y sin camino para marcar tras aceptar) · 2026-12-14
+- Varo: diseno.md · 9 estados · 2026-12-14
+- Elisa: escenarios.md · 25 escenarios (ALTA 20) · 2026-12-14
+
+## Decisiones de Marcelo — 2026-12-14 (flujo)
+- D8: las «resueltas solas» se marcan sólo desde Equipo; Para mí muestra lo que la persona aprobó.
+- D9: el bloque «¿Cómo salió?» va debajo de la cola en Para mí (últimos 30 días, sugerencias aprobadas).
+- D10: Métricas no separa borrador editado de no editado (sólo conteos por tipo, sin porcentajes). La migración local corre al abrir /inbox en cualquier pestaña y ancho (una sola superficie monta OutcomeCapture: queue-book.tsx:138).
+
+## Decisiones técnicas tras Elisa — 2026-12-14
+- D11: la migración local corre al abrir /inbox; toast único «N migrados · M fuera» por dispositivo y org+usuario, con marca de fecha (entradas posteriores migran después).
+- D12: `draft_edited` se conserva cuando otra persona o dispositivo corrige el resultado (p_edited NULL = conservar; nunca pasa de true a false).
+- D13: «últimos 30 días» y «Hecha hace N d» cuentan desde la aprobación; si no existe fecha de aprobación, se usa la mejor fecha disponible (decisión del build, documentada).

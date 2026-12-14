@@ -4,6 +4,11 @@
 
 ## En qué estamos
 
+**F-012 · Win rate con benchmark citado (2026-12-14, `specs/benchmark-win-rate/`):** construido en
+`feat/f012-win-rate-benchmark`, con PR abierto y sin migración (incluye los commits de `docs/pendientes-uat`). Falta:
+revisión visual de las capturas de `docs/design/capturas/benchmark-win-rate/`, prueba manual (escenarios.md, «Prueba
+antes del merge»; quién puede editar: spec «Construcción»), sí de Marcelo para mergear.
+
 **Retoques después de B (2026-12-14, `specs/ui-amigable` «Build retoques»):** cabecera de Pipeline, píldoras en
 Sugerencias, tira de venta debajo en celular, «Completar cuentas» con todas las incompletas, paso 3 de Puesta en marcha,
 h1 por paso, marca en un solo índigo y `guide-soft` oscuro, en `feat/ui-b-retoques` (#261) con PR abierto y sin
@@ -269,3 +274,9 @@ impide. La mirada visual a 375, 768 y 1440 no se hizo en el build. La lista de p
 Listas (Cuentas en tarjetas/tabla, píldoras, vacíos ilustrados) en el PR #256 (`feat/ui-b-capa4`), con los arreglos de
 la revisión independiente y de Varo ya aplicados; falta el sí de Marcelo para mergear y publicar
 (`specs/ui-amigable/spec.md`, «Build capa 4»). Borrado en lote de cuentas: descartado por D17 (sería feature aparte).
+
+## Cierre de tanda UAT — 2026-12-14 (en curso)
+- PR listos esperando el sí de Marcelo (merge y publicar): #259 avisos de cupo (F-021/F-022), #260 detalles de Fede, #261 retoques D19 (falta su decisión del logo chico del riel: baldosa blanca en oscuro). #262 migración 0130 de F-024 (Oli dio LISTO, O1–O13; Marcelo autorizó mergear; aplicarla en producción por el agente de Lovable con foto de permisos antes/después y regenerar types.ts = OK aparte; el código de UI sólo después).
+- Pendientes anotados: V12 toast en oscuro (toca __root.tsx, NUNCA), V15 «Tablero» índigo en Leads, N8 separador de miles en useCurrency, cabecera de Leads P12 (segunda pasada tras #259), re-entrada tras «Salir» en leads/entrada.
+- Specs con diseño listo, falta build: F-023 (sugerencias-contexto: Maga, Varo, Elisa hechos), F-024 UI (Maga hecho, Varo en curso, falta Elisa; bloque «¿Cómo salió?», columna Resultado en Equipo, panel en Métricas).
+- Cada build se muestra a Marcelo antes de lanzar; cada merge con su sí.

@@ -45,3 +45,6 @@ Una decisión en grupo equivocada: se deshace 5 s y después por el flujo normal
   corregidas a `src/components/queue/`.
 - Maga: flujo propuesto · 2 pasos (antes 6) · 2026-12-14
 - Varo: diseno.md · 9 estados · 2026-12-14
+
+## Decisiones de Marcelo — 2026-12-14
+- D6: confirmados el camino A (bloque de grupo dentro del detalle), las píldoras «Por decidir | Decididas», el patrón P23 y las 25 etiquetas de señal. Señal desconocida: no forma grupo (se decide de a una, etiqueta «Sugerencia»). AE: «quedan fuera» cuenta sólo lo que ve en su cola.

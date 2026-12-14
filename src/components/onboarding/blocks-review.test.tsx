@@ -15,20 +15,43 @@ const state = vi.hoisted(() => ({
   undo: vi.fn(async () => ({ undone: 1, failed: 0 })),
   toastError: vi.fn(),
   hold: false,
+  writes: [] as { table: string; id: unknown; patch: Record<string, unknown> }[],
+  failWrites: false,
 }));
 
 vi.mock("sonner", () => ({
-  toast: { error: state.toastError, warning: vi.fn(), success: vi.fn() },
+  toast: { error: state.toastError, warning: state.toastError, success: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (table: string) => {
+      let patch: Record<string, unknown> | null = null;
+      let id: unknown;
+      let one = false;
       const q = {
         select: () => q,
-        eq: () => q,
+        eq: (_c: string, v: unknown) => {
+          id = v;
+          return q;
+        },
         order: () => q,
+        single: () => {
+          one = true;
+          return q;
+        },
+        update: (p: Record<string, unknown>) => {
+          patch = p;
+          return q;
+        },
         then: (resolve: (r: unknown) => void) => {
-          if (!state.hold) resolve({ data: state.tables[table] ?? [], error: null });
+          if (state.hold) return;
+          if (patch) {
+            if (state.failWrites)
+              return resolve({ data: null, error: new TypeError("Failed to fetch") });
+            state.writes.push({ table, id, patch });
+            return resolve({ data: [{ id }], error: null });
+          }
+          resolve({ data: one ? {} : (state.tables[table] ?? []), error: null });
         },
       };
       return q;
@@ -146,6 +169,8 @@ beforeEach(() => {
   state.roles = ["owner"];
   state.tables = {};
   state.hold = false;
+  state.writes = [];
+  state.failWrites = false;
   state.undo.mockClear();
   state.toastError.mockClear();
   state.apply.mockReset();
@@ -449,5 +474,113 @@ describe("F-008 / F-009 (specs/uat-fede-1): the positioning point", () => {
         target_customer: "clínicas pequeñas",
       },
     });
+  });
+});
+
+// F-012 (specs/benchmark-win-rate CA1–CA4): the cited reference under the missing win rate.
+describe("F-012: win rate from the market reference", () => {
+  const option = (name: string | RegExp) =>
+    screen.getByRole("button", { name }) as HTMLButtonElement;
+  const newOne = () =>
+    proposal({ segments: [segment("Nuevo", null)] as SetupProposal["segments"] });
+  const field = () => screen.getByLabelText("Win rate (%) · Nuevo") as HTMLInputElement;
+  const open = async () => {
+    await screen.findByRole("heading", { name: "Segmentos y benchmarks" });
+  };
+  const closed = (days: number) => ({
+    segment_id: "s-old",
+    stage: "won",
+    amount: 100,
+    close_date: null,
+    closed_at: new Date(Date.now() - days * 86_400_000).toISOString(),
+    updated_at: new Date().toISOString(),
+    created_at: "2025-01-01T00:00:00Z",
+  });
+
+  it("offers both options with definition and source, chooses none and preloads nothing", async () => {
+    withQuota();
+    show(newOne());
+    await open();
+    for (const name of [/^19\s% · nuevo logo$/, /^45\s% · expansión$/])
+      expect(option(name).getAttribute("aria-pressed")).toBe("false");
+    expect(field().value).toBe("");
+    expect(document.body.textContent).toContain(
+      "Nuevo logo: vender a clientes nuevos. Expansión: vender más a quienes ya son clientes.",
+    );
+    expect(document.body.textContent).toContain("Ebsta + Pavilion, GTM Benchmarks Report 2025");
+    expect(screen.getByRole("link", { name: /Ver estudio/ })).toBeTruthy();
+    expect(screen.queryByText(/Referencia elegida/)).toBeNull();
+    expect(screen.getByText("Se guardan 0 de 1 · 1 espera su win rate")).toBeTruthy();
+  });
+
+  it("choosing fills the field; saving marks the new segment with the source", async () => {
+    withQuota();
+    show(newOne());
+    await open();
+    fireEvent.click(option(/^19\s% · nuevo logo$/));
+    expect(field().value).toBe("19");
+    expect(option(/^19\s% · nuevo logo$/).getAttribute("aria-pressed")).toBe("true");
+    expect(document.body.textContent!.replace(/\u00a0/g, " ")).toContain(
+      "Referencia elegida: 19 % · nuevo logo. Puedes cambiarla.",
+    );
+    fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    expect(sent()[0]!.args).toMatchObject({ win_rate_target: 19 });
+    expect(state.writes[0]).toMatchObject({ table: "segments", id: "0" });
+    expect(state.writes[0]!.patch.field_sources).toMatchObject({
+      win_rate_target: { source: "ebsta_pavilion_2025", kind: "fuente", confirmedBy: "user-a" },
+    });
+  });
+
+  it("R2: changing the figure drops the reference and the new one is marked as the person's", async () => {
+    withQuota();
+    show(newOne());
+    await open();
+    fireEvent.click(option(/^19\s% · nuevo logo$/));
+    type("Win rate (%) · Nuevo", "22");
+    expect(option(/^19\s% · nuevo logo$/).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByText(/Referencia elegida/)).toBeNull();
+    fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    expect(sent()[0]!.args).toMatchObject({ win_rate_target: 22 });
+    expect(state.writes[0]!.patch.field_sources).toMatchObject({
+      win_rate_target: { source: "persona", kind: "persona", confirmedBy: "user-a" },
+    });
+  });
+
+  it("if the mark cannot be saved, it says so", async () => {
+    withQuota();
+    state.failWrites = true;
+    show(newOne());
+    await open();
+    fireEvent.click(option(/^19\s% · nuevo logo$/));
+    fireEvent.click(button("Aprobar 1 y ver tu pipeline"));
+    await waitFor(() => expect(state.toastError).toHaveBeenCalled());
+    expect(state.toastError.mock.calls[0]![0]).toContain("origen");
+  });
+
+  it.each([
+    ["no closed deal", []],
+    ["a deal closed 366 days ago", [366]],
+  ])("an existing segment with %s is offered the reference", async (_n, ages) => {
+    withQuota();
+    state.tables.segments = [{ id: "s-old", name: "Antiguo", win_rate_target: null }];
+    state.tables.deals = ages.map(closed);
+    show(proposal());
+    await open();
+    expect(option(/^19\s% · nuevo logo$/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Referencia de mercado:");
+  });
+
+  it("with 1 closed deal in the window it shows the real one and only the reference line", async () => {
+    withQuota();
+    state.tables.segments = [{ id: "s-old", name: "Antiguo", win_rate_target: null }];
+    state.tables.deals = [closed(1)];
+    show(proposal());
+    await open();
+    expect(screen.queryByRole("button", { name: /19 %/ })).toBeNull();
+    const text = document.body.textContent!.replace(/\u00a0/g, " ");
+    expect(text).toMatch(/Win rate real: 100 % · 1 cerrado · últimos 365 días/i);
+    expect(text).toContain("Referencia de mercado: 19 % nuevo logo · 45 % expansión");
   });
 });

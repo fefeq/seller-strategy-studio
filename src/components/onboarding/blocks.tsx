@@ -38,6 +38,11 @@ import { quarterOf } from "@/lib/metrics";
 import { errorText } from "@/lib/errors";
 import { segmentLineLabel, withSegmentLines } from "@/lib/proposed-lines";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
+import { segmentActuals } from "@/lib/pipeline-real";
+import type { DealLike, SegLike } from "@/lib/segment-coverage";
+import { benchmarkById, type WinRateBenchmark } from "@/lib/win-rate-benchmark";
+import { referenceMarks, typedMarks } from "@/lib/win-rate-mark";
+import { confirmed } from "@/lib/save";
 
 type Status = Partial<Record<BlockId, BlockState>>;
 
@@ -45,7 +50,13 @@ export const NO_PRICE_ROLE = "Sólo Owner, Sales Leader o Deal Desk cargan produ
 
 /** What the company had when the review opened: approving a block must not hide its own points. */
 type Snapshot = {
-  segments: { id: string; name: string; win_rate_target: number | null }[];
+  segments: {
+    id: string;
+    name: string;
+    win_rate_target: number | null;
+    acv_min?: number | null;
+    acv_max?: number | null;
+  }[];
   productNames: string[];
   myQuota: number | null;
 };
@@ -102,7 +113,19 @@ export function BlocksStep({
   const segsQ = useQuery({
     queryKey: ["segments-review", orgId],
     queryFn: async () =>
-      unwrap(await supabase.from("segments").select("id,name,win_rate_target")) ?? [],
+      unwrap(await supabase.from("segments").select("id,name,win_rate_target,acv_min,acv_max")) ??
+      [],
+  });
+  // F-012: a segment with closed deals of its own is not offered the market reference. Not part of the snapshot: if this
+  // read fails the review still opens, without the reference.
+  const dealsQ = useQuery({
+    queryKey: ["deals-real", "review", orgId],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from("deals")
+          .select("segment_id,amount,stage,close_date,closed_at,updated_at,created_at"),
+      ) ?? [],
   });
   // onboarding-v3 D13: each proposed segment goes to the line whose ticket its ACV range holds, or stays «sin línea».
   const linesQ = useQuery({
@@ -205,6 +228,39 @@ export function BlocksStep({
     return [...fromProposal, ...market];
   }, [proposal, orgCurrency, findings]);
 
+  const bySegment = useMemo(
+    () =>
+      snapshot && Array.isArray(dealsQ.data)
+        ? segmentActuals(snapshot.segments as unknown as SegLike[], dealsQ.data as DealLike[])
+            .bySegment
+        : undefined,
+    [snapshot, dealsQ.data],
+  );
+  /** A segment not created yet has no deals of its own. */
+  const realWinRate = (it: ReviewItem) =>
+    bySegment &&
+    (bySegment[String(it.args.segment_id ?? "")] ?? { winRate: null, closedSample: 0 });
+
+  /**
+   * F-012 CA4: a win rate is saved with where it came from: the reference, or the person. The point is already saved (the
+   * tool has no way to say it, and the agent must not), so the mark is written after it, under RLS.
+   */
+  async function markWinRate(id: string, ref: WinRateBenchmark | undefined) {
+    const row = await supabase.from("segments").select("field_sources").eq("id", id).single();
+    if (row.error) throw row.error;
+    await confirmed(
+      supabase
+        .from("segments")
+        .update({
+          field_sources: ref
+            ? referenceMarks(row.data?.field_sources, ref, userId!)
+            : typedMarks(row.data?.field_sources, userId!),
+        })
+        .eq("id", id)
+        .select("id"),
+    );
+  }
+
   const setArg = (it: ReviewItem, path: string[], value: string) =>
     setEdits((e) => {
       const args = structuredClone(e[it.key] ?? it.args);
@@ -244,6 +300,17 @@ export function BlocksStep({
       if (!count) throw new Error(bad[0]?.error ?? "No se guardó nada.");
       if (bad.length)
         toast.warning(`${count} guardados, ${bad.length} con error: ${bad[0]?.error ?? ""}`);
+      for (const [i, x] of r.entries()) {
+        const it = chosen[i]!;
+        const id = String(it.args.segment_id ?? x.undo?.id ?? "");
+        if (!x.ok || it.needs !== "win_rate" || !id) continue;
+        const ref = benchmarkById(typed[it.key]?.reference);
+        // A figure typed for an existing segment is already stamped by the database; an inserted one has no mark yet.
+        if (!ref && it.args.segment_id) continue;
+        await markWinRate(id, ref).catch((e) =>
+          toast.warning(`Guardé el win rate, pero no su origen: ${errorText(e)}`),
+        );
+      }
       // The company currency changes only once something was saved with those figures.
       if (foreign(b) && currencyChoice === proposed) {
         const [c] = await apply({
@@ -368,6 +435,7 @@ export function BlocksStep({
                   findings={read.filter((f) => f.block === b)}
                   level={blockBasis(proposal, b).level}
                   opinion={opinions.find((o) => o.block === b)}
+                  realWinRate={realWinRate}
                   lineLabel={(it) =>
                     it.tool === "upsert_segment" && lines.length > 0 && !it.key.startsWith("wr-")
                       ? segmentLineLabel(it.args.business_line_id, lines)
