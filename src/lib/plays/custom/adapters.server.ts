@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Db } from "@/lib/org-data";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import { DATA_ONLY_SOURCES, type SourceKey } from "./model";
+import { G2NotFound } from "@/lib/apify";
 import { executeCustomPlay, type ExecutionInput, type ExecutionPorts } from "./execution";
 import type { Proposal } from "./propose";
 import { jsonObject } from "@/lib/json";
@@ -10,6 +11,7 @@ import { fetchAll } from "@/lib/fetch-all";
 import {
   accountsForCompetitor,
   splitCompetitors,
+  g2LinkIn,
   competitorQuery,
   namesCompetitor,
 } from "./library";
@@ -439,7 +441,7 @@ export function createExecutionPorts(db: Db, token: string): ExecutionPorts {
           throw new Error("Falta un competidor declarado. Completa el posicionamiento.");
         const query =
           i.step.source === "reviews"
-            ? competitors[0]
+            ? (g2LinkIn(pos?.competitive_alternative) ?? competitors[0])
             : byCompetitor
               ? competitorQuery(i.step.question, competitors).slice(0, 1500)
               : `${i.step.question} ${pos?.product_name ?? ""} ${pos?.need ?? ""}`.slice(0, 1500);
@@ -606,13 +608,17 @@ export async function runActiveCustomPlays(db: Db, orgId: string, now = new Date
     let r;
     try {
       r = await executeCustomPlay(ports, input);
-    } catch {
+    } catch (error) {
       // The coordinator releases the lease before propagating: pause by scoped play id here.
       // An unconfirmed external step must not be replayed by the next hourly run.
       checked(
         await db
           .from("custom_plays")
-          .update({ status: "pausado", execution_pause: "uncertain" })
+          .update({
+            status: "pausado",
+            // Same pause as any unconfirmed step; only the reason shown changes for a competitor G2 cannot settle.
+            execution_pause: error instanceof G2NotFound ? "competitor_ambiguous" : "uncertain",
+          })
           .eq("org_id", orgId)
           .eq("id", row.id),
       );

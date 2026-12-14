@@ -1,3 +1,4 @@
+import { g2ReviewsUrl } from "@/lib/apify";
 // NK-0171 SDD 2 (SDD-20261113-plays-a-medida-biblioteca): the «De NOKKO» reference library.
 // Read-only, in code. Recipes start from competitors the company declares and reach accounts only through data
 // Nokko already stores (account_plans.competitors, deals.lost_competitor); with none, the signal is a company-level
@@ -146,10 +147,21 @@ export const recipeSources = (r: Recipe): SourceKey[] => [...new Set(r.steps.map
 
 /** Free-text competitor list → names («A, B; C y D», one per line too). */
 export function splitCompetitors(raw: string | null | undefined): string[] {
-  return (raw ?? "")
+  // A G2 link pasted next to a name is not a name (and «/» would cut it apart); alone, it names by its slug.
+  const names = (raw ?? "")
+    .replace(G2_LINK, " ")
     .split(/[,;\n/]|\s+y\s+|\s+and\s+/i)
     .map((s) => s.trim())
     .filter(Boolean);
+  return names.length ? names : [...(raw ?? "").matchAll(G2_LINK)].map((m) => m[1]!);
+}
+
+const G2_LINK = /(?:https?:\/\/)?(?:www\.)?g2\.com\/products\/([a-z0-9-]+)[^\s,;]*/gi;
+
+/** The first G2 product link the company pasted among its competitors, or null. */
+export function g2LinkIn(raw: string | null | undefined): string | null {
+  const slug = [...(raw ?? "").matchAll(G2_LINK)][0]?.[1];
+  return slug ? g2ReviewsUrl(`g2.com/products/${slug}`) : null;
 }
 
 const SAME = 95;
