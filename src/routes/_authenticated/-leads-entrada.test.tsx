@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   roles: ["owner"] as string[],
   /** The next writes to Supabase answer with this error. */
   writeError: null as { message: string } | null,
+  /** The next writes touch no row (RLS, another company, deleted row): no error and nothing back. */
+  noRows: false,
   sources: [] as Record<string, unknown>[],
   updates: [] as Record<string, unknown>[],
   /** Open leads without a qualification, as the count after an import answers. */
@@ -27,15 +29,18 @@ vi.mock("@/integrations/supabase/client", () => {
       patch = v;
       return q;
     };
+    let written: unknown[] = [];
     q.eq = (column: string, value: unknown) => {
       // A successful write changes the fake row, so what the screen reads next is what it wrote.
-      if (patch && column === "id" && !h.writeError)
+      if (patch && column === "id" && !h.writeError && !h.noRows) {
         h.sources = h.sources.map((s) => (s.id === value ? { ...s, ...patch } : s));
+        written = h.sources.filter((s) => s.id === value);
+      }
       return q;
     };
     q.then = (r: (v: unknown) => unknown) =>
       Promise.resolve({
-        data: table === "lead_sources" ? h.sources : [],
+        data: patch ? written : table === "lead_sources" ? h.sources : [],
         error: patch ? h.writeError : null,
         count: table === "leads" ? h.unqualified : null,
       }).then(r);
@@ -45,7 +50,12 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
-  Link: ({ children }: { children: React.ReactNode }) => <a href="#x">{children}</a>,
+  // The class comes through: a link drawn as a button (asChild) keeps its look.
+  Link: ({ children, className }: { children: React.ReactNode; className?: string }) => (
+    <a href="#x" className={className}>
+      {children}
+    </a>
+  ),
 }));
 vi.mock("@tanstack/react-start", async (original) => ({
   ...(await original<typeof import("@tanstack/react-start")>()),
@@ -73,6 +83,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { toast } from "sonner";
 import { LEAD_LIMITS } from "@/lib/leads";
 import { MAX } from "@/lib/lead-qualify";
+import { MAX_DAILY_LIMIT, NOT_UPDATED } from "@/lib/intake-pause";
 import { Route } from "./leads.entrada";
 
 const Screen = Route.options.component!;
@@ -88,6 +99,7 @@ beforeEach(() => {
   h.sources = [];
   h.roles = ["owner"];
   h.writeError = null;
+  h.noRows = false;
   h.unqualified = 0;
   h.updates.length = 0;
   h.calls.length = 0;
@@ -203,6 +215,10 @@ describe("«Por envío» (F-017)", () => {
   });
 });
 
+/** The usage line of a row, whatever spans it is made of. */
+const usage = (text: string) => (_: string, el: Element | null) =>
+  el?.tagName === "SPAN" && el.textContent === text;
+
 // specs/avisos-cupo CA1 (E9, escenarios T1/T7): each connection says how much of today's quota it used.
 describe("«Hoy: N de M filas» (CA1)", () => {
   const source = (o: Record<string, unknown> = {}) => ({
@@ -225,14 +241,18 @@ describe("«Hoy: N de M filas» (CA1)", () => {
   it("shows today's use, the daily limit and the rows per send", async () => {
     h.sources = [source()];
     show();
-    expect(await screen.findByText("Hoy: 120 de 200 filas · máximo 50 por envío")).toBeTruthy();
+    const line = await screen.findByText(usage("Hoy: 120 de 200 filas · máximo 50 por envío"));
+    for (const part of ["Hoy: 120 de 200 filas", "máximo 50 por envío"])
+      expect(within(line).getByText(part).className).toContain("whitespace-nowrap");
     expect(screen.getByText("Activa")).toBeTruthy();
   });
 
   it("a count from another day is 0", async () => {
     h.sources = [source({ day_date: "2026-01-01" })];
     show();
-    expect(await screen.findByText("Hoy: 0 de 200 filas · máximo 50 por envío")).toBeTruthy();
+    expect(
+      await screen.findByText(usage("Hoy: 0 de 200 filas · máximo 50 por envío")),
+    ).toBeTruthy();
   });
 
   it("«Pausar» pauses without asking and leaves no reason", async () => {
@@ -275,30 +295,60 @@ describe("paused by the daily limit (CA2)", () => {
   const inNotice = async () => within(await notice());
   const FORBIDDEN = /en cola|hasta mañana|se reanuda/i;
 
-  it("with today's quota used up: warns, offers to raise the limit (T1)", async () => {
+  const limitField = async () =>
+    (await inNotice()).getByRole<HTMLInputElement>("textbox", { name: "Límite diario" });
+  const raiseButton = async () =>
+    (await inNotice()).getByRole<HTMLButtonElement>("button", { name: "Subir límite y reactivar" });
+  const times = (text: string, what: string) => text.split(what).length - 1;
+
+  it("with today's quota used up: the field comes with the minimum and the primary is alive (T1, D8)", async () => {
     h.sources = [source()];
     show();
     const text = await noticeText();
     expect(text).toContain("En pausa");
     expect(text).toContain("Webhook Demo A");
-    expect(text).toContain("Hoy: 200 de 200");
-    expect(text).toContain("Los envíos se rechazan hasta que la reactives");
-    expect(text).toContain("el próximo envío la vuelve a pausar");
-    expect(text).toContain("al menos 250");
+    expect(text).toContain("Llegó a su límite de 200 filas por día.");
+    expect(text).toContain("Los envíos se rechazan hasta que la reactives.");
+    expect(text).toContain(
+      "Si la reactivas sin subir el límite, cualquier envío la vuelve a pausar.",
+    );
+    expect(text).not.toContain("el próximo envío");
+    // V3: today's figure is said once.
+    expect(times(text, "200 de 200")).toBe(1);
     expect(document.body.textContent).not.toMatch(FORBIDDEN);
-    const n = await inNotice();
-    const limit = n.getByRole<HTMLInputElement>("spinbutton", { name: "Límite diario" });
-    expect(limit.value).toBe("200");
-    const raise = n.getByRole<HTMLButtonElement>("button", { name: "Subir límite y reactivar" });
-    expect(raise.disabled).toBe(true);
-    expect(n.getByRole("button", { name: "Reactivar igual" })).toBeTruthy();
-    fireEvent.change(limit, { target: { value: "300" } });
+    const limit = await limitField();
+    expect(limit.value).toBe("250");
+    expect([limit.type, limit.inputMode, limit.pattern]).toEqual(["text", "numeric", "[0-9]*"]);
+    const raise = await raiseButton();
     expect(raise.disabled).toBe(false);
+    // V1: a disabled primary keeps an edge over the notice's paper in the dark theme.
+    expect(raise.className).toContain("dark:disabled:border-hairline-firm");
+    expect((await inNotice()).getByRole("button", { name: "Reactivar igual" })).toBeTruthy();
     fireEvent.click(raise);
     await waitFor(() =>
-      expect(h.updates).toEqual([{ active: true, paused_reason: null, daily_limit: 300 }]),
+      expect(h.updates).toEqual([{ active: true, paused_reason: null, daily_limit: 250 }]),
     );
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  });
+
+  it.each(["249", "201", "", "2e3", "260.5"])(
+    "«%s» does not fit a full send: says why and the primary is off (R1)",
+    async (value) => {
+      h.sources = [source()];
+      show();
+      fireEvent.change(await limitField(), { target: { value } });
+      expect((await raiseButton()).disabled).toBe(true);
+      expect(await noticeText()).toContain("Pon al menos 250 para que entre un envío completo.");
+      expect((await limitField()).getAttribute("aria-invalid")).toBe("true");
+    },
+  );
+
+  it("above the largest daily limit: says the maximum", async () => {
+    h.sources = [source()];
+    show();
+    fireEvent.change(await limitField(), { target: { value: String(MAX_DAILY_LIMIT + 1) } });
+    expect((await raiseButton()).disabled).toBe(true);
+    expect(await noticeText()).toContain(`El máximo es ${MAX_DAILY_LIMIT} filas por día.`);
   });
 
   it("without a pause «Nueva conexión» is the primary", async () => {
@@ -328,20 +378,79 @@ describe("paused by the daily limit (CA2)", () => {
       .find((b) => !screen.getByRole("status").contains(b))!;
     fireEvent.click(row);
     await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole("spinbutton", { name: "Límite diario" }),
-      ),
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Límite diario" })),
     );
     expect(h.updates).toEqual([]);
   });
 
-  it("«Reactivar igual» keeps the limit (T6)", async () => {
+  it("close to the limit: says how big a send still fits (R2, T6)", async () => {
     h.sources = [source({ day_count: 170 })];
     show();
-    expect(await noticeText()).toContain("Hoy ya entraron 170 de 200");
-    expect(await noticeText()).toContain("al menos 220");
+    const text = await noticeText();
+    expect(text).toContain("Se pausó por su límite diario, que hoy es de 200 filas.");
+    expect(text).toContain("Hoy ya entraron 170 de 200.");
+    expect(text).toContain("un envío de más de 30 filas la vuelve a pausar");
+    expect(times(text, "170 de 200")).toBe(1);
+    expect((await limitField()).value).toBe("220");
     fireEvent.click((await inNotice()).getByRole("button", { name: "Reactivar igual" }));
     await waitFor(() => expect(h.updates).toEqual([{ active: true, paused_reason: null }]));
+  });
+
+  it("paused yesterday: today is 0 and nothing says it is at the limit now (R4)", async () => {
+    h.sources = [source({ day_date: "2026-01-01" })];
+    show();
+    const text = await noticeText();
+    expect(text).toContain("Se pausó por su límite diario, que hoy es de 200 filas.");
+    expect(text).toContain("Hoy: 0 de 200.");
+    expect(text).not.toContain("Llegó a su límite");
+    expect((await inNotice()).getByRole("button", { name: "Reactivar" })).toBeTruthy();
+  });
+
+  it("raising the limit in «Al día» while paused: the notice follows without contradiction (R5)", async () => {
+    h.sources = [source()];
+    show();
+    await notice();
+    const daily = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Al día" });
+    expect(daily.max).toBe(String(MAX_DAILY_LIMIT));
+    fireEvent.change(daily, { target: { value: "400" } });
+    fireEvent.blur(daily);
+    await waitFor(async () =>
+      expect(await noticeText()).toContain(
+        "Se pausó por su límite diario, que hoy es de 400 filas.",
+      ),
+    );
+    expect(await noticeText()).toContain("Hoy: 200 de 400.");
+    expect(await noticeText()).not.toContain("Llegó a su límite");
+    expect((await inNotice()).queryByRole("textbox")).toBeNull();
+  });
+
+  it.each(["Reactivar", "Pausar"])("«%s» that touches no row says so (R3)", async (action) => {
+    h.sources = [
+      source(action === "Pausar" ? { active: true, paused_reason: null } : { day_count: 20 }),
+    ];
+    h.noRows = true;
+    show();
+    const button = (await screen.findAllByRole("button", { name: action }))[0]!;
+    fireEvent.click(button);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(NOT_UPDATED));
+  });
+
+  it("the row's «Reactivar» that touches no row says so too (R3)", async () => {
+    h.sources = [source({ paused_reason: null })];
+    h.noRows = true;
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Reactivar" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(NOT_UPDATED));
+  });
+
+  it("the notice sits under the heading, before the description (V2)", async () => {
+    h.sources = [source()];
+    show();
+    const description = screen.getByText(/Cada lead entra en/);
+    expect(
+      (await notice()).compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(description.closest("p")!.className).not.toContain("-mt-4");
   });
 
   it.each([20, 150])("with room for a full send (%i used): only «Reactivar» (T6)", async (used) => {
@@ -349,8 +458,9 @@ describe("paused by the daily limit (CA2)", () => {
     show();
     const n = await inNotice();
     expect(n.getByRole("button", { name: "Reactivar" })).toBeTruthy();
-    expect(n.queryByRole("spinbutton")).toBeNull();
+    expect(n.queryByRole("textbox")).toBeNull();
     expect(await noticeText()).not.toContain("vuelve a pausar");
+    expect(await noticeText()).toContain(`Hoy: ${used} de 200.`);
   });
 
   it("reactivated: notice gone, the row says «Activa» and nothing is written twice (T4)", async () => {
@@ -384,7 +494,7 @@ describe("paused by the daily limit (CA2)", () => {
     expect(text).toContain("Pídele a un Owner, Sales Leader o Marketing que la reactive.");
     expect(text).not.toContain("reactives");
     expect((await inNotice()).queryByRole("button")).toBeNull();
-    expect((await inNotice()).queryByRole("spinbutton")).toBeNull();
+    expect((await inNotice()).queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Reactivar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pausar" })).toBeNull();
   });
@@ -417,6 +527,10 @@ describe("paused by the daily limit (CA2)", () => {
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(text).toContain("En pausa · 4 conexiones");
     for (const x of ["A", "B", "C"]) expect(text).toContain(`Conexión ${x}`);
+    expect(text).toContain("Se pausaron por su límite diario.");
+    // V3: in each row the figure is said once and the warning does not repeat it.
+    expect(text).not.toContain("Hoy ya entraron");
+    expect(times(text, "200 de 200")).toBe(2);
     expect(text).not.toContain("Conexión D");
     expect(text).not.toContain("Manual");
     expect((await inNotice()).getByText("y 1 más")).toBeTruthy();
@@ -439,22 +553,24 @@ describe("CSV import finished (CA4)", () => {
     return view;
   };
 
-  it("says how many got in and, with more than MAX unqualified, that they go MAX at a time", async () => {
+  it("says how many got in and how many the company has unqualified (R7)", async () => {
     h.unqualified = MAX + 1;
     await finish();
     expect(
       await screen.findByText(
-        `Entraron ${TOTAL} leads. La IA los califica de a ${MAX}: toca «Calificar con IA» en Leads.`,
+        `Entraron ${TOTAL} leads. Hay ${MAX + 1} leads sin calificar en tu empresa. La IA califica hasta ${MAX} por vez: toca «Calificar con IA» en Leads.`,
       ),
     ).toBeTruthy();
-    expect(screen.getByText("Ir a Leads")).toBeTruthy();
+    // V5: the link starts where the text does.
+    const link = screen.getByText("Ir a Leads");
+    for (const c of ["px-0", "h-auto", "md:h-auto"]) expect(link.className).toContain(c);
   });
 
   it.each([MAX, 0, null])("with %s unqualified it only says how many got in", async (n) => {
     h.unqualified = n;
     await finish();
     expect(await screen.findByText(`Entraron ${TOTAL} leads.`)).toBeTruthy();
-    expect(screen.queryByText(/La IA los califica/)).toBeNull();
+    expect(screen.queryByText(/sin calificar/)).toBeNull();
   });
 
   it("a cut import says nothing of this", async () => {

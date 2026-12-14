@@ -29,6 +29,14 @@ Patrones: DESIGN P21 «Tarea larga», P22 «Cupo y pausa», P3, P4, P10, P12.
   exactamente `max_per_request` hay margen (un envío entra). Al terminar una importación siempre se dice «Entraron N
   leads»; la parte de los 25 sólo con más de `MAX` pendientes (D6).
 
+- **D8** (orquestador, 2026-12-14, tras la revisión independiente y la de Varo): el campo «Límite diario» del aviso
+  viene cargado con el mínimo para que entre un envío completo (usado hoy + máximo por envío, de los datos, con tope
+  en el máximo de una conexión) y «Subir límite y reactivar» está habilitada desde que carga; se deshabilita sólo si
+  el valor baja de ese mínimo, con un mensaje que lo dice. El aviso no afirma que «el próximo envío» pausa: dice «un
+  envío de más de {límite − usado} filas». Una escritura que no actualiza ninguna fila es un error. La cifra «Hoy N
+  de M» se dice una vez. En Entrada el aviso va justo debajo del h1. La línea de 25 y la de importación hablan de
+  los «leads sin calificar en tu empresa». Fuera (después): cabecera de Leads (P12).
+
 ## Criterios de aceptación
 - **CA1** En Entrada de leads cada conexión muestra «Hoy: N de M filas · máximo K por envío» (P22). Test.
 - **CA2** Conexión pausada por límite diario: aviso visible (P22, `ui/alert`) con el motivo y «Reactivar» (si
@@ -70,6 +78,7 @@ empresa, y Reactivar usa la política «leaders update» (Owner, Sales Leader, M
 Maga: flujo propuesto · 2 pasos (antes 5) · 2026-12-14
 Varo: diseno.md · 11 estados · 2026-12-14
 Elisa: escenarios.md · 10 escenarios (ALTA 7) · 2026-12-14
+Varo: revisión · aprobada con arreglos · 10 hallazgos · 2026-12-14
 
 ## Build
 2026-12-14 · `feat/avisos-cupo` · sin migración, sin dependencias, sin tocar RLS ni archivos NUNCA.

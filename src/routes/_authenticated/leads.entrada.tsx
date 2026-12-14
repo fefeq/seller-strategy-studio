@@ -48,6 +48,8 @@ import {
   ENTRY_SOURCE_COLUMNS,
   type EntrySource,
   isLimitPaused,
+  MAX_DAILY_LIMIT,
+  NOT_UPDATED,
   perSendLimit,
   quotaTight,
   usedToday,
@@ -115,14 +117,16 @@ function Leads() {
         </Button>
       }
     >
-      <p className="-mt-4 mb-6 max-w-3xl text-sm text-muted-foreground">
+      <PauseNotice sources={sources} canManage={canManage} focus={focus} />
+      <p
+        className={`mb-6 max-w-3xl text-sm text-muted-foreground ${sources.some(isLimitPaused) ? "" : "-mt-4"}`}
+      >
         Cada lead entra en <strong>Leads</strong> con su cuenta, su contacto, su etapa (Nuevo,
         Contactado, MQL o SQL) y su fecha. Si ya trae una etapa de venta (Propuesta, Negociación… o
         una de las etapas de tu pipeline), entra directamente como <strong>oportunidad</strong> en
         la pipeline. Si vuelve a llegar el mismo lead, se actualiza en lugar de duplicarse. Leads,
         pipeline, métricas y la calculadora de Estrategia GTM se recalculan solas al momento.
       </p>
-      <PauseNotice sources={sources} canManage={canManage} focus={focus} />
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Sources
           sources={sources}
@@ -180,8 +184,13 @@ function Sources({
       paused_reason?: string | null;
     },
   ) {
-    const { error } = await supabase.from("lead_sources").update(patch).eq("id", id);
+    const { data, error } = await supabase
+      .from("lead_sources")
+      .update(patch)
+      .eq("id", id)
+      .select("id");
     if (error) toast.error(errorText(error));
+    else if (!data?.length) toast.error(NOT_UPDATED);
     await qc.invalidateQueries({ queryKey: ["lead-sources"] });
   }
   async function remove(id: string) {
@@ -218,7 +227,7 @@ function Sources({
         <div className="divide-y rounded-md border">
           {sources.map((s) => (
             <div key={s.id} className="flex flex-wrap items-end gap-3 p-3 text-sm">
-              <div className="min-w-40 flex-1">
+              <div className="w-full min-w-0">
                 <p className="font-medium">
                   {s.name}{" "}
                   <span className="font-mono text-xs uppercase text-muted-foreground">
@@ -234,8 +243,11 @@ function Sources({
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                   <SourceState active={s.active} />
                   <span className="text-meta tabular-nums text-ink-mid">
-                    Hoy: {usedToday(s)} de {s.daily_limit} filas · máximo {perSendLimit(s)} por
-                    envío
+                    <span className="whitespace-nowrap">
+                      Hoy: {usedToday(s)} de {s.daily_limit} filas
+                    </span>
+                    {" · "}
+                    <span className="whitespace-nowrap">máximo {perSendLimit(s)} por envío</span>
                   </span>
                 </p>
               </div>
@@ -282,11 +294,11 @@ function Sources({
                       key={s.daily_limit}
                       type="number"
                       min={1}
-                      max={20000}
+                      max={MAX_DAILY_LIMIT}
                       defaultValue={s.daily_limit}
                       onBlur={(e) => {
                         const v = Math.round(Number(e.target.value));
-                        if (v >= 1 && v <= 20000 && v !== s.daily_limit)
+                        if (v >= 1 && v <= MAX_DAILY_LIMIT && v !== s.daily_limit)
                           upd(s.id, { daily_limit: v });
                       }}
                     />
@@ -789,10 +801,10 @@ function ImportFinished({ got, unqualified }: { got: number; unqualified: number
       <p className="text-body text-ink">
         {got === 1 ? "Entró 1 lead." : `Entraron ${got} leads.`}
         {unqualified != null && unqualified > MAX
-          ? ` La IA los califica de a ${MAX}: toca «Calificar con IA» en Leads.`
+          ? ` Hay ${unqualified} leads sin calificar en tu empresa. La IA califica hasta ${MAX} por vez: toca «Calificar con IA» en Leads.`
           : ""}
       </p>
-      <Button variant="link" asChild>
+      <Button variant="link" className="h-auto px-0 md:h-auto" asChild>
         <Link to="/leads">Ir a Leads</Link>
       </Button>
     </div>

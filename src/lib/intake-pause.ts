@@ -37,6 +37,13 @@ export type QuotaSource = {
   day_date: string | null;
 };
 
+/** The largest daily limit a connection takes (the check of lead_sources.daily_limit). */
+export const MAX_DAILY_LIMIT = 20000;
+
+/** A write that answers without error and without rows changed nothing (RLS, another company, deleted row). */
+export const NOT_UPDATED =
+  "No se actualizó la conexión: puede que no tengas permiso o que ya no exista. Recarga la página.";
+
 /** Who creates, pauses and reactivates connections (the «leaders update» policy of lead_sources). */
 export function canManageSources(roles: readonly string[]) {
   return roles.some((r) => r === "owner" || r === "sales_leader" || r === "marketing");
@@ -56,6 +63,11 @@ export function usedToday(s: Pick<QuotaSource, "day_count" | "day_date">, now = 
 export function perSendLimit(s: Pick<QuotaSource, "kind" | "max_per_request">) {
   const cap = s.kind === "leads" ? LEAD_LIMITS.maxLeads : MAX_ACCOUNTS_PER_SEND;
   return Math.min(s.max_per_request, cap);
+}
+
+/** D8: the smallest daily limit that lets one full send in today. */
+export function limitForFullSend(s: QuotaSource, now = new Date()) {
+  return Math.min(usedToday(s, now) + perSendLimit(s), MAX_DAILY_LIMIT);
 }
 
 /** D7: used up or close to it = today has less room than one full send. */

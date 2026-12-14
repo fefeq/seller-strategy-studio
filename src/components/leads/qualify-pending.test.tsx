@@ -26,8 +26,8 @@ const ui = (pending: number) => (
     <QualifyPending pending={pending} />
   </QueryClientProvider>
 );
-const CAP =
-  "La IA califica hasta 7 leads por vez. Para el resto, vuelve a tocar «Calificar con IA».";
+const cap = (n: number) =>
+  `Hay ${n} leads sin calificar en tu empresa. La IA califica hasta 7 por vez: para el resto, vuelve a tocar «Calificar con IA».`;
 const job = (id: string, done: number, input: Record<string, unknown> = {}) => ({
   id,
   status: "done",
@@ -46,13 +46,15 @@ describe("line about the cap per run", () => {
   it("with exactly MAX pending there is no line and the button is as before", () => {
     render(ui(7));
     expect(screen.getByRole("button").textContent).toBe("Calificar con IA (7)");
-    expect(screen.queryByText(CAP)).toBeNull();
+    expect(screen.queryByText(/sin calificar/)).toBeNull();
   });
 
   it("with one more, the line and «(MAX de N)»", () => {
     render(ui(8));
     expect(screen.getByRole("button").textContent).toBe("Calificar con IA (7 de 8)");
-    expect(screen.getByText(CAP)).toBeTruthy();
+    const line = screen.getByText(cap(8));
+    // V7: it starts where the actions do, at both widths.
+    expect(line.className).not.toContain("text-right");
   });
 
   it("after the run it says how many are left, until the next click", () => {

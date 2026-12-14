@@ -84,3 +84,14 @@ describe("S1 · reads of lead_sources", () => {
       );
   });
 });
+
+describe("R6 · the largest daily limit is written once", () => {
+  it.each(["src/routes/_authenticated/leads.entrada.tsx", "src/components/leads/pause-notice.tsx"])(
+    "%s takes it from intake-pause",
+    (f) => {
+      const src = readFileSync(f, "utf8");
+      expect(src).toContain("MAX_DAILY_LIMIT");
+      expect(src).not.toContain("20000");
+    },
+  );
+});

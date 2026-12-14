@@ -85,7 +85,7 @@ export function QualifyPending({ pending }: { pending: number }) {
     : done
       ? `Calificaste ${done}. ${left}: vuelve a tocar «Calificar con IA».`
       : pending > MAX
-        ? `La IA califica hasta ${MAX} leads por vez. Para el resto, vuelve a tocar «Calificar con IA».`
+        ? `Hay ${pending} leads sin calificar en tu empresa. La IA califica hasta ${MAX} por vez: para el resto, vuelve a tocar «Calificar con IA».`
         : null;
   return (
     <>
@@ -103,9 +103,7 @@ export function QualifyPending({ pending }: { pending: number }) {
       </Button>
       {line && (
         // Its own row under the actions, without widening them.
-        <p className="order-last w-0 min-w-full text-meta tabular-nums text-ink-mid md:text-right">
-          {line}
-        </p>
+        <p className="order-last w-0 min-w-full text-meta tabular-nums text-ink-mid">{line}</p>
       )}
     </>
   );
