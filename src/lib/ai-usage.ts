@@ -10,6 +10,8 @@ export type AiGate = {
   /** The tool name the row of the call carries: what the brake counts. */
   tool: string;
   check: () => Promise<void>;
+  /** Where the row of the call is written: it must not depend on the caller's session, or it could be skipped. */
+  ledger: () => Promise<Db>;
 };
 
 export type AiUsage = {
@@ -47,8 +49,9 @@ export async function logAiCall(a: AiUsage, cost: number | null) {
   const tool = a.gate?.tool ?? a.tool;
   let saved = false;
   try {
+    const db = a.gate ? await a.gate.ledger() : a.db;
     saved = await logUsage(
-      { db: a.db, orgId: a.orgId ?? "", userId: a.userId ?? "" },
+      { db, orgId: a.orgId ?? "", userId: a.userId ?? "" },
       a.need,
       [
         {
@@ -65,8 +68,9 @@ export async function logAiCall(a: AiUsage, cost: number | null) {
   } catch (e) {
     console.error("integration_usage insert failed", safeErrorLog(e));
   }
-  // Automatic AI that cannot be recorded would never reach the cap: it stops instead of going on unseen.
-  if (!saved && (a.required || a.trigger === "automatic"))
+  // Automatic AI that cannot be recorded would never reach the cap: it stops instead of going on unseen. The same
+  // for a gated call, which would never reach its limit.
+  if (!saved && (a.required || a.gate || a.trigger === "automatic"))
     throw new Error(
       "No se pudo registrar el coste de IA. Revisa la actividad antes de volver a intentarlo.",
     );

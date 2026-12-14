@@ -173,6 +173,43 @@ describe("MCP AI limit per person (CA1)", () => {
   });
 });
 
+describe("the row of a call cannot be lost to skip the limit (CA1)", () => {
+  /** A client whose inserts into the ledger are refused; everything else is the same database. */
+  const refusing = (db: unknown) => ({
+    from: (table: string) => {
+      const q = (db as { from: (t: string) => Record<string, unknown> }).from(table);
+      if (table === "integration_usage")
+        q["insert"] = () => Promise.resolve({ error: { message: "rls", code: "42501" } });
+      return q;
+    },
+  });
+  // What RLS does when the person switches company while the model answers: the insert with their client is refused.
+  const refuseInsert = () => {
+    const fake = setup();
+    h.ctx = { ...(h.ctx as object), db: refusing(fake.db) };
+    return fake;
+  };
+
+  it.each(CALLS)(
+    "%s writes it with the server's client, with company and person",
+    async (name, args) => {
+      const fake = refuseInsert();
+      await call(name, args);
+      expect(fake.tables["integration_usage"]).toEqual([
+        expect.objectContaining({ org_id: ORG, user_id: USER, tool: name }),
+      ]);
+    },
+  );
+
+  it("if not even that works, the answer is not given", async () => {
+    const fake = setup();
+    h.admin = refusing(fake.db);
+    await expect(call("draft_followup", { lead_id: LEAD })).rejects.toThrow(
+      "No se pudo registrar el coste de IA.",
+    );
+  });
+});
+
 describe("monthly AI cap by MCP (CA2)", () => {
   const month = new Date().toISOString();
   const capped = (roles: string[]) => {

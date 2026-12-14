@@ -35,7 +35,8 @@ function capText(reason: AiPauseReason, roles: string[]) {
 /** Calls already let through whose row is not written yet. Per server instance. */
 const inFlight = new Map<string, number>();
 
-// The privileged client: the count is the person's, in every company they belong to (RLS only shows the active one).
+// The privileged client: the count is the person's, in every company they belong to (RLS only shows the active one),
+// and the row of each call is written with it, so switching company mid-call cannot make RLS drop it.
 const admin = async () =>
   (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as Db;
 
@@ -92,5 +93,5 @@ export function mcpAiGate(who: { userId: string; orgId: string; roles: string[] 
       throw new Error(stop);
     }
   };
-  return { tool, check, release } satisfies AiGate & { release: () => void };
+  return { tool, check, release, ledger: admin } satisfies AiGate & { release: () => void };
 }
