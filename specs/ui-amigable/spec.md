@@ -62,6 +62,26 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   contenido a 20 px. V8 esqueleto con filas de 40 + 2; en error «Pregúntale a Nokko» **no** se queda, porque el
   agente lee la empresa actual de `useMe` y sin esa lectura no puede abrir una conversación. V9 banda de 64 px y
   `Milestone` en tinta. Fuera: V10 isotipo del riel (X10 sigue abierto).
+- **D13 — Respuestas a Elisa** (orquestador, 2026-12-14): (1) «te faltan N de 7» cuenta sólo pasos cerrados (una
+  pregunta a medias no cierra el paso); (2) AE/SDR abren Cuentas en «Mías» sólo si tienen ≥ 1 cuenta propia; si no,
+  en «Todas» (un AE nuevo nunca arranca en una lista vacía por filtro); (3) acciones en lote: mismos permisos que hoy
+  (D7), sólo cambia dónde viven (Tabla).
+- **D14 — Seguir con el resto** (Marcelo, 2026-12-14: «seguí con B … después seguí implementando el resto, tenés mi
+  ok»). El merge y la publicación de cada capa siguen con su sí (CA6); migraciones y gasto de API, PREGUNTÁ PRIMERO.
+
+- **D15 — Arreglos de capa 3 tras la revisión independiente y la de Varo** (orquestador, 2026-12-14). R1 «Retoma tus
+  deals» = `staleDeals()` con todos los deals de la empresa (como Pipeline) y después los propios: el mismo número que
+  Pipeline. R2 deals de Inicio con el tope de lectura como cuentas: cortado = sin tarjeta, nunca un número cortado. R3
+  la próxima reunión se lee ya filtrada (creada por mí o en un deal mío), no de las 6 de la empresa. R4 SDR: sólo un
+  conteo (`head`) de sus leads sin calificar, sin `leadsQuery`. R5 «Califica tus leads» cuenta sólo `owner_id` = yo
+  (los sin dueño no son «tuyos»). R6 Inicio espera todas las fuentes antes de mostrar tarjetas; sin segmentos, «Retoma
+  tus deals» queda sin dato. R7 «Hoy» y «vence hoy» con la fecha local. V1 filete bajo la banda; V2 pieza `al-dia` de
+  dos cartas en diagonal (atrás `area-1`, adelante base con círculo `area-1`, coral igual); V3 texto arriba; V4 desde
+  lg tantas columnas como tarjetas (1–4) y con 1 tarjeta en md+ horizontal a todo el ancho con el cuadro a la
+  izquierda; V5 «Mientras tanto» sin ítems = una línea quieta sin chips; V6 la línea de estrategia deshabilitada no
+  queda en esqueleto; V7 sin punto en «Nada sale sin tu permiso»; V8 IA en pausa dice «se reanuda el 1 de <mes>» sólo
+  si el tope es mensual y hay dato; V9 Button deshabilitado en oscuro `paper-edge` + `ink-faint`; V10 el conteo de
+  decisiones aparece una vez como cifra.
 
 ## Criterios de aceptación
 
@@ -164,6 +184,9 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
     `goTo`, `backToSourcesNeedsConfirm` y `openStep` (F-007) no cambian y sus tests siguen verdes sin tocarlos.
   - S9 · Antes de las tareas, la spec suma «Fuera de alcance» (FL-89, filtro en Pipeline, barra móvil) y «Riesgos y
     vuelta atrás» (revertir el PR de la capa; sin datos que deshacer).
+- Elisa: `escenarios.md` · 25 escenarios (ALTA 18) · 2026-12-14
+- Varo: revisión capa 1 · 10 hallazgos (aprobada con arreglos, D10) · 2026-12-14
+- Varo: revisión capa 2 · 10 hallazgos (aprobada con arreglos, D12) · 2026-12-14
 
 ## Build capa 1 (2026-12-14, `feat/ui-b-capa1`)
 
@@ -295,3 +318,87 @@ empieza en la l. 83: `beforeLoad`, `errorComponent`, `pendingComponent` y `ssr` 
   760, sin scroll lateral). En el modo demo no hay sesión de puesta en marcha, así que la tarjeta del pie no aparece
   (R4); queda cubierta por los tests.
 
+## Build capa 3 (2026-12-14, `feat/ui-b-capa3`)
+
+Cumple CA3 (E2–E5) y D13; CA6 queda pendiente de la revisión visual (Varo/Maga), la independiente y el sí de Marcelo.
+Sin migración, sin dependencias nuevas, sin rutas ni server functions nuevas y sin tocar archivos NUNCA ni `route.tsx`.
+
+- **`home.tsx`:** saludo `lede` → h1 `display` «¿Qué movemos hoy?» → AskNokko → hasta 4 tarjetas → «Mientras tanto»
+  (`head` + línea-conclusión de `homeHeadline` en `lede`, sólo con dato, P1 + lista «Hoy» con `data-tour="home-today"`).
+  Salen `NowCard`, `RoadmapCard` («Completar con IA», «Hazme las preguntas», «Ocultar»), la franja de tres cifras y
+  «+ Nuevo deal»: una sola acción principal, el campo (X13). Ancho 900 px y `pt-14` desde md (DESIGN §5).
+- **`src/lib/home-cards.ts` (puro):** `homeRole` (Owner/Sales Leader = líder; SDR; el resto como AE), `homeCards` y
+  `homeUpToDate`, con las fuentes de la tabla del plan: cola (`queueCount` sobre sub-listas: prioridad 1, `approval`,
+  el resto), `homeScope` (riesgo), `staleDeals()` con `useStaleSettings` (nunca 14 fijo), `incompleteAccount` de
+  `src/lib/account-filters.ts` (nuevo; `parallel.tsx` usa la misma regla), `onboardingProgress` («te faltan N de 7»,
+  pasos cerrados, el mismo número que la barra, D13), `leadsQuery` (sólo SDR: abierto, propio o sin dueño y sin
+  `readQualification`), respuestas (null = sin buzón = sin tarjeta) y tareas. Órdenes: líder urgente · riesgo ·
+  cuentas · estrategia · aprobaciones; AE próxima reunión o tarea · sin actividad · respuestas · sugerencias; SDR
+  leads · respuestas · tareas de hoy · sugerencias. Fuente desconocida o con error = sin tarjeta; con `queue.failed`
+  no hay ninguna tarjeta de la cola; cuentas en el tope de 1 000 filas = sin tarjeta (no se cuenta una lista cortada).
+  Empresa nueva (líder sin sesión de puesta en marcha, sin cuentas ni deals) = sólo «Empieza tu puesta en marcha»; sin
+  empresa = sólo «Crea tu empresa» (abre `OrgCreateForm`). «Estás al día» sólo con todas las fuentes del rol leídas.
+- **Tarjeta (`home/home-cards.tsx`):** sólo navega (`/inbox?item=`, `/deals?deal=`, `/accounts?filtro=sin-completar`,
+  `/accounts/$id`, `/onboarding`, `/replies`, `/leads`, `#hoy`); radio 20 + `shadow-soft`; banda de 88 px sobre el
+  pastel del destino desde md; en celular lista vertical con el `cuadro` 88×88 a la izquierda. **Desvío:** 2 columnas
+  en md y 4 desde lg (a 768 con la barra de 256 cada tarjeta quedaba en ~95 px); a 1440 son 4 (medido: 193 px cada una).
+- **AskNokko (`home/ask-nokko.tsx`):** ↵ → `useAgent().open({ prompt, fresh: true })` y el campo se vacía (E-3.9);
+  ⇧↵ salto; IME no envía; vacío = Enviar apagado; foco al entrar sólo desde 768 px; «Nada sale sin tu permiso» debajo
+  (P13, con los dominios excluidos sólo en demo). IA en pausa (`orchestratorStatus().ai.paused`) = campo apagado +
+  «Ver el tope» → `/integrations#tope-ia` (Owner, FL-84) o «Pídele al Owner que lo revise.» (FL-85, ahora en
+  `budget-copy.ts`); las tarjetas siguen.
+- **«Hoy»:** filas `paper-edge` radio 16 con círculo de área de 36 px (`CalendarDays` reunión `area-2`, `ListTodo`
+  tarea `area-1`, el icono de Respuestas `area-2`); `QueueSummary`, `StrategyWeekLine` y `BudgetPauseLine` en la misma
+  fila suave (sin filete de tinta). Chip «30 min» activo en píldora índigo suave (X5). `useTodayTasks`/`useHomeReplies`
+  pasan a `src/hooks/use-home-today.ts` y los comparten la lista y las tarjetas (una consulta).
+- **`homeQuery`:** sólo columnas nuevas (deals `segment_id,closed_at,created_at,updated_at`; meetings
+  `created_by,deal_id`; accounts `industry,size,country,owner_id`), sin `fetchAll`; un error de lectura ahora es error
+  de la consulta (antes daba una lista vacía, que habría dicho «al día» o «empresa nueva» sin datos).
+- **`/accounts`:** `validateSearch` acepta `?filtro=mias|atencion|sin-completar` (opcional, desconocido = nada). **El
+  filtrado lo aplica la capa 4** (píldoras): hasta entonces la tarjeta «Completa N cuentas» abre Cuentas sin filtrar.
+- **Borrados:** `home/guide-card.tsx` y `onboarding/home-card.tsx` (nadie más los usaba) con `home-card.test.tsx`; el
+  test de `guide.test.ts` que leía el código de `guide-card.tsx` se va con él (`searchedFromJobs` sigue cubierto).
+  El texto de la guía demo ya no nombra la tarjeta «Ahora».
+- **Tests (primero en rojo: 3 archivos que no cargaban + 11 fallos):** `home-cards.test.ts` (31: por rol Owner, Sales
+  Leader, AE, SDR; empresa nueva; sin empresa; 0 tarjetas; cola fallida; nunca 0; tope de filas; destinos y piezas),
+  `ask-nokko.test.tsx` (8: ↵, ⇧↵, IME, vacío, foco escritorio/celular, pausa FL-84/FL-85), `-home.test.tsx` (13:
+  composición, X13, AE, al día, cola fallida, empresa nueva, sin empresa, pausa Owner/AE, guardas de fuente),
+  `today-inbox.test.tsx` (ancla `home-today` y filas B, chip X5), y reescritos al contrato nuevo
+  `metrics-no-storage` (Inicio con el storage roto), `decision-queue-guards` y `flujos-menores-links` (apuntan a
+  `home-cards`). Suite: 584 archivos, 8393 tests en verde; lint 0 errores; tsc y build verdes.
+- **Capturas** (`docs/design/capturas/ui-b-capa3/`, 20; modo demo local con datos inventados, arnés temporal no
+  commiteado para rol, escenario e IA en pausa; recorrido demo descartado, banner demo oculto, alto de ventana):
+  `owner`, `ae`, `nueva`, `cero` y `pausa` a 375 y 1440, en `light` y `dark`. Verificado por DOM: Owner 4 (2 urgentes ·
+  1 en riesgo · 5 cuentas · te faltan 3 de 7), AE 4 (próxima reunión · 2 sin actividad · 3 respuestas · 5
+  sugerencias), empresa nueva 1, cero = «Estás al día», pausa = campo apagado + «Ver el tope» con las 4 tarjetas; sin
+  scroll lateral a 375.
+- **Queda abierto:** el filtro de Cuentas (capa 4); E-3.9 (F5/atrás sin reenviar) y E-3.10 (que no cobra) se prueban a
+  mano en la preview.
+
+### Arreglos de capa 3 (D15, 2026-12-14, mismo PR #255)
+
+- **R1** `stale()` corre `staleDeals()` sobre todos los deals de la empresa y después se queda con `owner_id` = yo: el
+  umbral sale del ciclo real de la empresa, como en Pipeline. **R2** `homeQuery` lee deals y cuentas con
+  `.limit(READ_CAP)`; con deals en el tope no hay tarjeta de riesgo, sin actividad ni «al día» del AE. **R3**
+  `useNextMeeting` (en `use-home-today.ts`) hace dos lecturas ya filtradas (`created_by` = yo · `deals!inner` con
+  `deals.owner_id` = yo, desde ahora, `limit(1)`) y se queda con la más cercana; `homeQuery` ya no alimenta la
+  tarjeta. **R4/R5** `useLeadsToQualify`: `count` con `head` de `leads` propios, abiertos y `qualification is null`; sale
+  `leadsQuery` de Inicio. **R6** las tarjetas esperan cada fuente del rol (`isLoading`; una lectura apagada no deja el
+  esqueleto); `useStaleSettings` devuelve `segmentsFailed` y entonces no hay número de «Retoma tus deals». **R7**
+  `localDay()` en `today-inbox.ts`: «Hoy», «vence hoy» y las reuniones de hoy usan el día local.
+- **V1–V4** banda con filete desde md, `al-dia` de dos cartas, texto arriba, columnas desde lg = número de tarjetas y
+  una sola tarjeta horizontal con el cuadro (medido en DOM: Owner/AE `lg:grid-cols-4`, empresa nueva `md:grid-cols-1`
+  + `md:flex-row`). `piezas-muestra.html/png` de capa 1 actualizado. **V5** «Hoy» sin filas y con la cola leída y vacía
+  = una línea `text-meta` sin chips (empresa nueva). **V6** `StrategyWeekLine` con `isLoading` y `retry: false`: en las
+  capturas de líder quedaba el esqueleto mientras reintentaba (3 reintentos ≈ 7 s); ahora una lectura fallida lo oculta
+  enseguida. **V7** sin punto. **V8** `aiResumeLine()` (mes UTC siguiente, como `ai-budget.ts`) sólo con pausa por tope
+  existente; además «IA en pausa» en Inicio ahora exige `paused && !readFailed`: un gasto que no se pudo leer no dice
+  «se alcanzó el tope» (el servidor sigue frenando la IA automática por su cuenta). **V9** `dark:disabled:bg-paper-edge`
+  en default, destructive y outline (`ink-faint` sobre `paper-edge` oscuro 5,15:1). **V10** la fila de la cola dice
+  «Espera tu decisión» + lo más urgente, sin cifra ni «Al menos».
+- **Tests (primero en rojo, commit 04887edc):** 34 fallos nuevos en `home-cards`, `today-inbox`, `use-home-today`
+  (nuevo, Supabase falso que aplica los filtros), `queue-summary`, `ask-nokko`, `today-inbox.test.tsx`, `budget-copy`,
+  `ui-b-tokens`, `-home` (R6, V1, V3, V4, V8) más `illustrations` (V2) y `strategy-week-line` (V6). `metrics-no-storage`
+  suma una decisión en espera para seguir viendo los chips (V5). Suite: 585 archivos, 8416 tests en verde.
+- **Capturas** recapturadas las 20 (`docs/design/capturas/ui-b-capa3/`, mismo arnés temporal no commiteado). En las de
+  pausa no aparece «Se reanuda…» porque en modo demo no hay dato del tope (correcto según V8).

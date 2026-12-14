@@ -38,6 +38,12 @@ type Meeting = {
   account_id?: string | null;
 };
 
+/** The person's calendar day (Y-M-D in their own time zone), never the UTC one (specs/ui-amigable D15, R7). */
+export function localDay(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 /** A task due today or earlier is urgent; with a future date, important; without date, when you can. */
 export function taskPriority(due: string | null, today: string): 1 | 2 | 3 {
   if (!due) return 3;
@@ -54,7 +60,7 @@ export function mergeInbox(
   today: string,
 ): InboxItem[] {
   const meetings: InboxItem[] = (s.meetings ?? [])
-    .filter((m) => m.scheduled_at?.slice(0, 10) === today)
+    .filter((m) => !!m.scheduled_at && localDay(new Date(m.scheduled_at)) === today)
     .map((m) => ({
       id: `m:${m.id}`,
       kind: "reunion" as const,

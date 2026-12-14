@@ -81,8 +81,8 @@ los pasteles son fondo de ilustración e icono, no cuentan como acento.
 - Tema oscuro: mismos tokens con los valores de la derecha; ver DECISIONES del 2026-12-13 en §12.
 - [INCONSISTENTE] X4 · Alias `lime`, `blue`, `red`, `signal` = índigo (171 usos en 77 archivos). «red» engaña.
 - [INCONSISTENTE] X5 · Tinta llena como segunda primaria («Agente ⌘J», chip «30 min», Switch) → lo cierra B: el
-  agente pasa a la barra (hecho en capa 2), el Switch encendido es índigo (capa 1); queda el chip «30 min» →
-  píldora [B·capa 3].
+  agente pasa a la barra (hecho en capa 2), el Switch encendido es índigo (capa 1) y el chip «30 min» activo es
+  píldora `accent-brand-soft` + borde índigo (capa 3).
 
 ## 5. Espacio y grilla
 
@@ -137,7 +137,9 @@ los pasteles son fondo de ilustración e icono, no cuentan como acento.
 | FlowStrip, SwipeDeck, IconText, EntityCombobox, askConfirm/askText, SessionUnverified, CommandPalette | como hoy | | |
 | Brace / Lockup / Isotipo | `brand.tsx` | llave ≥ 32 px, lockup ≥ 140 px, isotipo < 32 px | no redibujar; «Nokko», nunca en mayúsculas |
 
-Estados: foco `:focus-visible` índigo 2 px + 2 px; deshabilitado `paper-sunk` + `ink-faint` sin sombra; carga =
+Estados: foco `:focus-visible` índigo 2 px + 2 px; deshabilitado `paper-sunk` + `ink-faint` sin sombra (en oscuro
+`paper-edge` + `ink-faint`, 5,15:1; `paper-sunk` en oscuro es más hundido que la página y el botón desaparecía,
+D15 V9 de specs/ui-amigable); carga =
 Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
 - [INCONSISTENTE] X9 · Tres controles segmentados para lo mismo → B deja dos: Tabs (secciones) y píldoras (filtro y vista).
 - [INCONSISTENTE] X10 · La llave es teal (`series-3`) y el `Isotipo` índigo: dos colores de marca. Fuera de B.
@@ -251,6 +253,11 @@ la aprueba Marcelo.
   `banda` 640×120 con lo esencial dentro del tercio central (x 220–420), que se recorta con `xMidYMid slice` a
   tarjeta de Inicio 88 px de alto, cabecera de P20 120 px (96 en celular) y tarjeta de la barra 64 px.
   `cuadro` 88×88 (D10): la tarjeta de Inicio en celular, pieza a la izquierda del texto [B·1].
+- **Tarjetas de Inicio (D15 V1, V4):** la `banda` cierra con filete `border-b border-hairline` desde md. Desde lg,
+  tantas columnas como tarjetas (1–4); con una sola tarjeta, desde md va horizontal a todo el ancho con el `cuadro`
+  88×88 a la izquierda (sin banda). El texto arranca arriba (`md:justify-start`).
+- **`al-dia` (D15 V2):** dos cartas iguales en diagonal; la de atrás `area-1`, la de adelante base blanca apoyada en
+  el suelo con un círculo `area-1`; coral igual. (Tres blancas se leían como un bloque gris en oscuro.)
 - **Dónde sí:** tarjetas de Inicio, cabecera de cada paso de la Puesta en marcha, tarjeta de Puesta en marcha de la
   barra y los vacíos principales de P3. **Dónde no:** junto a datos, tablas, listas con ítems, error, sin permiso,
   vacío por filtro, diálogos, toasts, correos, barra inferior.
@@ -307,3 +314,7 @@ la aprueba Marcelo.
 - 2026-12-13 · El tema oscuro se mantiene con los valores de §4 [PROVISORIO hasta que Marcelo confirme] · Varo.
 - 2026-12-14 · Capa 2 (barra): P7 reescrito con los grupos construidos; §6 suma la regla icono 16 en círculo 28 / 20 en
   círculo 36 (D11); nuevos P21 «Tarea larga» y P22 «Cupo y pausa» (D9, desde F-016 y F-021) · specs/ui-amigable.
+- 2026-12-14 · Capa 3, arreglos (D15 de specs/ui-amigable, Varo): columnas de las tarjetas de Inicio = número de
+  tarjetas desde lg, una sola horizontal desde md; filete bajo la banda; `al-dia` de dos cartas (atrás `area-1`);
+  deshabilitado en oscuro `paper-edge` + `ink-faint` (§7); «Nada sale sin tu permiso» sin punto de estado; la cifra
+  de decisiones se dice una vez (tarjeta y línea-conclusión, no en la fila de «Hoy»).

@@ -60,14 +60,16 @@ export function Dia() {
   );
 }
 
-/** 2 · `al-dia` — the deck is decided: three equal white cards moved diagonally, a dot on the front one. */
+/**
+ * 2 · `al-dia` — the deck is decided: two equal cards in diagonal, the back one indigo, the front one white with an
+ * indigo dot (specs/ui-amigable D15, V2: three white cards read as one grey block in dark).
+ */
 export function AlDia() {
   return (
     <>
-      <Block x={74} y={48} w={140} h={84} fill={WHITE} />
-      <Block x={62} y={62} w={140} h={84} fill={WHITE} />
-      <Block x={50} y={76} w={140} h={84} fill={WHITE} />
-      <circle cx={168} cy={102} r={12} fill={AREA_1} />
+      <Block x={84} y={44} w={140} h={84} fill={AREA_1} />
+      <Block x={52} y={76} w={140} h={84} fill={WHITE} />
+      <circle cx={158} cy={118} r={14} fill={AREA_1} />
       <Spark cx={24} cy={60} />
     </>
   );

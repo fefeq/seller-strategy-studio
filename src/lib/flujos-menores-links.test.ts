@@ -6,7 +6,8 @@ const read = (p: string) => readFileSync(p, "utf8");
 // specs/tanda-flujos-menores CA1 (P-051): the three CTAs go straight to the real address.
 describe("CTAs de la puesta en marcha (P-051)", () => {
   it.each([
-    "src/components/onboarding/home-card.tsx",
+    "src/components/home/home-cards.tsx",
+    "src/lib/home-cards.ts",
     "src/components/onboarding/pipeline.tsx",
     "src/routes/_authenticated/route.tsx",
     "src/components/shell/sidebar.tsx",

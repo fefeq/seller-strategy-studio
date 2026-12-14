@@ -1,5 +1,5 @@
-// NK-0148: with Node 26 (and in blocked-storage browsers) `localStorage` is undefined or throws. /metrics and the Inicio guide
-// must still render: browser storage is only a convenience, never a requirement. Fictional data; no network.
+// NK-0148: with Node 26 (and in blocked-storage browsers) `localStorage` is undefined or throws. /metrics and Inicio
+// (its time chips read the browser storage) must still render: browser storage is only a convenience, never a requirement. Fictional data; no network.
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +27,25 @@ vi.mock("@/hooks/use-me", () => ({
 }));
 vi.mock("@/hooks/use-onboarding", () => ({ useOnboarding: () => ({ data: null }) }));
 vi.mock("@/components/org-create", () => ({ OrgCreateForm: () => <div /> }));
+vi.mock("@/hooks/use-setup", () => ({ useSetup: () => ({ data: { status: { pct: 40 } } }) }));
+vi.mock("@/hooks/use-decision-queue", () => ({
+  // One decision waiting, so «Hoy» keeps its time chips (an empty day is one quiet line, D15 V5).
+  useDecisionQueue: () => ({
+    data: {
+      items: [{ key: "s:1", kind: "suggestion", priority: 2, title: "Decisión" }],
+      failed: [],
+    },
+    isPending: false,
+    isError: false,
+  }),
+}));
+vi.mock("@/components/agent", () => ({ useAgent: () => ({ open: vi.fn() }) }));
+vi.mock("@/lib/orchestrator.functions", () => ({ orchestratorStatus: {} }));
+vi.mock("@/components/home/strategy-week-line", () => ({ StrategyWeekLine: () => null }));
+vi.mock("@/components/home/budget-pause-line", () => ({ BudgetPauseLine: () => null }));
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn: () => async () => ({ ai: { paused: false } }),
+}));
 vi.mock("@/hooks/use-leads", async () => {
   const { DEFAULT_LEAD_SLA } = await import("@/lib/lead-funnel");
   return {
@@ -35,6 +54,10 @@ vi.mock("@/hooks/use-leads", async () => {
       isPending: false,
       error: null,
       refetch: vi.fn(),
+    }),
+    leadsQuery: (orgId: string) => ({
+      queryKey: ["leads-no-storage", orgId],
+      queryFn: async () => ({ leads: [] }),
     }),
   };
 });
@@ -112,10 +135,15 @@ describe.each<Mode>(["undefined", "throws"])("browser storage %s", (mode) => {
     expect(await screen.findByText("stub-resumen-kpis")).toBeInTheDocument();
   });
 
-  it("the Inicio guide still renders", async () => {
+  it("Inicio still renders, with its time chips on the default", async () => {
     breakStorage(mode);
-    const { GuideCard } = await import("@/components/home/guide-card");
-    wrap(<GuideCard />);
-    await waitFor(() => expect(screen.getByText(/Primeros pasos/i)).toBeInTheDocument());
+    const { Route } = await import("@/routes/_authenticated/home");
+    const Page = Route.options.component;
+    if (!Page) throw new Error("The home route has no component");
+    wrap(<Page />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("¿Qué movemos hoy?");
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "30 min" })).toHaveAttribute("aria-checked", "true"),
+    );
   });
 });

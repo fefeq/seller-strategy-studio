@@ -41,6 +41,8 @@ export function useStaleSettings() {
         segments: (seg.data ?? []) as SegLike[],
         staleDays: readStaleDays(s.data?.sla),
         raw: s.data?.sla,
+        /** The segments could not be read: a threshold from them would be a default, not the real cycle (D15, R6). */
+        segmentsFailed: !!seg.error,
       };
     },
   });

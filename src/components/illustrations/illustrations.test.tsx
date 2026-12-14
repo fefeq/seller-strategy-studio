@@ -99,18 +99,32 @@ describe("D10 (V7, V8, V9)", () => {
     expect(light).toContain("--illustration-base: var(--paper-raised);");
     expect(dark).toContain("--illustration-base: var(--hairline-firm);");
   });
-  it("al-dia: three cards of the same width moved diagonally (~12 right, ~14 up)", () => {
+  it("al-dia (D15, V2): two cards of the same size in diagonal, the back one area-1, the front one base with an area-1 circle; one coral spark", () => {
+    const svg = render("al-dia", "vacio");
     const rects = [
-      ...render("al-dia", "vacio").matchAll(
-        /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g,
+      ...svg.matchAll(
+        /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="[\d.]+" ry="[\d.]+" fill="([^"]+)"/g,
       ),
-    ].map((m) => m.slice(1).map(Number));
-    expect(rects).toHaveLength(3);
-    expect(new Set(rects.map((r) => r[2])).size).toBe(1);
-    expect(new Set(rects.map((r) => r[3])).size).toBe(1);
-    for (let i = 1; i < 3; i++) {
-      expect(rects[i - 1][0] - rects[i][0]).toBeCloseTo(12, 0);
-      expect(rects[i][1] - rects[i - 1][1]).toBeCloseTo(14, 0);
-    }
+    ].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], fill: m[5] }));
+    expect(rects).toHaveLength(2);
+    const [back, front] = rects;
+    expect(back.w).toBe(front.w);
+    expect(back.h).toBe(front.h);
+    // In diagonal: the back one up and to the right of the front one.
+    expect(back.x).toBeGreaterThan(front.x);
+    expect(back.y).toBeLessThan(front.y);
+    expect(back.fill).toBe("var(--area-1)");
+    expect(front.fill).toBe("var(--illustration-base)");
+    // The front one rests on the floor.
+    expect(front.y + front.h).toBe(160);
+    const circles = [
+      ...svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" fill="([^"]+)"/g),
+    ].map((m) => ({ cx: +m[1], cy: +m[2], r: +m[3], fill: m[4] }));
+    const dot = circles.find((c) => c.fill === "var(--area-1)")!;
+    expect(dot).toBeDefined();
+    expect(dot.cx - dot.r).toBeGreaterThanOrEqual(front.x);
+    expect(dot.cx + dot.r).toBeLessThanOrEqual(front.x + front.w);
+    expect(dot.cy - dot.r).toBeGreaterThanOrEqual(front.y);
+    expect(circles.filter((c) => c.fill === "var(--coral)")).toHaveLength(1);
   });
 });

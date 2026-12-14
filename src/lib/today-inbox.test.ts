@@ -108,3 +108,35 @@ describe("CA8 · «Nada urgente» primary by role", () => {
     expect(nothingUrgentPrimary(["ae", "sales_leader"])).toBe("search");
   });
 });
+
+describe("R7 (specs/ui-amigable D15): «Hoy» uses the person's local day", () => {
+  const TZ0 = process.env.TZ;
+  const restore = () => {
+    if (TZ0 === undefined) delete process.env.TZ;
+    else process.env.TZ = TZ0;
+  };
+  it("at 22:00 in UTC-3 today is still the 14th, and a meeting at 23:30 local is today", async () => {
+    const { localDay, mergeInbox } = await import("./today-inbox");
+    process.env.TZ = "America/Argentina/Buenos_Aires";
+    try {
+      const now = new Date("2026-12-15T01:00:00Z");
+      const today = localDay(now);
+      expect(today).toBe("2026-12-14");
+      const items = mergeInbox(
+        {
+          tasks: [{ id: "a", title: "Mañana", due_date: "2026-12-15", created_at: "2026-12-01" }],
+          meetings: [
+            { id: "m", title: "Tarde", scheduled_at: "2026-12-15T02:30:00Z", account_id: null },
+          ],
+        },
+        today,
+      );
+      expect(items.map((i) => [i.id, i.priority])).toEqual([
+        ["m:m", 1],
+        ["t:a", 2],
+      ]);
+    } finally {
+      restore();
+    }
+  });
+});

@@ -1,31 +1,40 @@
-// Ronda 2B: «Hoy» in Inicio. It opens with the queue in one line (QueueSummary, nothing is decided here) and lists what
-// is attended — meetings, tasks and replies — in clean rows with a colored dot and the kind in words. Order and rows
-// are pure in src/lib/today-inbox.ts (tested).
+// Ronda 2B + ui-amigable capa 3: «Hoy» in «Mientras tanto» of Inicio. It opens with the queue in one line (QueueSummary,
+// nothing is decided here) and lists what is attended — meetings, tasks and replies — in rows on `paper-edge`, radius
+// 16, with a 36 px area circle and the kind in words (DESIGN §6). Order and rows are pure in src/lib/today-inbox.ts
+// (tested). The tasks and replies reads are shared with the cards of Inicio (same query keys, one request).
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, Check, ListTodo, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAgent } from "@/components/agent";
 import { IconText } from "@/components/icon-text";
 import { errorText } from "@/lib/errors";
-import { AGENT_ICON } from "@/lib/nav";
+import { AGENT_ICON, NAV_ICONS } from "@/lib/nav";
 import { supabase } from "@/integrations/supabase/client";
-import { useMe } from "@/hooks/use-me";
+import { useHomeReplies, useTodayTasks } from "@/hooks/use-home-today";
+import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { QueueSummary } from "@/components/home/queue-summary";
-import { KIND_LABEL, mergeInbox, type InboxItem, type InboxKind } from "@/lib/today-inbox";
+import {
+  KIND_LABEL,
+  localDay,
+  mergeInbox,
+  type InboxItem,
+  type InboxKind,
+} from "@/lib/today-inbox";
 import { BudgetPauseLine } from "@/components/home/budget-pause-line";
 import { StrategyWeekLine } from "@/components/home/strategy-week-line";
 import { pausedNote, splitByBudget, type TimeBudget } from "@/lib/daily-queue";
 
 const MAX_ROWS = 8;
 
-// One categorical color per kind (series palette): red, amber and green stay reserved for state.
-const DOT: Record<InboxKind, string> = {
-  reunion: "bg-series-1",
-  tarea: "bg-series-3",
-  respuesta: "bg-series-5",
+// The circle takes the area of the group the row belongs to (DESIGN §12, 2026-12-13): a task is «Tu día», a meeting and
+// a reply are selling. Never a state colour.
+const CIRCLE: Record<InboxKind, { icon: LucideIcon; className: string }> = {
+  reunion: { icon: CalendarDays, className: "bg-area-2-soft text-area-2" },
+  tarea: { icon: ListTodo, className: "bg-area-1-soft text-area-1" },
+  respuesta: { icon: NAV_ICONS["/replies"]!, className: "bg-area-2-soft text-area-2" },
 };
 
 type Meeting = {
@@ -46,49 +55,26 @@ export function TodayInbox({
   /** Shown beside the «Hoy» title (the time selector). */
   controls?: ReactNode;
 }) {
-  const { data: me } = useMe();
-  const userId = me?.user.id;
-  const orgId = me?.currentOrg?.org_id;
-  const { data: tasks } = useQuery({
-    queryKey: ["today-inbox", userId],
-    enabled: !!userId,
-    queryFn: async () =>
-      (
-        await supabase
-          .from("tasks")
-          .select("id,title,due_date,created_at,account_id")
-          .eq("done", false)
-          .eq("owner_id", userId!)
-          .limit(50)
-      ).data ?? [],
-  });
-  // Replies only exist with a linked mailbox; without one the row is not shown at all.
-  const { data: replies } = useQuery({
-    queryKey: ["home-replies", orgId],
-    enabled: !!orgId,
-    queryFn: async () => {
-      const { data: link } = await supabase
-        .from("mailbox_links")
-        .select("status")
-        .eq("org_id", orgId!)
-        .maybeSingle();
-      if (!link || link.status === "disconnected") return undefined;
-      const since = new Date(Date.now() - 7 * 864e5).toISOString();
-      const { count } = await supabase
-        .from("inbox_replies")
-        .select("id", { count: "exact", head: true })
-        .gte("received_at", since);
-      return count ?? 0;
-    },
-  });
-  const today = new Date().toISOString().slice(0, 10);
-  const items = mergeInbox({ tasks: tasks ?? [], meetings, replies }, today);
+  const { data: tasks } = useTodayTasks();
+  const { data: replies } = useHomeReplies();
+  const queue = useDecisionQueue();
+  const today = localDay(new Date());
+  const items = mergeInbox({ tasks: tasks ?? [], meetings, replies: replies ?? undefined }, today);
   const { shown, paused } = budget
     ? splitByBudget(items, budget)
     : { shown: items.slice(0, MAX_ROWS), paused: 0 };
   const note = pausedNote(paused);
+  // D15 (V5): nothing to attend and nothing to decide (every source read) is one quiet line, without the time chips
+  // that would have nothing to cut.
+  const quiet =
+    items.length === 0 &&
+    !queue.isPending &&
+    !queue.isError &&
+    !!queue.data &&
+    queue.data.failed.length === 0 &&
+    queue.data.items.length === 0;
   return (
-    <section aria-labelledby="today-title">
+    <section id="hoy" aria-labelledby="today-title" className="scroll-mt-6">
       <div
         data-tour="home-today"
         className="mb-2 flex flex-wrap items-baseline justify-between gap-3"
@@ -96,17 +82,21 @@ export function TodayInbox({
         <h2 id="today-title" className="section-title">
           Hoy
         </h2>
-        {controls}
+        {!quiet && controls}
       </div>
       <StrategyWeekLine />
       <BudgetPauseLine />
-      <QueueSummary />
-      {shown.length === 0 ? (
-        <p className="border-t border-hairline py-6 text-sm text-ink-mid">
-          Sin reuniones, tareas ni respuestas para hoy.
+      {quiet ? (
+        <p className="py-2 text-meta text-ink-mid">
+          Nada espera tu decisión. Sin reuniones, tareas ni respuestas para hoy.
         </p>
       ) : (
-        <ul className="divide-y divide-hairline border-y border-hairline">
+        <QueueSummary />
+      )}
+      {quiet ? null : shown.length === 0 ? (
+        <p className="py-4 text-meta text-ink-mid">Sin reuniones, tareas ni respuestas para hoy.</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
           {shown.map((i) => (
             <li key={i.id}>
               <Row item={i} />
@@ -127,10 +117,17 @@ function meta(i: InboxItem) {
 }
 
 function Row({ item: i }: { item: InboxItem }) {
+  const c = CIRCLE[i.kind];
   const body = (
     <>
-      <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[i.kind]}`} />
-      <span className="min-w-0 flex-1 truncate">{i.title}</span>
+      <IconText
+        icon={c.icon}
+        circle="lg"
+        circleClassName={c.className}
+        className="min-w-0 flex-1 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate"
+      >
+        {i.title}
+      </IconText>
       <span
         className={`shrink-0 text-xs ${i.priority === 1 && i.kind !== "reunion" ? "text-signal" : "text-ink-mid"}`}
       >
@@ -138,7 +135,7 @@ function Row({ item: i }: { item: InboxItem }) {
       </span>
     </>
   );
-  const cls = "flex min-h-10 items-center gap-3 px-1 py-2 text-sm";
+  const cls = "flex min-h-14 items-center gap-3 rounded-xl bg-paper-edge px-3 py-2.5 text-sm";
   if (i.href)
     return (
       <Link to={i.href} className={`${cls} hover:bg-paper-sunk`}>

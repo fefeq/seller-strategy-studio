@@ -34,9 +34,16 @@ import { EnrichTableButton } from "@/components/parallel";
 import { fetchAll } from "@/lib/fetch-all";
 import { askConfirm } from "@/components/confirm-dialog";
 import { foldText } from "@/lib/text-search";
+import { readAccountFilter, type AccountFilter } from "@/lib/account-filters";
 import { accountsQuery, accountsScoreContextQuery, settle } from "@/hooks/screen-queries";
 
 export const Route = createFileRoute("/_authenticated/accounts/")({
+  // specs/ui-amigable (plan técnico): optional and additive `?filtro=`; the card «Completa N cuentas» of Inicio links
+  // here. The pills that apply it arrive with layer 4; an unknown value is no filter.
+  validateSearch: (s: Record<string, unknown>): { filtro?: AccountFilter } => {
+    const filtro = readAccountFilter(s.filtro);
+    return filtro ? { filtro } : {};
+  },
   head: () => ({
     meta: [
       { title: "Cuentas — Nokko" },

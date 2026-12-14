@@ -29,6 +29,12 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: (t: string) => chain(t) } };
 });
 vi.mock("@/components/home/queue-summary", () => ({ QueueSummary: () => null }));
+const queue = vi.hoisted(() => ({
+  value: { data: { items: [] as unknown[], failed: [] as string[] }, isPending: false },
+}));
+vi.mock("@/hooks/use-decision-queue", () => ({ useDecisionQueue: () => queue.value }));
+vi.mock("@/components/home/strategy-week-line", () => ({ StrategyWeekLine: () => null }));
+vi.mock("@/components/home/budget-pause-line", () => ({ BudgetPauseLine: () => null }));
 vi.mock("@/hooks/use-me", () => ({
   useMe: () => ({ data: { user: { id: "u1" }, roles: ["ae"], currentOrg: { org_id: "o1" } } }),
 }));
@@ -63,13 +69,66 @@ describe("TodayInbox with a time budget", () => {
   });
 });
 
+describe("«Hoy» keeps the anchor of the guided tour (S2, E-3.11)", () => {
+  it("the list carries data-tour=home-today and its rows sit on paper-edge, radius 16, with a 36 px circle", async () => {
+    const { container } = wrap(<TodayInbox meetings={[]} budget="60" />);
+    await screen.findAllByRole("listitem");
+    expect(container.querySelector('[data-tour="home-today"]')).not.toBeNull();
+    const row = screen.getAllByRole("listitem")[0]!.firstElementChild!;
+    expect(row.className).toMatch(/bg-paper-edge/);
+    expect(row.className).toMatch(/rounded-xl/);
+    expect(row.querySelector("[data-icon-circle]")?.className).toMatch(/size-9/);
+  });
+});
+
+describe("V5 (specs/ui-amigable D15): nothing for today is one quiet line", () => {
+  it("no rows and nothing waiting: one text-meta line and no 15/30/1 h chips", async () => {
+    const saved = tasks.splice(0, tasks.length);
+    try {
+      const { container } = wrap(
+        <TodayInbox meetings={[]} budget="30" controls={<span>selector</span>} />,
+      );
+      const line = await screen.findByText(
+        "Nada espera tu decisión. Sin reuniones, tareas ni respuestas para hoy.",
+      );
+      expect(line.className).toMatch(/text-meta/);
+      expect(screen.queryByText("selector")).toBeNull();
+      expect(container.querySelector('[data-tour="home-today"]')).not.toBeNull();
+    } finally {
+      tasks.push(...saved);
+    }
+  });
+  it("with decisions waiting the list keeps its chips even with no rows", async () => {
+    const saved = tasks.splice(0, tasks.length);
+    queue.value = { data: { items: [{ key: "s:1" }], failed: [] }, isPending: false };
+    try {
+      wrap(<TodayInbox meetings={[]} budget="30" controls={<span>selector</span>} />);
+      expect(await screen.findByText("selector")).toBeInTheDocument();
+    } finally {
+      tasks.push(...saved);
+      queue.value = { data: { items: [], failed: [] }, isPending: false };
+    }
+  });
+});
+
 describe("Inicio wiring (source guard)", () => {
   it("passes the time budget to «Hoy» and shows the excluded count only from a real list", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/routes/_authenticated/home.tsx", "utf8");
+    const ask = readFileSync("src/components/home/ask-nokko.tsx", "utf8");
     expect(src).toMatch(/budget=\{budget\}/);
-    expect(src).toMatch(/Nada sale sin tu permiso/);
+    // P13: the trust line moved under the field of Nokko.
+    expect(ask).toMatch(/Nada sale sin tu permiso/);
     expect(src).toMatch(/isDemoMode\(\) \? DEMO_EXCLUDED_DOMAINS\.length : null/);
-    expect(src).not.toMatch(/14 dominios/);
+    expect(src).toMatch(/excluded=\{excluded\}/);
+    expect(src + ask).not.toMatch(/14 dominios/);
+  });
+  it("X5: the active time chip is a B pill (indigo soft + indigo border), never filled ink", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/routes/_authenticated/home.tsx", "utf8");
+    const picker = src.slice(src.indexOf("function BudgetPicker"));
+    expect(picker).not.toMatch(/bg-ink\b|border-ink\b/);
+    expect(picker).toMatch(/bg-accent-brand-soft/);
+    expect(picker).toMatch(/border-accent-brand/);
   });
 });

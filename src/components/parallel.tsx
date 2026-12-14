@@ -28,6 +28,7 @@ import { errorText } from "@/lib/errors";
 import { countryName } from "@/lib/assignment";
 import { cleanDomain } from "@/lib/leads";
 import { ageText } from "@/lib/web-research";
+import { incompleteAccount } from "@/lib/account-filters";
 import {
   REPORT_FIELDS,
   enrichPatch,
@@ -478,7 +479,8 @@ export function EnrichTableButton() {
           .limit(300)
       ).data ?? []) as Acc[],
   });
-  const missing = useMemo(() => accs.filter((a) => !a.industry || !a.size || !a.country), [accs]);
+  // The same «sin completar» rule as Cuentas and the card of Inicio (src/lib/account-filters.ts).
+  const missing = useMemo(() => accs.filter(incompleteAccount), [accs]);
   // Preselect only when the dialog opens (or the candidate list size changes), never over a manual selection.
   useEffect(() => {
     if (open && !Object.keys(sel).length)

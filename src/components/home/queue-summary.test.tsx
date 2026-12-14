@@ -22,13 +22,15 @@ const data = (items: unknown[], failed: string[] = [], asked = ["suggestions", "
 afterEach(cleanup);
 
 describe("Inicio: the queue in one line", () => {
-  it("says how many, the most urgent in words, and links to Sugerencias without any button", () => {
+  it("names the most urgent in words and links to Sugerencias without any button; the count is said once, above (V10)", () => {
     h.q = data([item(1, 1), item(2), item(3)]);
-    render(<QueueSummary />);
+    const { container } = render(<QueueSummary />);
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/inbox");
-    expect(link).toHaveTextContent("3");
-    expect(link).toHaveTextContent("esperan tu decisión");
+    // specs/ui-amigable D15 · V10: the card and the conclusion line already say «3»; this row does not repeat it.
+    expect(link).not.toHaveTextContent(/\b3\b/);
+    expect(container.querySelector(".metric")).toBeNull();
+    expect(link).toHaveTextContent("Espera tu decisión");
     expect(link).toHaveTextContent("Urgente · Decisión 1");
     expect(link).toHaveTextContent("Ver todas");
     expect(screen.queryByRole("button")).toBeNull();
@@ -46,10 +48,11 @@ describe("Inicio: the queue in one line", () => {
     render(<QueueSummary />);
     expect(screen.getByText("Nada espera tu decisión")).toBeInTheDocument();
   });
-  it("a source unread says «Al menos», and with nothing read never claims there is nothing", () => {
+  it("a source unread says it may be missing something, and with nothing read never claims there is nothing", () => {
     h.q = data([item(1)], ["approvals"], ["suggestions", "actions", "approvals"]);
     render(<QueueSummary />);
-    expect(screen.getByRole("link")).toHaveTextContent("Al menos 1");
+    expect(screen.getByRole("link")).toHaveTextContent("No pude leer todo");
+    expect(screen.getByRole("link")).toHaveTextContent("Decisión 1");
     cleanup();
     h.q = data([], ["approvals"]);
     render(<QueueSummary />);
