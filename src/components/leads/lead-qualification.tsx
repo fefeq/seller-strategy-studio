@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,13 +7,7 @@ import type { Lead, LeadsData } from "@/hooks/use-leads";
 import { Field } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   PROPOSAL_LABEL,
   qualificationView,
@@ -24,6 +18,7 @@ import {
 } from "@/lib/lead-qualification";
 import { leadStageLabel } from "@/lib/lead-funnel";
 import { errorText } from "@/lib/errors";
+import { MAX } from "@/lib/lead-qualify";
 import type { Json } from "@/integrations/supabase/types";
 
 /** The stored Jev answers read with the company's weights; null when the lead was never qualified. */
@@ -47,7 +42,7 @@ export function QualTag({ view }: { view: QualView | null }) {
   );
 }
 
-/** Jev qualification runs in the background (up to 25 leads per run); the notice says what it proposes. */
+/** Jev qualification runs in the background (up to MAX leads per run); the notice says what it proposes. */
 function useQualify() {
   const qc = useQueryClient();
   const { job, running, start } = useJob("qualify_leads", {
@@ -57,16 +52,61 @@ function useQualify() {
   return { go, busy: running, job };
 }
 
-/** Qualifies the open leads that have no qualification yet (up to 25 per run). */
-export function QualifyPending({ pending }: { pending: number }) {
-  const { go, busy } = useQualify();
-  if (!pending && !busy) return null;
+/**
+ * Qualifies the open leads that have no qualification yet, MAX per run. Under the header's actions it says so while
+ * some stay out of one run and, after this person's run, how many are left (specs/avisos-cupo CA4).
+ */
+export function useQualifyPending(pending: number) {
+  const { go, busy, job } = useQualify();
+  const qc = useQueryClient();
+  // The latest run before the click: only a later one is «what you just qualified». Undefined = no click here yet.
+  const [before, setBefore] = useState<string | null>();
+  const mine =
+    before !== undefined &&
+    job?.status === "done" &&
+    job.id !== before &&
+    // A single lead qualified from its panel is not a run over the pending ones.
+    !(job.input as { ids?: string[] } | null)?.ids?.length;
+  const done = mine ? ((job.result as { done?: number } | null)?.done ?? 0) : 0;
+  // A run can finish before it is ever seen running: read the leads again so what is left is true.
+  useEffect(() => {
+    if (done) qc.invalidateQueries({ queryKey: ["leads"] });
+  }, [done, job?.id, qc]);
+  const left = `${pending === 1 ? "Queda" : "Quedan"} ${pending}`;
+  const line = !pending
+    ? null
+    : done
+      ? `Calificaste ${done}. ${left}: vuelve a tocar «Calificar con IA».`
+      : pending > MAX
+        ? `Hay ${pending} leads sin calificar en tu empresa. La IA califica hasta ${MAX} por vez: para el resto, vuelve a tocar «Calificar con IA».`
+        : null;
+  return {
+    shown: pending > 0 || busy,
+    busy,
+    label: busy
+      ? "Calificando en segundo plano…"
+      : `Calificar con IA (${pending > MAX ? `${MAX} de ` : ""}${pending})`,
+    line,
+    run: () => {
+      setBefore(job?.id ?? null);
+      go();
+    },
+  };
+}
+
+/** The header button and its line. On a phone the button is inside «Más acciones» (P12); the line stays. */
+export function QualifyPending({ q }: { q: ReturnType<typeof useQualifyPending> }) {
+  if (!q.shown) return null;
   return (
-    <Button variant="outline" disabled={busy} onClick={() => go()}>
-      {busy
-        ? "Calificando en segundo plano…"
-        : `Calificar con IA (${pending > 25 ? "25 de " : ""}${pending})`}
-    </Button>
+    <>
+      <Button variant="outline" className="max-md:hidden" disabled={q.busy} onClick={q.run}>
+        {q.label}
+      </Button>
+      {q.line && (
+        // Its own row under the actions, without widening them.
+        <p className="order-last w-0 min-w-full text-meta tabular-nums text-ink-mid">{q.line}</p>
+      )}
+    </>
   );
 }
 
@@ -178,14 +218,22 @@ export function QualSettingsDialog({
   settings,
   canEdit,
   orgId,
+  open,
+  onOpenChange,
 }: {
   settings: QualSettings;
   canEdit: boolean;
   orgId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [v, setV] = useState<QualSettings>(settings);
+  // Each time it opens the fields start from the saved weights.
+  useEffect(() => {
+    if (open) setV(settings);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const w = (k: keyof QualSettings["weights"]) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setV((p) => ({ ...p, weights: { ...p.weights, [k]: Number(e.target.value) } }));
 
@@ -201,21 +249,12 @@ export function QualSettingsDialog({
     );
     if (error) return toast.error(errorText(error));
     toast.success("Pesos guardados: las propuestas se recalculan sin volver a usar la IA.");
-    setOpen(false);
+    onOpenChange(false);
     qc.invalidateQueries({ queryKey: ["leads"] });
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) setV(settings);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="outline">Pesos de la calificación</Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>¿Cómo se califica un lead?</DialogTitle>

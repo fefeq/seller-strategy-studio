@@ -169,6 +169,16 @@ describe("Sidebar B · rail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Abrir menú" }));
     expect(p.onExpand).toHaveBeenCalled();
   });
+  it("draws the logo without a tile: the brace of the lockup, ink lines and indigo curve", () => {
+    setup({ mode: "rail" });
+    // The first «Inicio» is the logo; the second is the entry of the list.
+    const logo = screen.getAllByRole("link", { name: "Inicio" })[0]!.querySelector("svg")!;
+    expect(logo.querySelector("rect")).toBeNull();
+    expect(logo.getAttribute("class")!.split(" ")).toContain("text-ink");
+    expect(logo.querySelector('path[d^="M29 9"]')!.getAttribute("stroke")).toBe(
+      "var(--color-accent-brand)",
+    );
+  });
   it("shows the name in a tooltip when an entry gets focus", async () => {
     setup({ mode: "rail" });
     fireEvent.focus(link("Leads"));

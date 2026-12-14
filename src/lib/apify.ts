@@ -205,8 +205,15 @@ export function pickG2Product(products: unknown, name: string): G2Option | null 
   return match ? g2Options([match])[0]! : null;
 }
 
+/** The search gave no product that is the competitor: only its G2 link will do. */
+export class G2NotFound extends Error {
+  constructor(message = "No encontramos ese producto en G2; pega la URL.") {
+    super(message);
+  }
+}
+
 /** Nothing in the search is surely the competitor: the person picks one (its link runs no new search). */
-export class G2ChoiceNeeded extends Error {
+export class G2ChoiceNeeded extends G2NotFound {
   constructor(
     competitor: string,
     readonly options: G2Option[],

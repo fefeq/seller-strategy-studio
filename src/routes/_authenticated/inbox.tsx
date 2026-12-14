@@ -1,21 +1,28 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useJob } from "@/components/background";
 import { Page } from "@/components/page";
 import { PartialErrorStrip, QueueView } from "@/components/queue/queue-view";
 import { AppliedChanges } from "@/components/strategy-execute";
 import { SuggestionBoard } from "@/components/suggestion-board";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { suggestionsHeadline } from "@/lib/headlines";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { queueCount } from "@/lib/decision-queue";
 import { useMe } from "@/hooks/use-me";
+import { HowDidItGo } from "@/components/outcomes/how-did-it-go";
+import { useLocalOutcomeMigration } from "@/components/outcomes/use-local-outcome-migration";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
   // specs/bucle-visible D15 (4): /inbox?item=<key> opens that item (Inicio, mail, Telegram). Unknown keys show the queue.
-  validateSearch: (s: Record<string, unknown>): { item?: string } =>
-    typeof s.item === "string" && s.item.length <= 80 ? { item: s.item } : {},
+  // specs/sugerencias-contexto CA2: «?vista=decididas». Nothing else remembers it: the menu and Inicio lead to what
+  // is pending (review C7).
+  validateSearch: (s: Record<string, unknown>): { item?: string; vista?: "decididas" } => ({
+    ...(typeof s.item === "string" && s.item.length <= 80 ? { item: s.item } : {}),
+    ...(s.vista === "decididas" ? { vista: "decididas" as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Sugerencias — Nokko" },
@@ -37,13 +44,17 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 });
 
 function Inbox() {
-  const { item } = Route.useSearch();
+  const { item, vista } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [who, setWho] = useState<"me" | "team">("me");
   const { data, isError } = useDecisionQueue({ live: true });
   const { data: me } = useMe();
   const qc = useQueryClient();
   const weekly = useJob("weekly_report", {
     onDone: () => qc.invalidateQueries({ queryKey: ["suggestions"] }),
   });
+  // specs/sugerencia-resultado D10, D11: the browser log goes up once, on any tab and at any width.
+  useLocalOutcomeMigration();
   const canReport = (me?.roles ?? []).some((r) => r === "owner" || r === "sales_leader");
   return (
     <Page
@@ -67,19 +78,36 @@ function Inbox() {
       }
     >
       <PartialErrorStrip />
-      <Tabs defaultValue="me">
-        <TabsList className="mb-6">
-          <TabsTrigger value="me">Para mí</TabsTrigger>
-          <TabsTrigger value="team">Equipo</TabsTrigger>
-        </TabsList>
-        <TabsContent value="team">
-          <SuggestionBoard />
-        </TabsContent>
-        <TabsContent value="me">
-          <QueueView initialKey={item} />
+      {/* Two filter pills like Cuentas (X9). «multiple» gives each one aria-pressed; only one is ever on. */}
+      <ToggleGroup
+        type="multiple"
+        variant="outline"
+        role="group"
+        aria-label="Sugerencias de"
+        className="mb-6 justify-start"
+        value={[who]}
+        onValueChange={(v) => {
+          const next = v.find((x) => x !== who);
+          if (next === "me" || next === "team") setWho(next);
+        }}
+      >
+        <ToggleGroupItem value="me">Para mí</ToggleGroupItem>
+        <ToggleGroupItem value="team">Equipo</ToggleGroupItem>
+      </ToggleGroup>
+      {who === "team" ? (
+        <SuggestionBoard />
+      ) : (
+        <>
+          <QueueView
+            initialKey={item}
+            view={vista === "decididas" ? "decided" : "pending"}
+            onView={(v) => void navigate({ search: v === "decided" ? { vista: "decididas" } : {} })}
+          />
+          {/* specs/sugerencia-resultado D9: under the queue (and under «Estás al día»). */}
+          {vista !== "decididas" && <HowDidItGo />}
           <AppliedChanges />
-        </TabsContent>
-      </Tabs>
+        </>
+      )}
     </Page>
   );
 }

@@ -107,3 +107,14 @@ describe("NewDealButton «Fuente»", () => {
     expect(source().selectedOptions[0]!.textContent).toBe("Sin origen");
   });
 });
+
+describe("«Nuevo deal» (D19, N4)", () => {
+  it("is words only, like «Nueva cuenta»", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NewDealButton />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Nuevo deal" }).querySelector("svg")).toBeNull();
+  });
+});

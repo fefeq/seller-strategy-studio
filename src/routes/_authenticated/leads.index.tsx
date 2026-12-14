@@ -5,7 +5,16 @@ import { LeadQuickActions } from "@/components/quick-actions";
 import { CompanyLogo } from "@/components/company-logo";
 import { useLeadTouched } from "@/components/background";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { IconText } from "@/components/icon-text";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
@@ -13,12 +22,14 @@ import { useLeads, type Lead } from "@/hooks/use-leads";
 import { Page, Empty, Kpi, Panel, ScreenState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { canManageSources } from "@/lib/intake-pause";
+import { PauseNotice } from "@/components/leads/pause-notice";
+import { usePausedSources } from "@/hooks/use-paused-sources";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { LeadsPending } from "@/components/leads/leads-pending";
 import { LeadDetail } from "@/components/leads/lead-detail";
-import { UploadLeadsButton } from "@/components/leads/upload-leads";
-import { AutoEnrichSwitch, NewLead, SlaSettings } from "@/components/leads/lead-dialogs";
+import { UPLOAD_LEADS_ANCHOR, UploadLeadsButton } from "@/components/leads/upload-leads";
+import { AutoEnrichItem, NewLead, SlaSettings } from "@/components/leads/lead-dialogs";
 import {
   DISQUALIFIED,
   LEAD_STAGES,
@@ -40,6 +51,7 @@ import {
   QualTag,
   QualifyPending,
   leadQualView,
+  useQualifyPending,
 } from "@/components/leads/lead-qualification";
 import { pct } from "@/lib/money";
 import { prepareLeads } from "@/hooks/screen-queries";
@@ -94,6 +106,9 @@ function LeadsPage() {
   const touchLead = useLeadTouched();
   const qc = useQueryClient();
   const { data, isPending, error, refetch } = useLeads(orgId);
+  const { data: paused = [] } = usePausedSources(true);
+  // The notice's action is the view's one primary: the header's steps down (DESIGN P22).
+  const noticeActs = canManageSources(roles) && paused.length > 0;
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -171,6 +186,10 @@ function LeadsPage() {
     toast.success(MOVE_COPY.undone(leadStageLabel(prevStage)), { id: `move-${id}` });
   }
 
+  const qualify = useQualifyPending(view?.pending ?? 0);
+  const [weightsOpen, setWeightsOpen] = useState(false);
+  const [slaOpen, setSlaOpen] = useState(false);
+
   const selected = data?.leads.find((l) => l.id === search.lead);
   const shown = (l: Lead) => !search.late || view?.delays.get(l.id)?.late;
   const segName = (id: string | null) => data?.segments.find((s) => s.id === id)?.name;
@@ -186,40 +205,107 @@ function LeadsPage() {
           ? leadsHeadline({ open: view.open.length, late: view.late.length })
           : undefined
       }
+      actionsClassName="max-md:w-full"
       actions={
-        <>
-          {view && <QualifyPending pending={view.pending} />}
-          {!noLeads && <UploadLeadsButton />}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline">Ajustes de leads</Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="flex w-72 flex-col items-stretch gap-2 p-3">
-              <Button variant="outline" asChild>
-                <Link to="/leads/entrada">Entrada de leads</Link>
+        // P12: on a phone one row, the primary on the left and «Más acciones» on the right.
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 md:contents">
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="ml-auto max-md:pr-0 md:ml-0">
+                <IconText icon={ChevronDown} className="flex-row-reverse">
+                  Más acciones
+                </IconText>
               </Button>
-              {data && (
-                <QualSettingsDialog
-                  settings={data.qualSettings}
-                  canEdit={canSettings}
-                  orgId={orgId!}
-                />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {view && qualify.shown && (
+                <DropdownMenuItem
+                  className="min-h-11 md:hidden"
+                  disabled={qualify.busy}
+                  onSelect={qualify.run}
+                >
+                  {qualify.label}
+                </DropdownMenuItem>
               )}
-              {data && <SlaSettings sla={data.sla} canEdit={canSettings} orgId={orgId!} />}
+              {view && !noLeads && (
+                <DropdownMenuItem
+                  asChild
+                  className={qualify.shown ? "min-h-11 md:min-h-0" : "min-h-11 md:hidden"}
+                >
+                  <Link to="/leads/entrada" hash={UPLOAD_LEADS_ANCHOR}>
+                    Subir CSV
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem asChild className="min-h-11 md:min-h-0">
+                <Link to="/leads/entrada">Entrada de leads</Link>
+              </DropdownMenuItem>
+              {data && (
+                <>
+                  <DropdownMenuItem
+                    className="min-h-11 md:min-h-0"
+                    onSelect={() => setWeightsOpen(true)}
+                  >
+                    Pesos de la calificación
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-11 md:min-h-0"
+                    onSelect={() => setSlaOpen(true)}
+                  >
+                    Plazos por etapa
+                  </DropdownMenuItem>
+                </>
+              )}
               {orgId && (
-                <div className="border-t pt-2">
-                  <AutoEnrichSwitch
+                <>
+                  <DropdownMenuSeparator />
+                  <AutoEnrichItem
                     canEdit={roles.some((r) => r === "owner" || r === "sales_leader")}
                     orgId={orgId}
                   />
-                </div>
+                </>
               )}
-            </PopoverContent>
-          </Popover>
-          {data && <NewLead segments={data.segments} variant={noLeads ? "outline" : "default"} />}
-        </>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {view &&
+            !noLeads &&
+            (qualify.shown ? (
+              <QualifyPending q={qualify} />
+            ) : (
+              <div className="max-md:hidden">
+                <UploadLeadsButton icon={false} />
+              </div>
+            ))}
+          {data && (
+            <div className="order-first md:order-none">
+              <NewLead
+                segments={data.segments}
+                variant={noLeads || noticeActs ? "outline" : "default"}
+              />
+            </div>
+          )}
+        </div>
       }
     >
+      {data && orgId && (
+        <>
+          <QualSettingsDialog
+            settings={data.qualSettings}
+            canEdit={canSettings}
+            orgId={orgId}
+            open={weightsOpen}
+            onOpenChange={setWeightsOpen}
+          />
+          <SlaSettings
+            sla={data.sla}
+            canEdit={canSettings}
+            orgId={orgId}
+            open={slaOpen}
+            onOpenChange={setSlaOpen}
+          />
+        </>
+      )}
+      <PauseNotice sources={paused} canManage={canManageSources(roles)} />
       {!view || !data ? (
         <ScreenState isPending={isPending} error={error} refetch={refetch} skeleton="cards">
           {null}
@@ -228,7 +314,7 @@ function LeadsPage() {
         <Empty
           illustration="leads"
           title="Aún no hay leads"
-          action={<UploadLeadsButton variant="default" />}
+          action={<UploadLeadsButton variant={noticeActs ? "outline" : "default"} />}
         >
           Sube un CSV, créalos a mano o conéctalos en{" "}
           <Link to="/leads/entrada" className="underline">

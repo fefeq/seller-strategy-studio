@@ -10,9 +10,17 @@ import { Page, HealthDot, Kpi, Empty } from "@/components/page";
 import { Field, Pick } from "@/components/fields";
 import { DealSourceField } from "@/components/deal-source-field";
 import { Button } from "@/components/ui/button";
+import { IconText } from "@/components/icon-text";
+import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScoreRadio } from "@/components/deal/score-radio";
@@ -107,6 +115,8 @@ function Deals() {
     staleCfg?.staleDays ?? null,
   );
   const canEditStale = (me?.roles ?? []).some((r) => r === "owner" || r === "sales_leader");
+  const [staleOpen, setStaleOpen] = useState(false);
+  const [stagesOpen, setStagesOpen] = useState(false);
   const { stages } = useStages();
   // Deals waiting for approval to become «Ganado»: marked on their card and not movable meanwhile.
   const { data: pendingRows = [] } = useQuery({
@@ -243,24 +253,56 @@ function Deals() {
             })
           : undefined
       }
+      actionsClassName="max-md:w-full"
       actions={
-        <>
-          {me?.currentOrg?.org_id && (
-            <StaleSettings
-              staleDays={staleCfg?.staleDays ?? null}
-              cycleDays={actuals(deals, now).cycleDays}
-              canEdit={canEditStale}
-              orgId={me.currentOrg.org_id}
-            />
+        <div className="flex w-full items-center justify-between gap-2 md:contents">
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="ml-auto max-md:pr-0 md:ml-0">
+                <IconText icon={ChevronDown} className="flex-row-reverse">
+                  Más acciones
+                </IconText>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {me?.currentOrg?.org_id && (
+                <DropdownMenuItem
+                  className="min-h-11 md:min-h-0"
+                  onSelect={() => setStaleOpen(true)}
+                >
+                  Umbral de enfriado
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                className="min-h-11 md:min-h-0"
+                onSelect={() => setStagesOpen(true)}
+              >
+                Etapas
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="min-h-11 md:min-h-0">
+                <Link to="/leads/entrada">Conectar leads reales</Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {!noDeals && (
+            <div className="order-first md:order-none">
+              <NewDealButton />
+            </div>
           )}
-          <Button variant="outline" asChild>
-            <Link to="/leads/entrada">Conectar leads reales</Link>
-          </Button>
-          <StageSettings canEdit={canEditStale} />
-          {!noDeals && <NewDealButton />}
-        </>
+        </div>
       }
     >
+      {me?.currentOrg?.org_id && (
+        <StaleSettings
+          staleDays={staleCfg?.staleDays ?? null}
+          cycleDays={actuals(deals, now).cycleDays}
+          canEdit={canEditStale}
+          orgId={me.currentOrg.org_id}
+          open={staleOpen}
+          onOpenChange={setStaleOpen}
+        />
+      )}
+      <StageSettings canEdit={canEditStale} open={stagesOpen} onOpenChange={setStagesOpen} />
       {noDeals ? (
         <Empty illustration="pipeline" title="Aún no hay deals" action={<NewDealButton />}>
           Crea tu primer deal y verás tu pipeline por etapas, con lo que hay que mover primero.

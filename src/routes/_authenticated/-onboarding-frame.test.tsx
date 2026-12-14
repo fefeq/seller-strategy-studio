@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onboardingProgress } from "@/lib/onboarding";
+import { reviewHeadline } from "@/lib/review-facts";
 
 const state = vi.hoisted(() => ({
   save: vi.fn(async (_p: Record<string, unknown>) => true),
@@ -15,9 +16,13 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/hooks/use-me", () => ({
   useMe: () => ({
-    data: { roles: ["owner"], user: { id: "user-ana" }, currentOrg: { website: state.website } },
+    data: {
+      roles: ["owner"],
+      user: { id: "user-ana" },
+      currentOrg: { org_id: "org-a", currency: "EUR", website: state.website },
+    },
   }),
-  useCurrency: () => ({ money: (n: number) => String(n), symbol: "EUR" }),
+  useCurrency: () => ({ money: (n: number) => String(n), symbol: "EUR", currency: "EUR" }),
 }));
 vi.mock("@/components/confirm-dialog", () => ({ askConfirm: async () => false }));
 vi.mock("@/hooks/use-onboarding", () => ({
@@ -42,13 +47,38 @@ vi.mock("@tanstack/react-start", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-start")>()),
   useServerFn: () => state.prefill,
 }));
-vi.mock("@/components/onboarding/blocks", () => ({ BlocksStep: () => null }));
+// The review and the pipeline are the real ones: what they hand to the frame is what this file checks. Their reads
+// answer by query key; every other query is the finished reading job.
+const reads = vi.hoisted((): Record<string, unknown> => ({
+  "segments-review": [],
+  "business-lines-min": [],
+  "product-names": [],
+  "my-quota": [],
+  "first-number": { quota: 100000, segments: [{ name: "Pymes", win_rate_target: 25 }] },
+  "orchestrator-status": { ai: null },
+}));
 vi.mock("@tanstack/react-query", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-query")>()),
-  useQuery: () => ({
-    data: { status: "done", step: null, error: null, input: { depth: "express" } },
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQuery: ({ queryKey }: { queryKey?: string[] } = {}) => ({
+    data: reads[queryKey?.[0] ?? ""] ?? {
+      status: "done",
+      step: null,
+      error: null,
+      input: { depth: "express" },
+    },
+    isFetching: false,
+    error: null,
   }),
 }));
+const setup = vi.hoisted(() => ({
+  data: { data: { positioning: null, segments: [], currency: "EUR" }, status: { pct: 40 } },
+  isFetching: false,
+  error: null,
+}));
+vi.mock("@/hooks/use-setup", () => ({ useSetup: () => setup }));
+vi.mock("@/hooks/use-unsaved-guard", () => ({ useUnsavedGuard: () => {} }));
+vi.mock("@/components/orchestrator/icp-companies", () => ({ IcpCompaniesButton: () => null }));
 vi.mock("@/lib/background.functions", () => ({ startBackgroundJob: vi.fn() }));
 vi.mock("@/components/drive", () => ({ DriveSetupButton: () => null, DriveRefButton: () => null }));
 vi.mock("@tanstack/react-router", async (orig) => ({
@@ -132,7 +162,7 @@ describe("the frame (P20, E-5.6)", () => {
     render(<Onboarding />);
     expect(screen.getByText("Paso 2 de 7 · Profundidad")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "Tu estrategia GTM, a tu ritmo" }),
+      screen.getByRole("heading", { level: 1, name: "¿Cuánto quieres que lea Nokko?" }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /Exprés/ })).toBeInTheDocument();
     expect(
@@ -199,9 +229,74 @@ describe("capa 5 fixes · Varo and the frame (V1, V2, V3, V7, R7)", () => {
   it("V7: steps 2–7 have their h1 and a lede right under it, as in «Lo básico»", () => {
     state.session = session({ step: "depth", basics });
     render(<Onboarding />);
-    const h1 = screen.getByRole("heading", { level: 1, name: "Tu estrategia GTM, a tu ritmo" });
+    const h1 = screen.getByRole("heading", { level: 1, name: "¿Cuánto quieres que lea Nokko?" });
     const lede = h1.nextElementSibling;
     expect(lede).toHaveClass("lede", "mt-2");
+    expect(lede?.textContent).toBe("Elige cuánto lee Nokko; con eso te propone tu estrategia.");
+  });
+
+  it("D19: each step names itself in plain words in its h1 (P1)", () => {
+    const title = (step: string) => {
+      cleanup();
+      state.session = session({ step, basics });
+      render(<Onboarding />);
+      return screen.getByRole("heading", { level: 1 }).textContent;
+    };
+    expect(title("depth")).toBe("¿Cuánto quieres que lea Nokko?");
+    expect(title("sources")).toBe("Dale tus fuentes a Nokko");
+  });
+
+  const proposal = {
+    summary: "s",
+    currency: null,
+    quarter_quota: null,
+    positioning: {},
+    segments: [
+      {
+        name: "Pymes",
+        notes: null,
+        acv_min: null,
+        acv_max: null,
+        motion: "plg",
+        win_rate_target: 25,
+        ae_quota: null,
+      },
+    ],
+    icps: [],
+    pillars: [],
+    target_accounts: [],
+    products: [],
+    questions: [],
+    basis: [],
+  };
+  const reviewed = {
+    basics,
+    proposal,
+    diagnosis: { input: {}, result: { archetype: null, name: "Prueba", nextStep: "Hablar" } },
+    read_job_id: "j1",
+  };
+
+  it("D19: «Líneas de negocio» names itself in its h1, with no line under it", () => {
+    state.session = session({ step: "diagnosis", basics });
+    render(<Onboarding />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Tus líneas de negocio" });
+    expect(h1.nextElementSibling).toBeNull();
+  });
+
+  it("D19: the review is named by the h1 and its conclusion (reviewHeadline) is the lede", async () => {
+    state.session = session({ step: "blocks", ...reviewed });
+    render(<Onboarding />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Revisa tu propuesta" });
+    await waitFor(() => expect(h1.nextElementSibling?.textContent).toBe(reviewHeadline(2, 2)));
+    expect(h1.nextElementSibling).toHaveClass("lede");
+  });
+
+  it("D19: the pipeline is named by the h1 and its figure is the lede", () => {
+    state.session = session({ step: "roadmap", ...reviewed });
+    render(<Onboarding />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "El pipeline que necesitas" });
+    expect(h1.nextElementSibling).toHaveClass("lede");
+    expect(h1.nextElementSibling?.textContent).toBe("Necesitas 400000 de pipeline este trimestre");
   });
 
   it("R7: moving to another step puts the focus on its h1; entering the page does not steal it", () => {

@@ -14,16 +14,12 @@ import { errorText } from "@/lib/errors";
 import { parseStrategy, strategyHeading } from "@/lib/strategy-suggestions";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  OUTCOMES,
+  clearVariant,
   draftEdited,
-  readOutcomes,
   readVariant,
-  saveOutcomes,
   saveVariant,
   tierLabel,
-  toggleOutcome,
   type CausalChain,
-  type OutcomeLog,
 } from "@/lib/daily-queue";
 
 // Suggestions the user opened with «Resolver» and that have not been re-checked yet (per tab, per org).
@@ -178,7 +174,7 @@ export function areaLabel(s: Pick<S, "link" | "strategy">): string | null {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Account name per suggestion id (a deal shows its account, else its own name). One read per table, member RLS. */
-export function useRecordNames(items: S[]) {
+export function useRecordNames(items: Pick<S, "id" | "link" | "strategy">[]) {
   const refs = items
     .map((s) => ({ s: s.id, r: recordRef(s.link) }))
     .filter((x): x is { s: string; r: NonNullable<ReturnType<typeof recordRef>> } =>
@@ -210,7 +206,7 @@ export function useRecordNames(items: S[]) {
       return names;
     },
   });
-  return (s: S) => {
+  return (s: Pick<S, "id" | "link" | "strategy">) => {
     const r = recordRef(s.link);
     return (r && data?.get(`${r.table}:${r.id}`)) || areaLabel(s);
   };
@@ -250,56 +246,13 @@ export function DraftBox({ id, draft }: { id: string; draft: string }) {
         maxLength={4000}
         onChange={(e) => setValue(e.target.value)}
         onBlur={() => {
-          if (orgId && edited) saveVariant(orgId, id, value);
+          if (!orgId) return;
+          // Back to the original: no variant, so the outcome is not marked «editado» (review C5).
+          if (edited) saveVariant(orgId, id, value);
+          else clearVariant(orgId, id);
         }}
         className="min-h-40 text-sm"
       />
-    </div>
-  );
-}
-
-/** V2: «Capturar resultado (1 clic)». A chip records the outcome in local memory; the same chip again clears it. */
-export function OutcomeCapture({ id }: { id: string }) {
-  const { data: me } = useMe();
-  const orgId = me?.currentOrg?.org_id;
-  const [log, setLog] = useState<OutcomeLog>({});
-  useEffect(() => {
-    if (orgId) setLog(readOutcomes(orgId));
-  }, [orgId]);
-  const current = log[id]?.outcome;
-  function pick(outcome: (typeof OUTCOMES)[number]["id"]) {
-    if (!orgId) return;
-    const edited = readVariant(orgId, id) !== null;
-    const next = toggleOutcome(readOutcomes(orgId), id, outcome, edited);
-    saveOutcomes(orgId, next);
-    setLog(next);
-  }
-  return (
-    <div className="mt-5" role="group" aria-labelledby={`capture-${id}`}>
-      <p id={`capture-${id}`} className="text-sm font-medium">
-        Capturar resultado <span className="font-normal text-ink-mid">(1 clic)</span>
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {OUTCOMES.map((o) => {
-          const on = current === o.id;
-          return (
-            <button
-              key={o.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => pick(o.id)}
-              className={`min-h-9 rounded-full border px-3 text-sm ${on ? "border-ink bg-ink text-ink-reverse" : "border-hairline text-ink-mid hover:text-ink"}`}
-            >
-              {o.label}
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-1.5 text-xs text-ink-mid" aria-live="polite">
-        {current
-          ? `Guardado: ${OUTCOMES.find((o) => o.id === current)?.label}. Solo en este dispositivo.`
-          : "Se guarda al momento, sin formularios."}
-      </p>
     </div>
   );
 }

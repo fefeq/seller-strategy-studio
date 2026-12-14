@@ -81,9 +81,10 @@ function show(quota: number | null, segments: [string, number | null][]) {
     >
       <PipelineStep
         diagnosis={null}
-        frame={(title, children) => (
+        frame={(title, children, opts) => (
           <>
             <h1>{title}</h1>
+            <p data-testid="lede">{opts?.lede}</p>
             {children}
           </>
         )}
@@ -95,7 +96,9 @@ function show(quota: number | null, segments: [string, number | null][]) {
 const eur = (n: number) => formatMoney(n, "EUR");
 const heading = async () => {
   await screen.findByText(/^Cuota del trimestre/);
-  return screen.getByRole("heading").textContent;
+  // D19 (P1): the h1 names the step; the conclusion with the figure is the lede under it.
+  expect(screen.getByRole("heading").textContent).toBe("El pipeline que necesitas");
+  return screen.getByTestId("lede").textContent;
 };
 
 describe("PipelineStep", () => {
@@ -129,6 +132,8 @@ describe("PipelineStep", () => {
     ]);
     expect(await heading()).toBe(`Necesitas ${eur(400000)} de pipeline este trimestre`);
     expect(screen.getByText("sin dato · falta su win rate")).toBeTruthy();
+    // F-012 CA2: the market reference is never used here as a default.
+    expect(document.body.textContent).not.toMatch(/19 %|45 %|Ebsta/);
   });
 });
 

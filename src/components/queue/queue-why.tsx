@@ -2,7 +2,6 @@
 import { Link } from "@tanstack/react-router";
 import { PilotSteps } from "@/components/queue/pilot-steps";
 import type { QueueActionsApi } from "@/components/queue/queue-actions";
-import { ageLabel } from "@/components/suggestions";
 import { StrategyBadge, StrategyEvidence } from "@/components/strategy-evidence";
 import { StrategyDiff } from "@/components/strategy-diff";
 import { Input } from "@/components/ui/input";
@@ -13,6 +12,7 @@ import { SETUP_QUESTION, questionText } from "@/lib/setup-questions";
 import { WRITABLE, type ChangeTable } from "@/lib/strategy-execute";
 import { askOverwrite, basedOn } from "@/lib/strategy-labels";
 import { parseStrategy, type StrategyMeta } from "@/lib/strategy-suggestions";
+import { signalLabel, splitSignal } from "@/lib/suggestion-signal";
 
 const asTable = (t: string | null | undefined): ChangeTable | null =>
   t && t in WRITABLE ? (t as ChangeTable) : null;
@@ -56,6 +56,8 @@ function Proposal({ m }: { m: StrategyMeta }) {
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" ? (v as Record<string, unknown>) : {};
 
+/** DESIGN P9: «Por qué ahora» on `paper-edge`, radius 16. */
+const BOX = "mt-4 rounded-xl bg-paper-edge p-4";
 const LINK = "mt-3 inline-block text-sm underline underline-offset-4 hover:text-foreground";
 
 export function QueueWhy({
@@ -65,7 +67,8 @@ export function QueueWhy({
   card = false,
 }: {
   item: QueueItem;
-  api: QueueActionsApi;
+  /** Absent when only reading («Decididas»): no input to decide with. */
+  api?: QueueActionsApi;
   asking: boolean;
   /** The card clamps long text to three lines and keeps the evidence folded. */
   card?: boolean;
@@ -79,15 +82,24 @@ export function QueueWhy({
     const signal = causal ? signalLine(causal) : null;
     const target = linkTarget(s.link);
     const body = s.detector === SETUP_QUESTION ? questionText(s.body) : s.body;
-    const age = ageLabel(s.created_at);
+    // CA1: every operational suggestion opens with its signal; the datum is the body's own words.
+    const operational = strategy ? null : splitSignal(body ?? "");
+    const datum = signal ?? operational?.datum ?? "sin dato";
+    const below = operational && !signal ? operational.rest : body;
     return (
       <>
-        <div className="mt-4 rounded-lg bg-paper-sunk/60 p-4">
+        <div className={BOX}>
           <h3 className="text-sm font-medium">Por qué ahora</h3>
-          {signal && (
-            <p className="mt-1 break-words text-sm">
+          {(operational || signal) && (
+            <p className={`mt-1 break-words text-sm ${card ? "line-clamp-2" : ""}`}>
               <span className="text-ink-mid">Señal: </span>
-              <span className="font-medium">{signal}</span>
+              {operational && (
+                <>
+                  <span className="font-semibold">{signalLabel(s.detector)}</span>
+                  {" · "}
+                </>
+              )}
+              <span className={operational ? undefined : "font-medium"}>{datum}</span>
             </p>
           )}
           {causal?.pedagogyReason && (
@@ -98,15 +110,9 @@ export function QueueWhy({
           )}
           {strategy?.change ? (
             <Proposal m={strategy} />
-          ) : body ? (
-            <p className={text}>{body}</p>
-          ) : (
-            !strategy && (
-              <p className={text}>
-                El motor lo detectó {age === "ahora" ? "hace un momento" : `hace ${age}`}.
-              </p>
-            )
-          )}
+          ) : below ? (
+            <p className={text}>{below}</p>
+          ) : null}
           {strategy && (
             <div onPointerDown={(e) => e.stopPropagation()}>
               <StrategyBadge m={strategy} />
@@ -119,7 +125,7 @@ export function QueueWhy({
             </Link>
           )}
         </div>
-        {strategy && (
+        {strategy && api && (
           <Input
             key={s.id}
             className="mt-4"
@@ -134,6 +140,8 @@ export function QueueWhy({
       </>
     );
   }
+  // Reading only happens for suggestions; every other kind is read with its actions.
+  if (!api) return null;
   if (item.kind === "pilot")
     return (
       <>
@@ -151,7 +159,7 @@ export function QueueWhy({
       </>
     );
   return (
-    <div className="mt-4 rounded-lg bg-paper-sunk/60 p-4">
+    <div className={BOX}>
       <h3 className="text-sm font-medium">Por qué ahora</h3>
       {item.kind === "action" && (
         <>

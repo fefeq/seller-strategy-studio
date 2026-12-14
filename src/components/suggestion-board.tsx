@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { decideSuggestion } from "@/lib/agent.functions";
 import {
   canViewStrategy,
@@ -23,10 +24,14 @@ import {
   ageDays,
   boardSummary,
   byOwner,
+  canActOnSuggestion,
   canSeeTeam,
   closedSummary,
   isOverdue,
 } from "@/lib/suggestion-board";
+import { OUTCOMES_KEY, OutcomeChips, useMarkOutcome } from "@/components/outcomes/outcome-chips";
+import { outcomeLabel, toOutcome } from "@/lib/suggestion-outcomes";
+import { loadOutcomes } from "@/lib/suggestion-outcomes-data";
 import { linkTarget } from "@/lib/proactive/resolve";
 import { errorText } from "@/lib/errors";
 import { actionTool } from "@/lib/json";
@@ -34,6 +39,16 @@ import { StrategyBadge, StrategyEvidence } from "@/components/strategy-evidence"
 import { ExecuteDialog, executeKind } from "@/components/strategy-execute";
 
 const PRIO: Record<number, string> = { 1: "Urgente", 2: "Importante", 3: "Cuando puedas" };
+
+/** The «Últimos 30 días» counts, singular for one. */
+export function closedLabels(c: { done: number; solved: number; dismissed: number }) {
+  const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
+  return {
+    done: n(c.done, "hecha", "hechas"),
+    solved: n(c.solved, "resuelta sola", "resueltas solas"),
+    dismissed: n(c.dismissed, "descartada", "descartadas"),
+  };
+}
 
 export function SuggestionBoard() {
   const { data: me } = useMe();
@@ -127,7 +142,57 @@ export function SuggestionBoard() {
       toast.error(errorText(e));
     }
   }
+  // specs/sugerencia-resultado (D6, D8, E9): «Resultado» only with «Hechas» or «Resueltas solas».
+  const withOutcome = status === "approved" || status === "resolved";
+  const outcomeIds = withOutcome ? rows.map((r) => r.id) : [];
+  const outcomes = useQuery({
+    queryKey: [...OUTCOMES_KEY, "board", orgId, [...outcomeIds].sort().join(",")],
+    enabled: !!orgId && outcomeIds.length > 0,
+    queryFn: () => loadOutcomes(supabase, outcomeIds),
+  });
+  const marks = useMarkOutcome();
   type Row = (typeof rows)[number];
+  const outcomeCell = (s: Row, size: "default" | "sm") => {
+    // Varo V10: the shape of the chips while they load, never a word that jumps.
+    if (outcomes.isPending)
+      return (
+        <div role="status" aria-busy="true" className="grid grid-cols-2 gap-1.5 md:gap-2">
+          <span className="sr-only">Cargando…</span>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-11 rounded-full md:h-9" />
+          ))}
+        </div>
+      );
+    if (outcomes.isError)
+      return (
+        <div className="space-y-1">
+          <p className="text-meta">No pudimos cargar el resultado.</p>
+          <Button size="sm" variant="outline" onClick={() => void outcomes.refetch()}>
+            Reintentar
+          </Button>
+        </div>
+      );
+    const o = outcomes.data?.find((x) => x.suggestion_id === s.id);
+    const stored = toOutcome(o?.outcome);
+    if (myId && canActOnSuggestion(s, myId, me?.roles ?? []))
+      return (
+        <OutcomeChips
+          size={size}
+          value={marks.valueOf(s.id, stored)}
+          label={`Resultado de: ${s.title}`}
+          onChange={(next) => marks.mark(s.id, next, stored)}
+        />
+      );
+    // Without permission to correct: quiet text, never dimmed chips (E9).
+    return stored ? (
+      <p>
+        {outcomeLabel(stored)}
+        {o && <span className="text-meta block">marcó {name(o.recorded_by)}</span>}
+      </p>
+    ) : (
+      <p className="text-meta">Sin marcar</p>
+    );
+  };
   // Shared by the table (md+) and the phone cards.
   const ownerCell = (s: Row) =>
     leader && ["pending", "snoozed"].includes(s.status) ? (
@@ -315,7 +380,7 @@ export function SuggestionBoard() {
             setPrio("all");
           }}
         >
-          {closed.done} hechas
+          {closedLabels(closed).done}
         </button>{" "}
         ·{" "}
         <button
@@ -326,7 +391,7 @@ export function SuggestionBoard() {
             setPrio("all");
           }}
         >
-          {closed.solved} resueltas solas
+          {closedLabels(closed).solved}
         </button>{" "}
         ·{" "}
         <button
@@ -337,7 +402,7 @@ export function SuggestionBoard() {
             setPrio("all");
           }}
         >
-          {closed.dismissed} descartadas
+          {closedLabels(closed).dismissed}
         </button>
       </p>
 
@@ -427,7 +492,7 @@ export function SuggestionBoard() {
           {rows.map((s) => {
             const overdue = isOverdue(s);
             return (
-              <div key={s.id} className="space-y-3 py-4 text-sm">
+              <div key={s.id} className="space-y-3 px-5 py-4 text-sm">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs uppercase">
                   <span className={s.priority === 1 ? "text-signal" : "text-muted-foreground"}>
                     {PRIO[s.priority]}
@@ -451,6 +516,12 @@ export function SuggestionBoard() {
                     {statusText(s)}
                   </div>
                 </div>
+                {withOutcome && (
+                  <div className="min-w-0">
+                    <p className="eyebrow mb-1">Resultado</p>
+                    {outcomeCell(s, "default")}
+                  </div>
+                )}
                 {rowActions(s)}
               </div>
             );
@@ -462,7 +533,15 @@ export function SuggestionBoard() {
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/50 text-left">
             <tr>
-              {["Prioridad", "Sugerencia", "Responsable", "Estado", "Antigüedad", ""].map((h) => (
+              {[
+                "Prioridad",
+                "Sugerencia",
+                "Responsable",
+                "Estado",
+                ...(withOutcome ? ["Resultado"] : []),
+                "Antigüedad",
+                "",
+              ].map((h) => (
                 <th key={h} className="eyebrow px-3 py-2">
                   {h}
                 </th>
@@ -472,7 +551,10 @@ export function SuggestionBoard() {
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                <td
+                  colSpan={withOutcome ? 7 : 6}
+                  className="px-3 py-8 text-center text-muted-foreground"
+                >
                   No hay sugerencias con estos filtros.
                 </td>
               </tr>
@@ -493,6 +575,9 @@ export function SuggestionBoard() {
                   </td>
                   <td className="px-3 py-2">{ownerCell(s)}</td>
                   <td className="whitespace-nowrap px-3 py-2">{statusText(s)}</td>
+                  {withOutcome && (
+                    <td className="min-w-[15rem] px-3 py-2">{outcomeCell(s, "sm")}</td>
+                  )}
                   <td
                     className={`whitespace-nowrap px-3 py-2 font-mono text-xs ${overdue ? "text-signal" : "text-muted-foreground"}`}
                   >

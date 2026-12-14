@@ -13,6 +13,7 @@ import { MissingField } from "@/components/onboarding/missing-field";
 import { PositioningLines } from "@/components/positioning-lines";
 import { LEVEL_LABEL, type Level, type Opinion } from "@/lib/onboarding";
 import { fillItem, type ReviewItem, type Typed } from "@/lib/review-items";
+import type { Actuals } from "@/lib/pipeline-real";
 import { MISSING_WAIT, pointFacts } from "@/lib/review-facts";
 
 export type BlockFinding = { text: string; source: string | null };
@@ -85,6 +86,7 @@ export function ReviewBlock({
   level,
   opinion,
   lineLabel,
+  realWinRate,
   notice,
   blockedReason,
   busy,
@@ -109,6 +111,8 @@ export function ReviewBlock({
   opinion?: Opinion;
   /** The business line a segment goes to (onboarding-v3 D13). */
   lineLabel?: (it: ReviewItem) => string | null;
+  /** The closed deals behind a segment point; undefined while unknown (F-012). */
+  realWinRate?: (it: ReviewItem) => Pick<Actuals, "winRate" | "closedSample"> | undefined;
   /** Shown above the points (the currency to confirm). */
   notice?: ReactNode;
   blockedReason?: string | null;
@@ -222,6 +226,7 @@ export function ReviewBlock({
                       item={{ ...it, needs: it.needs }}
                       typed={typed[it.key] ?? {}}
                       currency={currency}
+                      real={it.needs === "win_rate" ? realWinRate?.(it) : undefined}
                       onChange={(t) => onType(it.key, t)}
                     />
                   </div>

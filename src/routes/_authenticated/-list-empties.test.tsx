@@ -70,7 +70,7 @@ vi.mock("@/components/background", () => ({
 }));
 vi.mock("@/components/leads/lead-detail", () => ({ LeadDetail: () => null }));
 vi.mock("@/components/leads/lead-dialogs", () => ({
-  AutoEnrichSwitch: () => null,
+  AutoEnrichItem: () => null,
   NewLead: () => <button>Nuevo lead</button>,
   SlaSettings: () => null,
 }));
@@ -78,6 +78,7 @@ vi.mock("@/components/leads/lead-qualification", () => ({
   QualSettingsDialog: () => null,
   QualTag: () => null,
   QualifyPending: () => null,
+  useQualifyPending: () => ({ shown: false }),
   leadQualView: () => ({}),
 }));
 vi.mock("@/components/board-dnd", () => ({
@@ -116,6 +117,11 @@ vi.mock("@/components/queue/queue-view", () => ({
 }));
 vi.mock("@/components/strategy-execute", () => ({ AppliedChanges: () => null }));
 vi.mock("@/components/suggestion-board", () => ({ SuggestionBoard: () => null }));
+// specs/sugerencia-resultado: «¿Cómo salió?» and the local migration have their own tests.
+vi.mock("@/components/outcomes/how-did-it-go", () => ({ HowDidItGo: () => null }));
+vi.mock("@/components/outcomes/use-local-outcome-migration", () => ({
+  useLocalOutcomeMigration: () => undefined,
+}));
 
 import { Route as Inbox } from "./inbox";
 import { Route as Leads } from "./leads.index";

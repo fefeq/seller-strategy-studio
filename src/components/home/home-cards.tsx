@@ -103,6 +103,12 @@ function CardLink({
           {children}
         </button>
       );
+    case "/leads/entrada":
+      return (
+        <Link to="/leads/entrada" className={CARD}>
+          {children}
+        </Link>
+      );
     case "#hoy":
       return (
         <a href="#hoy" className={CARD}>

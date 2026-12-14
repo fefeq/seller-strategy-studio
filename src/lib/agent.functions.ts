@@ -477,30 +477,32 @@ export async function decideSuggestionCore(
     return result;
   }
   const now = new Date().toISOString();
-  if (decision === "snooze") {
-    await ctx.db
+  // Writes only over a pending row and says whether it did: a failed write is never a decision.
+  const claim = async (patch: { status: string; snoozed_until?: string }) => {
+    const { data, error } = await ctx.db
       .from("suggestions")
-      .update({
-        status: "snoozed",
-        snoozed_until: new Date(Date.now() + 3 * 86_400_000).toISOString(),
-        updated_at: now,
-      })
-      .eq("id", id);
+      .update({ ...patch, updated_at: now })
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id");
+    if (error) throw new Error(errorText(error));
+    return !!data?.length;
+  };
+  if (decision === "snooze") {
+    const until = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    if (!(await claim({ status: "snoozed", snoozed_until: until })))
+      return { status: s.status, message: "Ya estaba gestionada" };
     return { status: "snoozed", message: "Te lo recuerdo en 3 días" };
   }
   if (decision === "dismiss") {
-    await ctx.db.from("suggestions").update({ status: "dismissed", updated_at: now }).eq("id", id);
+    if (!(await claim({ status: "dismissed" })))
+      return { status: s.status, message: "Ya estaba gestionada" };
     const { rememberDecision } = await import("@/lib/memory.server");
     await rememberDecision(ctx, s, "dismiss");
     return { status: "dismissed", message: "Descartada; no volverá a aparecer" };
   }
-  const { data: claimed } = await ctx.db
-    .from("suggestions")
-    .update({ status: "approved", updated_at: now })
-    .eq("id", id)
-    .eq("status", "pending")
-    .select("id");
-  if (!claimed?.length) return { status: "approved", message: "Ya estaba gestionada" };
+  if (!(await claim({ status: "approved" })))
+    return { status: "approved", message: "Ya estaba gestionada" };
   const action = s.action as { tool: string; args: Record<string, unknown> } | null;
   let note = "";
   const { SPEND_TOOLS, spendEstimateLine, withEstimate } =

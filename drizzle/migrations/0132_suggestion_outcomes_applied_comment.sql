@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.suggestion_outcomes IS 'Records application of 0130/0131.';

@@ -50,7 +50,12 @@ export const importLeads = createServerFn({ method: "POST" })
       .eq("org_id", orgId);
     const ctx = { orgId, segments: segments ?? [], stages: sortStages((stages ?? []) as Stage[]) };
     if (!isIntakeStage(data.defaultStage, ctx.stages)) data.defaultStage = "new";
-    const out = { created: 0, updated: 0, errors: [] as { row: number; error: string }[] };
+    const out = {
+      created: 0,
+      updated: 0,
+      leadsCreated: 0,
+      errors: [] as { row: number; error: string }[],
+    };
     for (const [i, rec] of data.rows.entries()) {
       const n = normalizeLead(rec, {
         defaultStage: data.defaultStage as IntakeStage,
@@ -63,6 +68,7 @@ export const importLeads = createServerFn({ method: "POST" })
       try {
         const r = await ingestLead(supabase, ctx, n.lead);
         out[r.status] += 1;
+        if (r.leadCreated) out.leadsCreated += 1;
         await supabase.from("lead_events").insert({
           org_id: orgId,
           channel: "csv",
