@@ -78,3 +78,9 @@ permisos antes/después: tabla, `record_suggestion_outcome`, `suggestion_outcome
 ## Lo que descarté
 - `upsert` de supabase-js: choca con los grants por columna (O3). Server function con service role: la RLS alcanza.
 - Columnas en `suggestions`: amplía grants (ADR-001). Vista `security_invoker`: conteos parciales. Trigger DEFINER: ve lo invisible.
+
+## Ajustes tras la 2.ª revisión de Oli (O8–O11) — 2026-12-14, aprobado por Marcelo
+- **O8:** el chequeo de «aceptada» va DENTRO del EXISTS: `V_acc = EXISTS(SELECT 1 FROM suggestions s WHERE s.id = suggestion_outcomes.suggestion_id AND s.org_id = suggestion_outcomes.org_id AND s.status IN ('approved','resolved'))`, usado en INSERT y en el WITH CHECK de UPDATE.
+- **O9:** en UPDATE, si `auth.uid()` no es NULL y `NEW.outcome` no es NULL → `recorded_by := auth.uid()`, `recorded_at := now()` aunque el outcome no cambie (el último que marca figura como autor). Sin sesión (service_role/SQL editor) se conservan los OLD. Test: «mismo outcome, otra persona».
+- **O10:** aceptado y documentado: el log local es por empresa; en un navegador compartido, quien entra primero sube las marcas locales a su nombre.
+- **O11:** migración local con `upsert(..., { onConflict: 'suggestion_id', ignoreDuplicates: true })` (ON CONFLICT DO NOTHING, alcanza con el grant de INSERT); única excepción a «sin upsert» (S10). Test PGlite de `INSERT ... ON CONFLICT (suggestion_id) DO NOTHING` como authenticated.
