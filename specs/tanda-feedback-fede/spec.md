@@ -1,6 +1,6 @@
 # Tanda feedback de Fede — arreglos chicos antes del rediseño B
 
-Estado: **spec** (2026-12-14). Carril: **MEDIANO** (cambia comportamiento existente; sin migración, sin RLS, sin
+Estado: **construida, en PR** (2026-12-14). Carril: **MEDIANO** (cambia comportamiento existente; sin migración, sin RLS, sin
 dependencias). Origen: documento «Feedback UX/UI para Nokko» de Fede (2026-12-14, ítems FD-NN), verificado en código
 por Maga, Varo y George = `docs/audits/hallazgos.md` F-013..F-019.
 
@@ -46,3 +46,31 @@ por Maga, Varo y George = `docs/audits/hallazgos.md` F-013..F-019.
 
 F-020 (carga lenta → `specs/ui-amigable/` capa 1); F-021 aviso de pausa diaria (migración); F-022..F-026; estilos de
 la dirección B; procesar el CSV en el servidor.
+
+## Build (2026-12-14, rama `fix/tanda-feedback-fede`)
+
+Un commit por hallazgo; cada test se vio en rojo antes del arreglo. Lint (0 errores), tsc, test (576 archivos,
+8060 tests) y build en verde.
+
+- **CA1 · F-013.** `use-me.ts:66-75` lee el error de `profiles` y `org_members` y lo lanza. `components/shell-main.tsx`
+  muestra esqueleto, error con «Reintentar» o «Crea una empresa» (sólo tras lectura exitosa). `route.tsx:160` agrega
+  «No pudimos cargar el menú». No se tocó `beforeLoad`, `errorComponent`, `pendingComponent` ni `ssr`.
+- **CA2 · F-014.** `SavedPick` en `components/fields.tsx`: valor local mientras guarda, vuelve atrás si falla. Lo usan
+  línea y cobro de Productos (`products.tsx`) y la línea de segmento (`strategy/motions.tsx`).
+- **CA3 · F-015.** `components/saved-input.tsx` (con `mergeServerEdits`) en nombre, precio y coste; `key={p.id}`.
+- **CA4 · F-016.** `leads.entrada.tsx` (`CsvImport`): barra, «X de N filas», aviso y `beforeunload` mientras corre,
+  «Entraron X de N…» si se corta, y «Sin tope de filas; se envía de a 200» (desde `LEAD_LIMITS`).
+- **CA5 · F-017.** `PerSend` en `leads.entrada.tsx`: tope `LEAD_LIMITS.maxLeads` en conexiones de leads. No hay server
+  function que guarde ese campo (escribe el cliente; el enlace público ya corta en 200). **Las conexiones de cuentas
+  siguen en 500** (`MAX_ACCOUNTS_PER_SEND`, `lib/leads.ts`), que es lo que acepta su enlace.
+- **CA6 · F-018.** `pickG2Product` sin caída a `list[0]`; `G2ChoiceNeeded` con hasta 5 opciones (`lib/apify.ts`).
+  `battlecardFromReviews` responde `{ options }` (la respuesta con battlecard no cambia); el diálogo ofrece «Elegir X».
+  Elegir lee por enlace, sin otra búsqueda. El agente y el segundo plano reciben las opciones en el mensaje de error.
+- **CA7 · F-019.** `components/missing-data.tsx` bajo margen o payback sin dato (Modelos de venta, KPIs del trimestre,
+  presupuesto por segmento y por trimestre, cobertura por segmento); líneas del deal nombran el producto sin costo; la
+  fila de Productos dice qué falta. La pestaña «Payback real» ya tenía su texto con enlace y no cambió.
+
+**Queda manual (en la app publicada):** 1) Productos: cambiar la línea con las flechas del teclado; editar precio y
+costo seguidos con Tab. 2) Entrada: subir un CSV de más de 200 filas, intentar cerrar la pestaña mientras corre; poner
+300 en «Por envío». 3) Battlecard con un nombre ambiguo (gasta Apify). 4) Ver un deal con un producto sin costo.
+5) El estado de error de la carga inicial: con la red cortada en DevTools después de iniciar sesión.
