@@ -23,6 +23,9 @@ type Fixture = {
   onboarding: { step: string; completed_at: string | null } | null;
   pct: number;
   aiPaused: boolean;
+  aiReadFailed?: boolean;
+  staleLoading?: boolean;
+  segmentsFailed?: boolean;
 };
 
 const h = vi.hoisted(() => ({ f: null as unknown as Fixture, open: vi.fn() }));
@@ -92,26 +95,31 @@ vi.mock("@/hooks/screen-queries", () => ({
   settle: async () => undefined,
 }));
 vi.mock("@/components/stale-settings", () => ({
-  useStaleSettings: () => ({ data: { segments: [], staleDays: null } }),
-}));
-vi.mock("@/hooks/use-leads", () => ({
-  leadsQuery: (orgId: string) => ({
-    queryKey: ["leads-test", orgId],
-    queryFn: async () => ({ leads: [] }),
-  }),
+  useStaleSettings: () =>
+    h.f.staleLoading
+      ? { data: undefined, isLoading: true, isError: false }
+      : {
+          data: { segments: [], staleDays: null, segmentsFailed: !!h.f.segmentsFailed },
+          isLoading: false,
+          isError: false,
+        },
 }));
 vi.mock("@/components/home/today-inbox", () => ({
   TodayInbox: () => <section data-testid="today">Hoy</section>,
 }));
 vi.mock("@/hooks/use-home-today", () => ({
-  useTodayTasks: () => ({ data: [] }),
-  useHomeReplies: () => ({ data: null }),
+  useTodayTasks: () => ({ data: [], isLoading: false }),
+  useHomeReplies: () => ({ data: null, isLoading: false }),
+  useNextMeeting: () => ({ data: null, isLoading: false }),
+  useLeadsToQualify: () => ({ data: 0, isLoading: false }),
 }));
 vi.mock("@/components/agent", () => ({ useAgent: () => ({ open: h.open }) }));
 vi.mock("@/components/org-create", () => ({ OrgCreateForm: () => <div /> }));
 vi.mock("@/lib/orchestrator.functions", () => ({ orchestratorStatus: {} }));
 vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => async () => ({ ai: { paused: h.f.aiPaused } }),
+  useServerFn: () => async () => ({
+    ai: { paused: h.f.aiPaused, readFailed: !!h.f.aiReadFailed, limit: 50 },
+  }),
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
@@ -278,6 +286,21 @@ describe("AI paused (E-3.8)", () => {
     expect(within(await cardList()).getAllByRole("link")).toHaveLength(4);
     expect(h.open).not.toHaveBeenCalled();
   });
+  it("V8: a monthly cap that exists says when it resumes (the 1st of next month)", async () => {
+    const f = ACME();
+    f.aiPaused = true;
+    await mount(f);
+    expect(await screen.findByText(/Se reanuda el 1 de /)).toBeInTheDocument();
+  });
+  it("a spend that could not be read is not a pause by the cap: the field stays on", async () => {
+    const f = ACME();
+    f.aiPaused = true;
+    f.aiReadFailed = true;
+    await mount(f);
+    await cardList();
+    expect(screen.getByRole("textbox", { name: "¿Qué movemos hoy?" })).toBeEnabled();
+    expect(screen.queryByText(/La IA está en pausa/)).toBeNull();
+  });
   it("AE: «Pídele al Owner que lo revise.»", async () => {
     const f = ACME();
     f.roles = ["ae"];
@@ -311,6 +334,77 @@ describe("source guards (E-3.7, E-3.10)", () => {
     );
     expect(home).not.toMatch(/fetchAll/);
     expect(home).toMatch(/industry,size,country,owner_id/);
-    expect(home).toMatch(/created_by,deal_id/);
+    // R3/R4: the next meeting and the SDR count are their own filtered reads, never the company's lists.
+    expect(read("src/routes/_authenticated/home.tsx")).not.toMatch(/leadsQuery|fetchAll/);
+    expect(read("src/hooks/use-home-today.ts")).not.toMatch(/leadsQuery|fetchAll|select\("\*"\)/);
+  });
+});
+
+describe("R6: the cards wait for every source of the role", () => {
+  const aeStale = () => {
+    const f = ACME();
+    f.roles = ["ae"];
+    f.onboarding = null;
+    f.queue = { items: [], failed: [] };
+    f.home.deals = [
+      { ...f.home.deals[0]!, owner_id: "u1", health: "green", updated_at: "2026-09-01T00:00:00Z" },
+    ];
+    return f;
+  };
+  it("while the stale settings load, a skeleton and no card pops in alone", async () => {
+    const f = aeStale();
+    f.staleLoading = true;
+    await mount(f);
+    await screen.findByTestId("today");
+    expect(
+      screen.getByRole("status", { name: "Cargando lo que puedes mover hoy" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Lo que puedes mover hoy" })).toBeNull();
+  });
+  it("with the segments unread, «Retoma tus deals» has no number (no default threshold)", async () => {
+    const f = aeStale();
+    await mount(f);
+    expect(within(await cardList()).getByText("Retoma tus deals")).toBeInTheDocument();
+    cleanup();
+    const g = aeStale();
+    g.segmentsFailed = true;
+    await mount(g);
+    await screen.findByTestId("today");
+    expect(screen.queryByText("Retoma tus deals")).toBeNull();
+    expect(screen.queryByText("Estás al día")).toBeNull();
+  });
+});
+
+describe("V1, V3, V4: card layout", () => {
+  it("4 cards: 4 columns from lg; band with a hairline below; text from the top", async () => {
+    await mount(ACME());
+    const list = await cardList();
+    expect(list.className).toMatch(/lg:grid-cols-4/);
+    const card = within(list).getAllByRole("link")[0]!;
+    const band = card.querySelector("[data-band]")!;
+    expect(band.className).toMatch(/border-b/);
+    expect(band.className).toMatch(/border-hairline/);
+    expect(card.querySelector("[data-card-text]")!.className).toMatch(/md:justify-start/);
+  });
+  it("1 card from md: one column, horizontal across the width with the square at the left", async () => {
+    const f = ACME();
+    f.onboarding = null;
+    f.home.deals = [];
+    f.home.accounts = [];
+    await mount(f);
+    const list = await cardList();
+    expect(list.className).toMatch(/md:grid-cols-1/);
+    expect(list.className).not.toMatch(/lg:grid-cols-[2-4]/);
+    const card = within(list).getByRole("link");
+    expect(card.className).toMatch(/md:flex-row/);
+    expect(card.querySelector("[data-band]")).toBeNull();
+    expect(card.querySelector("[data-square]")!.className).not.toMatch(/md:hidden/);
+  });
+  it("3 cards: 3 columns from lg", async () => {
+    const f = ACME();
+    f.onboarding = { step: "roadmap", completed_at: null };
+    f.pct = 100;
+    await mount(f);
+    expect((await cardList()).className).toMatch(/lg:grid-cols-3/);
   });
 });

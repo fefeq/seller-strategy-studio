@@ -37,6 +37,21 @@ describe("Button: pill", () => {
     expect(outline).toContain("shadow-soft");
     expect(outline).not.toContain("rounded-md");
   });
+  it("V9: disabled in dark sits on paper-edge with ink-faint, never sunk into paper-sunk", () => {
+    render(
+      <>
+        <Button disabled>Enviar</Button>
+        <Button disabled variant="outline">
+          Otra
+        </Button>
+      </>,
+    );
+    for (const name of ["Enviar", "Otra"]) {
+      const c = cls(screen.getByRole("button", { name }));
+      expect(c).toContain("dark:disabled:bg-paper-edge");
+      expect(c).toContain("disabled:text-ink-faint");
+    }
+  });
   it("the primary is indigo, never filled ink", () => {
     render(<Button>Guardar</Button>);
     const c = cls(screen.getByRole("button", { name: "Guardar" }));

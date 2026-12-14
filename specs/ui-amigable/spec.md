@@ -69,6 +69,20 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
 - **D14 — Seguir con el resto** (Marcelo, 2026-12-14: «seguí con B … después seguí implementando el resto, tenés mi
   ok»). El merge y la publicación de cada capa siguen con su sí (CA6); migraciones y gasto de API, PREGUNTÁ PRIMERO.
 
+- **D15 — Arreglos de capa 3 tras la revisión independiente y la de Varo** (orquestador, 2026-12-14). R1 «Retoma tus
+  deals» = `staleDeals()` con todos los deals de la empresa (como Pipeline) y después los propios: el mismo número que
+  Pipeline. R2 deals de Inicio con el tope de lectura como cuentas: cortado = sin tarjeta, nunca un número cortado. R3
+  la próxima reunión se lee ya filtrada (creada por mí o en un deal mío), no de las 6 de la empresa. R4 SDR: sólo un
+  conteo (`head`) de sus leads sin calificar, sin `leadsQuery`. R5 «Califica tus leads» cuenta sólo `owner_id` = yo
+  (los sin dueño no son «tuyos»). R6 Inicio espera todas las fuentes antes de mostrar tarjetas; sin segmentos, «Retoma
+  tus deals» queda sin dato. R7 «Hoy» y «vence hoy» con la fecha local. V1 filete bajo la banda; V2 pieza `al-dia` de
+  dos cartas en diagonal (atrás `area-1`, adelante base con círculo `area-1`, coral igual); V3 texto arriba; V4 desde
+  lg tantas columnas como tarjetas (1–4) y con 1 tarjeta en md+ horizontal a todo el ancho con el cuadro a la
+  izquierda; V5 «Mientras tanto» sin ítems = una línea quieta sin chips; V6 la línea de estrategia deshabilitada no
+  queda en esqueleto; V7 sin punto en «Nada sale sin tu permiso»; V8 IA en pausa dice «se reanuda el 1 de <mes>» sólo
+  si el tope es mensual y hay dato; V9 Button deshabilitado en oscuro `paper-edge` + `ink-faint`; V10 el conteo de
+  decisiones aparece una vez como cifra.
+
 ## Criterios de aceptación
 
 Detalle de cada estado en `specs/ui-amigable/diseno.md` (E1–E10) y `DESIGN.md` (B, 2026-12-13).

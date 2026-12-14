@@ -1,7 +1,7 @@
 // specs/ui-amigable capa 3 (CA3, E2–E4, S3; escenarios E-3.1, 3.2, 3.3, 3.5, 3.6, 3.7, 3.10): the cards of Inicio come
 // from one pure rule. Up to 4, only with a count above zero, in the order of urgency of each role, never an invented
 // number: a source that could not be read gives no card, and a failed queue never says zero. Fictional data only.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   HOME_CARD_MAX,
   homeCards,
@@ -59,12 +59,13 @@ function base(o: Partial<HomeCardsInput> = {}): HomeCardsInput {
     userId: ME,
     hasOrg: true,
     queue: { items: [], failed: [] },
-    home: { deals: [deal("d0")], accounts: [account("a0")], meetings: [] },
+    home: { deals: [deal("d0")], accounts: [account("a0")] },
     stale: { segments: [], staleDays: null },
     onboarding: { session: { step: "roadmap", completed_at: null }, setupPct: 100 },
     replies: null,
-    leads: [],
+    leads: 0,
     tasks: [],
+    nextMeeting: null,
     now: NOW,
     ...o,
   };
@@ -107,7 +108,6 @@ describe("Owner / Sales Leader (E-3.1)", () => {
           ...["n1", "n2", "n3", "n4", "n5"].map((id) => account(id, { country: null })),
           account("ok1"),
         ],
-        meetings: [],
       },
       onboarding: { session: { step: "diagnosis", completed_at: null }, setupPct: 60 },
     });
@@ -178,7 +178,6 @@ describe("«Completa N cuentas» only navigates (E-3.10)", () => {
       home: {
         deals: [deal("d0")],
         accounts: ["a", "b", "c", "d", "e"].map((id) => account(id, { industry: null })),
-        meetings: [],
       },
     });
     const card = homeCards(i).find((c) => c.id === "accounts")!;
@@ -201,9 +200,7 @@ describe("«Completa N cuentas» only navigates (E-3.10)", () => {
   });
   it("at the read cap of 1 000 rows the count is not known: no card instead of a short number", () => {
     const many = Array.from({ length: 1000 }, (_, n) => account(`x${n}`, { size: null }));
-    expect(
-      ids(base({ home: { deals: [deal("d0")], accounts: many, meetings: [] } })),
-    ).not.toContain("accounts");
+    expect(ids(base({ home: { deals: [deal("d0")], accounts: many } }))).not.toContain("accounts");
   });
 });
 
@@ -220,24 +217,15 @@ describe("AE sees only their own (E-3.2)", () => {
           ...["o1", "o2", "o3", "o4"].map((id) => deal(id, { owner_id: OTHER, health: "red" })),
         ],
         accounts: [account("a1", { industry: null, owner_id: OTHER })],
-        meetings: [
-          {
-            id: "m-other",
-            title: "Reunión ajena",
-            scheduled_at: "2026-12-14T11:00:00Z",
-            account_id: null,
-            deal_id: null,
-            created_by: OTHER,
-          },
-          {
-            id: "m1",
-            title: "Demo con Norte SA",
-            scheduled_at: "2026-12-14T15:00:00Z",
-            account_id: "a1",
-            deal_id: "mine",
-            created_by: OTHER,
-          },
-        ],
+      },
+      // R3: the read already keeps only their meetings (created by them or on their deal).
+      nextMeeting: {
+        id: "m1",
+        title: "Demo con Norte SA",
+        scheduled_at: "2026-12-14T15:00:00Z",
+        account_id: "a1",
+        deal_id: "mine",
+        created_by: OTHER,
       },
       replies: 4,
     });
@@ -253,7 +241,7 @@ describe("AE sees only their own (E-3.2)", () => {
     expect(ids(ae())).not.toContain("accounts");
   });
 
-  it("the next meeting is theirs (created by them or on their deal) and opens its deal", () => {
+  it("the next meeting opens its deal", () => {
     const next = homeCards(ae()).find((c) => c.id === "next")!;
     expect(next.title).toBe("Prepara tu próxima reunión");
     expect(next.line).toContain("Demo con Norte SA");
@@ -262,7 +250,7 @@ describe("AE sees only their own (E-3.2)", () => {
 
   it("without a meeting, the most urgent task of theirs", () => {
     const i = ae();
-    i.home!.meetings = [];
+    i.nextMeeting = null;
     i.tasks = [
       { id: "t1", title: "Enviar propuesta a Delta SRL", due_date: "2026-12-20", account_id: null },
       { id: "t2", title: "Llamar a Kappa SA", due_date: "2026-12-13", account_id: "a1" },
@@ -279,30 +267,67 @@ describe("AE sees only their own (E-3.2)", () => {
     i.stale = undefined;
     expect(ids(i)).not.toContain("stale");
   });
+
+  it("R1: the threshold comes from the whole company's cycle, as in Pipeline, then only their deals", () => {
+    const seg = {
+      id: "s1",
+      name: "Mid",
+      acv_min: null,
+      acv_max: null,
+      win_rate_target: null,
+      cac_target: null,
+      gross_margin_pct: null,
+      payback_months: null,
+    };
+    const won = (id: string) =>
+      deal(id, {
+        owner_id: OTHER,
+        stage: "won",
+        segment_id: "s1",
+        created_at: daysAgo(320),
+        closed_at: daysAgo(20),
+        updated_at: daysAgo(20),
+      });
+    const i = ae();
+    i.stale = { segments: [seg], staleDays: null };
+    // Other people's won deals give a real cycle of 300 days → threshold 60 days: 40 idle days is not cold.
+    i.home!.deals = [
+      deal("mine", { segment_id: "s1", updated_at: daysAgo(40) }),
+      won("w1"),
+      won("w2"),
+    ];
+    expect(ids(i)).not.toContain("stale");
+    i.home!.deals.push(deal("mine2", { segment_id: "s1", updated_at: daysAgo(70) }));
+    i.home!.deals.push(
+      deal("theirs", { owner_id: OTHER, segment_id: "s1", updated_at: daysAgo(90) }),
+    );
+    expect(homeCards(i).find((c) => c.id === "stale")).toMatchObject({ count: 1 });
+  });
+
+  it("R2: deals cut at the read cap give no deal card, never a cut number", () => {
+    const i = ae();
+    i.home!.deals = Array.from({ length: 1000 }, (_, n) =>
+      deal(`x${n}`, { updated_at: daysAgo(40), health: "red" }),
+    );
+    expect(ids(i)).not.toContain("stale");
+    expect(ids({ ...i, role: "leader", onboarding: base().onboarding })).not.toContain("risk");
+  });
+
+  it("an AE whose next meeting is not read yet is not «al día»", () => {
+    expect(homeUpToDate(base({ role: "ae", onboarding: undefined, nextMeeting: undefined }))).toBe(
+      false,
+    );
+  });
 });
 
 describe("SDR without a linked mailbox (E-3.3)", () => {
-  const lead = (
-    id: string,
-    o: { owner_id?: string | null; stage?: string; qualification?: unknown } = {},
-  ) => ({
-    id,
-    owner_id: ME,
-    stage: "new",
-    qualification: null,
-    ...o,
-  });
   const sdr = () =>
     base({
       role: "sdr",
       onboarding: undefined,
       replies: null,
-      leads: [
-        ...["l1", "l2", "l3", "l4", "l5"].map((id) => lead(id)),
-        lead("l6", { owner_id: null, stage: "contacted" }),
-        lead("other", { owner_id: OTHER }),
-        lead("closed", { stage: "disqualified" }),
-      ],
+      // R4/R5: the count of their own open leads without qualification (owner_id = me), read with head.
+      leads: 6,
       tasks: [
         { id: "t1", title: "Seguimiento", due_date: "2026-12-14", account_id: null },
         { id: "t2", title: "Luego", due_date: "2026-12-30", account_id: null },
@@ -343,7 +368,6 @@ describe("the queue failed (E-3.5)", () => {
       home: {
         deals: [deal("d1", { health: "red" }), deal("d2", { health: "red" })],
         accounts: [account("a")],
-        meetings: [],
       },
     });
     const cards = homeCards(i);
@@ -383,7 +407,7 @@ describe("new company (E-3.7)", () => {
   const fresh = () =>
     base({
       onboarding: { session: null, setupPct: 0 },
-      home: { deals: [], accounts: [], meetings: [] },
+      home: { deals: [], accounts: [] },
       queue: { items: [item("s:1", "suggestion", 1)], failed: [] },
     });
   it("an Owner with no data and no onboarding started sees one card: «Empieza tu puesta en marcha»", () => {
@@ -401,11 +425,32 @@ describe("new company (E-3.7)", () => {
   });
   it("a company with data whose leader never started: the start card takes the strategy place", () => {
     const i = fresh();
-    i.home = { deals: [deal("d1", { health: "red" })], accounts: [], meetings: [] };
+    i.home = { deals: [deal("d1", { health: "red" })], accounts: [] };
     expect(ids(i)).toEqual(["urgent", "risk", "start"]);
   });
   it("without a company there is one card: «Crea tu empresa»", () => {
     const cards = homeCards(base({ hasOrg: false, home: undefined, queue: undefined }));
     expect(cards.map((c) => [c.id, c.target])).toEqual([["company", { to: "create-org" }]]);
+  });
+});
+
+describe("R7: «hoy» is the person's local day, not UTC", () => {
+  const TZ0 = process.env.TZ;
+  afterEach(() => {
+    if (TZ0 === undefined) delete process.env.TZ;
+    else process.env.TZ = TZ0;
+  });
+  it("at 22:00 in UTC-3 a task due tomorrow does not «vence hoy»", () => {
+    process.env.TZ = "America/Argentina/Buenos_Aires";
+    // 2026-12-15T01:00Z = 14 Dec, 22:00 in Buenos Aires.
+    const now = new Date("2026-12-15T01:00:00Z");
+    const tasks = [
+      { id: "t1", title: "Mañana", due_date: "2026-12-15", account_id: null },
+      { id: "t2", title: "Hoy", due_date: "2026-12-14", account_id: null },
+    ];
+    const card = homeCards(base({ role: "sdr", onboarding: undefined, tasks, now })).find(
+      (c) => c.id === "tasks",
+    );
+    expect(card).toMatchObject({ count: 1, line: "1 tarea vence hoy" });
   });
 });

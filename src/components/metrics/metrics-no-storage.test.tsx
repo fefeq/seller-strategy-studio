@@ -29,7 +29,15 @@ vi.mock("@/hooks/use-onboarding", () => ({ useOnboarding: () => ({ data: null })
 vi.mock("@/components/org-create", () => ({ OrgCreateForm: () => <div /> }));
 vi.mock("@/hooks/use-setup", () => ({ useSetup: () => ({ data: { status: { pct: 40 } } }) }));
 vi.mock("@/hooks/use-decision-queue", () => ({
-  useDecisionQueue: () => ({ data: { items: [], failed: [] }, isPending: false, isError: false }),
+  // One decision waiting, so «Hoy» keeps its time chips (an empty day is one quiet line, D15 V5).
+  useDecisionQueue: () => ({
+    data: {
+      items: [{ key: "s:1", kind: "suggestion", priority: 2, title: "Decisión" }],
+      failed: [],
+    },
+    isPending: false,
+    isError: false,
+  }),
 }));
 vi.mock("@/components/agent", () => ({ useAgent: () => ({ open: vi.fn() }) }));
 vi.mock("@/lib/orchestrator.functions", () => ({ orchestratorStatus: {} }));

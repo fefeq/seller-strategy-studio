@@ -29,6 +29,12 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: (t: string) => chain(t) } };
 });
 vi.mock("@/components/home/queue-summary", () => ({ QueueSummary: () => null }));
+const queue = vi.hoisted(() => ({
+  value: { data: { items: [] as unknown[], failed: [] as string[] }, isPending: false },
+}));
+vi.mock("@/hooks/use-decision-queue", () => ({ useDecisionQueue: () => queue.value }));
+vi.mock("@/components/home/strategy-week-line", () => ({ StrategyWeekLine: () => null }));
+vi.mock("@/components/home/budget-pause-line", () => ({ BudgetPauseLine: () => null }));
 vi.mock("@/hooks/use-me", () => ({
   useMe: () => ({ data: { user: { id: "u1" }, roles: ["ae"], currentOrg: { org_id: "o1" } } }),
 }));
@@ -72,6 +78,36 @@ describe("«Hoy» keeps the anchor of the guided tour (S2, E-3.11)", () => {
     expect(row.className).toMatch(/bg-paper-edge/);
     expect(row.className).toMatch(/rounded-xl/);
     expect(row.querySelector("[data-icon-circle]")?.className).toMatch(/size-9/);
+  });
+});
+
+describe("V5 (specs/ui-amigable D15): nothing for today is one quiet line", () => {
+  it("no rows and nothing waiting: one text-meta line and no 15/30/1 h chips", async () => {
+    const saved = tasks.splice(0, tasks.length);
+    try {
+      const { container } = wrap(
+        <TodayInbox meetings={[]} budget="30" controls={<span>selector</span>} />,
+      );
+      const line = await screen.findByText(
+        "Nada espera tu decisión. Sin reuniones, tareas ni respuestas para hoy.",
+      );
+      expect(line.className).toMatch(/text-meta/);
+      expect(screen.queryByText("selector")).toBeNull();
+      expect(container.querySelector('[data-tour="home-today"]')).not.toBeNull();
+    } finally {
+      tasks.push(...saved);
+    }
+  });
+  it("with decisions waiting the list keeps its chips even with no rows", async () => {
+    const saved = tasks.splice(0, tasks.length);
+    queue.value = { data: { items: [{ key: "s:1" }], failed: [] }, isPending: false };
+    try {
+      wrap(<TodayInbox meetings={[]} budget="30" controls={<span>selector</span>} />);
+      expect(await screen.findByText("selector")).toBeInTheDocument();
+    } finally {
+      tasks.push(...saved);
+      queue.value = { data: { items: [], failed: [] }, isPending: false };
+    }
   });
 });
 

@@ -74,9 +74,10 @@ describe("AskNokko", () => {
     expect(h.open).toHaveBeenCalledWith({ prompt: "x", fresh: true });
   });
 
-  it("says «Nada sale sin tu permiso» under the field (P13)", () => {
-    render(<AskNokko paused={false} owner={false} />);
+  it("says «Nada sale sin tu permiso» under the field (P13), with no status dot (V7)", () => {
+    const { container } = render(<AskNokko paused={false} owner={false} />);
     expect(screen.getByText(/Nada sale sin tu permiso/)).toBeInTheDocument();
+    expect(container.querySelector(".bg-state-ok")).toBeNull();
   });
 
   it("takes the focus on entering only on desktop", () => {
@@ -102,6 +103,14 @@ describe("AskNokko with the AI paused (E-3.8)", () => {
       "/integrations#tope-ia",
     );
     expect(field()).not.toHaveFocus();
+  });
+
+  it("V8: says when it resumes only when that is known", () => {
+    render(<AskNokko paused owner resumes="Se reanuda el 1 de enero." />);
+    expect(screen.getByText(/Se reanuda el 1 de enero\./)).toBeInTheDocument();
+    cleanup();
+    render(<AskNokko paused owner resumes={null} />);
+    expect(screen.queryByText(/reanuda/)).toBeNull();
   });
 
   it("anyone else reads «Pídele al Owner que lo revise.» (FL-85) and gets no link to the cap", () => {
