@@ -54,6 +54,7 @@ después) y recién después publicar el código. Vuelta atrás: revertir el PR;
   - S13 La migración local corre en las dos superficies que montan `OutcomeCapture` y su marca guarda fecha.
 - Maga: flujo propuesto · 2 pasos (antes 3, y sin camino para marcar tras aceptar) · 2026-12-14
 - Varo: diseno.md · 9 estados · 2026-12-14
+- Elisa: escenarios.md · 25 escenarios (ALTA 20) · 2026-12-14
 
 ## Decisiones de Marcelo — 2026-12-14 (flujo)
 - D8: las «resueltas solas» se marcan sólo desde Equipo; Para mí muestra lo que la persona aprobó.
