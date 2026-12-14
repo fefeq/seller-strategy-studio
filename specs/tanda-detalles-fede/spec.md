@@ -20,7 +20,7 @@ Revisado: 2026-12-14 · Carril: MEDIANO · Sin migración · Origen: nits de la 
 
 ## Build (2026-12-14, rama `fix/tanda-detalles-fede`)
 
-Un commit por CA; cada test se vio en rojo antes del arreglo. Lint (0 errores), tsc, test (600 archivos, 8637 tests)
+Un commit por CA; cada test se vio en rojo antes del arreglo. Lint (0 errores), tsc, test (600 archivos; 8651 tests tras la revisión)
 y build en verde. Sin migración ni dependencias; no se tocó login, sesión ni la guarda de `route.tsx`.
 
 - **CA1.** `use-me.ts`: el error de `profiles` se registra con `safeErrorLog`; la empresa actual sale del RPC
@@ -30,11 +30,24 @@ y build en verde. Sin migración ni dependencias; no se tocó login, sesión ni 
   que el bloque mantiene el error con el botón apagado. Se devolvió la promesa en los `refetch` que la tiraban.
 - **CA3.** `useBlocker` + `askConfirm` en la importación. El aviso de cerrar la pestaña pasó del componente a la
   importación: el envío sigue si la persona cambia de pantalla, y por eso el texto no dice que se corta.
-- **CA4.** `ingestLead` devuelve `leadCreated` e `importLeads` suma `leadsCreated` (en etapas de venta `status` habla
+- **CA4** (ajustado en la revisión, ver abajo). `ingestLead` devuelve `leadCreated` e `importLeads` suma `leadsCreated` (en etapas de venta `status` habla
   del deal). El aviso final y «Entraron N» usan leads creados; si hubo actualizados, se dice aparte.
 - **CA5.** Paso de reseñas de un play propio: la pausa es la de antes (mismo gasto), con motivo
   `competitor_ambiguous`, texto que pide la URL de G2 en Posicionamiento, y el paso lee esa URL.
   `splitCompetitors` ya no corta una URL por sus «/».
+
+### Revisión independiente de #260 (2026-12-14)
+
+Arreglado, cada uno con su test en rojo primero:
+
+- CA1: `current_org()` sin error pero vacío, con varias empresas, también es error.
+- CA5: el enlace de G2 se usa sólo si está junto al nombre del primer competidor o si hay uno solo; en cualquier otro
+  caso se busca por nombre (y, si G2 no lo resuelve, sale el aviso de CA5).
+- CA4: una fila de venta sobre un lead que ya estaba cuenta como actualizada; tras un lote fallido se dice «Entraron al
+  menos N» (o «No se confirmó ningún lead nuevo»).
+
+**Pendiente (hallazgo 5, no se arregló):** tras «Salir» a mitad de una importación y volver, la pantalla arranca de cero:
+no muestra la que sigue corriendo y deja empezar otra. No duplica registros.
 
 **Abierto (decide Marcelo):** un play en pausa de seguridad no se puede reactivar (regla previa); por eso el texto pide
 crear uno nuevo. Permitir reactivar sólo este motivo cambia el circuito de gasto.
