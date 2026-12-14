@@ -253,3 +253,8 @@ la revisión independiente y de Varo ya aplicados; falta el sí de Marcelo para 
 - Pendientes anotados: V12 toast en oscuro (toca __root.tsx, NUNCA), V15 «Tablero» índigo en Leads, N8 separador de miles en useCurrency, cabecera de Leads P12 (segunda pasada tras #259), re-entrada tras «Salir» en leads/entrada.
 - Specs con diseño listo, falta build: F-023 (sugerencias-contexto: Maga, Varo, Elisa hechos), F-012 (benchmark-win-rate: Maga y Varo hechos, falta Elisa), F-024 UI (Maga hecho, Varo en curso, falta Elisa; bloque «¿Cómo salió?», columna Resultado en Equipo, panel en Métricas).
 - Cada build se muestra a Marcelo antes de lanzar; cada merge con su sí.
+
+## Autorización de Marcelo — 2026-12-14 (sólo esta tanda)
+- Mergear y publicar solo los PR que faltan (F-012 #263, F-023, F-024 parte visible, cabecera de Leads) cuando pasen revisión independiente, Varo y chequeos verdes. Si una revisión encuentra algo que no se puede cerrar, frenar y preguntar.
+- Aplicar la migración 0130 en producción por el agente de Lovable tras mergear #262, con foto de permisos antes y después; si no coincide, frenar, no publicar el código de F-024 y avisar.
+- Avisar a Marcelo cuando esté listo para UAT.
