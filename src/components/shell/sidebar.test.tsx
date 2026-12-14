@@ -97,6 +97,36 @@ describe("Sidebar B · active item (E1)", () => {
     expect(link("Cuentas")).toHaveAttribute("aria-current", "page");
     expect(link("Inicio")).not.toHaveAttribute("aria-current");
   });
+  it("marks the active pill with a hairline border too, for both themes (V1)", () => {
+    setup({ path: "/home" });
+    expect(link("Inicio").className).toContain("border-hairline");
+    expect(link("Inicio").className).toMatch(/(^|\s)border(\s|$)/);
+  });
+  it("shows the count as an indigo pill, DM Sans 500 tabular, capped at 99+ (V4)", () => {
+    setup({ pendingDecisions: 150 });
+    const b = within(link("Sugerencias")).getByLabelText("150 pendientes de tu decisión");
+    expect(b).toHaveTextContent("99+");
+    expect(b.className).toContain("rounded-full");
+    expect(b.className).toContain("tabular-nums");
+    expect(b.className).toContain("font-medium");
+    expect(b.className).not.toContain("font-mono");
+  });
+  it("in the rail the count is a filled indigo pill on the circle's top right with a paper ring (V4)", () => {
+    setup({ mode: "rail", pendingDecisions: 150 });
+    const b = within(link("Sugerencias")).getByLabelText("150 pendientes de tu decisión");
+    expect(b).toHaveTextContent("99+");
+    for (const c of [
+      "bg-accent-brand",
+      "text-accent-brand-foreground",
+      "ring-2",
+      "ring-paper",
+      "rounded-full",
+      "top-0",
+      "right-0",
+    ])
+      expect(b.className).toContain(c);
+    expect(b.className).not.toContain("font-mono");
+  });
   it("shows the pending decisions next to Sugerencias", () => {
     setup({ pendingDecisions: 4 });
     expect(
@@ -124,6 +154,13 @@ describe("Sidebar B · Pregúntale a Nokko (CA2, S2)", () => {
 });
 
 describe("Sidebar B · rail", () => {
+  // D12 · R1: the rail has no group titles to unfold, so a folded group must not disappear from it.
+  it("shows every visible entry even when Tu estrategia and Ajustes are folded", () => {
+    setup({ mode: "rail", openGroups: { strategy: false, settings: false } });
+    for (const n of ["Empresa", "Equipo", "Conexiones", "Conectar asistentes", "Memoria", "Plays"])
+      expect(link(n)).toBeInTheDocument();
+    expect(within(nav()).getAllByRole("link")).toHaveLength(21);
+  });
   it("shows the circles with their names for assistive tech, the active one marked, and a way to open the bar", () => {
     const p = setup({ mode: "rail", path: "/deals", onExpand: vi.fn() });
     expect(link("Pipeline")).toHaveAttribute("aria-current", "page");
@@ -139,11 +176,66 @@ describe("Sidebar B · rail", () => {
   });
 });
 
+describe("Sidebar B · folding (R2)", () => {
+  it("a group can be folded while you are on one of its pages: aria-expanded follows the click", () => {
+    const p = setup({ path: "/team", openGroups: { settings: true } });
+    const btn = screen.getByRole("button", { name: "Ajustes" });
+    expect(btn).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(btn);
+    expect(p.onToggleGroup).toHaveBeenCalledWith("settings", false);
+  });
+  it("folded by the person on one of its pages, it shows folded", () => {
+    setup({ path: "/team", openGroups: { settings: false } });
+    expect(screen.getByRole("button", { name: "Ajustes" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(within(nav()).queryByRole("link", { name: /^Equipo/ })).toBeNull();
+  });
+});
+
+describe("Sidebar B · one content axis at 20 px (V7)", () => {
+  it("items start at 12 + 1 (border) + 7 px and group titles at 12 + 8 px", () => {
+    setup();
+    expect(link("Inicio").className).toContain("pl-[7px]");
+    expect(within(nav()).getByText("Tu día").className).toContain("px-2");
+    expect(screen.getByRole("button", { name: "Ajustes" }).className).toContain("px-2");
+    expect(screen.getByRole("button", { name: /Pregúntale a Nokko/ }).className).toContain(
+      "pl-[7px]",
+    );
+  });
+});
+
+describe("Sidebar B · scroll fade (V2)", () => {
+  it("fades the bottom 24 px only while there is content below", () => {
+    setup();
+    const area = document.querySelector<HTMLElement>("[data-scroll-fade]")!;
+    expect(area.className).toContain("mask-image");
+    expect(area.className).toContain("24px");
+    const set = (top: number, client: number, height: number) => {
+      Object.defineProperty(area, "scrollTop", { configurable: true, value: top });
+      Object.defineProperty(area, "clientHeight", { configurable: true, value: client });
+      Object.defineProperty(area, "scrollHeight", { configurable: true, value: height });
+      fireEvent.scroll(area);
+    };
+    set(0, 400, 900);
+    expect(area).toHaveAttribute("data-scroll-fade", "true");
+    set(500, 400, 900);
+    expect(area).toHaveAttribute("data-scroll-fade", "false");
+  });
+  it("the rail has it too", () => {
+    setup({ mode: "rail" });
+    expect(document.querySelector("[data-scroll-fade]")).not.toBeNull();
+  });
+});
+
 describe("Sidebar B · loading and error (D9)", () => {
   it("shows a skeleton while the menu loads, never an empty bar", () => {
     setup({ state: "loading" });
     const busy = screen.getByLabelText("Cargando el menú");
     expect(busy).toHaveAttribute("aria-busy", "true");
+    // V8: rows as tall as the real ones (40 px + 2 px).
+    expect(busy.querySelectorAll(".h-10").length).toBeGreaterThan(8);
     expect(busy.querySelectorAll("[data-slot=skeleton], .animate-pulse").length).toBeGreaterThan(3);
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
@@ -169,9 +261,17 @@ describe("Sidebar B · Puesta en marcha card (D8)", () => {
     expect(card).toHaveTextContent("Te faltan 5 pasos");
     expect(card.className).toContain("bg-guide-soft");
   });
-  it("says «Te falta 1 paso» on the last one", () => {
-    setup({ setup: { step: 7, of: 7, left: 1 } });
-    expect(screen.getByRole("link", { name: /Paso 7 de 7/ })).toHaveTextContent("Te falta 1 paso");
+  it("says «Te falta 1 paso» when only one is left", () => {
+    setup({ setup: { step: 6, of: 7, left: 1 } });
+    expect(screen.getByRole("link", { name: /Paso 6 de 7/ })).toHaveTextContent("Te falta 1 paso");
+  });
+  it("uses a 64 px band (DESIGN §9) and the Milestone icon in ink (V9)", () => {
+    setup({ setup: { step: 2, of: 7, left: 6 } });
+    const card = screen.getByRole("link", { name: /Paso 2 de 7/ });
+    expect(card.querySelector("svg[viewBox='0 0 640 120']")?.parentElement?.className).toContain(
+      "h-16",
+    );
+    expect(card.querySelector("[data-icon-circle]")!.className).toContain("text-ink");
   });
   it("is not there when nothing is missing", () => {
     setup({ setup: null });

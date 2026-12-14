@@ -10,11 +10,16 @@ describe("onboardingProgress (sidebar card, D8)", () => {
     expect(STEP_IDS).toHaveLength(7);
     expect(onboardingProgress(s("basics"), 10)).toEqual({ step: 1, of: 7, left: 7 });
     expect(onboardingProgress(s("sources"), 10)).toEqual({ step: 3, of: 7, left: 5 });
-    expect(onboardingProgress(s("roadmap"), 60)).toEqual({ step: 7, of: 7, left: 1 });
+    expect(onboardingProgress(s("blocks"), 60)).toEqual({ step: 6, of: 7, left: 2 });
   });
-  it("without a session, or with an unknown step, it is step 1 with all 7 left", () => {
-    expect(onboardingProgress(null, 0)).toEqual({ step: 1, of: 7, left: 7 });
+  // D12 · R4: same rule as the Inicio card (showRoadmapCard): no onboarding session, no card.
+  it("without a session it does not show; an unknown step is step 1 with all 7 left", () => {
+    expect(onboardingProgress(null, 0)).toBeNull();
     expect(onboardingProgress(s("old-step"), 0)).toEqual({ step: 1, of: 7, left: 7 });
+  });
+  it("never says «Paso 7 de 7» while the strategy is below 100 %: the roadmap counts as step 6, 2 left", () => {
+    expect(onboardingProgress(s("roadmap"), 60)).toEqual({ step: 6, of: 7, left: 2 });
+    expect(onboardingProgress(s("roadmap"), 99)).toEqual({ step: 6, of: 7, left: 2 });
   });
   it("hides when the strategy is complete, when the person hid it, or while the progress is unknown", () => {
     expect(onboardingProgress(s("roadmap"), 100)).toBeNull();

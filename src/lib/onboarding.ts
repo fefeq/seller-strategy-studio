@@ -261,18 +261,20 @@ export type Step = (typeof STEP_IDS)[number];
 export type OnboardingProgress = { step: number; of: number; left: number };
 
 /**
- * specs/ui-amigable D8: the sidebar card «Paso N de 7 · Seguir» and «te faltan N», counted over the 7 steps. Hidden
- * once the strategy is complete or the person hid it (`completed_at`, like the Inicio card), and while either answer
- * is still unknown (`undefined`), so it never flashes. No session yet is step 1 with all 7 left.
+ * specs/ui-amigable D8 + D12 · R4: the sidebar card «Paso N de 7 · Seguir» and «te faltan N», counted over the 7 steps.
+ * Same rule as the Inicio card (`showRoadmapCard`): no onboarding session, hidden, or strategy at 100 % → no card; also
+ * none while either answer is unknown, so it never flashes. The last step only ends at 100 %, so while the card shows
+ * it says at most «Paso 6 de 7 · te faltan 2», never «Paso 7 de 7».
  */
 export function onboardingProgress(
   session: { step: string | null; completed_at: string | null } | null | undefined,
   setupPct: number | undefined,
 ): OnboardingProgress | null {
-  if (session === undefined || setupPct === undefined) return null;
-  if (setupPct >= 100 || session?.completed_at) return null;
+  if (setupPct === undefined || !showRoadmapCard(session, setupPct)) return null;
+  const of = STEP_IDS.length;
   const at = Math.max(0, (STEP_IDS as readonly string[]).indexOf(session?.step ?? ""));
-  return { step: at + 1, of: STEP_IDS.length, left: STEP_IDS.length - at };
+  const step = Math.min(at + 1, of - 1);
+  return { step, of, left: of - step + 1 };
 }
 
 /** The one definition of «onboarding finished» per person: they reached the roadmap. `completed_at` only means «card hidden». */

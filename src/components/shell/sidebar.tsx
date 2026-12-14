@@ -5,10 +5,11 @@
 // the data, so it is tested without a router or a database.
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { IconText } from "@/components/icon-text";
 import { Illustration } from "@/components/illustrations";
 import { Isotipo, Lockup } from "@/components/brand";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -57,13 +58,39 @@ export type SidebarProps = {
 };
 
 const linkClass =
-  "flex min-h-11 w-full items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3 text-base transition-colors md:min-h-10 md:text-sm";
+  "flex min-h-11 w-full items-center gap-2 rounded-full border py-1.5 pl-[7px] pr-3 text-base transition-colors md:min-h-10 md:text-sm";
 const askClass =
-  "flex min-h-11 w-full items-center gap-2 rounded-full border border-hairline bg-paper-raised py-1.5 pl-1.5 pr-2 text-left text-base font-semibold text-ink shadow-soft transition-colors hover:border-hairline-firm md:min-h-10 md:text-sm";
+  "flex min-h-11 w-full items-center gap-2 rounded-full border border-hairline bg-paper-raised py-1.5 pl-[7px] pr-2 text-left text-base font-semibold text-ink shadow-soft transition-colors hover:border-hairline-firm md:min-h-10 md:text-sm";
 const railItem =
   "relative flex size-10 items-center justify-center rounded-full transition-colors [&_[data-icon-circle]+span]:sr-only";
-const active = "bg-paper-raised font-semibold text-ink shadow-soft";
-const rest = "text-ink-mid hover:bg-paper-sunk hover:text-ink";
+// V1: the hairline border keeps the active pill visible in the dark theme, where the shadow does not show.
+const active = "border-hairline bg-paper-raised font-semibold text-ink shadow-soft";
+const rest = "border-transparent text-ink-mid hover:bg-paper-sunk hover:text-ink";
+/** V2 (DESIGN §5): a list that scrolls inside a fixed frame fades its last 24 px into paper while there is more below. */
+const fade =
+  "data-[scroll-fade=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]";
+/** V4: the count is capped at 99+ everywhere. */
+const count = (n: number) => (n > 99 ? "99+" : String(n));
+
+/** Watches a scrolling element and says whether there is content below the visible part. */
+function useScrollFade<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [more, setMore] = useState(false);
+  const check = useCallback(() => {
+    const el = ref.current;
+    if (el) setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    check();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    ro?.observe(el);
+    if (el.firstElementChild) ro?.observe(el.firstElementChild);
+    return () => ro?.disconnect();
+  }, [check]);
+  return { ref, onScroll: check, "data-scroll-fade": more ? "true" : "false" } as const;
+}
 
 export function Sidebar(props: SidebarProps) {
   return props.mode === "rail" ? <Rail {...props} /> : <Full {...props} />;
@@ -71,6 +98,7 @@ export function Sidebar(props: SidebarProps) {
 
 function Full(p: SidebarProps) {
   const groups = shownGroups(p);
+  const scroll = useScrollFade<HTMLDivElement>();
   return (
     <>
       {p.mode === "full" && (
@@ -78,7 +106,9 @@ function Full(p: SidebarProps) {
           <Lockup />
         </div>
       )}
-      {p.orgSwitcher}
+      {p.orgSwitcher && (
+        <div className={p.mode === "drawer" ? "pt-2" : undefined}>{p.orgSwitcher}</div>
+      )}
       {p.state === "ready" && (
         <div className="px-3 pb-1 pt-2">
           <button type="button" data-tour="agent" onClick={p.onAsk} className={askClass}>
@@ -92,7 +122,7 @@ function Full(p: SidebarProps) {
         </div>
       )}
       {/* One scroll for the groups and the setup card, so the card never covers the list (the person menu stays fixed). */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div {...scroll} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${fade}`}>
         <nav className="px-3 py-2" aria-label="Secciones">
           {p.state === "loading" && <FullSkeleton />}
           {p.state === "error" && <MenuError onRetry={p.onRetry} />}
@@ -103,7 +133,7 @@ function Full(p: SidebarProps) {
                   type="button"
                   onClick={() => p.onToggleGroup(g.key, !open)}
                   aria-expanded={open}
-                  className="flex min-h-11 w-full items-center rounded-full px-3 text-ink-faint hover:text-ink md:min-h-8"
+                  className="flex min-h-11 w-full items-center rounded-full px-2 text-ink-faint hover:text-ink md:min-h-8"
                 >
                   <IconText
                     icon={open ? ChevronDown : ChevronRight}
@@ -113,7 +143,7 @@ function Full(p: SidebarProps) {
                   </IconText>
                 </button>
               ) : (
-                <p className="eyebrow flex min-h-8 items-center px-3 font-semibold text-ink-faint">
+                <p className="eyebrow flex min-h-8 items-center px-2 font-semibold text-ink-faint">
                   {g.title}
                 </p>
               )}
@@ -162,19 +192,21 @@ function NavLink({
         </IconText>
       )}
       {badge > 0 && (
-        <span
-          className="ml-auto rounded-full bg-paper-sunk px-1.5 font-mono text-xs font-normal tabular-nums text-ink"
+        <Badge
+          className="ml-auto font-medium tabular-nums"
           aria-label={`${badge} pendientes de tu decisión`}
         >
-          {badge > 99 ? "99+" : badge}
-        </span>
+          {count(badge)}
+        </Badge>
       )}
     </Link>
   );
 }
 
 function Rail(p: SidebarProps) {
+  // D12 · R1: the rail has no titles to unfold, so it lists every visible entry whatever the folding.
   const groups = shownGroups(p);
+  const scroll = useScrollFade<HTMLElement>();
   return (
     <TooltipProvider delayDuration={150}>
       <Link to="/home" aria-label="Inicio" className="mb-3 mt-6">
@@ -196,7 +228,8 @@ function Rail(p: SidebarProps) {
         </RailTip>
       )}
       <nav
-        className="mt-2 flex w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain py-2"
+        {...scroll}
+        className={`mt-2 flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain py-2 ${fade}`}
         aria-label="Secciones"
       >
         {p.state === "loading" && (
@@ -215,47 +248,45 @@ function Rail(p: SidebarProps) {
             Reintentar
           </Button>
         )}
-        {groups.map(({ g, items, open }, gi) =>
-          open ? (
-            <ul key={g.key} className="flex flex-col items-center gap-1">
-              {gi > 0 && <li aria-hidden="true" className="my-2 h-px w-6 bg-hairline" />}
-              {items.map((n) => {
-                const on = isActive(p.path, n.to);
-                const icon = NAV_ICONS[n.to];
-                const badge = n.to === "/inbox" ? p.pendingDecisions : 0;
-                return (
-                  <li key={n.to}>
-                    <RailTip label={n.label}>
-                      <Link
-                        to={n.to as never}
-                        aria-current={on ? "page" : undefined}
-                        className={`${railItem} ${on ? active : rest}`}
-                      >
-                        {icon && (
-                          <IconText
-                            icon={icon}
-                            circle="sm"
-                            circleClassName={on ? AREA[g.area].solid : AREA[g.area].soft}
-                          >
-                            {n.label}
-                          </IconText>
-                        )}
-                        {badge > 0 && (
-                          <span
-                            className="absolute right-0 top-0 min-w-4 rounded-full bg-paper-sunk px-1 font-mono text-xs leading-4 tabular-nums text-ink"
-                            aria-label={`${badge} pendientes de tu decisión`}
-                          >
-                            {badge > 9 ? "9+" : badge}
-                          </span>
-                        )}
-                      </Link>
-                    </RailTip>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null,
-        )}
+        {groups.map(({ g, items }, gi) => (
+          <ul key={g.key} className="flex flex-col items-center gap-1">
+            {gi > 0 && <li aria-hidden="true" className="my-2 h-px w-6 bg-hairline" />}
+            {items.map((n) => {
+              const on = isActive(p.path, n.to);
+              const icon = NAV_ICONS[n.to];
+              const badge = n.to === "/inbox" ? p.pendingDecisions : 0;
+              return (
+                <li key={n.to}>
+                  <RailTip label={n.label}>
+                    <Link
+                      to={n.to as never}
+                      aria-current={on ? "page" : undefined}
+                      className={`${railItem} ${on ? active : rest}`}
+                    >
+                      {icon && (
+                        <IconText
+                          icon={icon}
+                          circle="sm"
+                          circleClassName={on ? AREA[g.area].solid : AREA[g.area].soft}
+                        >
+                          {n.label}
+                        </IconText>
+                      )}
+                      {badge > 0 && (
+                        <span
+                          className="absolute right-0 top-0 min-w-4 rounded-full bg-accent-brand px-1 text-center text-xs font-medium leading-4 tabular-nums text-accent-brand-foreground ring-2 ring-paper"
+                          aria-label={`${badge} pendientes de tu decisión`}
+                        >
+                          {count(badge)}
+                        </span>
+                      )}
+                    </Link>
+                  </RailTip>
+                </li>
+              );
+            })}
+          </ul>
+        ))}
       </nav>
       {p.state === "ready" && p.setup && (
         <RailTip label={`Paso ${p.setup.step} de ${p.setup.of} · Seguir`}>
@@ -263,7 +294,7 @@ function Rail(p: SidebarProps) {
             <IconText
               icon={NAV_ICONS["/onboarding"]!}
               circle="sm"
-              circleClassName="bg-paper-raised text-area-3"
+              circleClassName="bg-paper-raised text-ink"
             >
               {`Paso ${p.setup.step} de ${p.setup.of} · Seguir`}
             </IconText>
@@ -307,14 +338,14 @@ function SetupCard({ progress }: { progress: OnboardingProgress }) {
         to="/onboarding"
         className="block min-h-11 overflow-hidden rounded-2xl bg-guide-soft text-ink transition-shadow hover:shadow-soft"
       >
-        <span className="block h-14">
+        <span className="block h-16">
           <Illustration name="guia" format="banda" />
         </span>
         <span className="block px-3 pb-3 pt-1">
           <IconText
             icon={icon}
             circle="sm"
-            circleClassName="bg-paper-raised text-area-3"
+            circleClassName="bg-paper-raised text-ink"
             className="text-sm font-semibold"
           >
             Tu puesta en marcha
@@ -331,22 +362,27 @@ function SetupCard({ progress }: { progress: OnboardingProgress }) {
   );
 }
 
+/** V8: same geometry as the real bar (pill, group titles of 32 px, rows of 40 + 2 px), so nothing jumps on load. */
 function FullSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Cargando el menú" className="space-y-2 pt-1">
+    <div aria-busy="true" aria-label="Cargando el menú" className="pt-1">
       <Skeleton className="h-10 w-full rounded-full" />
-      {[3, 6, 4].map((n, gi) => (
-        <div key={gi} className="space-y-2 pt-3">
-          <Skeleton className="ml-3 h-3 w-16 rounded-full" />
-          {Array.from({ length: n }, (_, i) => (
-            <div key={i} className="flex items-center gap-2.5 px-1.5">
-              <Skeleton className="size-7 shrink-0 rounded-full" />
-              <Skeleton
-                className="h-3 rounded-full"
-                style={{ width: `${50 + ((i * 17) % 35)}%` }}
-              />
-            </div>
-          ))}
+      {[3, 6, 7].map((n, gi) => (
+        <div key={gi} className="mt-4">
+          <div className="flex h-8 items-center px-2">
+            <Skeleton className="h-3 w-16 rounded-full" />
+          </div>
+          <div className="mt-0.5 space-y-0.5">
+            {Array.from({ length: n }, (_, i) => (
+              <div key={i} className="flex h-10 items-center gap-2 pl-2">
+                <Skeleton className="size-7 shrink-0 rounded-full" />
+                <Skeleton
+                  className="h-3 rounded-full"
+                  style={{ width: `${45 + ((i * 17) % 35)}%` }}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       ))}
     </div>

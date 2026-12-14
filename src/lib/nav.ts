@@ -174,11 +174,24 @@ export const visibleItems = (g: NavGroup, isLeader: boolean, advanced = false) =
   );
 
 /**
- * A fixed group is always open. A folding one opens when you are on one of its pages; otherwise it follows what you
- * left in this browser and, with nothing saved, its default (Tu estrategia open, Ajustes closed).
+ * A fixed group is always open. A folding one follows what the person chose in this browser (the click rules, even on
+ * one of its pages: D12 · R2); with nothing saved it opens on its own pages and otherwise takes its default (Tu
+ * estrategia open, Ajustes closed).
  */
 export const groupOpen = (g: NavGroup, path: string, saved: boolean | undefined) =>
-  !g.collapsible || g.items.some((i) => isActive(path, i.to)) || (saved ?? g.defaultOpen);
+  !g.collapsible || (saved ?? (g.items.some((i) => isActive(path, i.to)) || g.defaultOpen));
+
+/**
+ * Arriving at a page of a group the person had folded opens it, so the active entry is never hidden. Returns the same
+ * object when nothing changes (no extra save or render).
+ */
+export function openOnArrival(
+  saved: Partial<Record<NavGroupKey, boolean>>,
+  path: string,
+): Partial<Record<NavGroupKey, boolean>> {
+  const g = NAV_GROUPS.find((x) => x.collapsible && x.items.some((i) => isActive(path, i.to)));
+  return g && saved[g.key] === false ? { ...saved, [g.key]: true } : saved;
+}
 
 /** New key for B: what was saved for «Estrategia»/«Más» must not fold the new groups. */
 export const NAV_GROUPS_KEY = "nokko-nav-groups-v2";

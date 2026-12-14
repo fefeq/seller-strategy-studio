@@ -25,6 +25,7 @@ import {
   NAV,
   NAV_ICONS,
   isActive,
+  openOnArrival,
   readOpenGroups,
   saveOpenGroups,
   type NavGroupKey,
@@ -111,7 +112,7 @@ function Shell() {
   const path = useRouterState({ select: (r) => r.location.pathname });
   const current = NAV.find((n) => isActive(path, n.to))?.label;
   const [paletteOpen, setPaletteOpen] = useCommandPalette();
-  const [openGroups, setOpenGroups] = useOpenGroups();
+  const [openGroups, setOpenGroups] = useOpenGroups(path);
   const leader = canUseAdvisor(me?.roles ?? []);
   const [advanced, setAdvanced] = useNavAdvanced(me?.user.id);
   useDetectOnOpen();
@@ -330,10 +331,18 @@ function TopBar({ onSearch, userId }: { onSearch: () => void; userId: string | u
   );
 }
 
-/** Which folding groups are open, remembered in this browser under nokko-nav-groups-v2 (lib/nav). */
-function useOpenGroups() {
+/**
+ * Which folding groups are open, remembered in this browser under nokko-nav-groups-v2 (lib/nav). The click rules
+ * (D12 · R2); arriving at a page of a folded group opens it once, so the active entry is never hidden.
+ */
+function useOpenGroups(path: string) {
   const [v, set] = useState<Partial<Record<NavGroupKey, boolean>>>({});
-  useEffect(() => set(readOpenGroups()), []);
+  useEffect(() => {
+    const saved = readOpenGroups();
+    const next = openOnArrival(saved, path);
+    set(next);
+    if (next !== saved) saveOpenGroups(next);
+  }, [path]);
   const save = (n: Partial<Record<NavGroupKey, boolean>>) => {
     set(n);
     saveOpenGroups(n);

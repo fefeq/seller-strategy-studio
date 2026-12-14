@@ -9,6 +9,7 @@ import {
   NAV_GROUPS_KEY,
   NAV_ICONS,
   groupOpen,
+  openOnArrival,
   readOpenGroups,
   saveOpenGroups,
   visibleItems,
@@ -173,10 +174,24 @@ describe("Folding (nokko-nav-groups-v2)", () => {
     expect(groupOpen(g("strategy"), "/home", false)).toBe(false);
     expect(groupOpen(g("settings"), "/home", true)).toBe(true);
   });
-  it("a folded group opens when you are on one of its pages", () => {
-    expect(groupOpen(g("settings"), "/team", false)).toBe(true);
-    expect(groupOpen(g("strategy"), "/debates", false)).toBe(true);
-    expect(groupOpen(g("strategy"), "/strategy/icp", false)).toBe(true);
+  it("with nothing saved, a folding group opens when you are on one of its pages", () => {
+    expect(groupOpen(g("settings"), "/team", undefined)).toBe(true);
+    expect(groupOpen(g("strategy"), "/strategy/icp", undefined)).toBe(true);
+  });
+  // D12 · R2: the click rules; folding a group while on one of its pages keeps it folded (aria-expanded is true).
+  it("a group folded by the person stays folded even on one of its pages", () => {
+    expect(groupOpen(g("settings"), "/team", false)).toBe(false);
+    expect(groupOpen(g("strategy"), "/debates", false)).toBe(false);
+  });
+  it("arriving at a page of a folded group opens it once; folding it there afterwards is respected", () => {
+    expect(openOnArrival({ settings: false }, "/team")).toEqual({ settings: true });
+    expect(openOnArrival({ settings: false, strategy: false }, "/home")).toEqual({
+      settings: false,
+      strategy: false,
+    });
+    const same = { settings: true };
+    expect(openOnArrival(same, "/team")).toBe(same);
+    expect(openOnArrival({}, "/team")).toEqual({});
   });
   it("uses a new key, so what was saved for «Estrategia» does not fold «Tu estrategia»", () => {
     expect(NAV_GROUPS_KEY).toBe("nokko-nav-groups-v2");

@@ -81,13 +81,16 @@ los pasteles son fondo de ilustración e icono, no cuentan como acento.
 - Tema oscuro: mismos tokens con los valores de la derecha; ver DECISIONES del 2026-12-13 en §12.
 - [INCONSISTENTE] X4 · Alias `lime`, `blue`, `red`, `signal` = índigo (171 usos en 77 archivos). «red» engaña.
 - [INCONSISTENTE] X5 · Tinta llena como segunda primaria («Agente ⌘J», chip «30 min», Switch) → lo cierra B: el
-  agente pasa a la barra, el Switch encendido es índigo, los chips son píldoras [B·capa 2].
+  agente pasa a la barra (hecho en capa 2), el Switch encendido es índigo (capa 1); queda el chip «30 min» →
+  píldora [B·capa 3].
 
 ## 5. Espacio y grilla
 
 - Unidad 4 px. Ritmo entre secciones: **48 px desde md, 32 px en celular** (cierra X6) [B·1].
 - Escritorio (md+): barra de 256 px sobre `paper`, **sin borde**; el área de trabajo es un panel `paper-raised`
   radio 20 con `shadow-soft`, a 8 px del borde de la ventana. Adentro: `px-10 pt-8 pb-16` [B·capa 2].
+- **Desvanecido de scroll:** toda lista que scrollea dentro de un contenedor fijo lleva un desvanecido de 24 px hacia
+  `paper` (máscara) en el borde inferior, sólo mientras hay contenido abajo (barra, riel y cajón; D12 · V2) [B·capa 2].
 - Anchos de lectura: Inicio 900 px (`pt-14`), pregunta de P20 640 px, listas `max-w-7xl`.
 - Celular (< md): sin panel (el papel es el fondo); barra superior, cajón y barra inferior de 5 como hoy (P8).
 - Grillas `minmax(0,1fr)` con hijos `min-width:0`: la página nunca scrollea de costado.
@@ -121,6 +124,7 @@ los pasteles son fondo de ilustración e icono, no cuentan como acento.
 | Badge | `ui/badge.tsx` | conteos, etiquetas | default índigo suave · secondary · destructive · outline |
 | Card / Panel | `ui/card.tsx`, `page.tsx` `Panel` | receta de §6; padding 20 | nunca tarjeta dentro de tarjeta |
 | Page | `page.tsx` | `h1` + `lede` (P1) + acciones a la derecha (P12); eyebrow sólo si no repite el `h1` | |
+| Alert | `ui/alert.tsx` | aviso dentro de la pantalla (pausa, cupo, tarea larga): radio 16, `paper-edge`, punto + palabra de estado (P10) + qué hacer [B·capa 2] | nunca para errores de bloque (eso es ScreenState) |
 | Kpi | `page.tsx` | cifra: `hero`, `normal`, `compact`, `inline`; radio 20 [B·1] | `tone` alarm/signal sólo con significado |
 | HealthDot | `page.tsx` | punto + «Sano / Atención / En riesgo»; en tarjeta, dentro de píldora `paper-edge` | nunca color sin palabra |
 | Empty | `page.tsx` | vacío principal: ilustración (§9) + título + qué hacer + una primaria [B·capa 4] | línea quieta en secundarios y por filtro |
@@ -160,12 +164,19 @@ Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
   Descubiertos) · **Tu estrategia** (plegable, abierto, `area-3`: Estrategia GTM · Plays · Métricas · Productos ·
   Conocimiento · ABM y partners · Asesor GTM `leadersOnly` · Ciclo GTM, Debates, Theory U `advancedOnly`) ·
   **Ajustes** (plegable, cerrado, `area-4`: Empresa · Equipo · Conexiones · Conectar asistentes · Memoria); sin «Más».
-  Un grupo plegado se abre solo si estás en una de sus pantallas; lo plegado se recuerda en `nokko-nav-groups-v2`.
+  El clic manda: un grupo se pliega aunque estés en una de sus pantallas (y `aria-expanded` lo dice); al llegar a una
+  pantalla de un grupo plegado se abre; lo plegado se recuerda en `nokko-nav-groups-v2`. Un solo eje de contenido a
+  20 px (selector de empresa, título de grupo y círculo). Selector de empresa = píldora de 40 px sin relleno, nombre
+  600 + `ChevronsUpDown` 16 a la derecha, sin rol (el rol vive en el menú del pie); la empresa actual con `Check`.
   Ítem = píldora de 40 px (44 en celular) con círculo de área de 28 e icono de 16; activo = píldora blanca +
-  `shadow-soft` + 600 + círculo lleno (`area-N` con icono `ink-reverse`) + `aria-current="page"`, nunca sólo el fondo.
-  Riel (⌘B) = los mismos círculos con tooltip y nombre accesible. Al pie, mientras falte, la tarjeta de Puesta en
-  marcha (`guide-soft`, pieza 6 en banda, «Te faltan N pasos» · «Paso N de 7 · Seguir», D8), que se desplaza con la
-  lista. Mientras carga, esqueleto; si falla, «No pudimos cargar el menú.» + Reintentar (P2). Cajón móvil con los
+  `border-hairline` (se ve también en oscuro) + `shadow-soft` + 600 + círculo lleno (`area-N` con icono
+  `ink-reverse`) + `aria-current="page"`, nunca sólo el fondo. Conteo de Sugerencias: Badge índigo suave, DM Sans 500
+  tabular, tope «99+». Riel (⌘B) = los mismos círculos con tooltip y nombre accesible, **todos los ítems visibles
+  aunque su grupo esté plegado** (el riel no tiene títulos que desplegar); su conteo es una píldora índigo llena arriba
+  a la derecha del círculo con aro de 2 px `paper`. El área que scrollea lleva el desvanecido de §5. Al pie, mientras falte, la tarjeta de Puesta en
+  marcha (`guide-soft`, pieza 6 en banda de 64 px, `Milestone` en `ink`, «Te faltan N pasos» · «Paso N de 7 ·
+  Seguir» → `/onboarding`, D8), con la misma condición que la tarjeta de Inicio (`showRoadmapCard`; nunca «Paso 7 de
+  7»), que se desplaza con la lista. Mientras carga, esqueleto con la geometría real (filas de 40 + 2 px); si falla, «No pudimos cargar el menú.» + Reintentar (P2). Cajón móvil con los
   mismos grupos; barra inferior sin cambios (P8). Puesta en marcha y Configuración sólo en ⌘K (`paletteOnly`) ·
   Maga 2026-12-13 + Varo 2026-12-14 · src/lib/nav.ts`
 `P8 · Móvil: barra inferior de 5 + cajón; barras pegajosas con safe-area; campos a 16 px; táctil ≥ 44 px · < md`
@@ -203,12 +214,14 @@ Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
   barra `ui/progress` + «X de N» en `text-meta`, y mientras corre un aviso fijo «No cierres esta pestaña» con
   `beforeunload` activo. Si se corta o falla, dice cuánto entró y qué hacer («Entraron X de N. Vuelve a subir el mismo
   archivo: no duplica»); nunca un error crudo ni un cero que no es (P4). Los límites se dicen antes de empezar
-  («Sin tope de filas; se envía de a 200») · F-016 (#250), D9 · Leads → Entrada y toda tarea larga`
+  («Sin tope de filas; se envía en tandas de 200») · F-016 (#250), D9 · Leads → Entrada y toda tarea larga`
 `P22 · Cupo y pausa: cuando un tope (diario, de gasto o de envío) pausa algo, se avisa donde la persona lo va a ver
   (aviso o línea en la pantalla de la conexión, no sólo en una lista lejana), con el uso de hoy («120 de 200 hoy»),
-  cuándo se reanuda y quién puede cambiar el tope (sólo el Owner, por rol). Estado = punto + palabra («En pausa»,
-  P10); lo que no usa el cupo sigue andando (como las tarjetas de Inicio con la IA en pausa). Sin dato, «sin dato»;
-  nunca una cifra estimada · F-021 (abierto), D9 · Conexiones de entrada, topes de IA`
+  cuándo se reanuda y quién puede cambiar el tope (sólo el Owner, por rol). Estado = punto + palabra («En pausa» en
+  `state-watch`, P10); lo que no usa el cupo sigue andando (como las tarjetas de Inicio con la IA en pausa). Sin dato, «sin dato»;
+  nunca una cifra estimada. **Excepción explícita:** los topes de gasto se muestran siempre en EUR
+  (`org_budgets.monthly_limit`), nunca se convierten a la moneda de la empresa (P11 no aplica) · F-021 (abierto), D9 ·
+  Conexiones de entrada, topes de IA`
 
 - [INCONSISTENTE] X11 · El eyebrow repite el título («Cuentas / Cuentas») → lo cierra P1 revisado [B·capa 4].
 - [INCONSISTENTE] X12 · Tres vacíos distintos en pantallas principales → lo cierra P3 revisado [B·capa 4].
