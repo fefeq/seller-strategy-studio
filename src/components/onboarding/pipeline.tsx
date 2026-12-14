@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScreenState } from "@/components/page";
 import { IcpCompaniesButton } from "@/components/orchestrator/icp-companies";
+import type { FrameOptions } from "@/components/onboarding/frame";
+import { STEP_TITLES } from "@/components/onboarding/step-labels";
 import { parseAiLimit, saveAiLimit, usd } from "@/components/orchestrator/ai-limit";
 import { orchestratorStatus } from "@/lib/orchestrator.functions";
 import { useCurrency, useMe } from "@/hooks/use-me";
@@ -269,7 +271,7 @@ export function PipelineStep({
   frame = (_title, children) => children,
 }: {
   diagnosis: Diagnosis | null;
-  frame?: (title: string, children: ReactNode) => ReactNode;
+  frame?: (title: string, children: ReactNode, opts?: FrameOptions) => ReactNode;
 }) {
   const { data: me } = useMe();
   const { money, currency } = useCurrency();
@@ -299,7 +301,7 @@ export function PipelineStep({
 
   if (!q.data)
     return frame(
-      "El pipeline que necesitas",
+      STEP_TITLES.roadmap,
       q.error ? (
         <ScreenState isPending={false} error={q.error} refetch={() => q.refetch()}>
           {null}
@@ -339,7 +341,7 @@ export function PipelineStep({
     ["Invitar al equipo", "/team", ""],
   ];
   return frame(
-    firstNumberHeadline(result, (n) => money(n)),
+    STEP_TITLES.roadmap,
     <div className="space-y-6">
       <PipelineMath
         result={result}
@@ -398,5 +400,6 @@ export function PipelineStep({
         </div>
       </div>
     </div>,
+    { lede: firstNumberHeadline(result, (n) => money(n)) },
   );
 }

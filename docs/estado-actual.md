@@ -4,6 +4,13 @@
 
 ## En qué estamos
 
+**Retoques después de B (2026-12-14, `specs/ui-amigable` «Build retoques»):** cabecera de Pipeline, píldoras en
+Sugerencias, tira de venta debajo en celular, «Completar cuentas» con todas las incompletas, paso 3 de Puesta en marcha,
+h1 por paso, marca en un solo índigo y `guide-soft` oscuro, en `feat/ui-b-retoques` (#261) con PR abierto y sin
+migración; ya incorpora la revisión independiente y la de Varo (V1–V10).
+Marcelo autorizó el merge de #261 (2026-12-14). Falta: mergear, publicar, prueba en la preview y la cabecera de Leads
+(P12).
+
 **Avisos de cupo (2026-12-14, `specs/avisos-cupo/`):** F-021 y F-022 construidos en `feat/avisos-cupo`, con PR abierto
 y sin migración. Falta: prueba manual (`escenarios.md`), revisión de capturas, revisión independiente y sí de Marcelo
 para mergear y publicar.

@@ -47,7 +47,7 @@ describe("headlines", () => {
       "8000 € abiertos, 2 deals enfriados sin actividad",
     );
     expect(pipelineHeadline({ openDeals: 1, openAmount: 8000, overdue: 0, money })).toBe(
-      "8000 € abiertos en 1 deal, todos en fecha y con actividad",
+      "8000 € abiertos en 1 deal, ninguno vencido ni enfriado",
     );
     expect(pipelineHeadline({ openDeals: 0, openAmount: 0, overdue: 0, money })).toBe("Pipeline");
   });

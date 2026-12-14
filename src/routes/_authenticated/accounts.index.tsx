@@ -21,12 +21,15 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMobileState } from "@/hooks/use-mobile";
 import { useScreenView, type ScreenView } from "@/hooks/use-screen-view";
 import { Button } from "@/components/ui/button";
+import { IconText } from "@/components/icon-text";
+import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errorText } from "@/lib/errors";
 import { accountsHeadline } from "@/lib/headlines";
 import { byScore, latestOf, scoreAccount, type Score } from "@/lib/scoring";
 import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AccountImport } from "@/components/account-import";
 import { IcpCompaniesButton } from "@/components/orchestrator";
 import { duplicateOf } from "@/lib/match";
@@ -96,12 +99,35 @@ const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("");
 
+/** The pills while the list loads: their names, no counts (a «0» would be a figure nobody read yet) and not usable. */
+function LoadingPills() {
+  return (
+    <>
+      <Skeleton className="mb-3 h-11 w-full max-w-xs rounded-full" />
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        role="group"
+        aria-label="Filtros (cargando)"
+        disabled
+        className="mb-4 flex-wrap justify-start"
+      >
+        {ACCOUNT_FILTERS.map((f) => (
+          <ToggleGroupItem key={f} value={f}>
+            {PILL_LABEL[f]}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </>
+  );
+}
+
 function Accounts() {
   const { money: eur } = useCurrency();
   const navigate = useNavigate();
   const search = Route.useSearch();
   const qc = useQueryClient();
-  const { data: me, error: meError, refetch: refetchMe } = useMe();
+  const { data: me, error: meError, errorUpdateCount: meFailures, refetch: refetchMe } = useMe();
   const { data: team = [] } = useTeam();
   const ownerName = (id: string | null) =>
     id ? (team.find((m) => m.user_id === id)?.name ?? "Ex-miembro") : null;
@@ -218,7 +244,9 @@ function Accounts() {
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="ml-auto max-md:pr-0 md:ml-0">
-                Más acciones
+                <IconText icon={ChevronDown} className="flex-row-reverse">
+                  Más acciones
+                </IconText>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -322,13 +350,17 @@ function Accounts() {
       </Dialog>
       {!accountsQ.data || !me ? (
         // Also waits for the person: the default pill depends on the role, so the list never jumps (D17 R2).
-        <ScreenState
-          isPending={accountsQ.isPending || (!me && !meError)}
-          error={accountsQ.error ?? (me ? null : meError)}
-          refetch={() => Promise.all([accountsQ.refetch(), me ? null : refetchMe()])}
-        >
-          {null}
-        </ScreenState>
+        <>
+          {/* First load only: a failed read keeps its error on screen while «Reintentando…» (no pills over it). */}
+          {!accountsQ.errorUpdateCount && !meFailures && <LoadingPills />}
+          <ScreenState
+            isPending={accountsQ.isPending || (!me && !meError)}
+            error={accountsQ.error ?? (me ? null : meError)}
+            refetch={() => Promise.all([accountsQ.refetch(), me ? null : refetchMe()])}
+          >
+            {null}
+          </ScreenState>
+        </>
       ) : none ? (
         <Empty illustration="cuentas" title="Aún no hay cuentas" action={newButton}>
           Crea la primera para empezar su plan de cuenta.

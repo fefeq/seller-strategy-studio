@@ -18,7 +18,7 @@ import { actionTool } from "@/lib/json";
 
 // Columns follow the width of the list, not of the window: Urgencia · Qué · De dónde · Gasta · Hace.
 const COLS =
-  "grid grid-cols-[7rem_minmax(0,1fr)_6.5rem] items-center gap-3 px-3 @[40rem]:grid-cols-[7.375rem_minmax(0,1fr)_9.375rem_7.75rem_3.25rem]";
+  "grid grid-cols-[7rem_minmax(0,1fr)_6.5rem] items-center gap-3 px-3 @[40rem]:grid-cols-[7.375rem_minmax(0,1fr)_9.375rem_7.75rem_4rem]";
 const WIDE = "hidden @[40rem]:block";
 
 const optionId = (key: string) => `queue-option-${key}`;
@@ -72,7 +72,7 @@ function QueueRow({ item, on, onSelect }: { item: QueueItem; on: boolean; onSele
       >
         {item.spend.text}
       </span>
-      <span className={`${WIDE} text-right tabular-nums text-ink-mid`}>
+      <span className={`${WIDE} whitespace-nowrap text-right tabular-nums text-ink-mid`}>
         {ageLabel(item.createdAt)}
       </span>
     </div>

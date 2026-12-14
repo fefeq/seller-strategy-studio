@@ -1,6 +1,6 @@
 // SDD field-actions-edit-delete-confirm, CA-12: adding files to a list keeps the ones already listed.
 // The real step with fictitious files; the router link, Drive, the background job and the toast are replaced.
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), uploads: [] as string[] }));
@@ -49,6 +49,8 @@ import { SourcesStep } from "./sources";
 const pdf = (name: string) => new File(["%PDF-1.4 prueba"], name, { type: "application/pdf" });
 const add = (...files: File[]) =>
   fireEvent.change(document.getElementById("ob-files") as HTMLInputElement, { target: { files } });
+// The names also show next to «Elegir archivos» (D19): these assertions are about the list of sources.
+const inList = () => within(screen.getByRole("list", { name: "Fuentes añadidas" }));
 const listed = () =>
   Array.from(document.querySelectorAll("ul li")).map((li) => li.textContent ?? "");
 
@@ -63,10 +65,10 @@ describe("SourcesStep: adding files keeps the ones already listed (CA-12)", () =
   it("two files added one after the other are both listed", async () => {
     render(<SourcesStep depth="express" onStarted={() => {}} />);
     add(pdf("plan-negocio.pdf"));
-    await waitFor(() => expect(screen.getByText(/plan-negocio\.pdf/)).toBeTruthy());
+    await waitFor(() => expect(inList().getByText(/plan-negocio\.pdf/)).toBeTruthy());
     add(pdf("deck-ventas.pdf"));
-    await waitFor(() => expect(screen.getByText(/deck-ventas\.pdf/)).toBeTruthy());
-    expect(screen.getByText(/plan-negocio\.pdf/)).toBeTruthy();
+    await waitFor(() => expect(inList().getByText(/deck-ventas\.pdf/)).toBeTruthy());
+    expect(inList().getByText(/plan-negocio\.pdf/)).toBeTruthy();
     expect(listed().filter((t) => /\.pdf/.test(t))).toHaveLength(2);
     // New contract: each one is uploaded once to the company's own folder and kept as a storage reference.
     await waitFor(() => expect(state.uploads).toHaveLength(2));
@@ -80,7 +82,7 @@ describe("SourcesStep: adding files keeps the ones already listed (CA-12)", () =
   it("adding the same file again does not list it twice", async () => {
     render(<SourcesStep depth="express" onStarted={() => {}} />);
     add(pdf("plan-negocio.pdf"));
-    await waitFor(() => expect(screen.getByText(/plan-negocio\.pdf/)).toBeTruthy());
+    await waitFor(() => expect(inList().getByText(/plan-negocio\.pdf/)).toBeTruthy());
     add(pdf("plan-negocio.pdf"));
     await new Promise((r) => setTimeout(r, 50));
     expect(listed().filter((t) => /plan-negocio\.pdf/.test(t))).toHaveLength(1);

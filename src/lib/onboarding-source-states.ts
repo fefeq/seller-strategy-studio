@@ -44,3 +44,11 @@ export function sourcesLine(states: SourceState[]): string | null {
   const head = `Leí ${states.length - failed.length} de ${states.length} ${states.length === 1 ? "fuente" : "fuentes"}.`;
   return failed.length ? `${head} No pude leer ${failed.join(", ")}.` : head;
 }
+
+/** The web of the company as a source row shows it: the domain (and path), without the protocol or a last slash. */
+export function webLabel(url: string): string {
+  return url
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/$/, "");
+}

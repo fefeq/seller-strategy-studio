@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,15 +54,27 @@ export function StaleSettings({
   cycleDays,
   canEdit,
   orgId,
+  open: controlled,
+  onOpenChange,
 }: {
   staleDays: number | null;
   cycleDays: number | null;
   canEdit: boolean;
   orgId: string;
+  /** With `open` and `onOpenChange` the caller opens it (from «Más acciones») and no button is drawn. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const [v, setV] = useState<string>(staleDays ? String(staleDays) : "");
+  // Each time it opens the field starts from the saved number; a background refresh never rewrites what is typed.
+  useEffect(() => {
+    if (open) setV(staleDays ? String(staleDays) : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const auto = staleThreshold(cycleDays, null);
 
   async function save() {
@@ -94,16 +106,12 @@ export function StaleSettings({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) setV(staleDays ? String(staleDays) : "");
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="outline">Umbral de enfriado</Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
+      {!onOpenChange && (
+        <DialogTrigger asChild>
+          <Button variant="outline">Umbral de enfriado</Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>¿Cuándo se enfría un deal?</DialogTitle>
