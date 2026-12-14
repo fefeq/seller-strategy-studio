@@ -188,7 +188,7 @@ export const agentMcpTools = TOOLS.map((t) => {
             try {
               return json(await executeTool(gate ? { ...c, gate } : c, t.name, args));
             } catch (e) {
-              throw new ToolError((e as Error).message);
+              throw new ToolError(errorText(e));
             } finally {
               gate?.release();
             }
