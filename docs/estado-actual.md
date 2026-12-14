@@ -27,10 +27,12 @@ revisión visual de Varo/Maga con `docs/design/capturas/ui-b-capa3/`, revisión 
 
 **UI amigable, capa 5 · Puesta en marcha (2026-12-14, `specs/ui-amigable/`):** «Lo básico» de a una pregunta (P20:
 madurez que avanza sola, ¿Qué vendes? · ¿A quién? · ¿Cómo?, ✓ + Cambiar, «Leer mi web» → «¿Está bien así?») y marco
-nuevo de 7 segmentos con la pieza `guia` en los 7 pasos, en `feat/ui-b-capa5` con PR abierto. Sin migración ni IA
-nueva (S8); F-007 intacto. Falta: revisión visual de Varo/Maga con `docs/design/capturas/ui-b-capa5/`, revisión
-independiente, prueba manual de capa 5 (escenarios.md 8–10), decidir el campo de web sin web de empresa (ver la spec)
-y el sí de Marcelo para mergear y publicar.
+nuevo de 7 segmentos con la pieza `guia` en los 7 pasos, en `feat/ui-b-capa5` con PR #257 abierto. Sin migración ni
+IA nueva (S8); F-007 intacto. Arreglos de la revisión independiente y de Varo hechos en el mismo PR (autoguardado
+800 ms, una sola lectura automática por empresa, guardados en fila, pregunta en la URL, formas alternativas al pie,
+mismo eje en los 7 pasos) y D18: vuelve el campo de web (se guarda en la empresa sólo si es Owner). Falta: prueba
+manual de capa 5 (escenarios.md 8–10, atrás/adelante en la preview) y el sí de Marcelo para mergear y publicar;
+V8–V10 quedan para después de B.
 
 **Tanda feedback de Fede (2026-12-14, `specs/tanda-feedback-fede/`):** F-013..F-019 construidos en
 `fix/tanda-feedback-fede`, con PR abierto; falta revisión independiente, merge, publicar y la prueba manual de la spec.

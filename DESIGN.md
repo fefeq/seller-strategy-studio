@@ -69,6 +69,9 @@ los pasteles son fondo de ilustración e icono, no cuentan como acento.
 | `coral` `#d9895f` (ambos) [B·1]                           | chispa                           | **una** forma chica por ilustración; nada más                 |
 | `state-ok/watch/alarm`, `paper-alarm`, `series-*`, `focus` (sin cambio) | estado, gráfico, foco | como antes (P10)                                    |
 
+**Barra de pasos en oscuro:** el segmento pendiente de P20 es `hairline-firm`, no `paper-sunk` (que se pierde sobre
+el papel oscuro) [B·capa 5, V3].
+
 **Contraste AA verificado** (fórmula WCAG, 2026-12-13; claro · oscuro):
 - `ink-faint` 5,13 papel · 5,45 blanco · 4,70 `paper-sunk` · 4,61/4,68/4,52/4,61 sobre `area-1/2/3-soft` y
   `guide-soft`; oscuro 4,71/4,74/4,65/4,98. `ink-mid` ≥ 6,7 en todos. `ink` ≥ 15.
@@ -203,14 +206,17 @@ Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
   como Modo avanzado) y vuelve igual en cada visita; filtros y orden se conservan al cambiar. En < md siempre
   tarjetas y el control no aparece. Selección y acciones en lote sólo en Tabla. Tabla = filas de 52 px en un panel
   radio 20, cabecera `paper-edge`. Tarjetas: grilla 3 / 2 / 1 (≥1280 / md / celular) · Maga 2026-12-13 (D3) · Cuentas`
-`P20 · De a una pregunta: barra de N segmentos píldora de 6 px (índigo hecho y actual, `paper-sunk` el resto) +
+`P20 · De a una pregunta: barra de N segmentos píldora de 6 px (índigo hecho y actual, `paper-sunk` el resto;
+  `hairline-firm` en oscuro) +
   «Lo básico · pregunta 2 de 3» `text-meta`; ilustración de cabecera (§9); la pregunta en `display`; `lede` «Con una
   frase basta»; un campo radio 16. Opción cerrada = tarjetas radio 20 que avanzan solas tras un ✓ de 150 ms. Lo ya
   respondido queda debajo como línea ✓ + respuesta + «Cambiar» (vuelve a esa pregunta). Continuar primaria a la
   derecha, Atrás ghost a la izquierda (no en la primera); «Se guarda solo. Puedes seguir después» fija + «Seguir
   después» en texto. **Resumen «¿Está bien así?»**: una pantalla con todas las respuestas en filas (rótulo
   `section-title` + respuesta `text-body` + «Cambiar» por fila), «Sí, seguir» única primaria; nunca edición en el
-  resumen · IKEA + Maga 2026-12-13 · Puesta en marcha paso 1; todo cuestionario de ≤ 5 preguntas para no expertos`
+  resumen. **Las formas alternativas viven al pie, nunca arriba de la pregunta** («Prefiero otra forma» junto a
+  «Seguir después»); de la barra a la línea meta, 12 px [B·capa 5, V1] · IKEA + Maga 2026-12-13 · Puesta en marcha
+  paso 1; todo cuestionario de ≤ 5 preguntas para no expertos`
 
 `P21 · Tarea larga: lo que tarda más que un clic y no se puede dejar a medias (importar un CSV, leer fuentes) muestra
   barra `ui/progress` + «X de N» en `text-meta`, y mientras corre un aviso fijo «No cierres esta pestaña» con

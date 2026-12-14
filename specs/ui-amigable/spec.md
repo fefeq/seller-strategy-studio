@@ -83,6 +83,11 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   si el tope es mensual y hay dato; V9 Button deshabilitado en oscuro `paper-edge` + `ink-faint`; V10 el conteo de
   decisiones aparece una vez como cifra.
 
+- **D18 — Vuelve el campo de web en «Lo básico»** (Marcelo, 2026-12-14). Sin web de empresa cargada, la tarjeta de
+  lectura pide «Web de tu empresa (opcional)» y «Leer mi web» la lee. La web escrita ahí se guarda como web de la
+  empresa con el mismo guardado que la pantalla Empresa (`organizations.website`); como la RLS «orgs update» sólo deja
+  escribir al Owner, para un Sales Leader se usa sólo para esa lectura (no se guarda en la empresa).
+
 ## Criterios de aceptación
 
 Detalle de cada estado en `specs/ui-amigable/diseno.md` (E1–E10) y `DESIGN.md` (B, 2026-12-13).
@@ -187,6 +192,7 @@ barra por secciones, tarjetas de estado con barra de uso), no marcas, ilustracio
 - Elisa: `escenarios.md` · 25 escenarios (ALTA 18) · 2026-12-14
 - Varo: revisión capa 1 · 10 hallazgos (aprobada con arreglos, D10) · 2026-12-14
 - Varo: revisión capa 2 · 10 hallazgos (aprobada con arreglos, D12) · 2026-12-14
+- Varo: revisión capa 5 · 10 hallazgos (aprobada con arreglos) · 2026-12-14
 
 ## Build capa 1 (2026-12-14, `feat/ui-b-capa1`)
 
@@ -450,8 +456,52 @@ Marcelo. Sin migración, sin dependencias nuevas, sin rutas ni server functions 
   `esta-bien` (tras «Leer mi web») y `paso3` (Tus fuentes con el marco) a 375 y 1440 en `light` y `dark`, más
   `pregunta2-reducir-movimiento-375-light/dark`. Verificado por DOM: 7 segmentos, un solo h1 (32 px en celular, 44 en
   escritorio), columna de 640 px desde md, Continuar y Atrás de 44 px en celular, sin scroll lateral a 375.
-- **Queda abierto (producto):** sale el campo «Web de tu empresa (opcional)»: sin web de empresa y sin «Documentado»
-  no hay tarjeta de lectura y se responde a mano (E-5.4). Si se quiere leer otra web, va como decisión aparte.
-  «Subir mis archivos» sólo para «Documentado» porque `stepReachable` (sin cambios) no abre «Tus fuentes» sin las tres
-  respuestas para el resto. E-5.7 atrás/adelante del navegador y otra pestaña, a mano en la preview.
+- **Queda abierto (producto):** ~~sale el campo «Web de tu empresa (opcional)»~~ → resuelto en D18 (vuelve, ver
+  arreglos). «Subir mis archivos» sólo para «Documentado» porque `stepReachable` (sin cambios) no abre «Tus fuentes»
+  sin las tres respuestas para el resto.
 
+### Arreglos de capa 5 (D18 + revisión independiente + Varo, 2026-12-14, mismo PR #257)
+
+Commits nuevos sobre `feat/ui-b-capa5`, tests primero (commit c3207420: 23 fallos en 3 archivos). S8 sigue: una
+precarga al entrar con web + una por clic. `goTo`, `backToSourcesNeedsConfirm` y `openStep` (F-007) sin tocar, y sus
+tests sin editar.
+
+- **R1** lo escrito se guarda solo 800 ms después de la última tecla (`SAVE_MS`), además de al salir del campo y al
+  Continuar; salir de la página con una tecla pendiente la guarda al momento. F5 o cerrar la pestaña pierden ≤ 800 ms.
+- **R2** la precarga al entrar con web corre una vez por empresa: se marca `basics.autoRead = true` (dentro del jsonb
+  `basics`, sin migración) antes de pedirla, así remontar «Lo básico» (otro paso y vuelta, recarga) no vuelve a leer.
+  Un fallo al entrar ya no es silencioso: la tarjeta dice por qué y ofrece «Reintentar».
+- **R3** `pickMaturity` limpia el temporizador anterior y decide el destino al dispararse (si la lectura llega en esos
+  150 ms, va a «¿Está bien así?»).
+- **R4** guardados en fila: uno a la vez; mientras uno está afuera sólo espera el más nuevo y los viejos se descartan
+  (gana el último).
+- **R5 + V4** la tarjeta de lectura va debajo de Continuar/Atrás y antes de las líneas ✓, y sólo mientras falte alguna
+  respuesta (en «Cambiar» con las tres completas no aparece).
+- **R6** la pregunta actual va en la URL (`/onboarding?q=buyer`, `validateSearch` en la ruta, hook
+  `use-basics-view.ts`): atrás/adelante del navegador mueven entre preguntas. Una `q` sólo vale si no salta más allá
+  de la primera sin responder; si no, recarga en `firstUnanswered`. «Sí, seguir» borra la `q` (replace).
+- **R7** renombrado el test CA1 de `-onboarding.test.tsx` («…opens «Lo básico» on its first question, the maturity»);
+  el h1 del marco de los pasos 2–7 recibe el foco al cambiar de paso (nunca al entrar en la página).
+- **D18** sin web de empresa, la tarjeta «¿Prefieres que Nokko lo lea?» trae el campo «Web de tu empresa (opcional)»
+  (radio 16) y «Leer mi web» outline en la misma fila desde md, apilados en celular. Owner: se guarda en la empresa
+  (`use-company-website.ts`, mismo update que Empresa, invalida `me` y `org-settings`) y se lee; otro rol: sólo se lee.
+- **V1** el selector de vistas sale de arriba: al pie, «Prefiero otra forma» (→ `/onboarding/completar`) junto a
+  «Seguir después» (→ Inicio), en todos los anchos; de la barra a la línea meta 12 px. Regla en DESIGN P20.
+- **V2** pasos 2–7 en el mismo eje que el paso 1: eyebrow, barra, meta, pieza, h1 y lede en la columna centrada de
+  640 px; el contenido centrado debajo (hasta `max-w-5xl`). En «Tus fuentes», desde xl el formulario va en la columna
+  y el aside arranca a la altura de la pieza (`SourcesStep` recibe `layout`; por defecto, la grilla de siempre).
+- **V3** barra en oscuro: segmento pendiente `hairline-firm` (DESIGN §4 y P20).
+- **V5** el resumen nombra la fuente real: «Las leímos de <dominio>. Cambia lo que no esté bien.» o «…de tu
+  material.» (`basics.prefilledFrom`, `summaryLede`).
+- **V6** Continuar y «Sí, seguir» sin icono; Atrás conserva la flecha a la izquierda.
+- **V7** pasos 2–7: h1 + `lede` con el mismo espacio que el paso 1 (Profundidad: «Elige cuánto lee Nokko antes de
+  proponerte tu estrategia.»; Tus fuentes: la pista de la madurez, que deja de ir dentro del formulario).
+- **Chequeos:** suite completa 591 archivos, 8558 tests en verde; lint 0 errores; tsc y build verdes.
+- **Capturas** (rehechas, `docs/design/capturas/ui-b-capa5/`, 22 = las 18 + `tarjeta-web` a 375 y 1440 en claro y
+  oscuro; mismo modo demo con arnés temporal no commiteado, sin IA ni pedidos fuera de localhost). Verificado por DOM:
+  sin selector de vistas arriba, «Prefiero otra forma» + «Seguir después» al pie, barra→meta 12 px, columna de 640 px
+  centrada (x = 524 a 1440) igual en el paso 1 y el 3, aside de «Tus fuentes» a la altura de la pieza a 1440 (209 px
+  ambos), segmento pendiente en oscuro `#3b404b` (`hairline-firm`), `?q=summary` tras «Leer mi web», sin scroll
+  lateral a 375.
+- **Fuera (después de B):** V8 campo de archivos nativo, V9 aside del paso 3 («Coste»→«Costo», alineación), V10 h1 de
+  pasos 2–7.
