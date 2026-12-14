@@ -1,6 +1,6 @@
 # UI más amigable
 
-Estado: **dirección elegida: B** (2026-12-13). Carril: GRANDE (rediseño transversal; cambia el mandato de
+Estado: **B completa y publicada** (capas 1–5: #252–#257, 2026-12-14). Dirección elegida: B (2026-12-13). Carril: GRANDE (rediseño transversal; cambia el mandato de
 `DESIGN.md` §1). Origen: pedido de Fede en la UAT, «necesitamos que la UI se vea más user friendly», con dos capturas
 de referencia (no se guardan en el repo: traen datos de su cuenta).
 
@@ -90,6 +90,14 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   lectura pide «Web de tu empresa (opcional)» y «Leer mi web» la lee. La web escrita ahí se guarda como web de la
   empresa con el mismo guardado que la pantalla Empresa (`organizations.website`); como la RLS «orgs update» sólo deja
   escribir al Owner, para un Sales Leader se usa sólo para esa lectura (no se guarda en la empresa).
+- **D16 — Confirmación de decisiones del orquestador** (Marcelo, 2026-12-14): confirma MCP 30/h y 200/día por
+  usuario; AE/SDR en «Mías» sólo con cuentas propias; «te faltan N» por pasos cerrados; «Califica tus leads» sólo
+  asignados; conteo de decisiones una sola vez en Inicio; topes de gasto siempre en EUR; rol sólo al pie de la barra.
+  Desde acá: plan y brief con OK antes de cada worker, y decisiones de producto o gasto al PM.
+- **D19 — Pendientes después de B** (orquestador, 2026-12-14): P12 en cabeceras de Pipeline y Leads; pestañas
+  «Para mí | Equipo» de Sugerencias como píldoras (X9); tira de flujo en celular; límite 300 de «Completar cuentas»
+  frente al conteo «Sin completar»; campo de archivos nativo, aside y h1 de los pasos 2–7 de Puesta en marcha (V8–V10);
+  isotipo del riel (X10); Button deshabilitado en oscuro revisado; `guide-soft` oscuro más neutro.
 
 ## Criterios de aceptación
 
