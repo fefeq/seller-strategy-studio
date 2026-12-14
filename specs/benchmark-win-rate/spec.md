@@ -51,6 +51,8 @@ Sergio: LISTA CON CONDICIONES · 2026-12-14
   sugerir que se compara contra una de las dos cifras.
 - Vuelta atrás: revertir el PR; los valores ya guardados son de la persona y quedan, con su marca de origen.
 
+Maga: flujo propuesto · 4 pasos (antes 4) · 2026-12-14
+
 ## Fuera de alcance
 Benchmarks por industria o tamaño (sin dato verificable) · el informe Ebsta 2026 y el interactivo de Benchmarkit
 (pendientes de revisar si alguien tiene acceso) · conversión de monedas.

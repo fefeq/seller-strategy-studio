@@ -44,3 +44,4 @@ Una decisión en grupo equivocada: se deshace 5 s y después por el flujo normal
   = detector + body + enlace, grupo por detector con un rechazo no frena al resto, vista Decididas bajo RLS y rutas
   corregidas a `src/components/queue/`.
 - Maga: flujo propuesto · 2 pasos (antes 6) · 2026-12-14
+- Varo: diseno.md · 9 estados · 2026-12-14
