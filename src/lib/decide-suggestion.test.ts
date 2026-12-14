@@ -582,3 +582,18 @@ describe("D26: a strategy change is accepted only by who can create its proposal
     expect(rpcCall(calls)).toBeUndefined();
   });
 });
+
+// specs/sugerencias-contexto CA3 (E5): a group is one call per item, so an AE forcing another's id is refused each time.
+describe("group decision, by role", () => {
+  it("an AE cannot decide what is assigned to someone else; a leader can", async () => {
+    const ae = fakeDb(operational({ user_id: OTHER }));
+    await expect(decideSuggestionCore(ctx(ae.db, ["ae"]), "o1", "dismiss")).rejects.toThrow(
+      "Sugerencia no encontrada",
+    );
+    expect(ae.calls.some((c) => c.kind === "update")).toBe(false);
+    const lead = fakeDb(operational({ user_id: OTHER }));
+    await expect(
+      decideSuggestionCore(ctx(lead.db, ["sales_leader"]), "o1", "dismiss"),
+    ).resolves.toMatchObject({ status: "dismissed" });
+  });
+});

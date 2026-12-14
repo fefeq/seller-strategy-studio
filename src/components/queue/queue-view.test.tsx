@@ -23,6 +23,8 @@ const h = vi.hoisted(() => ({
   reject: vi.fn(),
   hand: vi.fn(),
   openAgent: vi.fn(),
+  decided: { rows: [] as unknown[], hiddenStrategy: false },
+  decidedError: false,
   refresh: vi.fn(() => Promise.resolve()),
 }));
 
@@ -40,6 +42,12 @@ vi.mock("@/lib/decision-queue-data", () => ({
       failed: [...h.failed],
       asked: ["suggestions", "actions", "approvals", "strategy"],
     };
+  },
+}));
+vi.mock("@/lib/decided-suggestions", () => ({
+  loadDecided: async () => {
+    if (h.decidedError) throw new Error("boom");
+    return h.decided;
   },
 }));
 vi.mock("@/integrations/supabase/client", () => {
@@ -219,6 +227,8 @@ beforeEach(() => {
   h.roles = ["owner"];
   h.failed = [];
   h.down = false;
+  h.decided = { rows: [], hiddenStrategy: false };
+  h.decidedError = false;
   rows({});
   for (const f of [h.decide, h.agentAction, h.approval, h.apply, h.reject, h.hand, h.openAgent])
     f.mockReset();
@@ -260,7 +270,9 @@ describe("the book (md and up)", () => {
   it("one list with every kind, its origin and spend in words, and the first one open", async () => {
     await open();
     expect(options()).toHaveLength(4);
-    expect(options()[0]!).toHaveAccessibleName(/^Urgente, Operativa s1, Sugerencia, no gasta/);
+    expect(options()[0]!).toHaveAccessibleName(
+      /^Urgente, Operativa s1, Huecos de MEDDPICC, no gasta/,
+    );
     const text = list().textContent!;
     for (const w of ["Asistente de IA", "Aprobación", "Cambio de estrategia"])
       expect(text).toContain(w);
@@ -1100,5 +1112,288 @@ describe("a review proposal (specs/bucle-visible P16)", () => {
     rows({ suggestions: [sug("s1", 1), proposal("p1")] });
     await open("s:p1");
     expect(screen.queryByText(/Sube el win rate objetivo/)).toBeNull();
+  });
+});
+
+// ─── specs/sugerencias-contexto ─────────────────────────────────────────────────────────────────
+const block = () => screen.queryByRole("region", { name: "Decidir en grupo" });
+const inBlock = () => within(block()!);
+const six = (extra: Record<string, unknown> = {}) =>
+  ["a", "b", "c", "d", "e", "f"].map((id, n) =>
+    sug(id, 2, { created_at: `2026-11-2${9 - n}T00:00:00Z`, ...extra }),
+  );
+
+describe("the signal (CA1, E1)", () => {
+  it("opens «Por qué ahora» with the signal, the body's datum and the record", async () => {
+    rows({
+      suggestions: [
+        sug("a", 1, {
+          detector: "stale_deal",
+          body: "14 días sin actividad. Llama hoy.",
+          link: "/deals?deal=1",
+        }),
+        sug("b", 2, { detector: "meeting_no_notes", body: "" }),
+        sug("c", 3, { detector: "brand_new", body: "Algo pasó" }),
+      ],
+    });
+    await open();
+    const d = () => detail().textContent!;
+    expect(d()).toContain("Señal: Deal sin movimiento · 14 días sin actividad.");
+    expect(d()).toContain("Llama hoy.");
+    expect(within(detail()).getByRole("link", { name: "Abrir el registro" })).toBeInTheDocument();
+    fireEvent.click(options()[1]!);
+    expect(d()).toContain("Señal: Reunión sin notas · sin dato");
+    fireEvent.click(options()[2]!);
+    expect(d()).toContain("Señal: Sugerencia · Algo pasó");
+    expect(d()).not.toContain("brand_new");
+    expect(list().textContent).toContain("Deal sin movimiento");
+  });
+
+  it("on the phone the card says the signal in its record and before the text", async () => {
+    h.mobile = true;
+    rows({
+      suggestions: [sug("a", 1, { detector: "stale_deal", body: "14 días sin actividad." })],
+    });
+    await open();
+    expect(document.body.textContent).toContain(
+      "Señal: Deal sin movimiento · 14 días sin actividad.",
+    );
+  });
+});
+
+describe("deciding a group by signal (CA3)", () => {
+  it("six leave at once with one notice; nothing is sent before 5 s (E2)", async () => {
+    rows({ suggestions: six() });
+    await open();
+    expect(block()!.textContent).toContain("Esta señal se repite en 6 sugerencias");
+    fireEvent.click(inBlock().getByRole("button", { name: /^Descartar las 6/ }));
+    await tick();
+    expect(screen.queryByRole("listbox")).toBeNull();
+    const t = undoToast();
+    expect(t.text).toBe("Descartadas 6");
+    expect(t.opts.description).toBe("Se aplica en 5 s");
+    const ids = vi.mocked(toast).mock.calls.map((c) => (c[1] as { id: string }).id);
+    expect(new Set(ids)).toEqual(new Set(["queue:group:meddpicc_gaps"]));
+    await tick(4000);
+    expect(h.decide).not.toHaveBeenCalled();
+    await tick(1100);
+    expect(h.decide).toHaveBeenCalledTimes(6);
+    expect(h.decide.mock.calls.every((c) => c[0].data.decision === "dismiss")).toBe(true);
+    expect(toast.success).toHaveBeenCalledWith("Descartaste 6 sugerencias.");
+  });
+
+  it("Z and «Deshacer» bring the whole group back and nothing is sent", async () => {
+    rows({ suggestions: six() });
+    await open();
+    fireEvent.click(inBlock().getByRole("button", { name: /^Aprobar las 6/ }));
+    await tick();
+    expect(undoToast().text).toBe("Aprobadas 6");
+    await press("z");
+    expect(options()).toHaveLength(6);
+    fireEvent.click(inBlock().getByRole("button", { name: /^Descartar las 6/ }));
+    act(() => undoToast().opts.action.onClick());
+    expect(options()).toHaveLength(6);
+    await tick(6000);
+    expect(h.decide).not.toHaveBeenCalled();
+  });
+
+  it("leaving inside the window decides nothing (E7)", async () => {
+    rows({ suggestions: six() });
+    const r = await open();
+    fireEvent.click(inBlock().getByRole("button", { name: /^Descartar las 6/ }));
+    r.unmount();
+    await tick(6000);
+    expect(h.decide).not.toHaveBeenCalled();
+  });
+
+  it("↵ only decides the one that is open", async () => {
+    rows({ suggestions: six() });
+    await open();
+    await press("Enter");
+    await tick(5100);
+    expect(h.decide).toHaveBeenCalledTimes(1);
+  });
+
+  it("«Ver cuáles» takes one out; with none marked the buttons are off (E3)", async () => {
+    rows({ suggestions: six() });
+    await open();
+    const see = inBlock().getByRole("button", { name: "Ver cuáles" });
+    expect(see).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(see);
+    expect(see).toHaveAttribute("aria-expanded", "true");
+    const boxes = () => inBlock().getAllByRole("checkbox");
+    expect(boxes()).toHaveLength(6);
+    fireEvent.click(inBlock().getByRole("checkbox", { name: /Operativa c/ }));
+    expect(block()!.textContent).toContain("se repite en 5 sugerencias");
+    for (const b of boxes()) if (b.getAttribute("aria-checked") === "true") fireEvent.click(b);
+    expect(block()!.textContent).toContain("Ninguna marcada");
+    expect(inBlock().getByRole("button", { name: /^Descartar/ })).toBeDisabled();
+    expect(inBlock().getByRole("button", { name: /^Aprobar/ })).toBeDisabled();
+    for (const b of boxes()) fireEvent.click(b);
+    fireEvent.click(inBlock().getByRole("checkbox", { name: /Operativa c/ }));
+    fireEvent.click(inBlock().getByRole("button", { name: /^Descartar las 5/ }));
+    await tick(5100);
+    expect(h.decide.mock.calls.map((c) => c[0].data.id).sort()).toEqual(["a", "b", "d", "e", "f"]);
+    expect(options()).toHaveLength(1);
+  });
+
+  it("says how many stay out and never touches them (E4)", async () => {
+    const paid = sug("pay", 3, { action: { tool: "research_account", args: {} } });
+    const form = { ...strategic("frm", "experiment"), priority: 3, detector: "meddpicc_gaps" };
+    rows({ suggestions: [...six(), paid, form] });
+    await open();
+    expect(block()!.textContent).toContain("se repite en 6 sugerencias");
+    expect(block()!.textContent).toContain(
+      "2 quedan fuera: tienen un cambio propuesto, un formulario, gastan saldo o están asignadas a otra persona.",
+    );
+    fireEvent.click(inBlock().getByRole("button", { name: /^Aprobar las 6/ }));
+    await tick(5100);
+    expect(h.decide.mock.calls.map((c) => c[0].data.id)).not.toContain("pay");
+    expect(h.decide.mock.calls.map((c) => c[0].data.id)).not.toContain("frm");
+    expect(options()).toHaveLength(2);
+  });
+
+  it("no block for a group of one or an unknown signal", async () => {
+    rows({
+      suggestions: [
+        sug("a"),
+        sug("x", 3, { detector: "brand_new" }),
+        sug("y", 3, { detector: "brand_new" }),
+      ],
+    });
+    await open();
+    expect(block()).toBeNull();
+    fireEvent.click(options()[1]!);
+    expect(block()).toBeNull();
+  });
+
+  it("one failure does not stop the rest; the failed ones come back (E6)", async () => {
+    rows({ suggestions: six() });
+    h.decide.mockImplementation(async ({ data }: { data: { id: string } }) => {
+      if (data.id === "b") return { status: "dismissed", message: "Ya estaba gestionada" };
+      if (data.id === "c") throw new Error("Sugerencia no encontrada");
+      drop(data.id);
+      return { message: "ok" };
+    });
+    await open();
+    fireEvent.click(inBlock().getByRole("button", { name: /^Descartar las 6/ }));
+    await tick(5100);
+    expect(h.decide).toHaveBeenCalledTimes(6);
+    expect(vi.mocked(toast).mock.calls.at(-1)![0]).toBe(
+      "Descartaste 4 de 6. 2 no se pudieron: ya estaban decididas o no tienes permiso.",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(options()).toHaveLength(2);
+    await tick(10_000);
+    expect(h.decide).toHaveBeenCalledTimes(6);
+  });
+
+  it("when all fail it says why and the six come back", async () => {
+    rows({ suggestions: six() });
+    h.decide.mockRejectedValue(new Error("Sin conexión con el servidor"));
+    await open();
+    fireEvent.click(inBlock().getByRole("button", { name: /^Aprobar las 6/ }));
+    await tick(5100);
+    expect(toast.error).toHaveBeenCalledWith(
+      "No pude aprobar las 6 sugerencias: Sin conexión con el servidor",
+    );
+    expect(options()).toHaveLength(6);
+  });
+
+  it("on the phone «Ver cuáles» is a bottom sheet", async () => {
+    h.mobile = true;
+    rows({ suggestions: six() });
+    await open();
+    expect(block()!.textContent).toContain("se repite en 6 sugerencias");
+    fireEvent.click(inBlock().getByRole("button", { name: "Ver cuáles" }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getAllByRole("checkbox")).toHaveLength(6);
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Descartar las 6/ }));
+    await tick(5100);
+    expect(h.decide).toHaveBeenCalledTimes(6);
+  });
+});
+
+describe("«Decididas» (CA2, E8, E9)", () => {
+  const decidedRow = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    state: "Descartada",
+    strategic: false,
+    decidedAt: "2026-11-20T12:00:00Z",
+    decidedBy: null,
+    reason: null,
+    item: {
+      kind: "suggestion",
+      key: `s:${id}`,
+      id,
+      priority: 2,
+      title: `Operativa ${id}`,
+      origin: "Sugerencia",
+      createdAt: "2026-11-01T00:00:00Z",
+      spend: { text: "No gasta", spends: false },
+      row: sug(id),
+    },
+    ...extra,
+  });
+  const go = async () => {
+    fireEvent.click(screen.getByRole("radio", { name: "Decididas" }));
+    await tick(10);
+  };
+
+  it("read only: who and why on strategic, only state and date on operational", async () => {
+    rows({ suggestions: [sug("z")] });
+    h.decided = {
+      rows: [
+        decidedRow("st", {
+          strategic: true,
+          decidedBy: "Ana Ruiz",
+          reason: "No es prioridad",
+          item: { ...decidedRow("st").item, title: "Crea un ICP", row: strategic("st") },
+        }),
+        decidedRow("op", { state: "Aprobada", decidedAt: null }),
+      ],
+      hiddenStrategy: false,
+    };
+    await open();
+    expect(screen.getByRole("radio", { name: /Por decidir 1/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await go();
+    const d = () => screen.getByRole("region", { name: "Detalle de lo decidido" });
+    expect(d().textContent).toContain("Decidió");
+    expect(d().textContent).toContain("Ana Ruiz");
+    expect(d().textContent).toContain("No es prioridad");
+    expect(within(d()).queryByRole("button", { name: /Aceptar|Descartar|Aprobar/ })).toBeNull();
+    expect(within(d()).queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Operativa op/ }));
+    expect(d().textContent).not.toContain("Decidió");
+    expect(d().textContent).toContain("sin dato");
+    expect(
+      screen.getAllByText("En las sugerencias operativas guardamos solo el estado y la fecha."),
+    ).toHaveLength(1);
+    await press("e");
+    await tick(6000);
+    expect(h.decide).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: /Por decidir/ }));
+    expect(options()).toHaveLength(1);
+  });
+
+  it("empty, without permission and failed with «Reintentar»", async () => {
+    h.decidedError = true;
+    await open();
+    await go();
+    await tick(2000);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "No pudimos cargar lo que decidiste. Revisa tu conexión y reintenta.",
+    );
+    h.decidedError = false;
+    h.decided = { rows: [], hiddenStrategy: true };
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Reintentar" }));
+    await tick(10);
+    expect(
+      screen.getByText("Todavía no decidiste nada. Lo que apruebes o descartes aparecerá aquí."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Tu rol no ve las decisiones de estrategia.")).toBeInTheDocument();
   });
 });

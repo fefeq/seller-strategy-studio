@@ -48,3 +48,13 @@ Una decisión en grupo equivocada: se deshace 5 s y después por el flujo normal
 
 ## Decisiones de Marcelo — 2026-12-14
 - D6: confirmados el camino A (bloque de grupo dentro del detalle), las píldoras «Por decidir | Decididas», el patrón P23 y las 25 etiquetas de señal. Señal desconocida: no forma grupo (se decide de a una, etiqueta «Sugerencia»). AE: «quedan fuera» cuenta sólo lo que ve en su cola.
+
+## Notas de construcción — 2026-12-14
+- Grupo: además de lo excluido en CA3, quedan fuera las preguntas (`setup_question`, se responden, no se aprueban) y
+  los cambios de estrategia que el rol no puede aceptar.
+- `weekly_report`, `account_assigned` y `field_proposal` no están entre las 25 etiquetas de D6: se leen «Sugerencia»
+  y no forman grupo.
+- E5: la cola «Para mí» sólo trae lo propio o sin asignar, también para líderes; «el líder decide las 7» no se da ahí.
+  Lo ajeno no cuenta en «quedan fuera» (D6) y el servidor rechaza al AE que lo fuerce (test).
+- CA2: sin columna nueva sólo se detecta que la fecha fue tocada en «Más tarde» (no coincide con los 3 días). El sync
+  de hoy no toca filas ya decididas, pero las que cierra él solo como hechas figuran «Aprobada» con su fecha.

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useJob } from "@/components/background";
 import { Page } from "@/components/page";
@@ -11,11 +12,18 @@ import { Button } from "@/components/ui/button";
 import { useDecisionQueue } from "@/hooks/use-decision-queue";
 import { queueCount } from "@/lib/decision-queue";
 import { useMe } from "@/hooks/use-me";
+import { storageGet, storageSet } from "@/lib/safe-storage";
+
+/** P19: the view of this screen is remembered on the device. */
+const VIEW_KEY = "nokko-view-inbox";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
   // specs/bucle-visible D15 (4): /inbox?item=<key> opens that item (Inicio, mail, Telegram). Unknown keys show the queue.
-  validateSearch: (s: Record<string, unknown>): { item?: string } =>
-    typeof s.item === "string" && s.item.length <= 80 ? { item: s.item } : {},
+  // specs/sugerencias-contexto CA2: «?vista=decididas».
+  validateSearch: (s: Record<string, unknown>): { item?: string; vista?: "decididas" } => ({
+    ...(typeof s.item === "string" && s.item.length <= 80 ? { item: s.item } : {}),
+    ...(s.vista === "decididas" ? { vista: "decididas" as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Sugerencias — Nokko" },
@@ -37,7 +45,15 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 });
 
 function Inbox() {
-  const { item } = Route.useSearch();
+  const { item, vista } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  // A deep link to an item always shows what waits, whatever was remembered.
+  useEffect(() => {
+    if (!vista && !item && storageGet("local", VIEW_KEY) === "decididas")
+      void navigate({ search: { vista: "decididas" }, replace: true });
+    // Only on arrival: afterwards the pills decide.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const { data, isError } = useDecisionQueue({ live: true });
   const { data: me } = useMe();
   const qc = useQueryClient();
@@ -76,7 +92,14 @@ function Inbox() {
           <SuggestionBoard />
         </TabsContent>
         <TabsContent value="me">
-          <QueueView initialKey={item} />
+          <QueueView
+            initialKey={item}
+            view={vista === "decididas" ? "decided" : "pending"}
+            onView={(v) => {
+              storageSet("local", VIEW_KEY, v === "decided" ? "decididas" : "pendientes");
+              void navigate({ search: v === "decided" ? { vista: "decididas" } : {} });
+            }}
+          />
           <AppliedChanges />
         </TabsContent>
       </Tabs>
