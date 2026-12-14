@@ -312,6 +312,6 @@ function Onboarding() {
         />
       )}
     </>,
-    step === "depth" ? { lede: "Con eso te propone tu estrategia." } : {},
+    step === "depth" ? { lede: "Elige cuánto lee Nokko; con eso te propone tu estrategia." } : {},
   );
 }

@@ -1,6 +1,6 @@
 // specs/ui-amigable D19: «Completar cuentas» lists every account that «Sin completar N» counts (it used to read only
 // the 300 newest), says so when the read was cut, and never shows «0 sin completar» over a failed read. Fictional data.
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -72,14 +72,13 @@ const account = (n: number, complete: boolean) => ({
   country: complete ? "UY" : null,
   notes: null,
 });
-const show = () =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <EnrichTableButton open onOpenChange={() => {}} />
-    </QueryClientProvider>,
-  );
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const dialog = (qc: QueryClient, open: boolean) => (
+  <QueryClientProvider client={qc}>
+    <EnrichTableButton open={open} onOpenChange={() => {}} />
+  </QueryClientProvider>
+);
+const show = () => render(dialog(client(), true));
 
 beforeEach(() => {
   h.rows = [];
@@ -89,7 +88,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Completar cuentas lists what the pill «Sin completar» counts", () => {
-  it("reads past the 1000-row page: all 1100 incomplete accounts are counted and listed, incomplete first", async () => {
+  it("reads past the 1000-row page: counts all 1100 incomplete accounts and draws only the first 200 of them", async () => {
     // 2 complete ones first (the newest), then 1100 incomplete: more than one page and more than the old cap of 300.
     h.rows = [
       account(1, true),
@@ -99,12 +98,34 @@ describe("Completar cuentas lists what the pill «Sin completar» counts", () =>
     show();
     expect(await screen.findByText(/1100 con datos sin completar/)).toBeTruthy();
     const items = screen.getAllByRole("listitem");
-    expect(items).toHaveLength(1102);
+    expect(items).toHaveLength(200);
     expect(items[0]!.textContent).toContain("Cuenta 3");
-    expect(items[items.length - 1]!.textContent).toContain("completa");
+    expect(items[199]!.textContent).toContain("Cuenta 202");
+    expect(screen.getByText("y 900 más")).toBeTruthy();
     // The spend still goes by the 25 limit and the default selection is the first 10 incomplete.
     expect(screen.getByRole("button", { name: "Completar 10" })).toBeTruthy();
   }, 30_000);
+
+  it("draws no complete account and no «y N más» when everything fits", async () => {
+    h.rows = [account(1, true), account(2, false)];
+    show();
+    expect(await screen.findByText(/1 con datos sin completar/)).toBeTruthy();
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]!.textContent).toContain("Cuenta 2");
+    expect(screen.queryByText(/^y \d+ más$/)).toBeNull();
+  });
+
+  it("forgets the selection on close: reopening preselects again", async () => {
+    h.rows = [account(1, false), account(2, false)];
+    const qc = client();
+    const view = render(dialog(qc, true));
+    fireEvent.click((await screen.findAllByRole("checkbox"))[0]!);
+    expect(screen.getByRole("button", { name: "Completar 1" })).toBeTruthy();
+    view.rerender(dialog(qc, false));
+    view.rerender(dialog(qc, true));
+    expect(await screen.findByRole("button", { name: "Completar 2" })).toBeTruthy();
+  });
 
   it("says when the list was cut at the ceiling", async () => {
     h.rows = [account(1, false)];

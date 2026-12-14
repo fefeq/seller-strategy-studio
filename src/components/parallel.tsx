@@ -461,6 +461,9 @@ type Acc = {
 };
 
 /** Cuentas: complete up to 25 accounts at once; only empty fields are filled, funding and tools go to notes. */
+/** How many accounts «Completar cuentas» draws at most. */
+const LIST_MAX = 200;
+
 /** With `open` and `onOpenChange` the caller opens it (from «Más acciones») and no button of its own is drawn. */
 export function EnrichTableButton({
   open: controlled,
@@ -491,14 +494,13 @@ export function EnrichTableButton({
   const accs = useMemo(() => accsQ.data?.rows ?? [], [accsQ.data]);
   // The same «sin completar» rule as Cuentas and the card of Inicio (src/lib/account-filters.ts).
   const missing = useMemo(() => accs.filter(incompleteAccount), [accs]);
-  // The ones to complete go first; inside each group the newest one stays first.
-  const listed = useMemo(
-    () => [...missing, ...accs.filter((a) => !incompleteAccount(a))],
-    [accs, missing],
-  );
+  // Only the incomplete ones are drawn, and never thousands of rows: the count above still says all of them.
+  const listed = useMemo(() => missing.slice(0, LIST_MAX), [missing]);
   // Preselect only when the dialog opens (or the candidate list size changes), never over a manual selection.
+  // Closing forgets the selection, so the next opening starts from the default again.
   useEffect(() => {
-    if (open && !Object.keys(sel).length)
+    if (!open) setSel({});
+    else if (!Object.keys(sel).length)
       setSel(Object.fromEntries(missing.slice(0, 10).map((a) => [a.id, true])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, missing.length]);
@@ -599,11 +601,16 @@ export function EnrichTableButton({
                     <span className="font-mono text-xs text-muted-foreground">
                       {[!a.industry && "sector", !a.size && "tamaño", !a.country && "país"]
                         .filter(Boolean)
-                        .join(", ") || "completa"}
+                        .join(", ")}
                     </span>
                   </li>
                 ))}
               </ul>
+              {missing.length > listed.length && (
+                <p className="text-sm text-muted-foreground">
+                  y {missing.length - listed.length} más
+                </p>
+              )}
               <Button onClick={go} disabled={busy || !chosen.length || chosen.length > 25}>
                 {busy
                   ? "Investigando (unos segundos por cada 5 cuentas)…"
