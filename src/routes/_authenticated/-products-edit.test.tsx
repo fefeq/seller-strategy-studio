@@ -1,4 +1,5 @@
-// specs/tanda-feedback-fede CA2 (F-014): the line picked in a product row stays while it saves. Fictional data, fake database, no network.
+// specs/tanda-feedback-fede CA2 (F-014) and CA3 (F-015): the product rows keep what the person picks and types while
+// saves are in flight. Fictional data, fake database, no network.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,6 +60,7 @@ import { toast } from "sonner";
 import { Route } from "./products";
 
 const Products = Route.options.component!;
+const input = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name });
 const line = () =>
   screen.getByRole<HTMLSelectElement>("combobox", { name: "Línea de negocio de Plan Pro" });
 
@@ -88,6 +90,35 @@ beforeEach(() => {
 });
 
 describe("Productos: editing a row", () => {
+  it("saving the price does not wipe the cost being typed (F-015)", async () => {
+    await show();
+    fireEvent.change(input("Precio de Plan Pro"), { target: { value: "20" } });
+    fireEvent.blur(input("Precio de Plan Pro"));
+    fireEvent.change(input("Coste de Plan Pro"), { target: { value: "5" } });
+    await waitFor(() => expect(screen.getByText("margen —")).toBeTruthy());
+    await waitFor(() => expect(h.updates).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(input("Precio de Plan Pro").value).toBe("20");
+    expect(input("Coste de Plan Pro").value).toBe("5");
+    fireEvent.blur(input("Coste de Plan Pro"));
+    await waitFor(() => expect(h.updates.at(-1)).toEqual({ cost: 5 }));
+    await waitFor(() => expect(screen.getByText("margen 75 %")).toBeTruthy());
+    expect(input("Precio de Plan Pro").value).toBe("20");
+  });
+
+  it("a refused price goes back to the saved one and leaves the other fields", async () => {
+    h.hold = true;
+    await show();
+    fireEvent.change(input("Coste de Plan Pro"), { target: { value: "3" } });
+    fireEvent.change(input("Precio de Plan Pro"), { target: { value: "99" } });
+    fireEvent.blur(input("Precio de Plan Pro"));
+    await waitFor(() => expect(h.release).toHaveLength(1));
+    h.release[0]!({ message: "permission denied" });
+    await waitFor(() => expect(input("Precio de Plan Pro").value).toBe("10"));
+    expect(input("Coste de Plan Pro").value).toBe("3");
+    expect(toast.error).toHaveBeenCalled();
+  });
+
   it("the line picked with the keyboard stays while it saves (F-014)", async () => {
     h.hold = true;
     await show();
