@@ -10,6 +10,11 @@ export function checkCustomControl(
   if (!role.ok)
     return { ok: false as const, reason: role.reason ?? "No puedes modificar este play." };
   if (status === "archivado") return { ok: false as const, reason: "Este play está archivado." };
+  if (enable && pause === "competitor_ambiguous")
+    return {
+      ok: false as const,
+      reason: "Este play queda pausado. Con la URL de G2 en Posicionamiento, crea uno nuevo.",
+    };
   if (enable && pause)
     return {
       ok: false as const,

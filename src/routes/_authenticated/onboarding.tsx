@@ -16,6 +16,7 @@ import { BlocksStep } from "@/components/onboarding/blocks";
 import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
 import { BasicsStep } from "@/components/onboarding/basics-step";
 import { OnboardingFrame, StepBar, type FrameOptions } from "@/components/onboarding/frame";
+import { STEP_TITLES } from "@/components/onboarding/step-labels";
 import { GuestOnboarding } from "@/components/onboarding/guest";
 import { askConfirm } from "@/components/confirm-dialog";
 import { EMPTY_PROPOSAL, type SetupProposal } from "@/lib/setup-extraction";
@@ -209,9 +210,7 @@ function Onboarding() {
       {children}
     </OnboardingFrame>
   );
-  const TITLE = "Tu estrategia GTM, a tu ritmo";
-
-  // These steps write their own headline (the conclusion of what they show).
+  // Reading writes its own h1 (what it is doing); review and pipeline put their conclusion under the h1 (P1, D19).
   if (step === "reading")
     return (
       <ReadingStep
@@ -253,13 +252,16 @@ function Onboarding() {
         }
         onSkip={() => skipReading()}
         layout={(main, aside) =>
-          frame(TITLE, main, { lede: maturityView(basics.maturity).sourcesHint, aside })
+          frame(STEP_TITLES.sources, main, {
+            lede: maturityView(basics.maturity).sourcesHint,
+            aside,
+          })
         }
       />
     );
 
   return frame(
-    step === "basics" ? null : TITLE,
+    step === "depth" ? STEP_TITLES.depth : step === "diagnosis" ? STEP_TITLES.diagnosis : null,
     <>
       {step === "basics" && (
         <BasicsStep
@@ -310,6 +312,6 @@ function Onboarding() {
         />
       )}
     </>,
-    step === "depth" ? { lede: "Elige cuánto lee Nokko antes de proponerte tu estrategia." } : {},
+    step === "depth" ? { lede: "Elige cuánto lee Nokko; con eso te propone tu estrategia." } : {},
   );
 }

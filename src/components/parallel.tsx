@@ -6,13 +6,15 @@ import { useAccountOptions } from "@/components/entity-combobox";
 import { markKnown } from "@/lib/match";
 import { CompanyLogo } from "@/components/company-logo";
 // (and by Inngest when it is answering, so they also finish with nobody watching).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { LIST_FADE, useListFade } from "@/hooks/use-list-fade";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { invalidateSetup } from "@/hooks/setup-invalidation";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -22,7 +24,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Empty } from "@/components/page";
+import { Empty, ScreenState } from "@/components/page";
+import { FETCH_ALL_MAX, fetchAll } from "@/lib/fetch-all";
 import { SaveToDriveButton } from "@/components/drive";
 import { errorText } from "@/lib/errors";
 import { countryName } from "@/lib/assignment";
@@ -460,6 +463,57 @@ type Acc = {
 };
 
 /** Cuentas: complete up to 25 accounts at once; only empty fields are filled, funding and tools go to notes. */
+/** How many accounts «Completar cuentas» draws at most. */
+const LIST_MAX = 200;
+
+/** N3: the shape of the summary line and of three rows (box, name over domain, missing fields), so nothing jumps. */
+function EnrichSkeleton() {
+  const bar = (className: string) => <Skeleton className={`rounded-sm ${className}`} />;
+  return (
+    <div className="space-y-4">
+      <div data-skeleton-summary className="flex h-5 items-center">
+        {bar("h-3.5 w-64 max-w-full")}
+      </div>
+      <div className="divide-y border-t">
+        {[0, 1, 2].map((i) => (
+          <div key={i} data-skeleton-row className="flex items-center gap-2 py-1.5">
+            <Skeleton data-skeleton-box className="size-4 shrink-0 rounded-sm" />
+            <span className="min-w-0 flex-1">
+              <span data-skeleton-line className="flex h-5 items-center">
+                {bar("h-3.5 w-32")}
+              </span>
+              <span data-skeleton-line className="flex h-4 items-center">
+                {bar("h-3 w-40")}
+              </span>
+            </span>
+            <Skeleton data-skeleton-tag className="h-3 w-20 shrink-0 rounded-sm" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The dialog opens on the first choice, not on its close button. When the list arrives late it only takes the focus from
+ * that button: whatever else the person moved to keeps it (N7).
+ */
+function focusFirstChoice(box: HTMLButtonElement | null) {
+  if (!box) return;
+  const at = document.activeElement;
+  const inside = box.closest('[role="dialog"]')?.contains(at);
+  if (!inside || at?.hasAttribute("data-dialog-close")) box.focus();
+}
+
+function FadedList({ children }: { children: ReactNode }) {
+  const fade = useListFade<HTMLUListElement>();
+  return (
+    <ul {...fade} className={`max-h-72 divide-y overflow-y-auto border-t ${LIST_FADE}`}>
+      {children}
+    </ul>
+  );
+}
+
 /** With `open` and `onOpenChange` the caller opens it (from «Más acciones») and no button of its own is drawn. */
 export function EnrichTableButton({
   open: controlled,
@@ -473,23 +527,30 @@ export function EnrichTableButton({
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<(EnrichRow & { name: string })[] | null>(null);
-  const { data: accs = [] } = useQuery({
+  // Every account, newest first: the dialog must not offer fewer than «Sin completar N» of Cuentas counts.
+  const accsQ = useQuery({
     queryKey: ["accounts-enrich"],
     enabled: open,
-    queryFn: async () =>
-      ((
-        await supabase
+    queryFn: () =>
+      fetchAll<Acc>((from, to) =>
+        supabase
           .from("accounts")
           .select("id,name,domain,industry,size,country,notes")
           .order("created_at", { ascending: false })
-          .limit(300)
-      ).data ?? []) as Acc[],
+          .order("id")
+          .range(from, to),
+      ),
   });
+  const accs = useMemo(() => accsQ.data?.rows ?? [], [accsQ.data]);
   // The same «sin completar» rule as Cuentas and the card of Inicio (src/lib/account-filters.ts).
   const missing = useMemo(() => accs.filter(incompleteAccount), [accs]);
+  // Only the incomplete ones are drawn, and never thousands of rows: the count above still says all of them.
+  const listed = useMemo(() => missing.slice(0, LIST_MAX), [missing]);
   // Preselect only when the dialog opens (or the candidate list size changes), never over a manual selection.
+  // Closing forgets the selection, so the next opening starts from the default again.
   useEffect(() => {
-    if (open && !Object.keys(sel).length)
+    if (!open) setSel({});
+    else if (!Object.keys(sel).length)
       setSel(Object.fromEntries(missing.slice(0, 10).map((a) => [a.id, true])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, missing.length]);
@@ -547,7 +608,7 @@ export function EnrichTableButton({
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader className="text-left">
+          <DialogHeader className="pr-12 text-left">
             <DialogTitle>Completar cuentas con Parallel</DialogTitle>
             <DialogDescription>
               Sector, tamaño, país, financiación y herramientas de hasta 25 cuentas a la vez, con su
@@ -556,23 +617,38 @@ export function EnrichTableButton({
             </DialogDescription>
           </DialogHeader>
           {!rows && (
-            <>
+            <ScreenState
+              isPending={accsQ.isPending}
+              error={accsQ.error}
+              refetch={() => void accsQ.refetch()}
+              pending={<EnrichSkeleton />}
+            >
+              {accsQ.data?.truncated && (
+                <p role="status" className="text-sm text-state-watch">
+                  Leímos las primeras {FETCH_ALL_MAX.toLocaleString("es-ES")} cuentas: puede faltar
+                  alguna sin completar.
+                </p>
+              )}
               <p className="text-sm">
                 {chosen.length} elegidas{" "}
                 {chosen.length > 25 && <span className="text-destructive">(máximo 25)</span>} ·{" "}
                 {missing.length} con datos sin completar
               </p>
-              <ul className="max-h-72 divide-y overflow-y-auto border-t">
-                {accs.map((a) => (
+              <FadedList>
+                {listed.map((a, i) => (
                   <li key={a.id} className="flex items-center gap-2 py-1.5 text-sm">
                     <Checkbox
+                      ref={i === 0 ? focusFirstChoice : undefined}
                       checked={!!sel[a.id]}
                       onCheckedChange={(c) => setSel({ ...sel, [a.id]: !!c })}
                     />
-                    <span className="min-w-0 flex-1 break-words">
-                      {a.name}
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words">{a.name}</span>
                       {a.domain && (
-                        <span className="ml-1 font-mono text-xs text-muted-foreground">
+                        <span
+                          title={a.domain}
+                          className="block truncate font-mono text-xs text-muted-foreground"
+                        >
                           {a.domain}
                         </span>
                       )}
@@ -580,17 +656,22 @@ export function EnrichTableButton({
                     <span className="font-mono text-xs text-muted-foreground">
                       {[!a.industry && "sector", !a.size && "tamaño", !a.country && "país"]
                         .filter(Boolean)
-                        .join(", ") || "completa"}
+                        .join(", ")}
                     </span>
                   </li>
                 ))}
-              </ul>
+              </FadedList>
+              {missing.length > listed.length && (
+                <p className="text-sm text-muted-foreground">
+                  y {missing.length - listed.length} más
+                </p>
+              )}
               <Button onClick={go} disabled={busy || !chosen.length || chosen.length > 25}>
                 {busy
                   ? "Investigando (unos segundos por cada 5 cuentas)…"
                   : `Completar ${chosen.length}`}
               </Button>
-            </>
+            </ScreenState>
           )}
           {rows && (
             <div className="space-y-3">

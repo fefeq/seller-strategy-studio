@@ -10,6 +10,8 @@ import { useSetup } from "@/hooks/use-setup";
 import { ScreenState } from "@/components/page";
 import { NativeSelect } from "@/components/native-select";
 import { ReviewBlock } from "@/components/onboarding/review-block";
+import type { FrameOptions } from "@/components/onboarding/frame";
+import { STEP_TITLES } from "@/components/onboarding/step-labels";
 import { askText } from "@/components/confirm-dialog";
 import { applySetupItems, undoSetupItems } from "@/lib/agent.functions";
 import { redoOnboardingBlock } from "@/lib/onboarding.functions";
@@ -80,8 +82,8 @@ export function BlocksStep({
   findings?: Finding[];
   sources?: string[];
   statuses?: SourceStatus[];
-  /** The page around the step: the headline is the conclusion of what is left (P1). */
-  frame?: (title: string, children: ReactNode) => ReactNode;
+  /** The page around the step: the h1 names it and the conclusion of what is left is the lede (P1). */
+  frame?: (title: string, children: ReactNode, opts?: FrameOptions) => ReactNode;
 }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -316,15 +318,15 @@ export function BlocksStep({
   const failed = setupQ.error ?? segsQ.error ?? productsQ.error ?? quotaQ.error;
   if (failed && !snapshot)
     return frame(
-      "Tu revisión",
-      <ScreenState isPending={false} error={failed} refetch={() => void qc.invalidateQueries()}>
+      STEP_TITLES.blocks,
+      <ScreenState isPending={false} error={failed} refetch={() => qc.invalidateQueries()}>
         {null}
       </ScreenState>,
     );
   // E4: a skeleton while loading, never «0 €» nor a loose sentence.
   if (!me || !snapshot || !linesQ.data)
     return frame(
-      "Tu revisión",
+      STEP_TITLES.blocks,
       <div role="status" aria-busy="true" className="space-y-3">
         <span className="sr-only">Cargando tu propuesta…</span>
         <Skeleton className="h-12 w-full" />
@@ -339,7 +341,7 @@ export function BlocksStep({
 
   const readLine = sourcesLine(sourceStates(sources, findings, statuses, true));
   return frame(
-    reviewHeadline(present.length, pending.length),
+    STEP_TITLES.blocks,
     <div className="space-y-2">
       {readLine && <p className="text-sm text-ink-mid">{readLine}</p>}
       {kept.length > 0 && (
@@ -484,5 +486,6 @@ export function BlocksStep({
         </div>
       )}
     </div>,
+    { lede: reviewHeadline(present.length, pending.length) },
   );
 }

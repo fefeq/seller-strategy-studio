@@ -65,7 +65,7 @@ los pasteles son fondo de ilustración e icono, no cuentan como acento.
 | `area-2` `#0e7490`·`#22d3ee` / `-soft` `#e2f0f7`·`#0e2a33` | **Vender**                      | ídem (Cuentas, Leads, Pipeline, Personas, Respuestas…)        |
 | `area-3` `#8a3a8f`·`#e3a6e6` / `-soft` `#f3e6f3`·`#36203a` | **Tu estrategia**               | ídem                                                          |
 | `area-4` `#475569`·`#a3b1c6` / `-soft` = `paper-sunk`·`paper-edge` | **Ajustes**             | ídem; los ajustes no se ilustran                              |
-| `guide-soft` `#fbe9dc` · `#301f14` [B·1]                  | la guía                          | fondo de ilustración de Puesta en marcha y su tarjeta         |
+| `guide-soft` `#fbe9dc` · `#2a221d` [D19]                  | la guía                          | fondo de ilustración de Puesta en marcha y su tarjeta         |
 | `coral` `#d9895f` (ambos) [B·1]                           | chispa                           | **una** forma chica por ilustración; nada más                 |
 | `state-ok/watch/alarm`, `paper-alarm`, `series-*`, `focus` (sin cambio) | estado, gráfico, foco | como antes (P10)                                    |
 
@@ -74,7 +74,8 @@ el papel oscuro) [B·capa 5, V3].
 
 **Contraste AA verificado** (fórmula WCAG, 2026-12-13; claro · oscuro):
 - `ink-faint` 5,13 papel · 5,45 blanco · 4,70 `paper-sunk` · 4,61/4,68/4,52/4,61 sobre `area-1/2/3-soft` y
-  `guide-soft`; oscuro 4,71/4,74/4,65/4,98. `ink-mid` ≥ 6,7 en todos. `ink` ≥ 15.
+  `guide-soft`; oscuro 4,71/4,74/4,65/4,93. `ink-mid` ≥ 6,7 en todos. `ink` ≥ 12,9. `guide-soft` oscuro (D19 de specs/ui-amigable:
+  mismo matiz, menos saturado, sin marrón turbio): `ink-faint` 4,93 · `ink-mid` 7,16 · `ink` 13,68.
 - Índigo: 6,58 sobre papel, 5,87 sobre `-soft`, blanco sobre índigo 6,98; oscuro 7,16 y 5,70.
 - `area-N` sobre su `-soft`: 5,91 · 4,60 · 5,65 · 6,54 (claro); 5,70 · 8,31 · 7,63 · 7,50 (oscuro). Icono blanco
   sobre `area-2` lleno 5,36 (ítem activo de la barra).
@@ -138,14 +139,17 @@ el papel oscuro) [B·capa 5, V3].
 | AskNokko | `home/ask-nokko.tsx` (nuevo) [B·capa 3] | campo de Inicio: radio 16, `shadow-soft`, Enviar primaria | sólo en Inicio |
 | QuestionStep / AnswerSummary | `onboarding/` (nuevos) [B·capa 5] | P20 | |
 | FlowStrip, SwipeDeck, IconText, EntityCombobox, askConfirm/askText, SessionUnverified, CommandPalette | como hoy | | |
-| Brace / Lockup / Isotipo | `brand.tsx` | llave ≥ 32 px, lockup ≥ 140 px, isotipo < 32 px | no redibujar; «Nokko», nunca en mayúsculas |
+| Brace / Lockup / Isotipo | `brand.tsx` | llave ≥ 32 px, lockup ≥ 140 px, isotipo < 32 px | no redibujar; «Nokko», nunca en mayúsculas; el riel usa la llave (`Brace`, sin placa) |
 
-Estados: foco `:focus-visible` índigo 2 px + 2 px; deshabilitado `paper-sunk` + `ink-faint` sin sombra (en oscuro
+Estados: foco `:focus-visible` índigo 2 px + 2 px; deshabilitado `paper-sunk` + `ink-faint` sin sombra (sobre `paper-edge`, como en el aviso P22, el deshabilitado en
+oscuro lleva además borde `hairline-firm`; en oscuro
 `paper-edge` + `ink-faint`, 5,15:1; `paper-sunk` en oscuro es más hundido que la página y el botón desaparecía,
 D15 V9 de specs/ui-amigable); carga =
 Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
-- [INCONSISTENTE] X9 · Tres controles segmentados para lo mismo → B deja dos: Tabs (secciones) y píldoras (filtro y vista).
-- [INCONSISTENTE] X10 · La llave es teal (`series-3`) y el `Isotipo` índigo: dos colores de marca. Fuera de B.
+- X9 · cerrado (D19): quedan dos controles, Tabs (secciones) y píldoras (filtro y vista); «Para mí | Equipo» de
+  Sugerencias son píldoras con `aria-pressed`.
+- X10 · cerrado (D19): la llave del lockup y el `Isotipo` usan el mismo índigo (`accent-brand`). El riel dibuja la
+  llave sin placa, como el lockup de la barra (decisión de Marcelo, 2026-12-14); la placa queda para icono de app.
 
 ## 8. Patrones
 
@@ -330,9 +334,16 @@ la aprueba Marcelo.
 - 2026-12-13 · El tema oscuro se mantiene con los valores de §4 [PROVISORIO hasta que Marcelo confirme] · Varo.
 - 2026-12-14 · Capa 2 (barra): P7 reescrito con los grupos construidos; §6 suma la regla icono 16 en círculo 28 / 20 en
   círculo 36 (D11); nuevos P21 «Tarea larga» y P22 «Cupo y pausa» (D9, desde F-016 y F-021) · specs/ui-amigable.
+- 2026-12-14 · Retoques D19 de specs/ui-amigable: `guide-soft` oscuro `#2a221d`; marca en un solo índigo (X10);
+  píldoras en Sugerencias (X9); en < md la tira «Leads → Cuentas → Pipeline → Métricas» va debajo del contenido.
 - 2026-12-14 · Capa 3, arreglos (D15 de specs/ui-amigable, Varo): columnas de las tarjetas de Inicio = número de
   tarjetas desde lg, una sola horizontal desde md; filete bajo la banda; `al-dia` de dos cartas (atrás `area-1`);
   deshabilitado en oscuro `paper-edge` + `ink-faint` (§7); «Nada sale sin tu permiso» sin punto de estado; la cifra
   de decisiones se dice una vez (tarjeta y línea-conclusión, no en la fila de «Hoy»).
 - 2026-12-14 · [PROPUESTO] P23 «Decisión en grupo por señal»; la Señal de una sugerencia es texto (etiqueta 600 + dato),
   nunca Badge ni color; «Decididas» reusa la geometría del libro en sólo lectura · Varo, specs/sugerencias-contexto.
+- 2026-12-14 · Aviso P22: `paper-edge` + `border-hairline`, sin sombra, `role="status"`; si trae acción, es la única
+  índigo de la vista y la de la cabecera baja a `outline`; el estado de una fila nunca lleva barra de uso · Varo,
+  specs/avisos-cupo.
+- 2026-12-14 · Aviso P22: un botón deshabilitado sobre `paper-edge` lleva en oscuro `border-hairline-firm` (§7); el
+  campo del límite llega cargado con el mínimo y la primaria viva · Varo, specs/avisos-cupo (D8).

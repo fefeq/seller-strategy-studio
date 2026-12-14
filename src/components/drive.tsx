@@ -338,11 +338,17 @@ export function DriveSetupButton({ onText }: { onText: (name: string, text: stri
 }
 
 /** Onboarding: picks a Drive file by reference only; the reading downloads it on the server. */
-export function DriveRefButton({ onPick }: { onPick: (f: { id: string; name: string }) => void }) {
+export function DriveRefButton({
+  onPick,
+  className,
+}: {
+  onPick: (f: { id: string; name: string }) => void;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" className={className} onClick={() => setOpen(true)}>
         Añadir desde Google Drive
       </Button>
       <DrivePicker

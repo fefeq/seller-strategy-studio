@@ -25,13 +25,16 @@ const SOURCE_OF: Record<QueueItem["kind"], QueueSource> = {
   change: "strategy",
 };
 
-/** S10: says which source could not be read. Goes between the header and the tabs. */
+/** S10: says which source could not be read. Goes between the header and the «Para mí | Equipo» pills. */
 export function PartialErrorStrip() {
   const { data, isError, refetch } = useDecisionQueue({ live: true });
   if (!data || (!isError && !data.failed.length)) return null;
   const nouns = new Intl.ListFormat("es").format(data.failed.map((s) => SOURCE_NOUN[s]));
   return (
-    <Alert className="mb-4 flex flex-wrap items-center justify-between gap-3 bg-paper-alarm">
+    <Alert
+      role="alert"
+      className="mb-4 flex flex-wrap items-center justify-between gap-3 bg-paper-alarm"
+    >
       <p className="text-sm font-semibold text-state-alarm">
         {isError
           ? "No pude actualizar. Ves lo último que leí."
