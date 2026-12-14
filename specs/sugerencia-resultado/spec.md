@@ -13,10 +13,13 @@ Código: `src/components/suggestions.tsx:261` (`OutcomeCapture`: `readOutcomes`/
 - **D4**: cifras sólo de datos (P1): Métricas muestra conteos de resultados registrados por tipo, nunca estimaciones.
 - **D5** (Marcelo, 2026-12-14): el resultado se registra sólo después de aceptar la sugerencia (la política de
   inserción exige que esté aceptada); Métricas muestra los resultados de las aceptadas.
-- **D6** (Marcelo, 2026-12-14): un resultado por sugerencia (queda el último marcado; Owner y Sales Leader pueden
-  corregirlo), como en `plan-tecnico.md`.
-- **D7** (Marcelo, 2026-12-14): aprobó el plan técnico para escribir la migración (0130). Oli revisa la sección Permisos
-  antes de escribirla; aplicarla en producción por el agente de Lovable pide su OK en ese momento.
+- **D6** (Marcelo, 2026-12-14): un resultado por sugerencia; gana el último que marca. En una sugerencia sin asignar
+  cualquiera del equipo puede corregirlo; en una asignada, su dueño, el Owner y el Sales Leader. «Aceptada» = estado
+  `approved` o `resolved`. Lectura: cada persona ve sus resultados y los de las sugerencias que ya ve; Owner y Sales
+  Leader, todos; Métricas del equipo sólo como agregados (`suggestion_outcome_counts`).
+- **D7** (Marcelo, 2026-12-14): aprobó el plan técnico para escribir la migración (0130). Tras la revisión de Oli
+  (O1–O7) el plan se corrigió el mismo día; la migración se escribe con el OK de Marcelo al plan corregido y la
+  re-verificación de Permisos de Oli. Aplicarla en producción por el agente de Lovable pide su OK en ese momento.
 
 ## Criterios de aceptación (borrador; Sergio, Maga y Varo los ajustan)
 - **CA1** El resultado se guarda en la base por empresa y lo ve todo el equipo con permiso. Test PGlite de la migración y de la RLS.
@@ -42,3 +45,10 @@ después) y recién después publicar el código. Vuelta atrás: revertir el PR;
   registrar el resultado; un solo resultado por sugerencia o uno por persona); S4 permisos como en el plan; S5 orden
   migración → código; S6 migración 0130 (journal idx 128, re-verificar); S7 el log local no se borra y la migración
   local es idempotente (2026-12-14).
+- Sergio: LISTA CON CONDICIONES · 2026-12-14 (plan corregido con O1–O7 de Oli)
+  - S8 `org_id` lo fija el trigger desde la sugerencia; ninguna política ni función compara `org_id` sin calificar tabla.
+  - S9 «Aceptada» = `approved`/`resolved` en la política de INSERT, en el WITH CHECK de UPDATE y en `accepted` del conteo.
+  - S10 El navegador escribe sólo vía `record_suggestion_outcome` (sin `upsert`); la migración local inserta de a una fila.
+  - S11 Políticas con `org_id = current_org() AND is_org_member(org_id)`; lectura según D6.
+  - S12 Los tests PGlite del plan (O1, O2, O3/D6, O5, O6, CA4) existen y pasan; la foto de permisos incluye las 3 funciones.
+  - S13 La migración local corre en las dos superficies que montan `OutcomeCapture` y su marca guarda fecha.
