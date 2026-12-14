@@ -326,3 +326,6 @@ la aprueba Marcelo.
   tarjetas desde lg, una sola horizontal desde md; filete bajo la banda; `al-dia` de dos cartas (atrás `area-1`);
   deshabilitado en oscuro `paper-edge` + `ink-faint` (§7); «Nada sale sin tu permiso» sin punto de estado; la cifra
   de decisiones se dice una vez (tarjeta y línea-conclusión, no en la fila de «Hoy»).
+- 2026-12-14 · Aviso P22: `paper-edge` + `border-hairline`, sin sombra, `role="status"`; si trae acción, es la única
+  índigo de la vista y la de la cabecera baja a `outline`; el estado de una fila nunca lleva barra de uso · Varo,
+  specs/avisos-cupo.
