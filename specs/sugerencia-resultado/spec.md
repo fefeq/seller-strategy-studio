@@ -18,3 +18,21 @@ Código: `src/components/suggestions.tsx:261` (`OutcomeCapture`: `readOutcomes`/
 - **CA3** Métricas muestra los resultados registrados, ligados a la sugerencia aceptada. Test.
 - **CA4** Un miembro de otra empresa no ve ni escribe nada. Test.
 - **CA5** lint, tsc, test, build en verde; migración re-ejecutable, al final del journal.
+
+## Datos y seguridad
+Ver `plan-tecnico.md` (Sergio): tabla `suggestion_outcomes` con RLS por empresa, grants por columna, sin DELETE desde el
+navegador, función de conteo `suggestion_outcome_counts` (agregados, SECURITY DEFINER) y migración `0130`. Oli revisa
+la sección Permisos antes de escribir la migración.
+
+## Fuera de alcance
+Borrar el log local · guardar borradores editados en la base (sólo viaja la marca «editado») · notificaciones.
+
+## Riesgos y vuelta atrás
+El código nuevo falla si la tabla todavía no existe: orden = migración aplicada en producción (foto de permisos antes y
+después) y recién después publicar el código. Vuelta atrás: revertir el PR; la tabla queda sin uso y se puede dejar.
+
+## Validación
+- Sergio: NO LISTA → S1 secciones agregadas arriba; S2–S3 pendientes de decisión de Marcelo (cuándo se puede
+  registrar el resultado; un solo resultado por sugerencia o uno por persona); S4 permisos como en el plan; S5 orden
+  migración → código; S6 migración 0130 (journal idx 128, re-verificar); S7 el log local no se borra y la migración
+  local es idempotente (2026-12-14).
