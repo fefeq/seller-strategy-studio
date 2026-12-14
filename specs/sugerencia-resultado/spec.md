@@ -11,6 +11,12 @@ Código: `src/components/suggestions.tsx:261` (`OutcomeCapture`: `readOutcomes`/
 - **D2** (orquestador): tabla nueva por empresa con RLS `is_org_member`; el autor escribe lo suyo; el líder lee y corrige; nada se borra a escondidas (deshacer). Sergio define esquema, índices y grants; Oli revisa permisos.
 - **D3** (orquestador): los resultados que ya están en el dispositivo se migran la primera vez que la persona abre Sugerencias, sin pérdida y sin duplicar.
 - **D4**: cifras sólo de datos (P1): Métricas muestra conteos de resultados registrados por tipo, nunca estimaciones.
+- **D5** (Marcelo, 2026-12-14): el resultado se registra sólo después de aceptar la sugerencia (la política de
+  inserción exige que esté aceptada); Métricas muestra los resultados de las aceptadas.
+- **D6** (Marcelo, 2026-12-14): un resultado por sugerencia (queda el último marcado; Owner y Sales Leader pueden
+  corregirlo), como en `plan-tecnico.md`.
+- **D7** (Marcelo, 2026-12-14): aprobó el plan técnico para escribir la migración (0130). Oli revisa la sección Permisos
+  antes de escribirla; aplicarla en producción por el agente de Lovable pide su OK en ese momento.
 
 ## Criterios de aceptación (borrador; Sergio, Maga y Varo los ajustan)
 - **CA1** El resultado se guarda en la base por empresa y lo ve todo el equipo con permiso. Test PGlite de la migración y de la RLS.
