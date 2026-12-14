@@ -25,6 +25,13 @@ cartas, «Hoy» quieto) ya están en el mismo PR. Falta:
 revisión visual de Varo/Maga con `docs/design/capturas/ui-b-capa3/`, revisión independiente, prueba manual de capa 3
 (escenarios.md 1–4), sí de Marcelo para mergear y publicar; el filtro «Sin completar» de Cuentas llega con la capa 4.
 
+**UI amigable, capa 5 · Puesta en marcha (2026-12-14, `specs/ui-amigable/`):** «Lo básico» de a una pregunta (P20:
+madurez que avanza sola, ¿Qué vendes? · ¿A quién? · ¿Cómo?, ✓ + Cambiar, «Leer mi web» → «¿Está bien así?») y marco
+nuevo de 7 segmentos con la pieza `guia` en los 7 pasos, en `feat/ui-b-capa5` con PR abierto. Sin migración ni IA
+nueva (S8); F-007 intacto. Falta: revisión visual de Varo/Maga con `docs/design/capturas/ui-b-capa5/`, revisión
+independiente, prueba manual de capa 5 (escenarios.md 8–10), decidir el campo de web sin web de empresa (ver la spec)
+y el sí de Marcelo para mergear y publicar.
+
 **Tanda feedback de Fede (2026-12-14, `specs/tanda-feedback-fede/`):** F-013..F-019 construidos en
 `fix/tanda-feedback-fede`, con PR abierto; falta revisión independiente, merge, publicar y la prueba manual de la spec.
 

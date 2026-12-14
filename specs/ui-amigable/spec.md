@@ -402,3 +402,56 @@ Sin migración, sin dependencias nuevas, sin rutas ni server functions nuevas y 
   suma una decisión en espera para seguir viendo los chips (V5). Suite: 585 archivos, 8416 tests en verde.
 - **Capturas** recapturadas las 20 (`docs/design/capturas/ui-b-capa3/`, mismo arnés temporal no commiteado). En las de
   pausa no aparece «Se reanuda…» porque en modo demo no hay dato del tope (correcto según V8).
+
+## Build capa 5 (2026-12-14, `feat/ui-b-capa5`)
+
+Cumple CA5 (E8, E9) con S8; CA6 queda pendiente de la revisión visual (Varo/Maga), la independiente y el sí de
+Marcelo. Sin migración, sin dependencias nuevas, sin rutas ni server functions nuevas, sin tocar archivos NUNCA,
+`route.tsx` ni `page.tsx` (la capa 4 corre en paralelo). `goTo`, `backToSourcesNeedsConfirm`, `openStep` y
+`stepReachable` quedan idénticos; los tests de F-007 de `-onboarding.test.tsx` siguen verdes sin editarlos.
+
+- **`src/lib/onboarding-basics.ts` (puro):** `firstUnanswered(basics)` → `maturity` sin madurez, después la primera
+  respuesta con menos de 3 letras (la regla de `basicsComplete`), y `summary` con las tres; `previousView` (Atrás;
+  la madurez no tiene) y `basicsMeta` («Lo básico · para empezar», «pregunta N de 3», «tus respuestas»: sólo cuentan
+  las tres preguntas). Retomar no pide dato nuevo: se deriva de `basics` (E-5.5).
+- **`onboarding/basics-step.tsx` (reescrito, P20):** P1 «¿Dónde estás hoy?» en tarjetas radio 20 que guardan y avanzan
+  solas tras el ✓ de 150 ms (al instante con «reducir movimiento»); P2–P4 con un campo radio 16, «Con una frase
+  basta.», Continuar primaria y Atrás fantasma (no en P1); lo respondido queda como línea ✓ + respuesta + «Cambiar»;
+  «¿Está bien así?» con las tres respuestas en filas y «Sí, seguir» única primaria (cierra el paso: `step: depth`).
+  Se guarda al Continuar, al salir del campo y al elegir madurez; el paso sólo cambia con «Sí, seguir», así «te
+  faltan N de 7» sigue contando pasos cerrados, igual que Inicio y la barra (D13). Línea fija «Se guarda solo. Puedes
+  seguir después.».
+- **Tarjeta de lectura** (`area-1-soft`, radio 20, debajo de P2–P4): con web, «Leer mi web» (dominio sin `https://`)
+  precarga y salta a «¿Está bien así?» o a lo que no pudo responder; un fallo dice `errorText()` en `role="alert"`, el
+  botón pasa a «Reintentar» y lo escrito queda. Con «Documentado», su material («Leer mi material») y «Subir mis
+  archivos» (FL-33, el `onDocsFirst` de siempre). **S8:** la precarga sigue siendo una sola al entrar con web y sin
+  respuestas, más una por clic; el resumen y los pasos 2–7 no leen nada.
+- **Nuevos:** `question-step.tsx` (h1 `display` con `tabIndex=-1`, foco al h1 al llegar desde otra pregunta y nunca al
+  entrar; entrada desde la derecha o la izquierda en 200 ms, todo bajo `motion-safe:`), `answer-summary.tsx`
+  (`AnswerLines` ✓ y `AnswerSummary`, nunca edición en el resumen), `frame.tsx` (`StepBar` de 7 segmentos píldora de
+  6 px, índigo hecho y actual, `paper-sunk` el resto, `aria-current="step"`, alto táctil 44 px en celular; `StepPiece`
+  = `guia` en banda 96/120 px sobre `guide-soft`; `OnboardingFrame` con «Seguir después» → `/home`), `step-labels.ts` y
+  `src/lib/reduced-motion.ts`. Pasos 2–7: mismo contenido, con «Paso N de 7 · Nombre», la pieza y su título.
+  `OnboardingViews` en píldoras (activa índigo suave + borde índigo).
+- **Tests (primero en rojo, commit 5608276a: 31 fallos en 4 archivos):** `onboarding-basics.test.ts` (+5:
+  `firstUnanswered`, Atrás, meta, pureza), `basics-step.test.tsx` reescrito al contrato P20 conservando CA1–CA4 de
+  onboarding-v3 (madurez que avanza, ✓ 150 ms, foco al h1, sin robar foco al entrar, clases sólo `motion-safe:`,
+  reducir movimiento sin temporizador, Cambiar, guardado, retomar, E-5.3 con conteo de llamadas de IA = 2, E-5.4
+  fallo/reintento y sin web, resumen sin campos) y `-onboarding-frame.test.tsx` (nuevo: barra de 7 con `canOpen`,
+  marco de pasos 2–7, h1 único en P20, «te faltan» coherente con Inicio, E-5.7 recarga sin volver al resumen ni leer
+  la web, una sola llamada al entrar). En `-onboarding.test.tsx` cambia **una** aserción que no es de F-007 (CA1 de
+  onboarding-v3: buscaba el rótulo «1. ¿Qué vendes?», que ya no existe porque P20 abre en la madurez; ahora exige el h1
+  «¿Dónde estás hoy?» y sigue exigiendo «3. Tus fuentes» deshabilitado). `icon-rule`: el ✓ va con `IconText`. Suite:
+  591 archivos, 8530 tests en verde (un timeout de `server-title-log-scan` bajo carga, verde al correrlo solo); lint
+  0 errores; tsc y build verdes.
+- **Capturas** (`docs/design/capturas/ui-b-capa5/`, 18; modo demo local con datos inventados, todo pedido fuera de
+  localhost bloqueado, recorrido descartado, banner demo oculto, alto de la ventana; arnés temporal no commiteado con
+  sesión en memoria y precarga falsa, sin IA): `madurez`, `pregunta2` (P2 con la 1 respondida, ✓ + Cambiar),
+  `esta-bien` (tras «Leer mi web») y `paso3` (Tus fuentes con el marco) a 375 y 1440 en `light` y `dark`, más
+  `pregunta2-reducir-movimiento-375-light/dark`. Verificado por DOM: 7 segmentos, un solo h1 (32 px en celular, 44 en
+  escritorio), columna de 640 px desde md, Continuar y Atrás de 44 px en celular, sin scroll lateral a 375.
+- **Queda abierto (producto):** sale el campo «Web de tu empresa (opcional)»: sin web de empresa y sin «Documentado»
+  no hay tarjeta de lectura y se responde a mano (E-5.4). Si se quiere leer otra web, va como decisión aparte.
+  «Subir mis archivos» sólo para «Documentado» porque `stepReachable` (sin cambios) no abre «Tus fuentes» sin las tres
+  respuestas para el resto. E-5.7 atrás/adelante del navegador y otra pestaña, a mano en la preview.
+

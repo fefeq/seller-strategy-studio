@@ -309,7 +309,10 @@ function ReadCard({
   onReadMaterial: () => void;
   onDocsFirst: () => void;
 }) {
-  const web = website.trim();
+  const web = website
+    .trim()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/$/, "");
   if (!web && !docsFirst) return null;
   return (
     <div className="space-y-5 rounded-2xl bg-area-1-soft p-4 md:p-5">
