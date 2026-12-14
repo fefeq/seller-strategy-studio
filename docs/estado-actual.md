@@ -25,6 +25,13 @@ listas, #257 Puesta en marcha) y límite de gasto MCP (#254, O-028/F-025/O-029).
 Inicio (recargar/atrás, «Completa N cuentas»), Cuentas como AE en «Mías», Puesta en marcha (atrás/adelante, recargar,
 otra pestaña). Pendientes después de B en D19 de `specs/ui-amigable/spec.md`; siguen F-021, F-022, F-023, F-024, F-026.
 
+**F-024 resultado de sugerencias, tramo base de datos (2026-12-14, `specs/sugerencia-resultado/`):** migración
+`0130_suggestion_outcomes` (+ marca `0131`, journal idx 128–129) con tabla, RLS, grants por columna,
+`record_suggestion_outcome` y `suggestion_outcome_counts`, y test PGlite `src/lib/suggestion-outcomes.pg.test.ts`, en
+`marceloburgueno/f024-migracion-0130` con PR abierto. NO aplicada en producción. Oli dio LISTO (O1–O13) y
+Marcelo autorizó mergear. Falta: aplicarla por el agente de Lovable con foto de permisos antes/después, regenerar `types.ts`
+y recién ahí el código (OutcomeCapture, migración local, Métricas).
+
 **Tanda de detalles de Fede (2026-12-14, `specs/tanda-detalles-fede/`):** restos de #250 (CA1–CA5) construidos en
 `fix/tanda-detalles-fede`, con PR abierto y sin migración. Falta: revisión independiente, sí de Marcelo para mergear y
 publicar, y la prueba manual de la spec.
@@ -269,7 +276,7 @@ la revisión independiente y de Varo ya aplicados; falta el sí de Marcelo para 
 (`specs/ui-amigable/spec.md`, «Build capa 4»). Borrado en lote de cuentas: descartado por D17 (sería feature aparte).
 
 ## Cierre de tanda UAT — 2026-12-14 (en curso)
-- PR listos esperando el sí de Marcelo (merge y publicar): #259 avisos de cupo (F-021/F-022), #260 detalles de Fede, #261 retoques D19 (falta su decisión del logo chico del riel: baldosa blanca en oscuro). #262 migración 0130 de F-024 (Oli verificando los arreglos O1–O4; aplicarla en producción por el agente de Lovable con foto de permisos antes/después y regenerar types.ts = OK aparte; el código de UI sólo después).
+- PR listos esperando el sí de Marcelo (merge y publicar): #259 avisos de cupo (F-021/F-022), #260 detalles de Fede, #261 retoques D19 (falta su decisión del logo chico del riel: baldosa blanca en oscuro). #262 migración 0130 de F-024 (Oli dio LISTO, O1–O13; Marcelo autorizó mergear; aplicarla en producción por el agente de Lovable con foto de permisos antes/después y regenerar types.ts = OK aparte; el código de UI sólo después).
 - Pendientes anotados: V12 toast en oscuro (toca __root.tsx, NUNCA), V15 «Tablero» índigo en Leads, N8 separador de miles en useCurrency, cabecera de Leads P12 (segunda pasada tras #259), re-entrada tras «Salir» en leads/entrada.
 - Specs con diseño listo, falta build: F-023 (sugerencias-contexto: Maga, Varo, Elisa hechos), F-024 UI (Maga hecho, Varo en curso, falta Elisa; bloque «¿Cómo salió?», columna Resultado en Equipo, panel en Métricas).
 - Cada build se muestra a Marcelo antes de lanzar; cada merge con su sí.

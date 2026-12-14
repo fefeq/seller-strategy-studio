@@ -897,6 +897,20 @@
       "when": 1797021635449,
       "tag": "0129_invites_require_verified_email_comment",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1797263638705,
+      "tag": "0130_suggestion_outcomes",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1797263638706,
+      "tag": "0131_suggestion_outcomes_comment",
+      "breakpoints": true
     }
   ]
 }
