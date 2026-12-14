@@ -53,6 +53,7 @@ Sergio: LISTA CON CONDICIONES · 2026-12-14
 
 Maga: flujo propuesto · 4 pasos (antes 4) · 2026-12-14
 Varo: diseno.md · 7 estados · 2026-12-14
+Elisa: escenarios.md · 10 escenarios (ALTA 9) · 2026-12-14
 
 ## Fuera de alcance
 Benchmarks por industria o tamaño (sin dato verificable) · el informe Ebsta 2026 y el interactivo de Benchmarkit
