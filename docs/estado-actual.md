@@ -4,6 +4,10 @@
 
 ## En qué estamos
 
+**Avisos de cupo (2026-12-14, `specs/avisos-cupo/`):** F-021 y F-022 construidos en `feat/avisos-cupo`, con PR abierto
+y sin migración. Falta: prueba manual (`escenarios.md`), revisión de capturas, revisión independiente y sí de Marcelo
+para mergear y publicar.
+
 **Rediseño B completo y publicado (2026-12-14):** capas 1–5 en nokko.ai (#252 tokens, #253 barra, #255 Inicio, #256
 listas, #257 Puesta en marcha) y límite de gasto MCP (#254, O-028/F-025/O-029). Pruebas manuales de Marcelo: MCP (4 pasos),
 Inicio (recargar/atrás, «Completa N cuentas»), Cuentas como AE en «Mías», Puesta en marcha (atrás/adelante, recargar,

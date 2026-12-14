@@ -683,7 +683,7 @@ export const FIELD_HELP: HelpEntry[] = [
     prompt: false,
   },
   {
-    labels: ["Al día"],
+    labels: ["Límite diario"],
     description: "Máximo de filas aceptadas al día.",
     goal: "Si se supera, la conexión se pausa sola.",
     prompt: false,

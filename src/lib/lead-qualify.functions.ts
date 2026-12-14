@@ -1,12 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { errorText } from "@/lib/errors";
-
-const MAX = 25;
+import { MAX } from "@/lib/lead-qualify";
 
 /**
  * Qualifies leads with Jev as the signed-in member (RLS applies): the given ids, or else the company's open
- * leads not qualified yet (newest first, up to 25). Stops on the first credit/permission error.
+ * leads not qualified yet (newest first, up to MAX). Stops on the first credit/permission error.
  */
 export const qualifyLeads = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
