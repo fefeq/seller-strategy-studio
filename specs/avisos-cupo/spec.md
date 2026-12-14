@@ -70,3 +70,36 @@ empresa, y Reactivar usa la política «leaders update» (Owner, Sales Leader, M
 Maga: flujo propuesto · 2 pasos (antes 5) · 2026-12-14
 Varo: diseno.md · 11 estados · 2026-12-14
 Elisa: escenarios.md · 10 escenarios (ALTA 7) · 2026-12-14
+
+## Build
+2026-12-14 · `feat/avisos-cupo` · sin migración, sin dependencias, sin tocar RLS ni archivos NUNCA.
+
+**Qué se hizo** (un commit por CA, test antes y visto en rojo)
+- **Reglas** (S1–S3, S6, D7): `src/lib/intake-pause.ts` (`isLimitPaused` :46, `usedToday` :51, `quotaTight` :62, columnas
+  explícitas y `canManageSources`).
+- **CA1:** fila de `leads.entrada.tsx:237` («Hoy: N de M filas · máximo K por envío»), estado punto + palabra (:325) y
+  «Pausar»/«Reactivar» en lugar del switch. La lectura dejó de usar `*` (traía `token_hash`).
+- **CA2:** `components/leads/pause-notice.tsx:37`; montado en `leads.entrada.tsx:125` y `leads.index.tsx:234`;
+  `hooks/use-paused-sources.ts`. `ui/alert.tsx` pasa a `bg-paper-edge border-hairline role="status"`; el error de la
+  cola de Sugerencias conserva `role="alert"`.
+- **CA3:** `lib/home-cards.ts:333` (tarjeta primera en los tres roles, :353). `HomeCardsInput.paused`: `null` = no
+  gestiona conexiones (no se lee), `undefined` = todavía no se sabe (ajuste a S4, que usaba `undefined` para las dos:
+  sin separar, «Estás al día» no podía esperar la lectura).
+- **CA4:** `lib/lead-qualify.ts` (`MAX`), usado por `lead-qualify.functions.ts`, por el job en segundo plano
+  (`job-runner.server.ts:354`, el camino real del botón) y por la UI; línea en `lead-qualification.tsx:65`; fin de
+  importación en `leads.entrada.tsx:786`.
+
+**Decisiones menores del build**
+- «máximo K por envío» y «al menos N+K» usan el valor acotado al tope del enlace, igual que el campo «Por envío».
+- Con varias pausadas hay una sola índigo (la primera fila); si la fila de Entrada pide subir el límite de la cuarta o
+  posterior, el aviso la trae arriba y enfoca su campo.
+- Al fin de una importación, «N» es nuevos + actualizados; los errores siguen en el toast.
+
+**Capturas:** `docs/design/capturas/avisos-cupo/` (Supabase interceptado en el navegador, datos inventados, 375 y 1440,
+claro y oscuro; 08 sólo 375). Recorrido descartado.
+
+**Queda manual:** la «Prueba antes del merge» de `escenarios.md` en la preview (pasos 1–7), incluido el rechazo por API
+de un AE (T2); revisión de capturas por Varo/Maga; revisión independiente; sí de Marcelo para mergear y publicar.
+
+**Observación de texto** (no cambiada, la fija T6): con cupo «casi» agotado el aviso dice «el próximo envío la vuelve a
+pausar», pero un envío que todavía quepa en lo que resta del día entra sin pausarla.
