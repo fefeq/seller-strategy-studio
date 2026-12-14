@@ -7,6 +7,7 @@ import { COUNTRY_CODES, REGIONS } from "@/lib/assignment";
 import { SOURCES as PERSON_SOURCES } from "@/lib/roles";
 import { LOSS_REASON_KEYS } from "@/lib/loss-reasons";
 import { ACQUISITION_MOTIONS } from "@/lib/acquisition-motion";
+import { OUTCOMES } from "@/lib/daily-queue";
 
 /** How a field is kept while someone edits it (SDD section 5). */
 export type Persistence = "permanent" | "screen_draft" | "session" | "pending_action" | "memory";
@@ -107,6 +108,9 @@ export type ConceptId =
   | "estado_conexion_drive"
   | "nivel_agente"
   | "paso_recorrido"
+  | "resultado_sugerencia"
+  | "borrador_editado"
+  | "registro_resultado"
   | "marca_recorrido"
   | "herramienta_agente"
   | "tipo_herramienta"
@@ -565,6 +569,34 @@ export const CONCEPTS: Concept[] = [
     format: "active | reconnect",
     allowed: ["active", "reconnect"],
     display: "Tu cuenta / Sin acceso",
+  },
+  {
+    id: "resultado_sugerencia",
+    label: "Resultado de la sugerencia",
+    meaning:
+      "Qué pasó después de aceptar una sugerencia (Capturar resultado); vacío = deshecho. Uno por sugerencia: gana el último que marca.",
+    kind: "enum",
+    format: "Valor cerrado; vacío = deshecho",
+    allowed: OUTCOMES.map((o) => o.id),
+    display: "Etiqueta en español (OUTCOMES)",
+  },
+  {
+    id: "borrador_editado",
+    label: "Borrador editado",
+    meaning:
+      "Si alguien editó el borrador de la sugerencia antes de usarlo; una vez marcado no vuelve a no (D12).",
+    kind: "text",
+    format: "Sí o no",
+    display: "No se muestra",
+  },
+  {
+    id: "registro_resultado",
+    label: "Quién y cuándo marcó el resultado",
+    meaning:
+      "Persona y momento en que se marcó el resultado de una sugerencia; los pone la base de datos, no se editan.",
+    kind: "text",
+    format: "Identificador de la persona y fecha y hora",
+    display: "Nombre de la persona y fecha",
   },
   {
     id: "paso_recorrido",
@@ -1378,6 +1410,25 @@ export const BINDINGS: Binding[] = [
     persistence: saved,
     note: "Migration 0108; diagnosis only, written by the tool trace",
   })),
+  ...(
+    [
+      ["id", "clave_registro"],
+      ["org_id", "clave_empresa"],
+      ["suggestion_id", "clave_registro"],
+      ["outcome", "resultado_sugerencia"],
+      ["draft_edited", "borrador_editado"],
+      ["recorded_by", "registro_resultado"],
+      ["recorded_at", "registro_resultado"],
+      ["updated_by", "clave_usuario"],
+      ["updated_at", "cambio_sistema"],
+    ] as const
+  ).map(([column, concept]) => ({
+    table: "suggestion_outcomes",
+    column,
+    concept,
+    persistence: saved,
+    note: "Migration 0130 (specs/sugerencia-resultado); browser writes via record_suggestion_outcome or INSERT … ON CONFLICT DO NOTHING",
+  })),
   { table: "user_tour_state", column: "user_id", concept: "clave_usuario", persistence: saved },
   { table: "user_tour_state", column: "seen_at", concept: "marca_recorrido", persistence: saved },
   {
@@ -1886,6 +1937,9 @@ export const SHOWN_IN: Record<ConceptId, string[]> = {
   nivel_agente: ["src/components/autonomy-picker.tsx"],
   paso_recorrido: ["src/lib/tour.ts", "src/hooks/use-tour-state.ts"],
   marca_recorrido: ["src/hooks/use-tour-state.ts"],
+  resultado_sugerencia: ["src/components/suggestions.tsx"],
+  borrador_editado: ["src/integrations/supabase/types.ts"],
+  registro_resultado: ["src/integrations/supabase/types.ts"],
   herramienta_agente: ["src/lib/agent/tool-trace.ts"],
   tipo_herramienta: ["src/lib/agent/tool-trace.ts"],
   resultado_herramienta: ["src/lib/agent/tool-trace.ts"],
