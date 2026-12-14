@@ -7,13 +7,7 @@ import type { Lead, LeadsData } from "@/hooks/use-leads";
 import { Field } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   PROPOSAL_LABEL,
   qualificationView,
@@ -62,7 +56,7 @@ function useQualify() {
  * Qualifies the open leads that have no qualification yet, MAX per run. Under the header's actions it says so while
  * some stay out of one run and, after this person's run, how many are left (specs/avisos-cupo CA4).
  */
-export function QualifyPending({ pending }: { pending: number }) {
+export function useQualifyPending(pending: number) {
   const { go, busy, job } = useQualify();
   const qc = useQueryClient();
   // The latest run before the click: only a later one is «what you just qualified». Undefined = no click here yet.
@@ -78,7 +72,6 @@ export function QualifyPending({ pending }: { pending: number }) {
   useEffect(() => {
     if (done) qc.invalidateQueries({ queryKey: ["leads"] });
   }, [done, job?.id, qc]);
-  if (!pending && !busy) return null;
   const left = `${pending === 1 ? "Queda" : "Quedan"} ${pending}`;
   const line = !pending
     ? null
@@ -87,23 +80,31 @@ export function QualifyPending({ pending }: { pending: number }) {
       : pending > MAX
         ? `Hay ${pending} leads sin calificar en tu empresa. La IA califica hasta ${MAX} por vez: para el resto, vuelve a tocar «Calificar con IA».`
         : null;
+  return {
+    shown: pending > 0 || busy,
+    busy,
+    label: busy
+      ? "Calificando en segundo plano…"
+      : `Calificar con IA (${pending > MAX ? `${MAX} de ` : ""}${pending})`,
+    line,
+    run: () => {
+      setBefore(job?.id ?? null);
+      go();
+    },
+  };
+}
+
+/** The header button and its line. On a phone the button is inside «Más acciones» (P12); the line stays. */
+export function QualifyPending({ q }: { q: ReturnType<typeof useQualifyPending> }) {
+  if (!q.shown) return null;
   return (
     <>
-      <Button
-        variant="outline"
-        disabled={busy}
-        onClick={() => {
-          setBefore(job?.id ?? null);
-          go();
-        }}
-      >
-        {busy
-          ? "Calificando en segundo plano…"
-          : `Calificar con IA (${pending > MAX ? `${MAX} de ` : ""}${pending})`}
+      <Button variant="outline" className="max-md:hidden" disabled={q.busy} onClick={q.run}>
+        {q.label}
       </Button>
-      {line && (
+      {q.line && (
         // Its own row under the actions, without widening them.
-        <p className="order-last w-0 min-w-full text-meta tabular-nums text-ink-mid">{line}</p>
+        <p className="order-last w-0 min-w-full text-meta tabular-nums text-ink-mid">{q.line}</p>
       )}
     </>
   );
@@ -217,14 +218,22 @@ export function QualSettingsDialog({
   settings,
   canEdit,
   orgId,
+  open,
+  onOpenChange,
 }: {
   settings: QualSettings;
   canEdit: boolean;
   orgId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [v, setV] = useState<QualSettings>(settings);
+  // Each time it opens the fields start from the saved weights.
+  useEffect(() => {
+    if (open) setV(settings);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const w = (k: keyof QualSettings["weights"]) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setV((p) => ({ ...p, weights: { ...p.weights, [k]: Number(e.target.value) } }));
 
@@ -240,21 +249,12 @@ export function QualSettingsDialog({
     );
     if (error) return toast.error(errorText(error));
     toast.success("Pesos guardados: las propuestas se recalculan sin volver a usar la IA.");
-    setOpen(false);
+    onOpenChange(false);
     qc.invalidateQueries({ queryKey: ["leads"] });
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) setV(settings);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="outline">Pesos de la calificación</Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>¿Cómo se califica un lead?</DialogTitle>

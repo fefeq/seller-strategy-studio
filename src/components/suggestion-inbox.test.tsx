@@ -8,6 +8,7 @@ vi.mock("@/lib/agent.functions", () => ({ refreshSuggestions: vi.fn() }));
 vi.mock("@/components/agent", () => ({ useAgent: () => ({ open: vi.fn() }) }));
 
 import { ageLabel, areaLabel, recordRef } from "@/components/suggestions";
+import { closedLabels } from "@/components/suggestion-board";
 
 describe("pure helpers", () => {
   it("ageLabel is short and never negative", () => {
@@ -29,5 +30,20 @@ describe("pure helpers", () => {
   it("areaLabel names the screen when there is no record", () => {
     expect(areaLabel({ link: "/leads", strategy: null })).toBe("Leads");
     expect(areaLabel({ link: null, strategy: null })).toBeNull();
+  });
+});
+
+describe("closed counts of Equipo", () => {
+  it("uses the singular for one", () => {
+    expect(closedLabels({ done: 1, solved: 1, dismissed: 1 })).toEqual({
+      done: "1 hecha",
+      solved: "1 resuelta sola",
+      dismissed: "1 descartada",
+    });
+    expect(closedLabels({ done: 0, solved: 2, dismissed: 3 })).toEqual({
+      done: "0 hechas",
+      solved: "2 resueltas solas",
+      dismissed: "3 descartadas",
+    });
   });
 });

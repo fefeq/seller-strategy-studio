@@ -40,6 +40,16 @@ import { ExecuteDialog, executeKind } from "@/components/strategy-execute";
 
 const PRIO: Record<number, string> = { 1: "Urgente", 2: "Importante", 3: "Cuando puedas" };
 
+/** The «Últimos 30 días» counts, singular for one. */
+export function closedLabels(c: { done: number; solved: number; dismissed: number }) {
+  const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
+  return {
+    done: n(c.done, "hecha", "hechas"),
+    solved: n(c.solved, "resuelta sola", "resueltas solas"),
+    dismissed: n(c.dismissed, "descartada", "descartadas"),
+  };
+}
+
 export function SuggestionBoard() {
   const { data: me } = useMe();
   const orgId = me?.currentOrg?.org_id;
@@ -370,7 +380,7 @@ export function SuggestionBoard() {
             setPrio("all");
           }}
         >
-          {closed.done} hechas
+          {closedLabels(closed).done}
         </button>{" "}
         ·{" "}
         <button
@@ -381,7 +391,7 @@ export function SuggestionBoard() {
             setPrio("all");
           }}
         >
-          {closed.solved} resueltas solas
+          {closedLabels(closed).solved}
         </button>{" "}
         ·{" "}
         <button
@@ -392,7 +402,7 @@ export function SuggestionBoard() {
             setPrio("all");
           }}
         >
-          {closed.dismissed} descartadas
+          {closedLabels(closed).dismissed}
         </button>
       </p>
 

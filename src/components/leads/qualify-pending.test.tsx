@@ -18,12 +18,16 @@ vi.mock("@/components/background", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { QualifyPending } from "./lead-qualification";
+import { QualifyPending, useQualifyPending } from "./lead-qualification";
+
+function Harness({ pending }: { pending: number }) {
+  return <QualifyPending q={useQualifyPending(pending)} />;
+}
 
 const qc = new QueryClient();
 const ui = (pending: number) => (
   <QueryClientProvider client={qc}>
-    <QualifyPending pending={pending} />
+    <Harness pending={pending} />
   </QueryClientProvider>
 );
 const cap = (n: number) =>

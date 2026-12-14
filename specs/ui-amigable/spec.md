@@ -625,3 +625,25 @@ y sus tests sin cambios.
 - **Queda:** la cabecera de Leads (P12) y los h2 de Entrada de leads, en otra pasada (avisos-cupo); el Button
   deshabilitado en oscuro que D19 pedía revisar (no estaba en este brief); prueba a mano en la preview y publicar
   (Marcelo autorizó el merge de #261 el 2026-12-14).
+
+## Build cabecera de Leads (2026-12-14, `feat/leads-header-p12`)
+
+Cierra lo que quedaba de D19 en Leads (P12). Sin migración, dependencias ni rutas nuevas; sin tocar avisos de cupo,
+la lógica de calificar ni archivos NUNCA.
+
+- **Cabecera:** «Más acciones» (fantasma) + un outline + «Nuevo lead». El outline es «Calificar con IA» mientras hay
+  leads sin calificar (o la corrida está en marcha) y «Subir CSV» cuando no (decisión del orquestador, 2026-12-14:
+  respeta `specs/avisos-cupo` y acota P-016). El otro va al menú. «Ajustes de leads» desaparece: «Entrada de leads»,
+  «Pesos de la calificación», «Plazos por etapa» y «Completar solo» viven en el menú.
+- **< md:** un renglón, «Nuevo lead» a la izquierda y «Más acciones» a la derecha; el outline entra al menú. La línea
+  de los 25 sigue debajo de las acciones.
+- **Retoques de la revisión (2026-12-14):** en < md «Calificar con IA» es el primer ítem del menú mientras haya leads
+  sin calificar; los botones de la cabecera van sin icono («Nuevo lead» sin `Plus`, reemplaza V5–V7; «Subir CSV» lo
+  conserva sólo en el vacío); «Completar solo» deshabilitado escribe quién puede cambiarlo.
+- **Sin leads:** el menú no ofrece subir ni calificar; la primaria sigue en el vacío.
+- **Entrada de leads:** los tres `h2` usan `head` (DESIGN X1).
+- **Sugerencias, Equipo:** «1 hecha», «1 resuelta sola», «1 descartada».
+- **Capturas** (`docs/design/capturas/leads-header/`, 10, a 375 y 1440; datos inventados, arnés temporal no commiteado;
+  anteriores a los retoques).
+- **Queda:** los `h2` del cuerpo de Leads («Pipeline de leads», «Conversión de los leads») siguen en `text-2xl`
+  (fuera de este pedido).

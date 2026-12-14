@@ -209,7 +209,7 @@ function Sources({
   return (
     <section className="rounded-2xl border bg-card p-6 shadow-soft">
       <div className="mb-1 flex items-center justify-between gap-3">
-        <h2 className="text-3xl">Conexiones de entrada</h2>
+        <h2 className="head">Conexiones de entrada</h2>
         {canManage && <NewSource isLeader={isLeader} quiet={sources.some(isLimitPaused)} />}
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
@@ -730,7 +730,7 @@ function CsvImport() {
       id={UPLOAD_LEADS_ANCHOR}
       className="scroll-mt-20 rounded-2xl border bg-card p-6 shadow-soft"
     >
-      <h2 className="text-3xl">Subir CSV</h2>
+      <h2 className="head">Subir CSV</h2>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">
         Exporta tus leads a CSV (en Excel: Guardar como → CSV) con columnas como empresa, email,
         etapa, fecha de entrada, fecha de cierre e importe. Antes de importar verás qué campo
@@ -843,7 +843,7 @@ function Events() {
   });
   return (
     <section className="mt-8">
-      <h2 className="mb-3 text-3xl">Últimos leads</h2>
+      <h2 className="head mb-3">Últimos leads</h2>
       {events.length === 0 ? (
         <Empty>Aún no ha entrado ningún lead. Aparecerán aquí al momento.</Empty>
       ) : (

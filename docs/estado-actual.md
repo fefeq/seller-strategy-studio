@@ -287,3 +287,4 @@ la revisión independiente y de Varo ya aplicados; falta el sí de Marcelo para 
 - Pendientes anotados: V12 toast en oscuro (toca __root.tsx, NUNCA), V15 «Tablero» índigo en Leads, N8 separador de miles en useCurrency, cabecera de Leads P12 (segunda pasada tras #259), re-entrada tras «Salir» en leads/entrada.
 - F-024 UI construida (`feat/f024-resultado-ui`): falta revisión visual, revisión independiente, prueba manual y sí de Marcelo.
 - Cada build se muestra a Marcelo antes de lanzar; cada merge con su sí.
+- Cabecera de Leads (P12), h2 de Entrada de leads y singulares de Equipo: PR desde `feat/leads-header-p12` (`specs/ui-amigable/spec.md`, «Build cabecera de Leads»); falta revisión, sí de Marcelo para mergear y publicar. Pendiente menor: los h2 del cuerpo de Leads.

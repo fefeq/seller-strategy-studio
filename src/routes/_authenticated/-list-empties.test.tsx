@@ -70,7 +70,7 @@ vi.mock("@/components/background", () => ({
 }));
 vi.mock("@/components/leads/lead-detail", () => ({ LeadDetail: () => null }));
 vi.mock("@/components/leads/lead-dialogs", () => ({
-  AutoEnrichSwitch: () => null,
+  AutoEnrichItem: () => null,
   NewLead: () => <button>Nuevo lead</button>,
   SlaSettings: () => null,
 }));
@@ -78,6 +78,7 @@ vi.mock("@/components/leads/lead-qualification", () => ({
   QualSettingsDialog: () => null,
   QualTag: () => null,
   QualifyPending: () => null,
+  useQualifyPending: () => ({ shown: false }),
   leadQualView: () => ({}),
 }));
 vi.mock("@/components/board-dnd", () => ({
