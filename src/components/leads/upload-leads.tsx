@@ -8,11 +8,18 @@ import { IconText } from "@/components/icon-text";
 /** Anchor of the «Subir CSV» section in /leads/entrada. */
 export const UPLOAD_LEADS_ANCHOR = "subir-csv";
 
-export function UploadLeadsButton({ variant = "outline" }: { variant?: "outline" | "default" }) {
+export function UploadLeadsButton({
+  variant = "outline",
+  icon = true,
+}: {
+  variant?: "outline" | "default";
+  /** The header of Leads draws its buttons without icons; the empty state keeps it. */
+  icon?: boolean;
+}) {
   return (
     <Button variant={variant} asChild>
       <Link to="/leads/entrada" hash={UPLOAD_LEADS_ANCHOR}>
-        <IconText icon={Upload}>Subir CSV</IconText>
+        {icon ? <IconText icon={Upload}>Subir CSV</IconText> : "Subir CSV"}
       </Link>
     </Button>
   );

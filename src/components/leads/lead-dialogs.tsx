@@ -1,5 +1,3 @@
-import { IconText } from "@/components/icon-text";
-import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLeadTouched } from "@/components/background";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -92,9 +90,7 @@ export function NewLead({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant={variant}>
-          <IconText icon={Plus}>Nuevo lead</IconText>
-        </Button>
+        <Button variant={variant}>Nuevo lead</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -285,10 +281,17 @@ export function AutoEnrichItem({ canEdit, orgId }: { canEdit: boolean; orgId: st
       className="min-h-11 md:min-h-0"
       checked={on}
       disabled={!canEdit}
-      title={canEdit ? undefined : "Solo Owner o Sales Leader pueden cambiarlo."}
       onCheckedChange={toggle}
     >
-      Completar solo {on ? "· Activo" : "· Pausado"}
+      <span>
+        Completar solo {on ? "· Activo" : "· Pausado"}
+        {/* A disabled item takes no pointer and a phone has no hover: the reason is written, not a tooltip. */}
+        {!canEdit && (
+          <span className="block max-w-56 text-meta">
+            Solo Owner o Sales Leader pueden cambiarlo.
+          </span>
+        )}
+      </span>
     </DropdownMenuCheckboxItem>
   );
 }

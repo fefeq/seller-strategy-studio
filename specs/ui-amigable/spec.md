@@ -637,9 +637,13 @@ la lógica de calificar ni archivos NUNCA.
   «Pesos de la calificación», «Plazos por etapa» y «Completar solo» viven en el menú.
 - **< md:** un renglón, «Nuevo lead» a la izquierda y «Más acciones» a la derecha; el outline entra al menú. La línea
   de los 25 sigue debajo de las acciones.
+- **Retoques de la revisión (2026-12-14):** en < md «Calificar con IA» es el primer ítem del menú mientras haya leads
+  sin calificar; los botones de la cabecera van sin icono («Nuevo lead» sin `Plus`, reemplaza V5–V7; «Subir CSV» lo
+  conserva sólo en el vacío); «Completar solo» deshabilitado escribe quién puede cambiarlo.
 - **Sin leads:** el menú no ofrece subir ni calificar; la primaria sigue en el vacío.
 - **Entrada de leads:** los tres `h2` usan `head` (DESIGN X1).
 - **Sugerencias, Equipo:** «1 hecha», «1 resuelta sola», «1 descartada».
-- **Capturas** (`docs/design/capturas/leads-header/`, 10, a 375 y 1440; datos inventados, arnés temporal no commiteado).
+- **Capturas** (`docs/design/capturas/leads-header/`, 10, a 375 y 1440; datos inventados, arnés temporal no commiteado;
+  anteriores a los retoques).
 - **Queda:** los `h2` del cuerpo de Leads («Pipeline de leads», «Conversión de los leads») siguen en `text-2xl`
   (fuera de este pedido).

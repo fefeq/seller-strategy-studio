@@ -162,8 +162,8 @@ describe("P12: header of Leads", () => {
     openMenu();
     await waitFor(() => expect(item(/^Completar solo/)).toBeTruthy());
     expect(items().map((i) => i.textContent)).toEqual([
-      "Subir CSV",
       "Calificar con IA (1)",
+      "Subir CSV",
       "Entrada de leads",
       "Pesos de la calificación",
       "Plazos por etapa",
@@ -227,6 +227,21 @@ describe("P12: header of Leads", () => {
     openMenu();
     await waitFor(() => expect(item(/^Completar solo/)).toBeTruthy());
     expect(item(/^Completar solo/)).toHaveAttribute("data-disabled");
+    // A disabled item takes no pointer and a phone has no hover: the reason is written in it.
+    expect(item(/^Completar solo/).textContent).toContain(
+      "Solo Owner o Sales Leader pueden cambiarlo.",
+    );
+  });
+
+  it.each([
+    ["with leads to qualify", null],
+    ["with nothing to qualify", new Date().toISOString()],
+  ])("%s, none of the three header buttons carries an icon but the menu chevron", (_, at) => {
+    h.leads = [lead({ qualified_at: at })];
+    show();
+    const icons = header().querySelectorAll("svg");
+    expect(icons).toHaveLength(1);
+    expect(icons[0]!.getAttribute("class")).toContain("lucide-chevron-down");
   });
 
   it("with no leads: no outline in the header and no upload or qualification in the menu", () => {

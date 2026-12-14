@@ -218,6 +218,15 @@ function LeadsPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {view && qualify.shown && (
+                <DropdownMenuItem
+                  className="min-h-11 md:hidden"
+                  disabled={qualify.busy}
+                  onSelect={qualify.run}
+                >
+                  {qualify.label}
+                </DropdownMenuItem>
+              )}
               {view && !noLeads && (
                 <DropdownMenuItem
                   asChild
@@ -226,15 +235,6 @@ function LeadsPage() {
                   <Link to="/leads/entrada" hash={UPLOAD_LEADS_ANCHOR}>
                     Subir CSV
                   </Link>
-                </DropdownMenuItem>
-              )}
-              {view && qualify.shown && (
-                <DropdownMenuItem
-                  className="min-h-11 md:hidden"
-                  disabled={qualify.busy}
-                  onSelect={qualify.run}
-                >
-                  {qualify.label}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem asChild className="min-h-11 md:min-h-0">
@@ -273,7 +273,7 @@ function LeadsPage() {
               <QualifyPending q={qualify} />
             ) : (
               <div className="max-md:hidden">
-                <UploadLeadsButton />
+                <UploadLeadsButton icon={false} />
               </div>
             ))}
           {data && (
