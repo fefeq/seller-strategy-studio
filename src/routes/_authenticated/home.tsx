@@ -18,7 +18,9 @@ import {
 } from "@/hooks/use-home-today";
 import { Empty } from "@/components/page";
 import { queueCount } from "@/lib/decision-queue";
+import { usePausedSources } from "@/hooks/use-paused-sources";
 import { homeCards, homeRole, homeUpToDate } from "@/lib/home-cards";
+import { canManageSources } from "@/lib/intake-pause";
 import { homeHeadline } from "@/lib/headlines";
 import { homeScope, localDay } from "@/lib/today-inbox";
 import { aiResumeLine } from "@/lib/budget-copy";
@@ -86,6 +88,9 @@ function HomePage() {
   const repliesQ = useHomeReplies();
   const meetingQ = useNextMeeting(role === "ae");
   const leadsQ = useLeadsToQualify(role === "sdr");
+  // S4: not by HomeRole (Marketing works as an AE): whoever manages connections.
+  const canManage = canManageSources(roles);
+  const pausedQ = usePausedSources(canManage);
   const ai = useAiPause(!!orgId);
   const [budget, setBudget] = useState<TimeBudget>(parseBudget(null));
   const [excluded, setExcluded] = useState<number | null>(null);
@@ -118,6 +123,7 @@ function HomePage() {
     leads: leadsQ.isError ? undefined : leadsQ.data,
     tasks: tasksQ.isError ? undefined : tasksQ.data,
     nextMeeting: meetingQ.isError ? undefined : meetingQ.data,
+    paused: !canManage ? null : pausedQ.isError ? undefined : pausedQ.data,
     now: new Date(),
   };
   const cards = homeCards(input);
@@ -131,7 +137,9 @@ function HomePage() {
         ? [staleQ.isLoading, tasksQ.isLoading, repliesQ.isLoading, meetingQ.isLoading]
         : [leadsQ.isLoading, tasksQ.isLoading, repliesQ.isLoading];
   const loading =
-    !me || (input.hasOrg && (homeQ.isPending || queueQ.isPending || roleSources.some(Boolean)));
+    !me ||
+    (input.hasOrg &&
+      (homeQ.isPending || queueQ.isPending || pausedQ.isLoading || roleSources.some(Boolean)));
 
   const scope = homeScope(data?.deals ?? [], { leader, userId });
   const today = localDay(new Date());

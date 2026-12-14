@@ -49,7 +49,7 @@ export function pipelineHeadline(p: {
     return `${p.money(p.openAmount)} abiertos, ${plural(p.overdue, "deal con el cierre vencido", "deals con el cierre vencido")}`;
   if (p.cold)
     return `${p.money(p.openAmount)} abiertos, ${plural(p.cold, "deal enfriado", "deals enfriados")} sin actividad`;
-  return `${p.money(p.openAmount)} abiertos en ${plural(p.openDeals, "deal", "deals")}, todos en fecha y con actividad`;
+  return `${p.money(p.openAmount)} abiertos en ${plural(p.openDeals, "deal", "deals")}, ninguno vencido ni enfriado`;
 }
 
 /** Métricas: pipeline coverage of the quarter's quota (healthy band 3–4x). */

@@ -283,6 +283,13 @@ describe("the book (md and up)", () => {
     expect(within(detail()).getByText("Por qué ahora")).toBeInTheDocument();
   });
 
+  it("«Hace» never splits «2 meses» in two lines (D19, V10)", async () => {
+    await open();
+    const age = options()[0]!.lastElementChild!;
+    expect(age.className).toContain("whitespace-nowrap");
+    expect(options()[0]!.className).toContain("7.75rem_4rem]");
+  });
+
   it("each kind has the buttons its decider has, and only those", async () => {
     await open();
     fireEvent.click(options()[1]!);

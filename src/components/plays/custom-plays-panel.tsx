@@ -10,6 +10,7 @@ import { askConfirm } from "@/components/confirm-dialog";
 import { useMe } from "@/hooks/use-me";
 import { saveCustomPlay } from "@/lib/custom-plays.functions";
 import { errorText } from "@/lib/errors";
+import { pauseNote } from "@/lib/plays/custom/execution";
 import { checkCustomControl } from "@/lib/plays/custom/controls";
 import { canTogglePlays } from "@/lib/plays/status";
 import { jsonObject } from "@/lib/json";
@@ -77,15 +78,7 @@ function CustomPlayRow({ row, roles }: { row: Tables<"custom_plays">; roles: str
       </p>
       {typeof d?.trigger === "string" && <p className="mt-2 break-words text-sm">{d.trigger}</p>}
       {row.execution_pause && (
-        <p className="mt-2 text-sm text-state-alarm">
-          Pausa de seguridad:{" "}
-          {row.execution_pause === "provider_denied"
-            ? "el proveedor denegó el acceso"
-            : row.execution_pause === "uncertain"
-              ? "hay un paso sin resultado confirmado"
-              : "la ejecución necesita revisión"}
-          . No se reintenta automáticamente.
-        </p>
+        <p className="mt-2 text-sm text-state-alarm">{pauseNote(row.execution_pause)}</p>
       )}
       <p className="mt-2 text-sm text-muted-foreground">
         {row.test_recorded_at

@@ -1,11 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useJob } from "@/components/background";
 import { Page } from "@/components/page";
 import { PartialErrorStrip, QueueView } from "@/components/queue/queue-view";
 import { AppliedChanges } from "@/components/strategy-execute";
 import { SuggestionBoard } from "@/components/suggestion-board";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { suggestionsHeadline } from "@/lib/headlines";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,7 @@ function Inbox() {
     // Only on arrival: afterwards the pills decide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [who, setWho] = useState<"me" | "team">("me");
   const { data, isError } = useDecisionQueue({ live: true });
   const { data: me } = useMe();
   const qc = useQueryClient();
@@ -83,15 +84,26 @@ function Inbox() {
       }
     >
       <PartialErrorStrip />
-      <Tabs defaultValue="me">
-        <TabsList className="mb-6">
-          <TabsTrigger value="me">Para mí</TabsTrigger>
-          <TabsTrigger value="team">Equipo</TabsTrigger>
-        </TabsList>
-        <TabsContent value="team">
-          <SuggestionBoard />
-        </TabsContent>
-        <TabsContent value="me">
+      {/* Two filter pills like Cuentas (X9). «multiple» gives each one aria-pressed; only one is ever on. */}
+      <ToggleGroup
+        type="multiple"
+        variant="outline"
+        role="group"
+        aria-label="Sugerencias de"
+        className="mb-6 justify-start"
+        value={[who]}
+        onValueChange={(v) => {
+          const next = v.find((x) => x !== who);
+          if (next === "me" || next === "team") setWho(next);
+        }}
+      >
+        <ToggleGroupItem value="me">Para mí</ToggleGroupItem>
+        <ToggleGroupItem value="team">Equipo</ToggleGroupItem>
+      </ToggleGroup>
+      {who === "team" ? (
+        <SuggestionBoard />
+      ) : (
+        <>
           <QueueView
             initialKey={item}
             view={vista === "decididas" ? "decided" : "pending"}
@@ -101,8 +113,8 @@ function Inbox() {
             }}
           />
           <AppliedChanges />
-        </TabsContent>
-      </Tabs>
+        </>
+      )}
     </Page>
   );
 }

@@ -1,5 +1,3 @@
-import { IconText } from "@/components/icon-text";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -113,9 +111,7 @@ export function NewDealButton() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
-          <IconText icon={Plus}>Nuevo deal</IconText>
-        </Button>
+        <Button>Nuevo deal</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

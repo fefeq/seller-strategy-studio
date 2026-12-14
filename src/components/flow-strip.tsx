@@ -1,13 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { flowFor } from "@/lib/flow";
+import { cn } from "@/lib/utils";
 
 /** «Dónde estás»: the sales flow with the current place marked and one line on what happens here. */
-export function FlowStrip() {
+export function FlowStrip({ className = "mb-5" }: { className?: string }) {
   const path = useRouterState({ select: (r) => r.location.pathname });
   const pos = flowFor(path);
   if (!pos) return null;
   return (
-    <nav aria-label="Flujo de venta" className="mb-5 text-xs text-ink-mid">
+    <nav aria-label="Flujo de venta" className={cn("text-xs text-ink-mid", className)}>
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {pos.steps.map((s, i) => (
           <li key={s.to} className="flex items-center gap-2">

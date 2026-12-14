@@ -6,10 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DriveRefButton } from "@/components/drive";
+import { Globe, type LucideIcon } from "lucide-react";
+import { IconText } from "@/components/icon-text";
+import { StateDot } from "@/components/state-dot";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
 import { startBackgroundJob } from "@/lib/background.functions";
 import { readingCost, type Depth } from "@/lib/onboarding";
+import { webLabel } from "@/lib/onboarding-source-states";
 import { providerCost } from "@/lib/money";
 import { errorText } from "@/lib/errors";
 import { FieldActions } from "@/components/field-actions";
@@ -56,6 +60,7 @@ export function SourcesStep({
   const [items, setItems] = useState<Item[]>([]);
   const currentItems = useRef<Item[]>([]);
   const pendingUploads = useRef(new Map<string, Promise<void>>());
+  const filePicker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
   function updateItems(change: (xs: Item[]) => Item[]) {
@@ -161,6 +166,10 @@ export function SourcesStep({
   const uploading = items.some((x) => x.state === "uploading" || x.removing);
   const count = items.filter((x) => x.state !== "error").length;
   const ready = items.filter((x) => x.state === "ready");
+  const fileNames = items
+    .filter((x) => x.kind === "storage" && x.state !== "error")
+    .map((x) => x.name)
+    .join(", ");
 
   async function go() {
     setBusy(true);
@@ -219,12 +228,15 @@ export function SourcesStep({
         <label htmlFor="ob-files" className="text-xs font-medium text-ink-mid">
           Documentos: business plan, P&L, decks, battlecards, ICP
         </label>
-        <p className="mt-1 text-xs text-ink-mid">
+        <p id="ob-files-help" className="mt-1 text-xs text-ink-mid">
           Hasta {MAX_SOURCES} entre archivos (PDF, TXT, MD o CSV, máx. {MAX_UPLOAD_MB} MB) y Drive.
         </p>
-        <Input
+        {/* Own control in Spanish (D19): the browser draws its file field in the language of the system. */}
+        <input
+          ref={filePicker}
           id="ob-files"
-          className="mt-2"
+          className="hidden"
+          tabIndex={-1}
           type="file"
           multiple
           accept=".pdf,.txt,.md,.csv"
@@ -235,13 +247,30 @@ export function SourcesStep({
             });
           }}
         />
-        <div className="mt-2">
+        <div className="mt-2 flex flex-col gap-2 md:flex-row">
+          <Button
+            type="button"
+            variant="outline"
+            className="max-md:w-full"
+            aria-describedby="ob-files-help"
+            onClick={() => filePicker.current?.click()}
+          >
+            Elegir archivos
+          </Button>
           <DriveRefButton
+            className="max-md:w-full"
             onPick={(f) =>
               notify(add([{ kind: "drive", ref: f.id, name: `${f.name} (Drive)`, state: "ready" }]))
             }
           />
         </div>
+        <p
+          data-testid="ob-files-names"
+          aria-live="polite"
+          className="mt-2 text-xs text-ink-mid [overflow-wrap:anywhere]"
+        >
+          {fileNames || "Ningún archivo elegido"}
+        </p>
       </div>
       <div>
         <label htmlFor="ob-text" className="text-xs font-medium text-ink-mid">
@@ -274,48 +303,46 @@ export function SourcesStep({
     </div>,
     <div className="border-t-2 border-hairline-firm pt-4">
       <p className="text-xs font-medium">Tus fuentes</p>
-      <ul className="mt-2 space-y-1 text-sm">
+      {/* Every row has the same three columns: name, state and action, so «pendiente» and «Quitar» line up. */}
+      <ul aria-label="Fuentes añadidas" className="mt-2 space-y-1 text-sm">
         {url.trim() && (
-          <li className="flex flex-wrap items-center gap-2">
-            Web · {url} <span className="text-ink-faint">pendiente</span>
-            {quit(() => setUrl(""))}
-          </li>
+          <SourceRow
+            icon={Globe}
+            name={webLabel(url)}
+            state="pendiente"
+            action={quit(() => setUrl(""))}
+          />
         )}
         {items.map((it) => (
-          <li key={it.ref} className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{it.name}</span>
-            <span className={it.state === "error" ? "text-destructive" : "text-ink-faint"}>
-              {it.state === "uploading"
+          <SourceRow
+            key={it.ref}
+            name={it.name}
+            state={
+              it.state === "uploading"
                 ? "subiendo…"
                 : it.state === "error"
                   ? "error al subir"
-                  : "lista"}
-            </span>
-            {quit(() => {
+                  : "lista"
+            }
+            action={quit(() => {
               void remove(it);
             }, !!it.removing)}
+          >
             {it.state === "uploading" && (
               <div
                 role="progressbar"
                 aria-label={`Subiendo ${it.name}`}
-                className="h-1.5 w-full overflow-hidden rounded-sm bg-paper-sunk"
+                className="col-span-2 h-1.5 overflow-hidden rounded-sm bg-paper-sunk"
               >
                 <div className="h-full w-1/2 bg-primary motion-safe:animate-pulse" />
               </div>
             )}
-          </li>
+          </SourceRow>
         ))}
         {text.trim() && (
-          <li className="flex flex-wrap items-center gap-2">
-            Texto pegado <span className="text-ink-faint">pendiente</span>
-            {quit(() => setText(""))}
-          </li>
+          <SourceRow name="Texto pegado" state="pendiente" action={quit(() => setText(""))} />
         )}
-        {notes && (
-          <li className="flex flex-wrap items-center gap-2">
-            Tus respuestas <span className="text-ink-faint">pendiente</span>
-          </li>
-        )}
+        {notes && <SourceRow name="Tus respuestas" state="pendiente" />}
         {empty && <li className="text-ink-faint">Aún nada. Con la web basta para empezar.</li>}
       </ul>
       {items.length > 0 && (
@@ -326,8 +353,8 @@ export function SourcesStep({
         </p>
       )}
       <p className="mt-4 text-sm">
-        <span className="text-xs font-medium text-ink-mid">Coste aproximado</span>{" "}
-        {cost > 0 ? `${providerCost(cost)} en fuentes de pago` : "sin coste en fuentes de pago"}
+        <span className="font-medium text-ink-mid">Costo aproximado</span>:{" "}
+        {cost > 0 ? `${providerCost(cost)} en fuentes de pago` : "sin costo en fuentes de pago"}
         {depth === "deep" ? ", más el debate de los C-Levels" : ""}.
       </p>
       <Button className="mt-4 w-full" disabled={empty || busy || uploading} onClick={go}>
@@ -348,5 +375,55 @@ export function SourcesStep({
         </div>
       )}
     </div>,
+  );
+}
+
+const STATE_DOT: Record<string, string> = {
+  pendiente: "bg-ink-faint",
+  "subiendo…": "bg-accent-brand",
+  lista: "bg-state-ok",
+  "error al subir": "bg-state-alarm",
+};
+
+/**
+ * One row of «Tus fuentes»: the name across the whole aside, and under it its state with the action at the right edge of
+ * every row (D19, V9). The aside is 188 px wide at 1440: beside the action the name had no room.
+ */
+function SourceRow({
+  icon,
+  name,
+  state,
+  action,
+  children,
+}: {
+  icon?: LucideIcon;
+  name: string;
+  state: string;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-1">
+      <div className="contents">
+        {/* One line each: a long name is cut, the whole one stays in the title. */}
+        <p className="col-span-2 min-w-0 truncate" title={name}>
+          {icon ? (
+            <IconText icon={icon} className="max-w-full [&>span]:truncate">
+              {name}
+            </IconText>
+          ) : (
+            name
+          )}
+        </p>
+        <p
+          className={`flex items-center gap-1.5 text-xs ${state === "error al subir" ? "text-destructive" : "text-ink-faint"}`}
+        >
+          <StateDot className={STATE_DOT[state] ?? "bg-ink-faint"} />
+          {state}
+        </p>
+      </div>
+      <div className="flex justify-end [&_button]:pr-0">{action}</div>
+      {children}
+    </li>
   );
 }

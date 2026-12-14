@@ -100,7 +100,7 @@ describe("CA-1 values of the palette (DESIGN §4, dirección B 2026-12-13)", () 
       "area-3-soft": "#36203a",
       "area-4": "#a3b1c6",
       "area-4-soft": "#1d2027",
-      "guide-soft": "#301f14",
+      "guide-soft": "#2a221d",
       coral: "#d9895f",
       "state-ok": "#4ade80",
       "state-watch": "#fbbf24",
@@ -302,6 +302,14 @@ describe("CA-6 / CA-7 hand-written colors", () => {
     expect(read("public/manifest.webmanifest")).toContain("#f6f6f4");
     expect(read("public/favicon.svg")).toContain('stroke="#8e97ff"');
   });
+});
+
+// specs/avisos-cupo: the pause notice writes «En pausa» in state-watch over paper-edge, in both themes.
+describe("avisos-cupo: the pause notice", () => {
+  for (const [name, theme] of Object.entries(THEMES))
+    it(`${name}: state-watch sobre paper-edge ≥ 4,5:1`, () => {
+      expect(contrast(theme["state-watch"], theme["paper-edge"])).toBeGreaterThanOrEqual(4.5);
+    });
 });
 
 // specs/ui-amigable CA1 · DESIGN §3, §6: one radius per role and one depth recipe, without the global card rule.

@@ -6,6 +6,7 @@ import { IconText } from "@/components/icon-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorText } from "@/lib/errors";
+import { useRetry } from "@/hooks/use-retry";
 import { cn } from "@/lib/utils";
 
 export function Page({
@@ -28,7 +29,7 @@ export function Page({
 }) {
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-5 md:px-10 md:py-10">
-      <FlowStrip />
+      <FlowStrip className="mb-5 max-md:hidden" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4 md:mb-8">
         <div className="min-w-0">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
@@ -47,6 +48,8 @@ export function Page({
         <div className={cn("flex flex-wrap gap-2", actionsClassName)}>{actions}</div>
       </div>
       {children}
+      {/* specs/ui-amigable D19: on a phone the screen opens on its title and data; the strip goes underneath. */}
+      <FlowStrip className="mt-8 border-t border-hairline pt-4 md:hidden" />
     </div>
   );
 }
@@ -143,6 +146,7 @@ export function ScreenState({
   error,
   refetch,
   skeleton = "list",
+  pending,
   forbidden,
   children,
 }: {
@@ -152,9 +156,28 @@ export function ScreenState({
   error: unknown;
   refetch: () => unknown;
   skeleton?: keyof typeof SKELETON_ROWS;
+  /** A skeleton with the shape of the block itself, when the plain rows would make it jump. */
+  pending?: ReactNode;
   children: ReactNode;
 }) {
   const slow = useSlow(isPending && !error && !forbidden);
+  const { retrying, retry } = useRetry(refetch);
+  // React Query puts a query with no data back to pending while it refetches: the retried error stays on screen.
+  const [retried, setRetried] = useState<unknown>(null);
+  const shown = error ?? (retrying ? retried : null);
+  const retryButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={retrying}
+      onClick={() => {
+        setRetried(error);
+        retry();
+      }}
+    >
+      {retrying ? "Reintentando…" : "Reintentar"}
+    </Button>
+  );
   if (forbidden) {
     return (
       <div role="note" className="space-y-1 border-t border-hairline py-8 text-sm text-ink-mid">
@@ -163,13 +186,11 @@ export function ScreenState({
       </div>
     );
   }
-  if (error) {
+  if (shown) {
     return (
       <div role="alert" className="space-y-3 border-t border-hairline py-8 text-sm text-ink-mid">
-        <p>{errorText(error)}</p>
-        <Button size="sm" variant="outline" onClick={() => refetch()}>
-          Reintentar
-        </Button>
+        <p>{errorText(shown)}</p>
+        {retryButton}
       </div>
     );
   }
@@ -178,21 +199,25 @@ export function ScreenState({
     return (
       <>
         {/* Outside the busy region and polite, so assistive tech announces it (D10). */}
-        <div aria-live="polite">
+        <div aria-live="polite" className={pending ? "empty:absolute" : undefined}>
           {slow && (
             <div className="flex flex-wrap items-center gap-3 pt-4 text-sm text-ink-mid">
               <p>Está tardando más de lo normal</p>
-              <Button size="sm" variant="outline" onClick={() => refetch()}>
-                Reintentar
-              </Button>
+              {retryButton}
             </div>
           )}
         </div>
-        <div role="status" aria-busy="true" data-skeleton={skeleton} className="space-y-3 py-4">
+        <div
+          role="status"
+          aria-busy="true"
+          data-skeleton={skeleton}
+          className={pending ? undefined : "space-y-3 py-4"}
+        >
           <span className="sr-only">Cargando…</span>
-          {Array.from({ length: rows }, (_, i) => (
-            <Skeleton key={i} data-skeleton-row className={SKELETON_ROW[skeleton]} />
-          ))}
+          {pending ??
+            Array.from({ length: rows }, (_, i) => (
+              <Skeleton key={i} data-skeleton-row className={SKELETON_ROW[skeleton]} />
+            ))}
         </div>
       </>
     );

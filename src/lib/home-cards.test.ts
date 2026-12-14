@@ -66,6 +66,7 @@ function base(o: Partial<HomeCardsInput> = {}): HomeCardsInput {
     leads: 0,
     tasks: [],
     nextMeeting: null,
+    paused: null,
     now: NOW,
     ...o,
   };
@@ -452,5 +453,67 @@ describe("R7: «hoy» is the person's local day, not UTC", () => {
       (c) => c.id === "tasks",
     );
     expect(card).toMatchObject({ count: 1, line: "1 tarea vence hoy" });
+  });
+});
+
+// specs/avisos-cupo CA3 (S4, D5; escenarios T3, T5, T8): the card of a connection paused by the daily limit.
+describe("paused connection card", () => {
+  const one = [{ name: "Webhook Demo A" }];
+  const two = [{ name: "Webhook Demo A" }, { name: "CSV Demo C" }];
+  const busy: Partial<HomeCardsInput> = {
+    queue: {
+      items: [item("s:1", "suggestion", 1), item("p:2", "approval", 2)],
+      failed: [],
+    },
+    home: {
+      deals: [deal("d1", { health: "red" })],
+      accounts: [account("n1", { country: null })],
+    },
+    onboarding: { session: { step: "diagnosis", completed_at: null }, setupPct: 60 },
+    replies: 2,
+    leads: 3,
+  };
+
+  it.each(["leader", "ae", "sdr"] as const)("is first for %s and the cap of 4 holds", (role) => {
+    const cards = homeCards(base({ ...busy, role, paused: one }));
+    expect(cards[0]).toMatchObject({
+      id: "paused",
+      title: "Reactiva tu conexión",
+      line: "Webhook Demo A se pausó por su límite diario y rechaza los envíos",
+      target: { to: "/leads/entrada" },
+    });
+    expect(cards.length).toBeLessThanOrEqual(HOME_CARD_MAX);
+  });
+
+  it("two or more: the count in the title and the first by name", () => {
+    const card = homeCards(base({ paused: two }))[0]!;
+    expect(card.title).toBe("Reactiva 2 conexiones");
+    expect(card.line).toBe(
+      "Webhook Demo A y 1 más se pausaron por su límite diario y rechazan los envíos",
+    );
+    expect(card.count).toBe(2);
+  });
+
+  it.each([null, undefined, []])("no card with %o", (paused) => {
+    expect(ids(base({ paused }))).not.toContain("paused");
+  });
+
+  it("alone, it is the only card", () => {
+    expect(ids(base({ paused: one }))).toEqual(["paused"]);
+  });
+
+  it("a company with nothing yet sees it ahead of the start card", () => {
+    const i = base({
+      paused: one,
+      onboarding: { session: null, setupPct: 0 },
+      home: { deals: [], accounts: [] },
+    });
+    expect(ids(i)).toEqual(["paused", "start"]);
+  });
+
+  it("«al día» waits for the connections when they apply", () => {
+    expect(homeUpToDate(base({ paused: undefined }))).toBe(false);
+    expect(homeUpToDate(base({ paused: [] }))).toBe(true);
+    expect(homeUpToDate(base({ paused: null }))).toBe(true);
   });
 });
