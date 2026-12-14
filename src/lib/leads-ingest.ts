@@ -41,6 +41,8 @@ export type IngestResult = {
   dealId: string | null;
   leadId: string | null;
   accountCreated: boolean;
+  /** A lead row was inserted. `status` speaks of the deal on a sales stage, so it does not count leads. */
+  leadCreated: boolean;
   summary: string;
 };
 type LeadUpdate = Database["public"]["Tables"]["leads"]["Update"];
@@ -246,6 +248,7 @@ export async function ingestLead(
         dealId: hit.deal_id,
         leadId: hit.id,
         accountCreated,
+        leadCreated: false,
         summary: `${lead.company} · ${label}`,
       };
     }
@@ -276,6 +279,7 @@ export async function ingestLead(
       dealId: null,
       leadId: data.id,
       accountCreated,
+      leadCreated: true,
       summary: `${lead.company} · ${leadStageLabel(lead.stage)}`,
     };
   }
@@ -423,6 +427,7 @@ export async function ingestLead(
     dealId: deal.id,
     leadId,
     accountCreated,
+    leadCreated: !hit && !!leadId,
     summary: `${lead.company} · ${status === "created" ? stageName(stage) : stageLabel}`,
   };
 }

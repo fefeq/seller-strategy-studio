@@ -54,17 +54,17 @@ describe("readingProgress", () => {
 });
 
 describe("progressText", () => {
-  it("reads as step N of M with a minute range", () => {
+  it("reads as part N of M with a minute range («Paso» is only the onboarding step)", () => {
     expect(progressText({ current: 2, total: 4, leftMinS: 120, leftMaxS: 300 })).toBe(
-      "Paso 2 de 4 · faltan 2–5 min",
+      "Parte 2 de 4 · faltan 2–5 min",
     );
   });
   it("short remainders and waiting", () => {
     expect(progressText({ current: 2, total: 2, leftMinS: 20, leftMaxS: 50 })).toBe(
-      "Paso 2 de 2 · falta menos de 1 min",
+      "Parte 2 de 2 · falta menos de 1 min",
     );
     expect(progressText({ current: 0, total: 1, leftMinS: 45, leftMaxS: 120 })).toBe(
-      "Esperando turno · 1 paso · faltan 1–2 min",
+      "Esperando turno · 1 parte · faltan 1–2 min",
     );
   });
 });
