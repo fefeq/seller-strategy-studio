@@ -97,14 +97,35 @@ imagen propia (§9) y voz de acompañante. Cada capa se mergea sola y con sus ca
   papel cálido, un solo radio por rol, ninguna tinta llena como primaria. Más una página de muestra de las 6 piezas
   en sus tres formatos, en claro y oscuro (sólo en el PR, no en el producto).
 
-**Capa 2 · Barra** — `src/lib/nav.ts` (grupos), `src/routes/_authenticated/route.tsx` (shell y cabecera),
-`ui/sidebar.tsx`.
+**Capa 2 · Barra** — `src/lib/nav.ts` (grupos e iconos), `src/routes/_authenticated/route.tsx` (shell y cabecera).
+La barra se sigue armando en el shell propio: `ui/sidebar.tsx` de shadcn **no** se adopta (plan técnico de Sergio).
 - P7 revisado: «Pregúntale a Nokko ⌘J» arriba; Tu día / Vender / Tu estrategia / Ajustes con círculo de área de
   28 px; ítem activo = píldora blanca + `shadow-soft` + 600 + círculo lleno. Barra sobre `paper`, sin borde.
 - Área de trabajo en panel blanco radio 20 a 8 px del borde (md+). Sale «Agente ⌘J» de la cabecera (cierra X5).
 - Tarjeta de Puesta en marcha al pie (sólo si falta): `guide-soft`, pieza 6 en formato barra, «Paso N de 7 · Seguir».
 - **Captura:** 1440 con Inicio activo, barra abierta y en riel (tooltip visible); 1440 con «Tu estrategia» y
   «Ajustes» plegados; 375 con el cajón abierto (mismos grupos) y la barra inferior sin cambios.
+
+**Iconos de la barra** (Varo · 2026-12-14 · lucide-react 0.575.0 instalado; los 27 nombres verificados en
+`node_modules/lucide-react/dist/lucide-react.d.ts`). Reglas: un icono por destino, ninguno repetido; ninguno de
+acción (`Trash2` `Eraser` `Ban` `X` `Check` `Plus` `Play` `Pause` `Clock` `Upload` `FileText` `ArrowRight`
+`RotateCcw` `Menu` `Chevron*`). Se conservan los 9 actuales para que la barra inferior móvil (P8) no cambie.
+El grupo no lleva icono propio (título `eyebrow`, P7): pone el **color** del círculo de 28 px de sus ítems.
+| Grupo · círculo 28 px | Entrada → icono |
+| --- | --- |
+| (arriba) · `area-1` | Pregúntale a Nokko → `Sparkles` (= `AGENT_ICON`, igual que en la barra inferior) |
+| Tu día · `area-1` | Inicio → `House` · Sugerencias → `Inbox` · Aprobaciones → `Stamp` |
+| Vender · `area-2` | Cuentas → `Building2` · Leads → `UserPlus` · Pipeline → `SquareKanban` · Personas → `Contact` · Respuestas → `MessageSquareReply` · Descubiertos → `Radar` |
+| Tu estrategia · `area-3` | Estrategia GTM → `Compass` · Plays → `ChessKnight` · Métricas → `ChartLine` · Productos → `Package` · Conocimiento → `BookOpen` · ABM y partners → `Handshake` · Asesor GTM → `Lightbulb` · Ciclo GTM → `IterationCw` · Debates → `MessagesSquare` · Theory U → `Spline` |
+| Ajustes · `area-4` | Empresa → `BriefcaseBusiness` · Equipo → `Users` · Conexiones → `Blocks` · Conectar asistentes → `Cable` · Memoria → `Brain` |
+| ⌘K y tarjeta del pie (`paletteOnly`) | Puesta en marcha → `Milestone` (en la tarjeta, sobre `guide-soft`) · Configuración → `Settings` |
+- Por qué los nuevos: `Stamp` = aprobar sin confundirse con la acción «Aceptar» (`Check`); `ChessKnight` = jugada
+  (`Play` ya es «activar»); `Building2` queda para las cuentas de otros y la propia empresa es `BriefcaseBusiness`;
+  `Blocks` (integraciones) se separa de `Cable` (asistentes) por forma, no sólo por nombre; `Milestone` = paso del camino (pieza 6).
+- Activo: círculo `area-N` lleno con icono blanco (P7). Riel: mismos círculos, tooltip con el nombre (P6 se cumple
+  porque el texto existe en el tooltip y en `aria-label`). Trazo 1,75; tamaño según DESIGN §6 (ver OPORTUNIDAD).
+- `NAV_ICONS` pasa de 8 a 26 rutas (24 de barra + 2 `paletteOnly`); el test «once per concept» de
+  `src/lib/icon-rule.test.ts` ya exige unicidad y que ninguna ruta use un icono de acción reservado.
 
 **Capa 3 · Inicio** — `src/routes/_authenticated/home.tsx`, `home/ask-nokko.tsx` (nuevo), `home/today-inbox.tsx`,
 `home/queue-summary.tsx`; salen `home/guide-card.tsx` y `onboarding/home-card.tsx` de Inicio (pasan a ser tarjeta).

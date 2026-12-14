@@ -44,6 +44,10 @@ de referencia (no se guardan en el repo: traen datos de su cuenta).
   remapeada en `styles.css` (sm 4, md y lg 16, 3xl 20), superficies flotantes 20/16 con `shadow-soft` como única
   sombra, Kpi `inline`/`compact` en `metric-s`, Checkbox marcado índigo, Label sin mayúsculas, «al-dia» con tres
   cartas iguales en diagonal y el aviso «lento» con `aria-live` fuera de la región `aria-busy`.
+- **D11 — Capa 2: iconos y merge** (orquestador, 2026-12-14): iconos de la barra según la tabla de Varo en
+  `diseno.md` («Iconos de la barra»); dentro del círculo de 28 px el icono va de 16 px (y 20 dentro del de 36 de
+  «Hoy»), regla que se suma a DESIGN §6. Capa 1 mergeada (#252) con el sí de Marcelo; la capa 2 arranca
+  acompañada (merge y publicación con su sí, CA6).
 
 ## Criterios de aceptación
 
