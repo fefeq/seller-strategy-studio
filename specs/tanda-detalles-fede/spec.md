@@ -49,6 +49,10 @@ Arreglado, cada uno con su test en rojo primero:
 **Pendiente (hallazgo 5, no se arregló):** tras «Salir» a mitad de una importación y volver, la pantalla arranca de cero:
 no muestra la que sigue corriendo y deja empezar otra. No duplica registros.
 
+**Al traer `main` con #259:** la pantalla de importación terminada (`specs/avisos-cupo` D7, CA4) dice «Entraron N
+leads» con N = nuevos + actualizados, y se dejó así. El aviso de importación cortada de esta tanda sigue contando sólo
+leads creados. Unificar las dos definiciones queda para decidir.
+
 **Abierto (decide Marcelo):** un play en pausa de seguridad no se puede reactivar (regla previa); por eso el texto pide
 crear uno nuevo. Permitir reactivar sólo este motivo cambia el circuito de gasto.
 
