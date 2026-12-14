@@ -52,6 +52,7 @@ Sergio: LISTA CON CONDICIONES · 2026-12-14
 - Vuelta atrás: revertir el PR; los valores ya guardados son de la persona y quedan, con su marca de origen.
 
 Maga: flujo propuesto · 4 pasos (antes 4) · 2026-12-14
+Varo: diseno.md · 7 estados · 2026-12-14
 
 ## Fuera de alcance
 Benchmarks por industria o tamaño (sin dato verificable) · el informe Ebsta 2026 y el interactivo de Benchmarkit
@@ -65,3 +66,7 @@ sin tablas, columnas, grants ni migración. Las cifras viven como constantes de 
 Riesgo: que una persona lea el benchmark como promesa. Mitigación: se ofrece sin precargar, con fuente, año y definición a
 la vista, y pasa a «sólo referencia» cuando hay win rate propio. Vuelta atrás: revertir el PR; los valores ya elegidos
 quedan como cualquier win rate cargado a mano, con su origen registrado.
+
+## Decisiones de Marcelo — 2026-12-14 (flujo)
+- D5: al elegir la referencia el origen dice «Referencia · Ebsta + Pavilion 2025 · elegida por ti» (se toca sourceText y SOURCE_LABEL en provenance.ts).
+- D6: en el editor, «Ver referencia» sólo en celdas vacías.

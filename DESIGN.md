@@ -240,6 +240,10 @@ Skeleton; error = `errorText()`. Presión: `active:scale-[0.98]`.
   dice siempre en `text-meta` («K quedan fuera: …»). Un solo aviso P5 para el grupo, Z lo deshace entero; resultado
   parcial en aviso neutro «M de N» y lo que falló vuelve a la lista (P4). Nunca seis avisos ni confirmación previa ·
   Maga + Varo 2026-12-14 · specs/sugerencias-contexto (CA3) · Sugerencias (P9)`
+`P24 · Marcar resultado [PROPUESTO, lo aprueba Marcelo]: radiogroup de píldoras (`OutcomeChips`, 44 px; `sm` 36 sólo
+  en tabla md+); encendido = `accent-brand-soft` + borde índigo + `Check` (como filtro activo), nunca tinta llena ni
+  color de estado; 1 clic guarda + toast P5 «Guardado: X · Deshacer»; quien marcó antes va en `text-meta` antes de
+  tocar; sin permiso, texto quieto (nunca chips apagados) · Varo 2026-12-14 · specs/sugerencia-resultado`
 
 - [INCONSISTENTE] X11 · El eyebrow repite el título («Cuentas / Cuentas») → lo cierra P1 revisado [B·capa 4].
 - [INCONSISTENTE] X12 · Tres vacíos distintos en pantallas principales → lo cierra P3 revisado [B·capa 4].

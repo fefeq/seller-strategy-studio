@@ -52,3 +52,9 @@ después) y recién después publicar el código. Vuelta atrás: revertir el PR;
   - S11 Políticas con `org_id = current_org() AND is_org_member(org_id)`; lectura según D6.
   - S12 Los tests PGlite del plan (O1, O2, O3/D6, O5, O6, CA4) existen y pasan; la foto de permisos incluye las 3 funciones.
   - S13 La migración local corre en las dos superficies que montan `OutcomeCapture` y su marca guarda fecha.
+- Maga: flujo propuesto · 2 pasos (antes 3, y sin camino para marcar tras aceptar) · 2026-12-14
+
+## Decisiones de Marcelo — 2026-12-14 (flujo)
+- D8: las «resueltas solas» se marcan sólo desde Equipo; Para mí muestra lo que la persona aprobó.
+- D9: el bloque «¿Cómo salió?» va debajo de la cola en Para mí (últimos 30 días, sugerencias aprobadas).
+- D10: Métricas no separa borrador editado de no editado (sólo conteos por tipo, sin porcentajes). La migración local corre al abrir /inbox en cualquier pestaña y ancho (una sola superficie monta OutcomeCapture: queue-book.tsx:138).
