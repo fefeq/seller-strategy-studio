@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useMe } from "@/hooks/use-me";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -32,6 +32,12 @@ export function SourcesStep({
   hint,
   onStarted,
   onSkip,
+  layout = (main, aside) => (
+    <div className="grid gap-10 lg:grid-cols-[1fr_18rem]">
+      {main}
+      {aside}
+    </div>
+  ),
 }: {
   depth: Depth;
   /** The three core answers as notes for the reading (onboarding-v3 D2); empty when not answered. */
@@ -40,6 +46,8 @@ export function SourcesStep({
   hint?: string;
   onStarted: (jobId: string, sources: string[]) => void;
   onSkip?: () => void;
+  /** specs/ui-amigable capa 5 V2: the page places the form and the aside (the frame starts the aside at its piece). */
+  layout?: (main: ReactNode, aside: ReactNode) => ReactNode;
 }) {
   const start = useServerFn(startBackgroundJob);
   const { data: me } = useMe();
@@ -192,158 +200,153 @@ export function SourcesStep({
   );
   const cost = readingCost(depth, !!url.trim());
   const empty = !url.trim() && !text.trim() && !ready.length && !notes;
-  return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_18rem]">
-      <div className="space-y-6">
-        {hint && <p className="text-sm text-ink-mid">{hint}</p>}
-        <div>
-          <label htmlFor="ob-url" className="text-xs font-medium text-ink-mid">
-            Web, blog o LinkedIn de la empresa
-          </label>
-          <Input
-            id="ob-url"
-            className="mt-2"
-            placeholder="https://tuempresa.com"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
+  return layout(
+    <div className="space-y-6">
+      {hint && <p className="text-sm text-ink-mid">{hint}</p>}
+      <div>
+        <label htmlFor="ob-url" className="text-xs font-medium text-ink-mid">
+          Web, blog o LinkedIn de la empresa
+        </label>
+        <Input
+          id="ob-url"
+          className="mt-2"
+          placeholder="https://tuempresa.com"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </div>
+      <div>
+        <label htmlFor="ob-files" className="text-xs font-medium text-ink-mid">
+          Documentos: business plan, P&L, decks, battlecards, ICP
+        </label>
+        <p className="mt-1 text-xs text-ink-mid">
+          Hasta {MAX_SOURCES} entre archivos (PDF, TXT, MD o CSV, máx. {MAX_UPLOAD_MB} MB) y Drive.
+        </p>
+        <Input
+          id="ob-files"
+          className="mt-2"
+          type="file"
+          multiple
+          accept=".pdf,.txt,.md,.csv"
+          onChange={(e) => {
+            const el = e.target;
+            void onFiles(el.files).finally(() => {
+              el.value = "";
+            });
+          }}
+        />
+        <div className="mt-2">
+          <DriveRefButton
+            onPick={(f) =>
+              notify(add([{ kind: "drive", ref: f.id, name: `${f.name} (Drive)`, state: "ready" }]))
+            }
           />
         </div>
-        <div>
-          <label htmlFor="ob-files" className="text-xs font-medium text-ink-mid">
-            Documentos: business plan, P&L, decks, battlecards, ICP
-          </label>
-          <p className="mt-1 text-xs text-ink-mid">
-            Hasta {MAX_SOURCES} entre archivos (PDF, TXT, MD o CSV, máx. {MAX_UPLOAD_MB} MB) y
-            Drive.
-          </p>
-          <Input
-            id="ob-files"
-            className="mt-2"
-            type="file"
-            multiple
-            accept=".pdf,.txt,.md,.csv"
-            onChange={(e) => {
-              const el = e.target;
-              void onFiles(el.files).finally(() => {
-                el.value = "";
-              });
-            }}
-          />
-          <div className="mt-2">
-            <DriveRefButton
-              onPick={(f) =>
-                notify(
-                  add([{ kind: "drive", ref: f.id, name: `${f.name} (Drive)`, state: "ready" }]),
-                )
-              }
-            />
-          </div>
-        </div>
-        <div>
-          <label htmlFor="ob-text" className="text-xs font-medium text-ink-mid">
-            O pega lo que tengas
-          </label>
-          <Textarea
-            id="ob-text"
-            className="mt-2"
-            rows={8}
-            maxLength={TEXT_LIMIT}
-            placeholder="Producto, clientes, competidores, precios, objetivos…"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          {/* NK-0165: the box stops at TEXT_LIMIT, so it says so instead of cutting a paste in silence. */}
-          <p className="mt-1 text-xs text-ink-mid" aria-live="polite">
-            {text.length.toLocaleString("es-ES")}/{TEXT_LIMIT.toLocaleString("es-ES")} caracteres
-            {text.length >= TEXT_LIMIT
-              ? ". Has llegado al máximo: si tu texto es más largo, súbelo como archivo."
-              : ""}
-          </p>
-        </div>
-        <p className="text-sm text-ink-mid">
-          ¿Tienes un CRM? Importa tus cuentas y leads desde{" "}
-          <Link to="/leads/entrada" className="underline underline-offset-2">
-            Leads → Entrada
-          </Link>{" "}
-          (CSV, HubSpot o webhook) cuando termines.
+      </div>
+      <div>
+        <label htmlFor="ob-text" className="text-xs font-medium text-ink-mid">
+          O pega lo que tengas
+        </label>
+        <Textarea
+          id="ob-text"
+          className="mt-2"
+          rows={8}
+          maxLength={TEXT_LIMIT}
+          placeholder="Producto, clientes, competidores, precios, objetivos…"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        {/* NK-0165: the box stops at TEXT_LIMIT, so it says so instead of cutting a paste in silence. */}
+        <p className="mt-1 text-xs text-ink-mid" aria-live="polite">
+          {text.length.toLocaleString("es-ES")}/{TEXT_LIMIT.toLocaleString("es-ES")} caracteres
+          {text.length >= TEXT_LIMIT
+            ? ". Has llegado al máximo: si tu texto es más largo, súbelo como archivo."
+            : ""}
         </p>
       </div>
-      <div className="border-t-2 border-hairline-firm pt-4">
-        <p className="text-xs font-medium">Tus fuentes</p>
-        <ul className="mt-2 space-y-1 text-sm">
-          {url.trim() && (
-            <li className="flex flex-wrap items-center gap-2">
-              Web · {url} <span className="text-ink-faint">pendiente</span>
-              {quit(() => setUrl(""))}
-            </li>
-          )}
-          {items.map((it) => (
-            <li key={it.ref} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 [overflow-wrap:anywhere]">{it.name}</span>
-              <span className={it.state === "error" ? "text-destructive" : "text-ink-faint"}>
-                {it.state === "uploading"
-                  ? "subiendo…"
-                  : it.state === "error"
-                    ? "error al subir"
-                    : "lista"}
-              </span>
-              {quit(() => {
-                void remove(it);
-              }, !!it.removing)}
-              {it.state === "uploading" && (
-                <div
-                  role="progressbar"
-                  aria-label={`Subiendo ${it.name}`}
-                  className="h-1.5 w-full overflow-hidden rounded-sm bg-paper-sunk"
-                >
-                  <div className="h-full w-1/2 bg-primary motion-safe:animate-pulse" />
-                </div>
-              )}
-            </li>
-          ))}
-          {text.trim() && (
-            <li className="flex flex-wrap items-center gap-2">
-              Texto pegado <span className="text-ink-faint">pendiente</span>
-              {quit(() => setText(""))}
-            </li>
-          )}
-          {notes && (
-            <li className="flex flex-wrap items-center gap-2">
-              Tus respuestas <span className="text-ink-faint">pendiente</span>
-            </li>
-          )}
-          {empty && <li className="text-ink-faint">Aún nada. Con la web basta para empezar.</li>}
-        </ul>
-        {items.length > 0 && (
-          <p className="mt-2 text-xs text-ink-mid">
-            {count}/{MAX_SOURCES} documentos. Si son largos, de cada uno se leerán al menos{" "}
-            {perSourceFloor(ready.length || 1).toLocaleString("es-ES")} caracteres; al terminar te
-            digo cuáles se leyeron enteros.
-          </p>
+      <p className="text-sm text-ink-mid">
+        ¿Tienes un CRM? Importa tus cuentas y leads desde{" "}
+        <Link to="/leads/entrada" className="underline underline-offset-2">
+          Leads → Entrada
+        </Link>{" "}
+        (CSV, HubSpot o webhook) cuando termines.
+      </p>
+    </div>,
+    <div className="border-t-2 border-hairline-firm pt-4">
+      <p className="text-xs font-medium">Tus fuentes</p>
+      <ul className="mt-2 space-y-1 text-sm">
+        {url.trim() && (
+          <li className="flex flex-wrap items-center gap-2">
+            Web · {url} <span className="text-ink-faint">pendiente</span>
+            {quit(() => setUrl(""))}
+          </li>
         )}
-        <p className="mt-4 text-sm">
-          <span className="text-xs font-medium text-ink-mid">Coste aproximado</span>{" "}
-          {cost > 0 ? `${providerCost(cost)} en fuentes de pago` : "sin coste en fuentes de pago"}
-          {depth === "deep" ? ", más el debate de los C-Levels" : ""}.
-        </p>
-        <Button className="mt-4 w-full" disabled={empty || busy || uploading} onClick={go}>
-          {busy ? "Lanzando…" : uploading ? "Subiendo documentos…" : "Que Nokko lo lea"}
-        </Button>
+        {items.map((it) => (
+          <li key={it.ref} className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{it.name}</span>
+            <span className={it.state === "error" ? "text-destructive" : "text-ink-faint"}>
+              {it.state === "uploading"
+                ? "subiendo…"
+                : it.state === "error"
+                  ? "error al subir"
+                  : "lista"}
+            </span>
+            {quit(() => {
+              void remove(it);
+            }, !!it.removing)}
+            {it.state === "uploading" && (
+              <div
+                role="progressbar"
+                aria-label={`Subiendo ${it.name}`}
+                className="h-1.5 w-full overflow-hidden rounded-sm bg-paper-sunk"
+              >
+                <div className="h-full w-1/2 bg-primary motion-safe:animate-pulse" />
+              </div>
+            )}
+          </li>
+        ))}
+        {text.trim() && (
+          <li className="flex flex-wrap items-center gap-2">
+            Texto pegado <span className="text-ink-faint">pendiente</span>
+            {quit(() => setText(""))}
+          </li>
+        )}
+        {notes && (
+          <li className="flex flex-wrap items-center gap-2">
+            Tus respuestas <span className="text-ink-faint">pendiente</span>
+          </li>
+        )}
+        {empty && <li className="text-ink-faint">Aún nada. Con la web basta para empezar.</li>}
+      </ul>
+      {items.length > 0 && (
         <p className="mt-2 text-xs text-ink-mid">
-          Corre en segundo plano: puedes salir y te aviso al terminar.
+          {count}/{MAX_SOURCES} documentos. Si son largos, de cada uno se leerán al menos{" "}
+          {perSourceFloor(ready.length || 1).toLocaleString("es-ES")} caracteres; al terminar te
+          digo cuáles se leyeron enteros.
         </p>
-        {onSkip && (
-          <div className="mt-6 border-t border-hairline pt-4">
-            <Button variant="outline" className="w-full" disabled={busy} onClick={onSkip}>
-              Seguir sin lectura
-            </Button>
-            <p className="mt-2 text-xs text-ink-mid">
-              Con tus tres respuestas te propongo un ICP para aprobar; segmentos, mensajes y
-              objetivos los completas después en Estrategia.
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+      <p className="mt-4 text-sm">
+        <span className="text-xs font-medium text-ink-mid">Coste aproximado</span>{" "}
+        {cost > 0 ? `${providerCost(cost)} en fuentes de pago` : "sin coste en fuentes de pago"}
+        {depth === "deep" ? ", más el debate de los C-Levels" : ""}.
+      </p>
+      <Button className="mt-4 w-full" disabled={empty || busy || uploading} onClick={go}>
+        {busy ? "Lanzando…" : uploading ? "Subiendo documentos…" : "Que Nokko lo lea"}
+      </Button>
+      <p className="mt-2 text-xs text-ink-mid">
+        Corre en segundo plano: puedes salir y te aviso al terminar.
+      </p>
+      {onSkip && (
+        <div className="mt-6 border-t border-hairline pt-4">
+          <Button variant="outline" className="w-full" disabled={busy} onClick={onSkip}>
+            Seguir sin lectura
+          </Button>
+          <p className="mt-2 text-xs text-ink-mid">
+            Con tus tres respuestas te propongo un ICP para aprobar; segmentos, mensajes y objetivos
+            los completas después en Estrategia.
+          </p>
+        </div>
+      )}
+    </div>,
   );
 }

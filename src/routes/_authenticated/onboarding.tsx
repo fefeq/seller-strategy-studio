@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { OnboardingViews } from "@/components/onboarding/views";
 import { Page } from "@/components/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
 import { useOnboarding, asJson } from "@/hooks/use-onboarding";
+import { useSaveCompanyWebsite } from "@/hooks/use-company-website";
 import { jsonObject } from "@/lib/json";
 import { DepthStep } from "@/components/onboarding/steps";
 import { PipelineStep } from "@/components/onboarding/pipeline";
@@ -15,7 +15,7 @@ import { sourceStates, sourcesLine } from "@/lib/onboarding-source-states";
 import { BlocksStep } from "@/components/onboarding/blocks";
 import { BusinessLinesStep } from "@/components/onboarding/business-lines-step";
 import { BasicsStep } from "@/components/onboarding/basics-step";
-import { OnboardingFrame, StepBar } from "@/components/onboarding/frame";
+import { OnboardingFrame, StepBar, type FrameOptions } from "@/components/onboarding/frame";
 import { GuestOnboarding } from "@/components/onboarding/guest";
 import { askConfirm } from "@/components/confirm-dialog";
 import { EMPTY_PROPOSAL, type SetupProposal } from "@/lib/setup-extraction";
@@ -24,11 +24,13 @@ import type { Diagnosis, DiagnosisInput } from "@/lib/gtm-diagnosis";
 import {
   basicsComplete,
   basicsNotes,
+  isBasicsView,
   lineNameFromBasics,
   maturityView,
   parseBasics,
   proposalFromBasics,
   type Basics,
+  type BasicsView,
 } from "@/lib/onboarding-basics";
 import {
   backToSourcesNeedsConfirm,
@@ -45,6 +47,9 @@ import {
 } from "@/lib/onboarding";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
+  // specs/ui-amigable capa 5 R6: the question of «Lo básico» on screen (back and forward move between questions).
+  validateSearch: (s: Record<string, unknown>): { q?: BasicsView } =>
+    isBasicsView(s.q) ? { q: s.q } : {},
   head: () => ({
     meta: [
       { title: "Puesta en marcha — Nokko" },
@@ -78,6 +83,12 @@ function Onboarding() {
     poll: saved === "reading",
   });
   const basics = parseBasics(rawBasics);
+  const saveWebsite = useSaveCompanyWebsite(orgId);
+  // R7: the step the person entered on, and whether they moved since (then each new step focuses its h1).
+  const [entered, setEntered] = useState<{ first: Step | null; moved: boolean }>({
+    first: null,
+    moved: false,
+  });
 
   // P-061: until the saved session answers there is no «step»: a skeleton, never step 1 followed by a jump.
   if (!me || pre.isLoading)
@@ -137,6 +148,10 @@ function Onboarding() {
   // A step that cannot be opened yet (e.g. a new session on the old default «depth») shows the core questions (CA1).
   const step: Step = openStep(STEP_IDS.includes(saved) ? saved : "basics", canOpen);
   const saveBasics = (b: Basics) => save({ basics: asJson(b) });
+  if (entered.first === null) setEntered({ first: step, moved: false });
+  else if (!entered.moved && step !== entered.first)
+    setEntered({ first: entered.first, moved: true });
+  const moved = entered.moved || (entered.first !== null && step !== entered.first);
 
   // Without a reading, the core answers still become a proposal to approve by blocks (never overwrites a real one).
   function skipReading() {
@@ -181,17 +196,20 @@ function Onboarding() {
       onOpen={(id) => void goTo(id)}
     />
   );
-  const frame = (title: string | null, children: ReactNode) => (
+  const frame = (title: string | null, children: ReactNode, opts: FrameOptions = {}) => (
     <OnboardingFrame
       bar={bar}
-      views={leader && <OnboardingViews />}
       narrow={step === "basics"}
       step={step}
       title={title ?? undefined}
+      lede={opts.lede}
+      aside={opts.aside}
+      focusTitle={moved}
     >
       {children}
     </OnboardingFrame>
   );
+  const TITLE = "Tu estrategia GTM, a tu ritmo";
 
   // These steps write their own headline (the conclusion of what they show).
   if (step === "reading")
@@ -224,9 +242,24 @@ function Onboarding() {
       />
     );
   if (step === "roadmap") return <PipelineStep diagnosis={diag?.result ?? null} frame={frame} />;
+  // V2: the form in the column and the aside «Tus fuentes» from the height of the piece; V7: the maturity hint as lede.
+  if (step === "sources")
+    return (
+      <SourcesStep
+        depth={depth}
+        notes={basicsNotes(basics)}
+        onStarted={(jobId, src) =>
+          save({ step: "reading", read_job_id: jobId, sources: asJson(src) })
+        }
+        onSkip={() => skipReading()}
+        layout={(main, aside) =>
+          frame(TITLE, main, { lede: maturityView(basics.maturity).sourcesHint, aside })
+        }
+      />
+    );
 
   return frame(
-    step === "basics" ? null : "Tu estrategia GTM, a tu ritmo",
+    step === "basics" ? null : TITLE,
     <>
       {step === "basics" && (
         <BasicsStep
@@ -235,6 +268,8 @@ function Onboarding() {
           website={me?.currentOrg?.website ?? ""}
           ai={{ ok: true, reason: null }}
           onSave={saveBasics}
+          // D18: only an Owner may change the company (RLS «orgs update»); for the rest the web only feeds the reading.
+          onSaveWebsite={me?.roles.includes("owner") ? saveWebsite : undefined}
           onNext={(b) => save({ basics: asJson(b), step: "depth" })}
           onDocsFirst={(b) => save({ basics: asJson(b), depth: "standard", step: "sources" })}
         />
@@ -243,17 +278,6 @@ function Onboarding() {
         <DepthStep
           value={(session?.depth as Depth) ?? null}
           onPick={(d) => save({ depth: d, step: "sources" })}
-        />
-      )}
-      {step === "sources" && (
-        <SourcesStep
-          depth={depth}
-          notes={basicsNotes(basics)}
-          hint={maturityView(basics.maturity).sourcesHint}
-          onStarted={(jobId, src) =>
-            save({ step: "reading", read_job_id: jobId, sources: asJson(src) })
-          }
-          onSkip={() => skipReading()}
         />
       )}
       {step === "diagnosis" && readLine && (
@@ -286,5 +310,6 @@ function Onboarding() {
         />
       )}
     </>,
+    step === "depth" ? { lede: "Elige cuánto lee Nokko antes de proponerte tu estrategia." } : {},
   );
 }

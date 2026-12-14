@@ -202,7 +202,7 @@ describe("P20 · questions, Atrás, ✓ Cambiar and saving (E-5.2, E8)", () => {
     expect(heading("¿A quién se lo vendes?")).toBeInTheDocument();
   });
 
-  it("saves on leaving the field and on Continuar; Atrás keeps what was written", () => {
+  it("saves on leaving the field and on Continuar; Atrás keeps what was written", async () => {
     const { onSave } = show({ ...EMPTY_BASICS, maturity: "sensing", sells: "Software de nómina" });
     type("Pymes de servicios");
     fireEvent.blur(field());
@@ -211,7 +211,10 @@ describe("P20 · questions, Atrás, ✓ Cambiar and saving (E-5.2, E8)", () => {
     );
     onSave.mockClear();
     go();
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ buyer: "Pymes de servicios" }));
+    // R4: the Continuar save waits for the blur one to finish (one at a time), then goes out.
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ buyer: "Pymes de servicios" })),
+    );
     expect(heading("¿Cómo lo vendes hoy?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Atrás" }));
     expect(heading("¿A quién se lo vendes?")).toBeInTheDocument();
@@ -310,7 +313,9 @@ describe("capa 5 fixes · saving (R1, R4)", () => {
     expect(onSave).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ sells: "Software de nómina" }));
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sells: "Software de nómina" }),
+    );
   });
 
   it("R1: leaving the page with a keystroke pending saves it at once", () => {
@@ -318,7 +323,9 @@ describe("capa 5 fixes · saving (R1, R4)", () => {
     const { onSave } = show({ ...EMPTY_BASICS, maturity: "sensing" });
     type("Software de nómina");
     cleanup();
-    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ sells: "Software de nómina" }));
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sells: "Software de nómina" }),
+    );
   });
 
   it("R4: saves never overlap and the last one wins: a newer answer waits and older queued ones are dropped", async () => {
@@ -336,7 +343,9 @@ describe("capa 5 fixes · saving (R1, R4)", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     await act(async () => pending.shift()!());
     expect(onSave).toHaveBeenCalledTimes(2);
-    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ sells: "Software de nómina" }));
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sells: "Software de nómina" }),
+    );
     await act(async () => pending.shift()!());
     expect(onSave).toHaveBeenCalledTimes(2);
   });
@@ -420,7 +429,9 @@ describe("capa 5 fixes · the reading card (R5, V4, V5, V6, D18)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Tu material" }), {
       target: { value: "Pitch de prueba: software de nómina para pymes." },
     });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Leer mi material" })));
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Leer mi material" })),
+    );
     expect(heading("¿Está bien así?")).toBeInTheDocument();
     expect(
       screen.getByText("Las leímos de tu material. Cambia lo que no esté bien."),
@@ -442,7 +453,9 @@ describe("capa 5 fixes · the reading card (R5, V4, V5, V6, D18)", () => {
     expect(onSaveWebsite).toHaveBeenCalledWith("https://demo-web.example/");
     expect(prefill).toHaveBeenCalledWith({ data: { url: "https://demo-web.example/", text: "" } });
     expect(heading("¿Está bien así?")).toBeInTheDocument();
-    expect(screen.getByText("Las leímos de demo-web.example. Cambia lo que no esté bien.")).toBeTruthy();
+    expect(
+      screen.getByText("Las leímos de demo-web.example. Cambia lo que no esté bien."),
+    ).toBeTruthy();
     expect(prefill).toHaveBeenCalledTimes(1);
   });
 

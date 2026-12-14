@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconText } from "@/components/icon-text";
 import { cn } from "@/lib/utils";
@@ -83,8 +83,9 @@ export function QuestionStep({
             <span />
           )}
           {onContinue && (
+            // V6: the primary carries no icon; Atrás keeps its arrow on the left.
             <Button disabled={continueDisabled} onClick={onContinue}>
-              <IconText icon={ArrowRight}>{continueLabel}</IconText>
+              {continueLabel}
             </Button>
           )}
         </div>

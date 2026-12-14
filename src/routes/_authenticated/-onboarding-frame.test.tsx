@@ -172,7 +172,9 @@ describe("capa 5 fixes · Varo and the frame (V1, V2, V3, V7, R7)", () => {
     state.session = session({ step: "basics", basics: { ...basics, buyer: "", how: "" } });
     render(<Onboarding />);
     const column = () =>
-      screen.getByRole("navigation", { name: "Pasos de la puesta en marcha" }).closest("[data-onboarding-column]");
+      screen
+        .getByRole("navigation", { name: "Pasos de la puesta en marcha" })
+        .closest("[data-onboarding-column]");
     expect(column()).toHaveClass("mx-auto", "max-w-[640px]");
     cleanup();
     state.session = session({ step: "depth", basics });

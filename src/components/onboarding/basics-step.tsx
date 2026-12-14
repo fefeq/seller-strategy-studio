@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, FileText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { IconText } from "@/components/icon-text";
 import { AnswerLines, AnswerSummary, type Answer } from "@/components/onboarding/answer-summary";
 import { StepPiece } from "@/components/onboarding/frame";
 import { QuestionStep, type Direction } from "@/components/onboarding/question-step";
+import { useBasicsView } from "@/components/onboarding/use-basics-view";
 import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { prefillBasics } from "@/lib/onboarding.functions";
 import { errorText } from "@/lib/errors";
@@ -24,6 +26,9 @@ import {
   maturityView,
   mergePrefill,
   previousView,
+  summaryLede,
+  viewAllowed,
+  webDomain,
   type Basics,
   type BasicsView,
   type CoreKey,
@@ -32,18 +37,23 @@ import {
 
 /** DESIGN §9: the chosen card shows its ✓ this long before the next question (none with reduced motion). */
 const PICK_MS = 150;
+/** R1: what is written saves itself this long after the last keystroke (F5 or closing the tab loses at most this). */
+export const SAVE_MS = 800;
 
 /**
  * «Lo básico» (onboarding-v3 D2–D3, specs/ui-amigable capa 5 · P20): the maturity and the three core questions, one at a
- * time, then «¿Está bien así?». It opens on the first unanswered screen (`firstUnanswered`), so taking it up again needs
- * nothing new. Saved on Continuar and on leaving the field; the step only closes with «Sí, seguir». With the web (and
- * AI) the empty answers arrive prefilled once on entering, and «Leer mi web» reads again on click (S8: no other call).
+ * time, then «¿Está bien así?». The screen is in the URL (R6, `?q=`), so back and forward move between questions; without
+ * a valid one it opens on the first unanswered screen. Answers save themselves while typing (R1), on leaving the field
+ * and on Continuar, one save at a time and the last one wins (R4); the step only closes with «Sí, seguir». With the web
+ * (and AI) the empty answers arrive prefilled once per company on entering (R2, marked in `basics.autoRead`), and «Leer
+ * mi web» reads again on click (S8: no other call). Without a company web the card asks for one (D18).
  */
 export function BasicsStep({
   initial,
   website,
   ai,
   onSave,
+  onSaveWebsite,
   onNext,
   onDocsFirst,
 }: {
@@ -52,6 +62,8 @@ export function BasicsStep({
   /** Whether the company can use AI now (its own key, D5); when not, the reason shown next to the reading. */
   ai: { ok: boolean; reason: string | null };
   onSave: (b: Basics) => Promise<boolean>;
+  /** D18: saves the web written in the card as the company's (only offered to whom may change the company). */
+  onSaveWebsite?: (url: string) => Promise<boolean>;
   onNext: (b: Basics) => void;
   onDocsFirst: (b: Basics) => void;
 }) {
@@ -59,24 +71,70 @@ export function BasicsStep({
   const [b, setB] = useState<Basics>(initial);
   const current = useRef(b);
   current.current = b;
-  const [view, setView] = useState<BasicsView>(() => firstUnanswered(initial));
+  const [param, setParam] = useBasicsView();
+  const [landing] = useState<BasicsView>(() => firstUnanswered(initial));
+  const view: BasicsView = param && viewAllowed(param, b) ? param : landing;
+  const [last, setLast] = useState<BasicsView>(view);
   const [direction, setDirection] = useState<Direction>("none");
   const [moved, setMoved] = useState(false);
   const [picked, setPicked] = useState<Maturity | null>(null);
   const [material, setMaterial] = useState("");
+  const [typedWeb, setTypedWeb] = useState("");
   const [busy, setBusy] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
   const tried = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queue = useRef<{ running: boolean; next: Basics | null }>({ running: false, next: null });
   const mv = maturityView(b.maturity);
 
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-
-  function show(next: BasicsView) {
-    setDirection(BASICS_VIEWS.indexOf(next) < BASICS_VIEWS.indexOf(view) ? "back" : "forward");
+  // A new screen (a click here, or the browser's back and forward): direction of the motion and focus on its h1.
+  if (last !== view) {
+    setLast(view);
+    setDirection(BASICS_VIEWS.indexOf(view) < BASICS_VIEWS.indexOf(last) ? "back" : "forward");
     setMoved(true);
     setPicked(null);
-    setView(next);
+  }
+
+  /** R4: one save at a time; while one is out only the newest waits, older ones are dropped (the last one wins). */
+  async function persist(next: Basics) {
+    const q = queue.current;
+    q.next = next;
+    if (q.running) return;
+    q.running = true;
+    try {
+      while (q.next) {
+        const one = q.next;
+        q.next = null;
+        await onSave(one).catch(() => false);
+      }
+    } finally {
+      q.running = false;
+    }
+  }
+
+  /** Saves what is written now, dropping a pending keystroke timer (blur, Continuar, leaving the page). */
+  function flush() {
+    if (debounce.current) clearTimeout(debounce.current);
+    debounce.current = null;
+    void persist(current.current);
+  }
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      // R1: leaving with a keystroke pending (Seguir después, another step) still saves it.
+      if (debounce.current) flush();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const show = (next: BasicsView) => setParam(next);
+
+  function update(next: Basics) {
+    current.current = next;
+    setB(next);
   }
 
   async function runPrefill(from: { url: string; text: string }, quiet = false) {
@@ -85,46 +143,70 @@ export function BasicsStep({
     setReadError(null);
     try {
       const p = await prefill({ data: from });
-      const next = mergePrefill(current.current, p);
-      current.current = next;
-      setB(next);
-      void onSave(next);
+      const next = mergePrefill(current.current, p, from.url ? webDomain(from.url) : "material");
+      update(next);
+      void persist(next);
       // E9: a reading the person asked for jumps to «¿Está bien así?» (or to what it could not answer).
       if (!quiet) show(firstUnanswered(next));
     } catch (e) {
-      if (!quiet) setReadError(errorText(e));
+      // R2: never silent, also on entering: the card says why and offers Reintentar.
+      setReadError(errorText(e));
     } finally {
       setBusy(false);
     }
   }
 
-  // CA2: with the company web and AI available, the empty answers arrive prefilled once.
+  // CA2 + R2: with the company web and AI available, the empty answers arrive prefilled once per company. The attempt is
+  // marked in the saved answers before asking, so remounting «Lo básico» (another step and back, a reload) asks no more.
   useEffect(() => {
-    if (tried.current || !ai.ok || !website.trim()) return;
+    if (tried.current || initial.autoRead || !ai.ok || !website.trim()) return;
     if (CORE_QUESTIONS.some((q) => initial[q.key].trim())) return;
     tried.current = true;
+    const marked = { ...current.current, autoRead: true };
+    update(marked);
+    void persist(marked);
     void runPrefill({ url: website, text: "" }, true);
     // Only on the first render with a web: later readings are the person's click.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ai.ok, website]);
 
-  const setAnswer = (key: CoreKey, value: string) =>
-    setB((cur) => ({ ...cur, [key]: value, prefilled: false }));
+  function setAnswer(key: CoreKey, value: string) {
+    update({ ...current.current, [key]: value, prefilled: false });
+    if (debounce.current) clearTimeout(debounce.current);
+    debounce.current = setTimeout(() => {
+      debounce.current = null;
+      void persist(current.current);
+    }, SAVE_MS);
+  }
 
   function pickMaturity(m: Maturity) {
     const next = { ...current.current, maturity: m };
-    current.current = next;
-    setB(next);
-    void onSave(next);
+    update(next);
+    void persist(next);
     setPicked(m);
-    const go = () => show(firstUnanswered(next));
+    // R3: a second tap replaces the first timer, and where to go is decided when it fires (a reading may land meanwhile).
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const go = () => {
+      timer.current = null;
+      show(firstUnanswered(current.current));
+    };
     if (prefersReducedMotion()) go();
     else timer.current = setTimeout(go, PICK_MS);
   }
 
   function continueFrom() {
-    void onSave(b);
-    show(firstUnanswered(b));
+    flush();
+    show(firstUnanswered(current.current));
+  }
+
+  async function readWeb() {
+    const typed = typedWeb.trim();
+    const url = website.trim() || typed;
+    if (!url) return;
+    // D18: the web written here becomes the company's for whom may change it; for the rest it only feeds this reading.
+    if (!website.trim() && onSaveWebsite) await onSaveWebsite(typed);
+    await runPrefill({ url, text: "" });
   }
 
   const answers = (except: BasicsView | null): Answer[] => {
@@ -205,12 +287,12 @@ export function BasicsStep({
       <QuestionStep
         {...common}
         title="¿Está bien así?"
-        lede={
-          b.prefilled
-            ? "Las leímos de tu web o tu material. Cambia lo que no esté bien."
-            : "Revisa tus respuestas. Puedes cambiar cualquiera."
-        }
-        onContinue={() => onNext(b)}
+        lede={summaryLede(b)}
+        onContinue={() => {
+          flush();
+          setParam(null, { replace: true });
+          onNext(current.current);
+        }}
         continueLabel="Sí, seguir"
         continueDisabled={!basicsComplete(b) || busy}
       >
@@ -237,19 +319,24 @@ export function BasicsStep({
         continueDisabled={!ok || busy}
         after={
           <div className="space-y-6">
+            {/* V4 + R5: the reading card only while an answer is missing. */}
+            {!basicsComplete(b) && (
+              <ReadCard
+                website={website}
+                typedWeb={typedWeb}
+                onTypedWeb={setTypedWeb}
+                docsFirst={mv.docsFirst}
+                ai={ai}
+                busy={busy}
+                error={readError}
+                material={material}
+                onMaterial={setMaterial}
+                onReadWeb={() => void readWeb()}
+                onReadMaterial={() => void runPrefill({ url: "", text: material })}
+                onDocsFirst={() => onDocsFirst(current.current)}
+              />
+            )}
             <AnswerLines answers={answers(q.key)} />
-            <ReadCard
-              website={website}
-              docsFirst={mv.docsFirst}
-              ai={ai}
-              busy={busy}
-              error={readError}
-              material={material}
-              onMaterial={setMaterial}
-              onReadWeb={() => void runPrefill({ url: website, text: "" })}
-              onReadMaterial={() => void runPrefill({ url: "", text: material })}
-              onDocsFirst={() => onDocsFirst(b)}
-            />
           </div>
         }
       >
@@ -263,7 +350,7 @@ export function BasicsStep({
             placeholder={`Ejemplo: ${q.example}`}
             value={b[q.key]}
             onChange={(e) => setAnswer(q.key, e.target.value)}
-            onBlur={() => void onSave(b)}
+            onBlur={flush}
           />
           {mv.explain && <p className="mt-2 text-xs text-ink-faint">Ejemplo: {q.example}</p>}
         </div>
@@ -282,12 +369,14 @@ export function BasicsStep({
 }
 
 /**
- * The reading card under each question (diseno.md capa 5, `area-1-soft` radius 20): «Leer mi web» with the company web,
- * and for «Documentado» their material first plus «Subir mis archivos» (FL-33). Without a web and without material to
- * offer there is no card: the person answers by hand.
+ * The reading card under the buttons (diseno.md capa 5 · V4, `area-1-soft` radius 20): «¿Prefieres que Nokko lo lea?»
+ * with the company web, or a field to write it when there is none (D18); for «Documentado» their material first plus
+ * «Subir mis archivos» (FL-33). Without AI and without material to offer there is no card: the person answers by hand.
  */
 function ReadCard({
   website,
+  typedWeb,
+  onTypedWeb,
   docsFirst,
   ai,
   busy,
@@ -299,6 +388,8 @@ function ReadCard({
   onDocsFirst,
 }: {
   website: string;
+  typedWeb: string;
+  onTypedWeb: (v: string) => void;
   docsFirst: boolean;
   ai: { ok: boolean; reason: string | null };
   busy: boolean;
@@ -309,29 +400,56 @@ function ReadCard({
   onReadMaterial: () => void;
   onDocsFirst: () => void;
 }) {
-  const web = website
-    .trim()
-    .replace(/^https?:\/\//, "")
-    .replace(/\/$/, "");
-  if (!web && !docsFirst) return null;
+  const web = webDomain(website);
+  if (!web && !ai.ok && !docsFirst) return null;
+  const readLabel = busy ? "Leyendo tu web…" : error ? "Reintentar" : "Leer mi web";
   return (
     <div className="space-y-5 rounded-2xl bg-area-1-soft p-4 md:p-5">
-      {web && (
-        <section aria-label="Leer mi web" className="space-y-3">
-          <div>
-            <p className="section-title">¿Prefieres que Nokko lo lea?</p>
-            <p className="mt-1 text-sm text-ink-mid">
-              Lee <span className="font-medium text-ink">{web}</span> y te propone las tres
-              respuestas. Tú las revisas antes de seguir.
-            </p>
-          </div>
+      <section aria-label="Leer mi web" className="space-y-3">
+        <div>
+          <p className="section-title">¿Prefieres que Nokko lo lea?</p>
+          <p className="mt-1 text-sm text-ink-mid">
+            {web ? (
+              <>
+                Lee <span className="font-medium text-ink">{web}</span> y te propone las tres
+                respuestas. Tú las revisas antes de seguir.
+              </>
+            ) : (
+              "Escribe la web de tu empresa: Nokko la lee y te propone las tres respuestas. Tú las revisas antes de seguir."
+            )}
+          </p>
+        </div>
+        {web ? (
           <Button variant="outline" disabled={busy || !ai.ok} onClick={onReadWeb}>
-            <IconText icon={Sparkles}>
-              {busy ? "Leyendo tu web…" : error ? "Reintentar" : "Leer mi web"}
-            </IconText>
+            <IconText icon={Sparkles}>{readLabel}</IconText>
           </Button>
-        </section>
-      )}
+        ) : (
+          <div className="flex flex-col gap-2 md:flex-row md:items-end">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="basics-web" className="text-xs font-medium text-ink-mid">
+                Web de tu empresa (opcional)
+              </label>
+              <Input
+                id="basics-web"
+                type="url"
+                inputMode="url"
+                autoComplete="url"
+                className="mt-1 rounded-2xl"
+                placeholder="tuempresa.com"
+                value={typedWeb}
+                onChange={(e) => onTypedWeb(e.target.value)}
+              />
+            </div>
+            <Button
+              variant="outline"
+              disabled={busy || !ai.ok || !typedWeb.trim()}
+              onClick={onReadWeb}
+            >
+              <IconText icon={Sparkles}>{readLabel}</IconText>
+            </Button>
+          </div>
+        )}
+      </section>
       {docsFirst && (
         <section aria-label="Tu material primero" className="space-y-3">
           <div>

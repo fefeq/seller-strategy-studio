@@ -163,7 +163,12 @@ describe("capa 5 fixes: URL screen, one automatic reading, the real source (R2, 
   });
 
   it("R2: the automatic-reading mark and the prefill source survive a round trip; junk is dropped", () => {
-    const saved = parseBasics({ ...postin, autoRead: true, prefilled: true, prefilledFrom: "demo-web.example" });
+    const saved = parseBasics({
+      ...postin,
+      autoRead: true,
+      prefilled: true,
+      prefilledFrom: "demo-web.example",
+    });
     expect(saved.autoRead).toBe(true);
     expect(saved.prefilledFrom).toBe("demo-web.example");
     const junk = parseBasics({ ...postin, autoRead: "yes", prefilledFrom: 42 });
@@ -173,9 +178,19 @@ describe("capa 5 fixes: URL screen, one automatic reading, the real source (R2, 
 
   it("V5: the summary names the domain read or «tu material»; without a prefill it asks to review", () => {
     const empty = { ...EMPTY_BASICS, maturity: "sensing" as const };
-    const fromWeb = mergePrefill(empty, { sells: "Software", buyer: "Pymes", how: "Demo" }, "demo-web.example");
-    expect(summaryLede(fromWeb)).toBe("Las leímos de demo-web.example. Cambia lo que no esté bien.");
-    const fromText = mergePrefill(empty, { sells: "Software", buyer: "Pymes", how: "Demo" }, "material");
+    const fromWeb = mergePrefill(
+      empty,
+      { sells: "Software", buyer: "Pymes", how: "Demo" },
+      "demo-web.example",
+    );
+    expect(summaryLede(fromWeb)).toBe(
+      "Las leímos de demo-web.example. Cambia lo que no esté bien.",
+    );
+    const fromText = mergePrefill(
+      empty,
+      { sells: "Software", buyer: "Pymes", how: "Demo" },
+      "material",
+    );
     expect(summaryLede(fromText)).toBe("Las leímos de tu material. Cambia lo que no esté bien.");
     expect(summaryLede(postin)).toBe("Revisa tus respuestas. Puedes cambiar cualquiera.");
     expect(webDomain(" https://demo-web.example/ ")).toBe("demo-web.example");
