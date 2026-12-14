@@ -612,6 +612,14 @@ y sus tests sin cambios.
   (`hooks/use-list-fade`, compartido con la barra) (V7); «Más acciones» de Pipeline y Cuentas con `ChevronDown` (V9);
   «2 meses» no se parte (V10). Capturas rehechas (40), con la píldora «Sin completar» y los estados de carga (V8). Sin
   hacer: logo del riel (decide Marcelo). Suite: 604 archivos, 8654 tests; lint 0 errores; tsc y build verdes.
+- **Re-revisión de Varo (N1–N7, 2026-12-14):** la barra de la Lectura dice «Parte 2 de 3» y «Paso» queda sólo para los
+  pasos de la puesta en marcha (cambia el texto de D4/CA5 de `specs/onboarding-v3`) (N1); la web se ve igual en la
+  Lectura y en el paso 3 (N2); «Completar cuentas» carga con la forma del renglón de elegidas y de las filas (N3);
+  «Nuevo deal» va sin icono, como «Nueva cuenta» (reemplaza el `Plus` de V5–V7 para ese botón; «Nuevo lead» no se tocó)
+  (N4); mientras Cuentas carga se ven las píldoras sin conteo y deshabilitadas (N5); «Quitar» llega al borde del aside
+  (N6); el diálogo sólo le saca el foco a la X cuando llega la lista (N7). Capturas rehechas (40). Suite: 604 archivos,
+  8659 tests; lint 0 errores; tsc y build verdes.
+- **Pendiente (N8):** `useGrouping` en `useCurrency` (helper compartido: va aparte).
 - **Queda:** la cabecera de Leads (P12) y los h2 de Entrada de leads, en otra pasada (avisos-cupo); el Button
   deshabilitado en oscuro que D19 pedía revisar (no estaba en este brief); prueba a mano en la preview y sí de
   Marcelo para mergear y publicar.
