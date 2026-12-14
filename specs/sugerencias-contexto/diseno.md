@@ -83,7 +83,7 @@ bloque cerrado · «Ver cuáles» abierto con 1 desmarcada · aviso de grupo con
 una estratégica elegida · Decididas vacía · carga · error · móvil con la hoja de casillas (sólo claro).
 
 ## Revisión de capturas
-Varo · 2026-12-14 · PR #264 · 26 capturas en `docs/design/capturas/sugerencias-contexto/` · estado: abierto
+Varo · 2026-12-14 · PR #264 · 26 capturas en `docs/design/capturas/sugerencias-contexto/` · estado: V1, V2, V3, V5, V7 y V9 corregidos y recapturados (34), sin revisar; V4, V6 y V8 no se hacen
 **Bloquea el merge**
 - V1 · detalle · 1440 · con «Ver cuáles» abierto el panel corta la lista: la 6.ª fila queda por la mitad, se pierde
   «1 queda fuera» y no hay desvanecido · brief: lista de 240 px como máx. con el desvanecido de §5 y «K quedan fuera»
