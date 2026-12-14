@@ -48,10 +48,21 @@ const GROUPS: Record<BoardGroup, string> = { opportunity: "Oportunidad", progres
 type Draft = { label: string; probability: string };
 
 /** Owner and Sales Leader rename, reorder, add and remove stages. Rules the database also enforces are checked here first. */
-export function StageSettings({ canEdit }: { canEdit: boolean }) {
+export function StageSettings({
+  canEdit,
+  open: controlled,
+  onOpenChange,
+}: {
+  canEdit: boolean;
+  /** With `open` and `onOpenChange` the caller opens it (from «Más acciones») and no button is drawn. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const qc = useQueryClient();
   const { stages, data } = useStages();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Record<string, Draft>>({});
   const [newLabel, setNewLabel] = useState("");
@@ -177,9 +188,11 @@ export function StageSettings({ canEdit }: { canEdit: boolean }) {
   const opens = openStages(stages);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline">Etapas</Button>
-      </DialogTrigger>
+      {!onOpenChange && (
+        <DialogTrigger asChild>
+          <Button variant="outline">Etapas</Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Etapas del pipeline</DialogTitle>
