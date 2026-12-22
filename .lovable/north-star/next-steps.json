@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "run_id": "01a29f77-5bdc-76d8-94c7-22bf468b52a5",
+  "refreshed_at": "2026-12-22T20:37:16.554935189Z",
+  "nudged_at": "2026-12-22T20:29:16.667Z",
+  "period": "15–22 de diciembre de 2026",
+  "window": {
+    "from": "2026-12-15",
+    "to": "2026-12-22",
+    "visits": 22
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "keep-onboarding-answers-on-reload",
+      "lane": "polish",
+      "title": "Conservar las respuestas de «Lo básico» al recargar",
+      "status": "open",
+      "problem": "Al recargar la puesta en marcha, «Lo básico» aparece vacío",
+      "cause": "Al recargar o abrir la puesta en marcha directamente, los campos salen vacíos, así que la lectura automática de la web o el siguiente clic borra lo ya respondido.",
+      "kind": "change",
+      "source": "project-monitoring",
+      "cta": "Cargar respuestas guardadas",
+      "change": "Espera a tener las respuestas guardadas antes de mostrar «Lo básico», así nadie pierde lo escrito.",
+      "message": "Quiero arreglar que, al recargar o abrir directamente la puesta en marcha en «Lo básico», las respuestas guardadas no aparecen y lo siguiente que pasa (la lectura automática de la web, elegir una opción o salir de un campo) las sobrescribe. Haz que «Lo básico» espere a las respuestas guardadas antes de mostrarse y que nada guarde encima de ellas mientras tanto. Es el paso keep-onboarding-answers-on-reload de .lovable/north-star/next-steps.json.",
+      "finding_id": "4affd0ef-2a2e-56a9-b944-585ae376ef17",
+      "context": "Fallo de la revisión de QA 4affd0ef-2a2e-56a9-b944-585ae376ef17 (alto), en src/routes/_authenticated/onboarding.tsx, src/components/onboarding/basics-step.tsx y src/hooks/use-onboarding.ts: «Lo básico» recibe sus respuestas iniciales una sola vez al montarse; si se monta antes de que lleguen las guardadas, arranca vacío y el relleno automático por IA, elegir madurez o salir de un campo guardan encima. En la semana del 15 al 22 de diciembre de 2026, 4 de 22 visitas abrieron /onboarding y 3 /onboarding/completar; ninguna visita parece automatizada. Comprobar recargando la página en «Lo básico» con respuestas ya guardadas."
+    },
+    {
+      "id": "contact-first-sales-teams",
+      "lane": "reach",
+      "title": "Invitar a founders y equipos de ventas a probar la app",
+      "status": "open",
+      "why": "22 visitas en 7 días, 21 de ellas sin sitio de origen.",
+      "problem": "Pocos founders y equipos de ventas llegan todavía a la app",
+      "cause": "La app no tiene aún una forma de llegar a los founders y equipos de ventas que encajan con ella.",
+      "kind": "change",
+      "source": "growth",
+      "cta": "Escribir a equipos de ventas",
+      "change": "Redacta un mensaje personal para founders que conoces, así prueban la puesta en marcha contigo.",
+      "message": "Quiero invitar personalmente a unos pocos founders y equipos de ventas a probar la app. Ayúdame a redactar un mensaje corto y personal y una guía para una llamada en la que hagan la puesta en marcha conmigo; pregúntame primero a quién quiero escribir y qué tipo de empresa busco. Es el paso contact-first-sales-teams de .lovable/north-star/next-steps.json.",
+      "context": "Semana del 15 al 22 de diciembre de 2026: 22 visitas (ninguna automatizada), 21 sin sitio de origen y 1 desde el inicio de sesión de Google; 18 de ellas el 20 de diciembre, que pueden ser del propio equipo. No hay documentos de marketing guardados. Seguir la skill marketing (hacer cosas que no escalan: contacto personal con posibles usuarios)."
+    },
+    {
+      "id": "run-security-scan",
+      "lane": "launch",
+      "title": "Hacer una revisión de seguridad a fondo",
+      "status": "open",
+      "problem": "Nadie ha comprobado si un equipo puede ver o cambiar datos de otro",
+      "cause": "La app no tiene una revisión de seguridad a fondo reciente.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Revisar la seguridad",
+      "change": "Revisa a fondo qué puede ver y cambiar cada empresa, así cada equipo ve solo lo suyo.",
+      "message": "Haz una revisión de seguridad a fondo de la app para comprobar que nadie puede ver ni cambiar los datos de otra empresa o de otra persona. Es el paso run-security-scan de .lovable/north-star/next-steps.json.",
+      "context": "La app está publicada para todo el mundo en sus dominios propios, tiene inicio de sesión y guarda datos de varias empresas, cada una con su espacio. Nunca se ha hecho una revisión de seguridad a fondo."
+    },
+    {
+      "id": "home-product-video",
+      "lane": "polish",
+      "title": "Añadir a la portada un vídeo corto de la app en uso",
+      "status": "open",
+      "problem": "Los visitantes de la portada no ven la app en uso",
+      "cause": "La app no tiene vídeo.",
+      "kind": "feature",
+      "source": "video",
+      "cta": "Añadir vídeo a la portada",
+      "change": "Muestra en la portada el recorrido de la puesta en marcha a un deal ganado, así se entiende la app.",
+      "message": "Quiero un vídeo corto que muestre lo que un founder o equipo de ventas consigue con la app, desde la puesta en marcha hasta un deal ganado, para mostrarlo en la portada. Pregúntame qué estilo prefiero antes de hacerlo. Es el paso home-product-video de .lovable/north-star/next-steps.json.",
+      "context": "La portada no tiene vídeo; 7 de 22 visitas de la semana del 15 al 22 de diciembre de 2026 abrieron la portada. Usar la skill video-router. Hacer un vídeo gasta créditos."
+    }
+  ]
+}
